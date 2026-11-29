@@ -136,7 +136,7 @@ public partial class MainWindow
     private async void GalleryPreview_Enter(object sender, MouseEventArgs args)
     {
         StopGalleryPreview();
-        if (!IsActive || _editing || _galleryMutating || _shutdown.IsCancellationRequested ||
+        if (!IsActive || _armed || _captureBusy || QuickPreviewBar.IsVisible || _editing || _galleryMutating || _shutdown.IsCancellationRequested ||
             sender is not Button { DataContext: ClipRow row, Content: Grid card } button ||
             card.Children.OfType<Border>().FirstOrDefault()?.Child is not Grid surface ||
             surface.Children.OfType<MediaElement>().FirstOrDefault() is not { } preview ||
@@ -151,7 +151,7 @@ public partial class MainWindow
             // Avoid opening a decoder while the pointer is just passing over cards.
             await Task.Delay(350, delay.Token);
             if (delay.IsCancellationRequested || !button.IsMouseOver || !preview.IsVisible ||
-                !IsActive || _editing || _galleryMutating || !ReferenceEquals(preview.DataContext, row))
+                !IsActive || _armed || _captureBusy || QuickPreviewBar.IsVisible || _editing || _galleryMutating || !ReferenceEquals(preview.DataContext, row))
             {
                 if (_galleryPreview == preview)
                     StopGalleryPreview();
@@ -331,6 +331,7 @@ public partial class MainWindow
     {
         if (SelectedClip is not { LocalRemovedAt: null } clip || !File.Exists(clip.FilePath))
             return;
+        StopGalleryPreview();
         QuickPreviewTitle.Text = clip.Name;
         QuickPreviewPlayer.Source = new Uri(clip.FilePath);
         QuickPreviewPlayer.IsMuted = false;

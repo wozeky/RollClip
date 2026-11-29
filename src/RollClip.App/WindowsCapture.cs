@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using RollClip.Core;
@@ -11,7 +10,7 @@ using NAudio.Wave;
 
 namespace RollClip.App;
 
-internal sealed class WindowsCapture : IAsyncDisposable
+internal sealed partial class WindowsCapture : IAsyncDisposable
 {
     private ReplayRecorder? _recorder;
     private readonly List<AudioFeed> _audio = [];
@@ -86,10 +85,10 @@ internal sealed class WindowsCapture : IAsyncDisposable
                         Trace.WriteLine(error.Message);
                     }
                     if (started)
-                        TryAddAudio(() => game, audio.SystemPercent, "Oyun sesi");
+                        TryAddAudio(() => game, audio.SystemPercent, "Oyun sesi", canReopen: false);
                 }
                 else if (desktopAudio)
-                    TryAddAudio(() => new WasapiLoopbackCapture(), audio.SystemPercent, "Sistem sesi");
+                    TryAddAudio(() => new WasapiLoopbackCapture(), audio.SystemPercent, "Sistem sesi", DataFlow.Render);
                 if (microphone)
                 {
                     if (audio.MicrophoneId is { } deviceId)
@@ -104,7 +103,7 @@ internal sealed class WindowsCapture : IAsyncDisposable
                         }, audio.MicrophonePercent, "Mikrofon");
                     }
                     else
-                        TryAddAudio(() => new WasapiCapture(), audio.MicrophonePercent, "Mikrofon");
+                        TryAddAudio(() => new WasapiCapture(), audio.MicrophonePercent, "Mikrofon", DataFlow.Capture);
                 }
 
                 // Video packets can own raw frames. Keep this queue short independently of audio buffering.
@@ -184,9 +183,9 @@ internal sealed class WindowsCapture : IAsyncDisposable
         throw new CaptureException("Windows kaydı başlatılamadı.\n" + string.Join("\n", errors));
     }
 
-    private void TryAddAudio(Func<IWaveIn> create, int gain, string label)
+    private void TryAddAudio(Func<IWaveIn> create, int gain, string label, DataFlow? defaultFlow = null, bool canReopen = true)
     {
-        try { _audio.Add(new AudioFeed(create(), gain, label)); }
+        try { _audio.Add(new AudioFeed(create(), gain, label, canReopen ? create : null, defaultFlow)); }
         catch (Exception error) when (error is COMException or CaptureException or InvalidOperationException or ArgumentException)
         {
             _audioWarning = string.Join(" · ", new[] { _audioWarning, label + " kullanılamıyor." }.OfType<string>());
@@ -235,7 +234,7 @@ internal sealed class WindowsCapture : IAsyncDisposable
 
     internal sealed record CaptureWindow(nint Handle, string Title);
 
-    private static uint ProcessId(nint window)
+    internal static uint ProcessId(nint window)
     {
         GetWindowThreadProcessId(window, out var processId);
         return processId;
@@ -258,125 +257,6 @@ internal sealed class WindowsCapture : IAsyncDisposable
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception)
         {
             return null;
-        }
-    }
-
-    private sealed class AudioFeed : IAsyncDisposable
-    {
-        private readonly IWaveIn _capture;
-        private readonly NamedPipeServerStream _pipe;
-        private readonly BufferedWaveProvider _buffer;
-        private readonly CancellationTokenSource _stop = new();
-        private readonly Task _pump;
-        private string _status;
-
-        private readonly TaskCompletionSource _failure = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public AudioFeed(IWaveIn capture, int gain, string label)
-        {
-            _capture = capture;
-            Gain = Math.Clamp(gain, 0, 200);
-            _status = label + " hazır";
-            try
-            {
-                var format = capture.WaveFormat;
-                var isFloat = format.Encoding == WaveFormatEncoding.IeeeFloat
-                    || format is WaveFormatExtensible ext && ext.SubFormat == new Guid("00000003-0000-0010-8000-00aa00389b71");
-                var input = (isFloat, format.BitsPerSample) switch
-                {
-                    (true, 32) => "f32le", (false, 16) => "s16le", (false, 24) => "s24le", (false, 32) => "s32le",
-                    _ => throw new CaptureException("Windows ses aygıtının PCM biçimi desteklenmiyor.")
-                };
-                var name = "rollclip-audio-" + Guid.NewGuid().ToString("N");
-                _buffer = new BufferedWaveProvider(format)
-                {
-                    BufferDuration = TimeSpan.FromMilliseconds(400), DiscardOnBufferOverflow = true, ReadFully = true
-                };
-                _pipe = new NamedPipeServerStream(name, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                Arguments = ["-thread_queue_size", "64", "-analyzeduration", "1", "-probesize", "32", "-f", input, "-ar",
-                    format.SampleRate.ToString(CultureInfo.InvariantCulture), "-ac",
-                    format.Channels.ToString(CultureInfo.InvariantCulture), "-i", @"\\.\pipe\" + name];
-                capture.DataAvailable += OnData;
-                capture.RecordingStopped += OnRecordingStopped;
-                _pump = Task.Run(PumpAsync);
-            }
-            catch
-            {
-                capture.Dispose();
-                throw;
-            }
-        }
-
-        public string[] Arguments { get; }
-        public int Gain { get; }
-        public string Status => Volatile.Read(ref _status);
-        public Task Failure => _failure.Task;
-
-        private void OnRecordingStopped(object? sender, StoppedEventArgs args)
-        {
-            if (!_stop.IsCancellationRequested)
-            {
-                Volatile.Write(ref _status, "Ses aygıtı kesildi · kayıt sessiz devam ediyor");
-                if (args.Exception is { } error)
-                    Trace.WriteLine(error.Message);
-            }
-        }
-
-        private void OnData(object? sender, WaveInEventArgs args) => _buffer.AddSamples(args.Buffer, 0, args.BytesRecorded);
-
-        private async Task PumpAsync()
-        {
-            try
-            {
-                await _pipe.WaitForConnectionAsync(_stop.Token);
-                try { _capture.StartRecording(); }
-                catch (Exception error) when (error is COMException or InvalidOperationException or CaptureException)
-                {
-                    Volatile.Write(ref _status, "Ses aygıtı açılamadı · kayıt sessiz devam ediyor");
-                    Trace.WriteLine(error.Message);
-                }
-                var format = _buffer.WaveFormat;
-                var clock = Stopwatch.StartNew();
-                var samples = new byte[(format.SampleRate / 50 + 1) * format.BlockAlign];
-                long written = 0;
-                using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(10));
-                while (await timer.WaitForNextTickAsync(_stop.Token))
-                {
-                    var pending = (long)(clock.Elapsed.TotalSeconds * format.SampleRate) - written;
-                    while (pending > 0)
-                    {
-                        var count = (int)Math.Min(pending, samples.Length / format.BlockAlign);
-                        var bytes = count * format.BlockAlign;
-                        _buffer.Read(samples, 0, bytes);
-                        await _pipe.WriteAsync(samples.AsMemory(0, bytes), _stop.Token);
-                        written += count;
-                        pending -= count;
-                    }
-                }
-            }
-            catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
-            catch (IOException) when (!_pipe.IsConnected || _stop.IsCancellationRequested) { }
-            catch (Exception error) when (error is IOException or COMException or InvalidOperationException or TimeoutException)
-            {
-                if (!_stop.IsCancellationRequested)
-                    _failure.TrySetException(new CaptureException("Ses kaynağı başlatılamadı. " + error.Message));
-            }
-            finally { _pipe.Dispose(); }
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await _stop.CancelAsync();
-            try { await _pump; }
-            catch (Exception error) when (error is IOException or COMException or InvalidOperationException) { }
-            finally
-            {
-                _capture.DataAvailable -= OnData;
-                _capture.RecordingStopped -= OnRecordingStopped;
-                _capture.Dispose();
-                _stop.Dispose();
-            }
         }
     }
 

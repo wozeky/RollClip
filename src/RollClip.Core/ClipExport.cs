@@ -36,7 +36,7 @@ public static class ClipExport
             if (copyWholeClip && !discord && !mixMicrophone && start == 0 &&
                 Mp4.ReadDuration(source) is { } sourceDuration && Math.Abs(sourceDuration.TotalSeconds - end) <= 0.005)
             {
-                var copyArgs = new List<string> { "-i", source, "-map", "0:v:0" };
+                var copyArgs = new List<string> { "-protocol_whitelist", "file", "-f", "mov", "-i", source, "-map", "0:v:0" };
                 if (!mute)
                     copyArgs.AddRange(["-map", "0:a:0?"]);
                 copyArgs.AddRange(["-c", "copy", "-movflags", "+faststart", "-f", "mp4", temporary]);
@@ -53,7 +53,7 @@ public static class ClipExport
                 var height = discord ? rate switch { < 1_100_000 => 480, < 2_800_000 => 720, _ => 1080 } : 1080;
                 var width = height * 16 / 9;
                 var args = new List<string> { "-ss",
-                    FormattableString.Invariant($"{start:F3}"), "-i", source, "-t", FormattableString.Invariant($"{seconds:F3}"),
+                    FormattableString.Invariant($"{start:F3}"), "-protocol_whitelist", "file", "-f", "mov", "-i", source, "-t", FormattableString.Invariant($"{seconds:F3}"),
                     "-map", "0:v:0", "-vf", $"scale=w='min(iw,{width})':h='min(ih,{height})':force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
                     "-c:v", encoder, "-b:v", rate.ToString(System.Globalization.CultureInfo.InvariantCulture), "-threads", "2" };
                 if (encoder == "h264_mf")
@@ -113,7 +113,7 @@ public static class ClipExport
             try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
             catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
             { Trace.WriteLine(error.Message); }
-        var errors = process.StandardError.ReadToEndAsync();
+        var errors = ReplayRecorder.ReadErrorsAsync(process);
         var report = ReadProgressAsync(process, seconds, progress);
         try
         {

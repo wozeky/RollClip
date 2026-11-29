@@ -163,7 +163,7 @@ public partial class MainWindow
                 _displayedExpired = expired;
                 RefreshLibrary();
             }
-            if (_capture is not null && !_captureBusy && !WindowsCapture.WindowExists(_activeCaptureWindow))
+            if (_capture is not null && !_captureBusy && WindowsCapture.ProcessId(_activeCaptureWindow) != _activeCapturePid)
             {
                 await ToggleCaptureAsync(automatic: true);
                 ShowReplayStatus("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",

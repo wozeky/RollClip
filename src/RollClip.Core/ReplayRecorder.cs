@@ -110,10 +110,12 @@ public sealed class ReplayRecorder : IAsyncDisposable
             await File.WriteAllTextAsync(Path.Combine(_directory, "clip.ffconcat"), manifest.ToString(), cancellationToken);
 
             var temporary = outputPath + ".partial";
+            // Claim this path before entering cleanup so a collision cannot delete an earlier recording.
+            using (new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
             try
             {
                 using var mux = Launch(_ffmpeg, _directory,
-                    ["-hide_banner", "-loglevel", "error", "-nostdin", "-n", "-f", "concat", "-safe", "1",
+                    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "1",
                     "-i", "clip.ffconcat", "-map", "0:v:0", "-map", "0:a?", "-c", "copy",
                     "-movflags", "+faststart", "-f", "mp4", temporary], stdout: false);
                 if (OperatingSystem.IsWindows())
@@ -127,10 +129,13 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 catch (OperationCanceledException)
                 {
                     await TerminateAsync(mux);
+                    await errors;
                     throw;
                 }
+                var errorText = await errors;
+                cancellationToken.ThrowIfCancellationRequested();
                 if (mux.ExitCode != 0 || Mp4.ReadDuration(temporary) is null)
-                    throw new CaptureException("MP4 kaydedilemedi. " + await errors);
+                    throw new CaptureException("MP4 kaydedilemedi. " + errorText);
                 File.Move(temporary, outputPath);
                 return destination;
             }
@@ -183,7 +188,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         await process.WaitForExitAsync();
     }
 
-    private static async Task<string> ReadErrorsAsync(Process process)
+    internal static async Task<string> ReadErrorsAsync(Process process)
     {
         var messages = new Queue<string>();
         while (await process.StandardError.ReadLineAsync() is { } line)
