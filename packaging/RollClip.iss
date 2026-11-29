@@ -2,7 +2,7 @@
   #error PackageDir must point to the verified Windows publish directory
 #endif
 #ifndef ReleaseVersion
-  #define ReleaseVersion "0.4.8"
+  #error ReleaseVersion must match the published app version
 #endif
 
 [Setup]
