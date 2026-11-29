@@ -1,34 +1,29 @@
 param([Parameter(Mandatory)][string]$Destination)
 $ErrorActionPreference = "Stop"
 
-$release = "autobuild-2026-11-08-12-35"
-$asset = "ffmpeg-n8.1.3-34-ga35157abb9-win64-lgpl-8.1.zip"
-$hash = "d1172b6bf0ffd75cf93c3362585c0c0fb62c3caef6d93df5add6ac64779f8f73"
-$url = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/$release/$asset"
-$staging = Join-Path ([IO.Path]::GetTempPath()) ("rollclip-ffmpeg-" + [Guid]::NewGuid().ToString("N"))
+# Upstream rotates autobuilds. This release contains the previously verified LGPL engine,
+# its license and corresponding-source pointers. Never execute an unverified download.
+$url = "https://github.com/wozeky/RollClip/releases/download/v0.4.8/RollClip-win-x64.zip"
+$hash = "c86debe9ea5d28df6afe901ee5320c3c72ec9dfd4a341f4363f1e44f298e4d78"
+$zip = Join-Path ([IO.Path]::GetTempPath()) ("rollclip-engine-" + [Guid]::NewGuid().ToString("N") + ".zip")
 try {
-  New-Item -ItemType Directory -Path $staging | Out-Null
-  $zip = Join-Path $staging "engine.zip"
-  curl.exe --fail --location --retry 2 --max-time 120 --output $zip $url
+  curl.exe --fail --location --retry 2 --max-time 180 --output $zip $url
   if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) {
-    throw "FFmpeg download or SHA-256 verification failed."
+    throw "Capture engine archive download or SHA-256 verification failed."
   }
-  tar.exe -xf $zip -C $staging
-  if ($LASTEXITCODE -ne 0) { throw "FFmpeg extraction failed." }
-  $engine = Get-ChildItem -LiteralPath $staging -Directory | Select-Object -First 1
-  $ffmpeg = Join-Path $engine.FullName "bin/ffmpeg.exe"
-  $filters = & $ffmpeg -hide_banner -filters
+  $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+  try {
+    New-Item -ItemType Directory -Force -Path (Join-Path $Destination "bin") | Out-Null
+    foreach ($name in "LICENSE.txt", "SOURCE.txt", "bin/ffmpeg.exe") {
+      $entry = $archive.GetEntry("ffmpeg/$name")
+      if (-not $entry) { throw "Missing capture engine file: $name" }
+      [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $Destination $name), $true)
+    }
+  } finally { $archive.Dispose() }
+  $filters = & (Join-Path $Destination "bin/ffmpeg.exe") -hide_banner -filters
   if ($LASTEXITCODE -ne 0 -or -not ($filters -match "\bgfxcapture\b")) {
     throw "The pinned FFmpeg build is missing Windows Graphics Capture."
   }
-  New-Item -ItemType Directory -Force -Path $Destination, (Join-Path $Destination "bin") | Out-Null
-  Copy-Item -LiteralPath $ffmpeg -Destination (Join-Path $Destination "bin/ffmpeg.exe")
-  Get-ChildItem -LiteralPath $engine.FullName -File | Copy-Item -Destination $Destination
-  @"
-FFmpeg binary and build release: $url
-FFmpeg corresponding source: https://github.com/FFmpeg/FFmpeg/tree/a35157abb9
-Build scripts and patches: https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/$release
-"@ | Set-Content -LiteralPath (Join-Path $Destination "SOURCE.txt") -Encoding utf8
 } finally {
-  if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+  Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
 }
