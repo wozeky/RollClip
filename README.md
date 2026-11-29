@@ -15,11 +15,11 @@ SHA-256 dosyaları [Release sayfasında](https://github.com/wozeky/RollClip/rele
 
 Görüntüler, Windows üzerinde çalışan RollClip uygulamasından alınmıştır.
 
-![RollClip ana ekranı](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Ana-Ekran.png)
+![RollClip ana ekranı](docs/screenshots/home.png)
 
 | Ayarlar | Klip arşivi |
 | --- | --- |
-| ![RollClip ayarları](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Ayarlar.png) | ![RollClip klip arşivi](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Klip-Galerisi.png) |
+| ![RollClip ayarları](docs/screenshots/settings.png) | ![RollClip klip arşivi](docs/screenshots/library.png) |
 
 ## ClipBridge'den geçiş
 
@@ -107,7 +107,7 @@ Windows CI temel WPF yerleşimini sınar. Farklı ekran ölçekleri, global kıs
 
 RollClip yerel kopyayı oluşturur. Drive’a yüklemeyi Google Drive for desktop yapar. Eşitleme tamamlanınca dosyayı Drive web arayüzünde kontrol edin. Paylaşım bağlantısının sona ermesi arşivdeki MP4’ü etkilemez.
 
-![RollClip uzun süreli arşiv ayarları](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Arsiv.png)
+![RollClip uzun süreli arşiv ayarları](docs/screenshots/archive.png)
 
 ## Oyun içi doğrulama
 
