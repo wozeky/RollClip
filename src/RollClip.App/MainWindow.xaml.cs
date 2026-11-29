@@ -542,7 +542,7 @@ public partial class MainWindow : Window
             AudioDeviceStatus.Text = capture.AudioStatus;
             _capture = capture;
             _activeCaptureWindow = target.Handle;
-            _activeGameLabel = profile.Label;
+            _activeGameLabel = string.IsNullOrWhiteSpace(profile.Label) ? WindowsCapture.ProcessName(target.Handle) : profile.Label;
             _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat);
             SetReplayArmed(true);
             StatusMessage.Text = $"Kayıt hazır · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · hedef {profile.Seconds} sn. " +
@@ -826,7 +826,7 @@ public partial class MainWindow : Window
 
     private void OpenArchiveFolder_Click(object sender, RoutedEventArgs args)
     {
-        if (_settings.ArchiveFolder is { } folder)
+        if (_settings.ArchiveFolder is { } folder && Path.IsPathFullyQualified(folder) && Directory.Exists(folder))
             OpenPath(folder);
     }
 
@@ -1045,7 +1045,7 @@ public partial class MainWindow : Window
     {
         PreviewButton.IsEnabled = OpenButton.IsEnabled = SelectedClip is { LocalRemovedAt: null } && !_galleryMutating;
         FavoriteButton.IsEnabled = SelectedClip is not null && !_galleryMutating;
-        ShowLocationButton.IsEnabled = OpenButton.IsEnabled;
+        CopyOriginalButton.IsEnabled = PrepareDiscordButton.IsEnabled = ShowLocationButton.IsEnabled = OpenButton.IsEnabled;
         DeleteClipButton.IsEnabled = SelectedClip is not null && !_galleryMutating && SelectedClip?.State is not (UploadState.Queued or UploadState.Uploading);
         FavoriteButton.Content = SelectedClip?.Favorite == true ? T("Favoriden çıkar", "Unfavorite") : T("Favori", "Favorite");
         var clip = SelectedClip;

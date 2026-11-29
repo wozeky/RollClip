@@ -222,7 +222,7 @@ public partial class MainWindow
 
     private async void TestClip_Click(object sender, RoutedEventArgs args) => await SaveReplayAsync(test: true);
 
-    private async Task EditClipAsync(Clip clip)
+    private async Task EditClipAsync(Clip clip, bool prepareDiscord = false)
     {
         if (_editing || _galleryMutating)
             return;
@@ -237,6 +237,8 @@ public partial class MainWindow
             ShowWindow();
             var editor = new ClipEditor(clip, Path.Combine(_clipsPath, "Paylaşım"), _settings.English,
                 bookmarks => _store?.Change(clip.Id, current => current with { Bookmarks = bookmarks })) { Owner = this };
+            if (prepareDiscord)
+                editor.PrepareDiscordOnOpen();
             if (editor.ShowDialog() == true && editor.SavedPath is { } path)
             {
                 if (editor.ReplaceRequested && _store is { } store && _archiveGate.Wait(0))

@@ -576,6 +576,8 @@
        <WrapPanel>
         <Button x:Name="PreviewButton" Style="{StaticResource GlassButton}" Content="Önizle" Click="Preview_Click" Margin="0,0,6,6" IsEnabled="False"/>
         <Button x:Name="OpenButton" Style="{StaticResource NeonButton}" Content="Kes ve paylaş" Click="Open_Click" Margin="0,0,6,6"/>
+        <Button x:Name="CopyOriginalButton" Style="{StaticResource GlassButton}" Content="Orijinali kopyala" Click="CopyOriginal_Click" Margin="0,0,6,6"/>
+        <Button x:Name="PrepareDiscordButton" Style="{StaticResource GlassButton}" Content="19 MB hazırla" Click="PrepareDiscord_Click" Margin="0,0,6,6"/>
         <Button x:Name="UploadButton" Style="{StaticResource GlassButton}" Content="Bağlantı oluştur" Click="Upload_Click" Margin="0,0,6,6"/>
         <Button x:Name="CopyButton" Style="{StaticResource GlassButton}" Content="Bağlantıyı kopyala" Click="Copy_Click" Margin="0,0,6,6"/>
         <Button x:Name="CancelUploadButton" Style="{StaticResource GlassButton}" Content="Yüklemeyi iptal et" Click="CancelUpload_Click" Margin="0,0,6,6" Visibility="Collapsed"/>

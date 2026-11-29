@@ -265,6 +265,20 @@ public partial class MainWindow
         }
     }
 
+    private async void CopyOriginal_Click(object sender, RoutedEventArgs args)
+    {
+        if (SelectedClip is not { } clip) return;
+        var copied = File.Exists(clip.FilePath) && await TryCopySavedClipAsync(clip.FilePath);
+        StatusMessage.Text = copied ? T("Orijinal MP4 panoda.", "Original MP4 copied.") :
+            T("Orijinal MP4 panoya kopyalanamadı.", "Could not copy the original MP4.");
+    }
+
+    private async void PrepareDiscord_Click(object sender, RoutedEventArgs args)
+    {
+        if (SelectedClip is { } clip)
+            await EditClipAsync(clip, prepareDiscord: true);
+    }
+
     private async void Favorite_Click(object sender, RoutedEventArgs args)
     {
         if (SelectedClip is not { } clip || _store is not { } store || _galleryMutating)

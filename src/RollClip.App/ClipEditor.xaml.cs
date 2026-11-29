@@ -288,6 +288,14 @@ public partial class ClipEditor : Window
         return true;
     }
 
+    internal void PrepareDiscordOnOpen() => ContentRendered += PrepareInitialExport;
+
+    private async void PrepareInitialExport(object? sender, EventArgs args)
+    {
+        ContentRendered -= PrepareInitialExport;
+        await ExportAsync(discord: true);
+    }
+
     private async Task ExportAsync(bool discord, Uri? webhook = null, bool openDiscord = false)
     {
         if (_export is not null)

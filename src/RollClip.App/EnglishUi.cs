@@ -11,6 +11,7 @@ internal static class EnglishUi
         ["Ana ekran"] = "Home", ["Ana ekrana dön"] = "Back to home",
         ["Ayarlar"] = "Settings", ["Ayarları kapat"] = "Close settings", ["Ayarları kaydet"] = "Save settings",
         ["Klip arşivi"] = "Clip library", ["Arşivi kapat"] = "Close library", ["Klip klasörü"] = "Clip folder",
+        ["Orijinali kopyala"] = "Copy original", ["19 MB hazırla"] = "Prepare 19 MB",
         ["Klasörü tara"] = "Recover clips", ["Klibi hazırla"] = "Prepare clip",
         ["Klip al, kes, Discord’a gönder."] = "Capture, trim, share to Discord.",
         ["Son klibi kes ve paylaş"] = "Trim and share latest clip", ["Kes ve paylaş"] = "Trim and share",
