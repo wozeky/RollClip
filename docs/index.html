@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Windows 11 için açık kaynak oyun klip uygulaması. Son anları kaydet, MP4’ü kes ve Discord’a yapıştır.">
+  <meta name="theme-color" content="#101411">
+  <title>RollClip · Windows için oyun klipleri</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header><nav aria-label="Ana menü"><a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>RollClip</a><div><a href="#kurulum">Kurulum</a><a href="#sss">SSS</a><a href="https://github.com/wozeky/RollClip">GitHub ↗</a></div></nav></header>
+  <main id="top">
+    <section class="hero">
+      <div><p class="meta">WINDOWS 11 x64 <span> / </span> v0.5.0 ÖN SÜRÜM</p>
+        <h1>Maçın son anı.<br><em>Tek tuşla.</em></h1>
+        <p class="intro">Kayıt açıkken <kbd>F8</kbd>’e bas, az önceki oyunu MP4 olarak sakla. Orijinali panoya kopyala veya Discord için 19 MB’lık bir kesit hazırla.</p>
+        <div class="actions"><a class="primary" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe">Windows için indir ↓</a><a class="secondary" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip">Taşınabilir ZIP</a></div>
+        <a class="detail" href="https://github.com/wozeky/RollClip/releases/tag/v0.5.0">Sürüm notları ve SHA-256 dosyaları ↗</a>
+      </div>
+      <figure><a href="screenshots/home.png"><img src="screenshots/home.png" width="1000" height="750" alt="RollClip’in Windows ana ekranı ve kayıt denetimleri"></a><figcaption>Windows uygulaması · Ana ekran</figcaption></figure>
+    </section>
+    <section class="features" aria-label="Özellikler">
+      <article><h2>Oyunun sesini seç.</h2><p>Seçili oyunun sesini al, istersen mikrofonu ikinci iz olarak ekle. Düzenlerken mikrofonu dahil edip etmeyeceğine karar ver.</p></article>
+      <article><h2>Orijinali sakla.</h2><p>Klipler Videolar klasöründe kalır. Oyuna göre filtrele, favorilerini ayır ve galeri kartının üzerine gelerek sessizce önizle.</p></article>
+      <article><h2>Kesiti paylaş.</h2><p>Başlangıç ve bitişi seç. Paylaşım kopyasını Discord sohbetine yapıştır veya yapılandırdığın sunucu kanalına gönder.</p></article>
+    </section>
+    <section class="guide" id="kurulum"><div><p class="meta">BAŞLARKEN</p><h2>İlk klibini kaydet.</h2><p>Windows 11 x64 gerekir. Kurulum paketi FFmpeg ile .NET çalışma zamanını içerir. Donanım kodlama kullanılabilirse RollClip NVENC, AMF veya QSV’yi dener.</p></div>
+      <ol><li><strong>Kur veya ZIP’i çıkar.</strong><p>Setup dosyasını çalıştır. Taşınabilir pakette klasörün tamamını çıkarıp RollClip.exe’yi aç.</p></li><li><strong>Oyun penceresini seç.</strong><p>Oyunu aç, RollClip’te pencere listesini yenile. Ses kaynağını seçip kaydı başlat.</p></li><li><strong>F8’e bas.</strong><p>Orijinal klibi doğrudan yapıştırmak için ayarlarda MP4 pano modunu aç. Galerideki “19 MB hazırla” paylaşım kopyasını hazırlar.</p></li></ol>
+    </section>
+    <section id="sss" class="faq"><h2>Sık sorulan sorular</h2>
+      <details><summary>Kliplerim internete yükleniyor mu?</summary><p>Kayıt, galeri ve dışa aktarma çevrimdışı çalışır. Otomatik yükleme varsayılan olarak kapalıdır. Bağlantı oluşturma, webhook gönderimi ve seçtiğin çevrimiçi güncelleme kontrolleri ağ kullanır. Discord webhook adresleri Windows kullanıcı hesabına bağlı DPAPI ile korunur.</p></details>
+      <details><summary>Discord konuşması kayda girer mi?</summary><p>“Yalnız seçili oyunun sesi” oyun işlemi ve alt işlemlerini hedefler. “Sistem sesi” varsayılan çıkışı kaydeder. Mikrofon ayrı bir ayardır.</p></details>
+      <details><summary>Valorant ile test edildi mi?</summary><p>Yakalama Windows grafik ve ses API’lerini kullanır. Bu sürüm için canlı Valorant/Vanguard maç testi yapılmadı.</p></details>
+      <details><summary>Dosyanın bütünlüğünü nasıl kontrol ederim?</summary><p>PowerShell’de <code>Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256</code> komutunu çalıştır. Sonucu aynı sürümdeki .sha256 dosyasıyla karşılaştır.</p></details>
+      <details><summary>Uygulamayı kaldırırsam kliplerime ne olur?</summary><p>Windows’un Yüklü uygulamalar ekranından RollClip’i kaldırabilirsin. Kaldırıcı kişisel video ve ayar klasörlerini korur.</p></details>
+    </section>
+  </main>
+  <footer><span>RollClip · MIT</span><a href="https://github.com/wozeky/RollClip/issues">Sorun bildir ↗</a><a href="https://github.com/wozeky/RollClip/releases">Tüm sürümler ↗</a></footer>
+</body></html>
