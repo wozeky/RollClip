@@ -36,6 +36,8 @@ public partial class MainWindow : Window
     private WindowsCapture? _capture;
     private nint _activeCaptureWindow;
     private uint _activeCapturePid;
+    private CaptureProfile? _activeProfile;
+    private long _lastFreshFrame;
     private readonly ReplayDiagnostics _diagnostics = new();
     private HwndSource? _windowSource;
     private bool _hotkeyRegistered;
@@ -479,7 +481,7 @@ public partial class MainWindow : Window
         await ToggleCaptureAsync();
     }
 
-    private async Task ToggleCaptureAsync(bool automatic = false)
+    private async Task ToggleCaptureAsync(bool automatic = false, CaptureProfile? resumeProfile = null)
     {
         if (_captureBusy || _recovering || _store is null)
             return;
@@ -516,7 +518,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var profile = ProfileFor(target.Handle);
+        var profile = resumeProfile ?? ProfileFor(target.Handle);
         if (profile.Method == CaptureMethod.Dxgi && (automatic || MessageBox.Show(this,
             EnglishUi.Choose(_settings.English, "DXGI, ekran 0 üzerindeki masaüstü ve diğer pencereleri de kaydeder. Devam edilsin mi?",
                 "DXGI records the entire output 0, including the desktop and other windows. Continue?"),
@@ -539,6 +541,8 @@ public partial class MainWindow : Window
                 throw new CaptureException("Seçilen oyun penceresi kapandı.");
             }
             _activeCapturePid = targetPid;
+            _activeProfile = profile;
+            _lastFreshFrame = Stopwatch.GetTimestamp();
             AudioDeviceStatus.Text = capture.AudioStatus;
             _capture = capture;
             _activeCaptureWindow = target.Handle;

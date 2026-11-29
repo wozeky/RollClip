@@ -68,6 +68,21 @@ public sealed class ClipStoreTests
         finally { root.Delete(recursive: true); }
     }
     [Fact]
+    public void ChangingTheLibraryInvalidatesTheSnapshotAndPreservesEarlierReaders()
+    {
+        using var root = new TemporaryDirectory();
+        var store = new ClipStore(Path.Combine(root.Path, "library.json"));
+        var before = store.Snapshot();
+        var clip = new Clip(Guid.NewGuid(), "owned.mp4", "Clip", DateTimeOffset.UtcNow, 4, null);
+        store.Add(clip);
+        var added = store.Snapshot();
+        store.Change(clip.Id, item => item with { Favorite = true });
+        Assert.Empty(before);
+        Assert.False(Assert.Single(added).Favorite);
+        Assert.True(Assert.Single(store.Snapshot()).Favorite);
+    }
+
+    [Fact]
     public void FavoritePersistsAndDeletionRejectsActiveUploadsAndExternalFiles()
     {
         using var root = new TemporaryDirectory();

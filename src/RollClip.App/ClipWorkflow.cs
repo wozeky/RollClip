@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -168,6 +169,29 @@ public partial class MainWindow
                 await ToggleCaptureAsync(automatic: true);
                 ShowReplayStatus("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
                     System.Windows.Forms.ToolTipIcon.Info);
+            }
+            else if (_capture is { } session && !_captureBusy)
+            {
+                if (session.BufferedDuration is not null || WindowsCapture.ForegroundWindow != _activeCaptureWindow)
+                    _lastFreshFrame = Stopwatch.GetTimestamp();
+                else if (Stopwatch.GetElapsedTime(_lastFreshFrame) >= TimeSpan.FromSeconds(12) &&
+                         _activeProfile is { Method: not CaptureMethod.Dxgi } resumeProfile)
+                {
+                    var handle = _activeCaptureWindow;
+                    var pid = _activeCapturePid;
+                    await ToggleCaptureAsync(automatic: true);
+                    if (!_shutdown.IsCancellationRequested && WindowsCapture.ProcessId(handle) == pid &&
+                        WindowsCapture.ForegroundWindow == handle)
+                    {
+                        var windows = WindowsCapture.Windows(_windowSource?.Handle ?? 0);
+                        if (windows.FirstOrDefault(item => item.Handle == handle) is { } original)
+                        {
+                            CaptureTarget.ItemsSource = windows;
+                            CaptureTarget.SelectedItem = original;
+                            await ToggleCaptureAsync(automatic: true, resumeProfile: resumeProfile);
+                        }
+                    }
+                }
             }
             if (HasAutomaticGame && !_autoGamePaused && !_captureBusy && _capture is null &&
                 !_recovering && DateTimeOffset.UtcNow >= _nextAutoCapture)
