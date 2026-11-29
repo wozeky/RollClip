@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     private bool _exit;
     private bool _busy;
     private bool _recovering;
+    private readonly DateTime _sessionStartedUtc = DateTime.UtcNow;
     private Guid? _progressId;
     private long _uploadStarted;
     private bool _refreshingLibrary;
@@ -1380,7 +1381,7 @@ public partial class MainWindow : Window
         try
         {
             StatusMessage.Text = "Klip klasörü taranıyor…";
-            var added = await Task.Run(() => store.RecoverLocalClips(_clipsPath, _shutdown.Token));
+            var added = await Task.Run(() => store.RecoverLocalClips(_clipsPath, _shutdown.Token, _sessionStartedUtc));
             RefreshLibrary();
             StatusMessage.Text = added == 0 ? "Arşiv dışında yeni klip bulunamadı."
                 : $"{added} klip yerel arşive eklendi.";

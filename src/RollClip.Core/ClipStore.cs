@@ -8,6 +8,7 @@ public sealed class ClipStore
     private readonly string _path;
     private readonly object _gate = new();
     private Dictionary<Guid, Clip> _clips;
+    private IReadOnlyList<Clip>? _snapshot;
 
     public ClipStore(string path)
     {
@@ -29,7 +30,7 @@ public sealed class ClipStore
     public IReadOnlyList<Clip> Snapshot()
     {
         lock (_gate)
-            return _clips.Values.OrderByDescending(clip => clip.CreatedAt).ToArray();
+            return _snapshot ??= Array.AsReadOnly(_clips.Values.OrderByDescending(clip => clip.CreatedAt).ToArray());
     }
 
     public Clip? Find(Guid id)
@@ -48,11 +49,33 @@ public sealed class ClipStore
         }
     }
 
-    public int RecoverLocalClips(string directory, CancellationToken cancellationToken = default)
+    public int RecoverLocalClips(string directory, CancellationToken cancellationToken = default, DateTime? sessionStartedUtc = null)
     {
+        directory = Path.GetFullPath(directory);
+        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+            return 0;
+        var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint };
+        if (sessionStartedUtc is { } cutoff)
+        {
+            foreach (var staged in Directory.EnumerateFiles(directory, "*.mp4.partial", options))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var final = Path.ChangeExtension(staged, null);
+                var name = Path.GetFileNameWithoutExtension(final);
+                if (!Guid.TryParseExact(name.AsSpan(name.LastIndexOf('-') + 1), "N", out _))
+                    continue;
+                try
+                {
+                    if (!File.Exists(final) && File.GetLastWriteTimeUtc(staged) < cutoff && Mp4.ReadDuration(staged) is not null)
+                        File.Move(staged, final);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                { System.Diagnostics.Trace.WriteLine(error.Message); }
+            }
+        }
         var knownIds = Snapshot().Select(clip => clip.Id).ToHashSet();
         var recovered = new List<Clip>();
-        foreach (var path in Directory.EnumerateFiles(Path.GetFullPath(directory), "*.mp4"))
+        foreach (var path in Directory.EnumerateFiles(directory, "*.mp4", options))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var name = Path.GetFileNameWithoutExtension(path);
@@ -182,6 +205,7 @@ public sealed class ClipStore
     {
         AtomicJson.Write(_path, updated.Values.ToArray());
         _clips = updated;
+        _snapshot = null;
     }
 }
 

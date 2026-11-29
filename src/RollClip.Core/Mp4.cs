@@ -7,12 +7,13 @@ public static class Mp4
     public static TimeSpan? ReadDuration(string path)
     {
         using var stream = File.OpenRead(path);
-        var duration = ReadBoxes(stream, stream.Length, inMovie: false);
-        return duration;
+        return ReadBoxes(stream, stream.Length, inMovie: false);
     }
 
     private static TimeSpan? ReadBoxes(Stream stream, long end, bool inMovie)
     {
+        TimeSpan? duration = null;
+        var hasMedia = false;
         Span<byte> header = stackalloc byte[8];
         Span<byte> extendedSize = stackalloc byte[8];
         while (end - stream.Position >= header.Length)
@@ -35,12 +36,14 @@ public static class Mp4
             var boxEnd = start + (long)length;
             var type = header[4..];
             if (!inMovie && type.SequenceEqual("moov"u8))
-                return ReadBoxes(stream, boxEnd, inMovie: true);
-            if (inMovie && type.SequenceEqual("mvhd"u8))
-                return ReadMovieHeader(stream, boxEnd);
+                duration = ReadBoxes(stream, boxEnd, inMovie: true);
+            else if (inMovie && type.SequenceEqual("mvhd"u8))
+                duration = ReadMovieHeader(stream, boxEnd);
+            else if (!inMovie && type.SequenceEqual("mdat"u8) && boxEnd > stream.Position)
+                hasMedia = true;
             stream.Position = boxEnd;
         }
-        return null;
+        return stream.Position == end && (inMovie || hasMedia) ? duration : null;
     }
 
     private static TimeSpan? ReadMovieHeader(Stream stream, long end)
