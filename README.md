@@ -1,5 +1,7 @@
 # RollClip
 
+[![Windows CI](https://github.com/wozeky/RollClip/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wozeky/RollClip/actions/workflows/windows.yml) [![GitHub Release](https://img.shields.io/github/v/release/wozeky/RollClip?include_prereleases)](https://github.com/wozeky/RollClip/releases)
+
 **Klibi al, kes, Discord’a yapıştır.** RollClip, Windows 11 x64 için ücretsiz, MIT lisanslı bir oyun klipçisidir. Hesap açmadan F8 ile klip alın veya mevcut MP4’leri sürükleyin. Orijinal klip bilgisayarınızda kalır. Yakalama için OBS kurulumu gerekmez. RollClip, Windows yakalama API’lerini ve paketle gelen FFmpeg’i kullanır.
 
 [Ürün sitesi](https://wozeky.github.io/RollClip/) · [Değişiklikler](CHANGELOG.md) · [Performans ölçümleri](docs/performance.md) · [Ürün karşılaştırması](docs/product-review.md) · [Güvenlik](SECURITY.md)
@@ -110,6 +112,8 @@ RollClip yerel kopyayı oluşturur. Drive’a yüklemeyi Google Drive for deskto
 ![RollClip uzun süreli arşiv ayarları](docs/screenshots/archive.png)
 
 ## Oyun içi doğrulama
+
+[v0.5.0 doğrulama durumu ve fiziksel Windows test kontrol listesi](docs/release-validation.md). Bu ön sürümün otomatik testleri başarılıdır; fiziksel oyun/donanım testleri ve Authenticode imzası henüz doğrulanmış değildir.
 
 Kıyaslama için aynı çözünürlük, FPS, klip süresi ve bağlantıyla ShadowPlay, Moments, Medal ve RollClip’i deneyin. Valorant, CS2 ve bir GPU ağırlıklı oyunda şu değerleri kaydedin:
 
