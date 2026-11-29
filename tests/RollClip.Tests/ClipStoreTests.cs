@@ -39,7 +39,9 @@ public sealed class ClipStoreTests
             var store = new ClipStore(index);
             var id = Guid.NewGuid();
             var path = Path.Combine(root.FullName, $"Klip 2026-11-08 22-10-00-{id:N}.mp4");
-            var bytes = new byte[36];
+            var bytes = new byte[45];
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(36), 9);
+            "mdat"u8.CopyTo(bytes.AsSpan(40));
             BinaryPrimitives.WriteUInt32BigEndian(bytes, 36);
             "moov"u8.CopyTo(bytes.AsSpan(4));
             BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8), 28);
@@ -59,9 +61,27 @@ public sealed class ClipStoreTests
             Assert.Equal(UploadState.Local, recovered.State);
             Assert.Equal(TimeSpan.FromSeconds(2.5), recovered.Duration);
             Assert.Equal(bytes, File.ReadAllBytes(path));
+            Assert.Equal(1, store.RecoverLocalClips(root.FullName, sessionStartedUtc: DateTime.UtcNow.AddSeconds(1)));
+            Assert.Equal(0, store.RecoverLocalClips(root.FullName, sessionStartedUtc: DateTime.UtcNow.AddSeconds(1)));
+            Assert.Equal(2, store.Snapshot().Count);
         }
         finally { root.Delete(recursive: true); }
     }
+    [Fact]
+    public void ChangingTheLibraryInvalidatesTheSnapshotAndPreservesEarlierReaders()
+    {
+        using var root = new TemporaryDirectory();
+        var store = new ClipStore(Path.Combine(root.Path, "library.json"));
+        var before = store.Snapshot();
+        var clip = new Clip(Guid.NewGuid(), "owned.mp4", "Clip", DateTimeOffset.UtcNow, 4, null);
+        store.Add(clip);
+        var added = store.Snapshot();
+        store.Change(clip.Id, item => item with { Favorite = true });
+        Assert.Empty(before);
+        Assert.False(Assert.Single(added).Favorite);
+        Assert.True(Assert.Single(store.Snapshot()).Favorite);
+    }
+
     [Fact]
     public void FavoritePersistsAndDeletionRejectsActiveUploadsAndExternalFiles()
     {

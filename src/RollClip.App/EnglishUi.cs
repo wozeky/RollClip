@@ -11,6 +11,7 @@ internal static class EnglishUi
         ["Ana ekran"] = "Home", ["Ana ekrana dön"] = "Back to home",
         ["Ayarlar"] = "Settings", ["Ayarları kapat"] = "Close settings", ["Ayarları kaydet"] = "Save settings",
         ["Klip arşivi"] = "Clip library", ["Arşivi kapat"] = "Close library", ["Klip klasörü"] = "Clip folder",
+        ["Orijinali kopyala"] = "Copy original", ["19 MB hazırla"] = "Prepare 19 MB",
         ["Klasörü tara"] = "Recover clips", ["Klibi hazırla"] = "Prepare clip",
         ["Klip al, kes, Discord’a gönder."] = "Capture, trim, share to Discord.",
         ["Son klibi kes ve paylaş"] = "Trim and share latest clip", ["Kes ve paylaş"] = "Trim and share",
@@ -20,7 +21,9 @@ internal static class EnglishUi
         ["Son anları tek tuşla kaydet."] = "Save the last moments with a key.",
         ["Kayıt"] = "Capture", ["Kayıt kapalı"] = "Capture off", ["Kaydı başlat"] = "Start capture",
         ["Kaydı durdur"] = "Stop capture", ["Son klibi MP4 olarak kaydet"] = "Save replay as MP4",
-        ["Paylaşım"] = "Sharing", ["Otomatik"] = "Auto", ["Yeni klipleri otomatik yükle"] = "Automatically upload new clips",
+        ["Paylaşım"] = "Sharing", ["Otomatik yükle"] = "Auto-upload",
+        ["Yeni klipleri seçili servise yükler ve MP4 pano modunu kapatır."] =
+            "Uploads new clips to the selected service and turns off MP4 clipboard mode.",
         ["MP4 içe aktar"] = "Import MP4", ["KAYIT"] = "CAPTURE", ["Kayıt kalitesi"] = "Recording quality",
         ["Yazılımsal kodlayıcı 720p30 ile sınırlıdır."] = "Software capture is limited to 720p30.",
         ["Yüksek · 1080p60"] = "High · 1080p60", ["Dengeli · 1080p30"] = "Balanced · 1080p30", ["Hafif · 720p30"] = "Light · 720p30",

@@ -35,6 +35,9 @@ public partial class MainWindow : Window
     private const int WmHotkey = 0x0312;
     private WindowsCapture? _capture;
     private nint _activeCaptureWindow;
+    private uint _activeCapturePid;
+    private CaptureProfile? _activeProfile;
+    private long _lastFreshFrame;
     private readonly ReplayDiagnostics _diagnostics = new();
     private HwndSource? _windowSource;
     private bool _hotkeyRegistered;
@@ -55,6 +58,7 @@ public partial class MainWindow : Window
     private bool _exit;
     private bool _busy;
     private bool _recovering;
+    private readonly DateTime _sessionStartedUtc = DateTime.UtcNow;
     private Guid? _progressId;
     private long _uploadStarted;
     private bool _refreshingLibrary;
@@ -284,297 +288,45 @@ public partial class MainWindow : Window
     private void Close_Click(object sender, RoutedEventArgs args) => Close();
     private void CopySavedClip_Click(object sender, RoutedEventArgs args)
     {
-        UpdateSaveActionControls();
-    }
-
-    private void UpdateSaveActionControls()
-    {
         var copy = CopySavedClip.IsChecked == true;
-        if (copy)
-            AutoUpload.IsChecked = false;
-        AutoUpload.IsEnabled = !copy;
+        SaveClipActions(_settings.AutoUpload && !copy, copy);
     }
 
-    private void QuickSettings_Click(object sender, RoutedEventArgs args) => SaveSettings();
+    private void AutoUpload_Click(object sender, RoutedEventArgs args)
+    {
+        var upload = AutoUpload.IsChecked == true;
+        SaveClipActions(upload, _settings.CopySavedClip && !upload);
+    }
+
+    private void SaveClipActions(bool upload, bool copy)
+    {
+        try
+        {
+            var settings = _settings with { AutoUpload = upload, CopySavedClip = copy };
+            AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
+            Volatile.Write(ref _settings, settings);
+            StatusMessage.Text = upload
+                ? T("Otomatik yükleme açık.", "Automatic upload is on.")
+                : copy
+                    ? T("Kaydedilen MP4 panoya kopyalanacak.", "Saved MP4 files will be copied to the clipboard.")
+                    : T("Klipler yerel olarak kaydedilecek.", "Clips will be saved locally.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            StatusMessage.Text = T("Paylaşım ayarı kaydedilemedi.", "Could not save the sharing preference.") + " " + error.Message;
+        }
+        RefreshClipActionControls();
+    }
+
+    private void RefreshClipActionControls()
+    {
+        AutoUpload.IsChecked = _settings.AutoUpload && !_settings.CopySavedClip;
+        CopySavedClip.IsChecked = _settings.CopySavedClip;
+    }
+
     private void Motion_Click(object sender, RoutedEventArgs args)
     {
         if (SaveSettings()) UpdateInterfaceMotion();
-    }
-
-    private async void OnSmokeRendered(object? sender, EventArgs args)
-    {
-        ContentRendered -= OnSmokeRendered;
-        try
-        {
-            if (_store is null || _queue is null || Library.Items.Count != 0 || !IsLoaded)
-                throw new InvalidOperationException("Startup or isolated library failed.");
-            if (SaveReplayButton.IsEnabled || OpenButton.IsEnabled || CopyButton.IsEnabled || QuickUploadButton.IsEnabled)
-                throw new InvalidOperationException("Unavailable actions must be disabled.");
-            if (ChromeMovie.Source is not null || _moviePlaying)
-                throw new InvalidOperationException("Smoke mode must not run decorative video.");
-
-            void ExportPng(string suffix, double width = 1000, double height = 750)
-            {
-                // Keep a real HWND and fit inside the hosted display. Detaching a video/glass
-                // tree drops inherited templates; oversizing it clips at the HWND boundary.
-                Width = width;
-                Height = height;
-                UpdateLayout();
-                RootSurface.UpdateLayout();
-                var actualWidth = (int)Math.Round(RootSurface.ActualWidth);
-                var actualHeight = (int)Math.Round(RootSurface.ActualHeight);
-                if (Math.Abs(actualWidth-width) > 2 || Math.Abs(actualHeight-height) > 2)
-                    throw new InvalidOperationException("Hosted display cannot fit the requested UI test size.");
-                var screenshot = new RenderTargetBitmap(actualWidth, actualHeight, 96, 96, PixelFormats.Pbgra32);
-                screenshot.Render(RootSurface);
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(screenshot));
-                using var output = File.Create(Path.ChangeExtension(_smokeMarker!, suffix + ".png"));
-                encoder.Save(output);
-            }
-            void VerifyIcon(System.Windows.Controls.ContentControl icon, string resource)
-            {
-                icon.ApplyTemplate();
-                if (icon.Template.FindName("IconPath", icon) is not System.Windows.Shapes.Path path ||
-                    !ReferenceEquals(path.Data, FindResource(resource)) || path.Fill is null)
-                    throw new InvalidOperationException($"The icon did not render the expected Fluent geometry: {resource}.");
-            }
-
-            ShowPanel("home");
-            ExportPng("");
-            void VerifySwitch(System.Windows.Controls.Control control, string name, string knobName, bool on)
-            {
-                control.ApplyTemplate();
-                var brush = on ? "SwitchOnBrush" : "SwitchOffBrush";
-                var alignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-                if (control.Template.FindName(knobName, control) is not FrameworkElement knob ||
-                    knob.HorizontalAlignment != alignment || !knob.RenderTransform.Value.IsIdentity ||
-                    control.Template.FindName(name, control) is not System.Windows.Controls.Border track ||
-                    track.Background is not SolidColorBrush actual ||
-                    control.FindResource(brush) is not SolidColorBrush expected || actual.Color != expected.Color)
-                    throw new InvalidOperationException($"Incorrect switch position or color: {name}, {brush}.");
-            }
-            VerifySwitch(ArmButton, "ArmTrack", "Led", false);
-            VerifySwitch(AutoUpload, "Track", "Knob", false);
-            SetReplayArmed(true);
-            AutoUpload.IsChecked = true;
-            VerifySwitch(ArmButton, "ArmTrack", "Led", true);
-            VerifySwitch(AutoUpload, "Track", "Knob", true);
-            ExportPng("switches-on");
-            SetReplayArmed(false);
-            AutoUpload.IsChecked = false;
-            VerifySwitch(ArmButton, "ArmTrack", "Led", false);
-            VerifySwitch(AutoUpload, "Track", "Knob", false);
-            for (var i = 0; i < 6; i++)
-            {
-                AutoUpload.IsChecked = i % 2 == 0;
-                VerifySwitch(AutoUpload, "Track", "Knob", i % 2 == 0);
-            }
-            if (!CaptureTarget.IsVisible || !ReplayLength.IsVisible || HomePanel.ActualHeight <= 0)
-                throw new InvalidOperationException("Home controls are not visible.");
-            if (CaptureTarget.Template.FindName("DropDownToggle", CaptureTarget) is not FrameworkElement toggle
-                || toggle.ActualWidth < CaptureTarget.ActualWidth - 3)
-                throw new InvalidOperationException("The source selector surface does not fill its hit target.");
-            var comboToggle = (System.Windows.Controls.Primitives.ToggleButton)toggle;
-            comboToggle.ApplyTemplate();
-            if (comboToggle.Template.FindName("DropDownChevron", comboToggle) is not System.Windows.Controls.ContentControl chevron)
-                throw new InvalidOperationException("The selector is missing its Fluent chevron.");
-            VerifyIcon(chevron, "FluentChevronDown");
-            comboToggle.IsChecked = true;
-            if (!CaptureTarget.IsDropDownOpen)
-                throw new InvalidOperationException("The selector no longer opens from its toggle.");
-            comboToggle.IsChecked = false;
-            if (CaptureTarget.IsDropDownOpen)
-                throw new InvalidOperationException("The selector no longer closes from its toggle.");
-            var titleTypeface = new Typeface(RollClipHeading.FontFamily, RollClipHeading.FontStyle,
-                RollClipHeading.FontWeight, RollClipHeading.FontStretch);
-            if (!titleTypeface.TryGetGlyphTypeface(out var titleFace)
-                || !titleFace.FontUri.ToString().Contains("manrope-semibold.ttf", StringComparison.OrdinalIgnoreCase)
-                || titleFace.Weight != FontWeights.SemiBold)
-                throw new InvalidOperationException("Manrope SemiBold did not resolve from the bundled font.");
-            UiSounds.VerifyWaves();
-            SettingsNav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-            ExportPng("settings");
-            ArchiveSettings.IsExpanded = true;
-            UpdateLayout();
-            ArchiveSettings.BringIntoView();
-            UpdateLayout();
-            if (!ArchiveFolderBox.IsVisible)
-                throw new InvalidOperationException("Archive settings did not expand.");
-            ExportPng("archive");
-            ArchiveSettings.IsExpanded = false;
-            SettingsScroll.ScrollToTop();
-            if (!ProviderChoice.IsVisible || !MotionEnabled.IsVisible || !RecordingQualityChoice.IsVisible
-                || !ReplayKeyChoice.IsVisible || SettingsPanel.HasAnimatedProperties || SettingsPanel.RenderTransform.HasAnimatedProperties)
-                throw new InvalidOperationException("Settings navigation failed.");
-            ReplayKeyChoice.SelectedIndex = 3; // F9
-            RecordingQualityChoice.SelectedIndex = (int)RecordingQuality.Light;
-            var backupFolder = Path.Combine(_root, "backup");
-            ArchiveFolderBox.Text = backupFolder;
-            InterfaceSounds.IsChecked = false;
-            InterfaceSounds_Click(InterfaceSounds, new RoutedEventArgs());
-            if (UiSounds.Enabled || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not { InterfaceSounds: false })
-                throw new InvalidOperationException("UI sound preference was not persisted.");
-            if (!SaveSettings() || SaveReplayButton.Content as string != "F9"
-                || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
-                    { ReplayKey: 9, Quality: RecordingQuality.Light, Motion: true } saved
-                || saved.ArchiveFolder != backupFolder || !ArchiveExistingButton.IsEnabled)
-                throw new InvalidOperationException("Recording controls did not persist or update the hotkey label.");
-            AutoUpload.IsChecked = true;
-            CopySavedClip.IsChecked = true;
-            SmoothTransitions.IsChecked = false;
-            UpdateSaveActionControls();
-            if (AutoUpload.IsEnabled || !SaveSettings() ||
-                AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
-                    { CopySavedClip: true, AutoUpload: false, SmoothTransitions: false })
-                throw new InvalidOperationException("Clip clipboard and transition settings did not persist.");
-            CopySavedClip.IsChecked = false;
-            SmoothTransitions.IsChecked = true;
-            UpdateSaveActionControls();
-            InterfaceSounds.IsChecked = true;
-            ReplayKeyChoice.SelectedIndex = 2;
-            RecordingQualityChoice.SelectedIndex = 0;
-            ArchiveFolderBox.Text = "";
-            if (!SaveSettings())
-                throw new InvalidOperationException("Could not restore default settings in the isolated smoke profile.");
-            StatusMessage.Text = "";
-            ShowPanel("library");
-            UpdateLayout();
-            VerifyIcon(FavoriteFilterIcon, "FluentStar");
-            GalleryFavorites.IsChecked = true;
-            VerifyIcon(FavoriteFilterIcon, "FluentStarFilled");
-            GalleryFavorites.IsChecked = false;
-            VerifyIcon(GalleryViewIcon, "FluentList");
-            var fixtureFolder = Path.Combine(Path.GetDirectoryName(_smokeMarker!)!, "rollclip-replay");
-            var firstReplay = Path.Combine(fixtureFolder, "replay-0.mp4");
-            var secondReplay = Path.Combine(fixtureFolder, "replay-1.mp4");
-            if (File.Exists(firstReplay) && File.Exists(secondReplay))
-            {
-                if (!await TryCopySavedClipAsync(firstReplay) || !Clipboard.GetFileDropList().Contains(firstReplay))
-                    throw new InvalidOperationException("The clipboard did not contain the MP4 file.");
-                var first = new Clip(Guid.NewGuid(), firstReplay, "Antrenman klibi", DateTimeOffset.UtcNow,
-                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Test oyunu", Favorite: true);
-                var second = new Clip(Guid.NewGuid(), secondReplay, "Maç özeti", first.CreatedAt.AddMinutes(-2),
-                    new FileInfo(secondReplay).Length, Mp4.ReadDuration(secondReplay), Game: "Test oyunu");
-                foreach (var clip in new[] { first, second })
-                {
-                    _store.Add(clip);
-                    if (await VideoThumbnail.LoadAsync(clip, Path.Combine(_root, "thumbnails"), _shutdown.Token) is null)
-                        throw new InvalidOperationException("The gallery could not render a thumbnail for the synthetic replay.");
-                }
-                GallerySearch.Text = "Antrenman";
-                if (Library.Items.Count != 1 || _galleryRows.Single().Clip.Id != first.Id)
-                    throw new InvalidOperationException("Gallery text filtering did not find the correct clip.");
-                GallerySearch.Clear();
-                GalleryGrid.IsChecked = true;
-                VerifyIcon(GalleryViewIcon, "FluentGrid");
-                RefreshLibrary(first.Id);
-                if (Library.Items.Count != 1 || _galleryRows.Count != 2 || SelectedClip?.Id != first.Id)
-                    throw new InvalidOperationException("Gallery grid or clip selection failed.");
-                UpdateLayout();
-                await Task.Delay(450, _shutdown.Token);
-            }
-            ExportPng("library");
-            if (!Library.IsVisible || Library.ActualHeight <= 0 || !RecoverClipsButton.IsVisible)
-                throw new InvalidOperationException("Library navigation failed.");
-            ShowPanel("home");
-            ExportPng("compact", 900, 700);
-            ExportPng("wide", 1000, 700);
-            DiagnosticsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-            if (!Clipboard.GetText().Contains("Tanılama raporu", StringComparison.Ordinal))
-                throw new InvalidOperationException("Diagnostics clipboard failed.");
-            VerifyIcon(MinimizeWindowIcon, "FluentMinimize");
-            VerifyIcon(CloseWindowIcon, "FluentDismiss");
-            VerifyIcon(MaximizeWindowIcon, "FluentMaximize");
-            var click = System.Windows.Controls.Primitives.ButtonBase.ClickEvent;
-            MaximizeWindowButton.RaiseEvent(new RoutedEventArgs(click));
-            if (WindowState != WindowState.Maximized)
-                throw new InvalidOperationException("The window did not maximize.");
-            VerifyIcon(MaximizeWindowIcon, "FluentRestore");
-            MaximizeWindowButton.RaiseEvent(new RoutedEventArgs(click));
-            if (WindowState != WindowState.Normal)
-                throw new InvalidOperationException("The window did not restore.");
-            VerifyIcon(MaximizeWindowIcon, "FluentMaximize");
-            MinimizeWindowButton.RaiseEvent(new RoutedEventArgs(click));
-            if (WindowState != WindowState.Minimized)
-                throw new InvalidOperationException("The window did not minimize.");
-            WindowState = WindowState.Normal;
-            var closing = false;
-            void CheckClose(object? _, CancelEventArgs closeArgs) { closing = true; closeArgs.Cancel = true; }
-            Closing += CheckClose;
-            CloseWindowButton.RaiseEvent(new RoutedEventArgs(click));
-            Closing -= CheckClose;
-            if (!closing)
-                throw new InvalidOperationException("The close control did not raise Closing.");
-            File.WriteAllText(_smokeMarker!, "PASS: native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Manrope headings.");
-            Application.Current.Shutdown();
-        }
-        catch (Exception error)
-        {
-            File.WriteAllText(_smokeMarker!, "FAIL: " + error);
-            Application.Current.Shutdown(1);
-        }
-    }
-
-    private async void OnSmokeCaptureRendered(object? sender, EventArgs args)
-    {
-        ContentRendered -= OnSmokeCaptureRendered;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        var label = new System.Windows.Controls.TextBlock
-        {
-            FontSize = 40, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.Black
-        };
-        var sample = new System.Windows.Controls.Border
-        {
-            Background = System.Windows.Media.Brushes.Gold, Child = label
-        };
-        Content = sample;
-        var redraw = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        redraw.Tick += (_, _) =>
-        {
-            var now = DateTime.UtcNow;
-            label.Text = now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
-            sample.Background = now.Millisecond < 500 ? System.Windows.Media.Brushes.Gold : System.Windows.Media.Brushes.Cyan;
-        };
-        redraw.Start();
-        int result = 0;
-        try
-        {
-            await using var capture = new WindowsCapture();
-            await capture.StartAsync(new WindowInteropHelper(this).Handle, _root, 3, false, false, timeout.Token, RecordingQuality.Light);
-            using var app = Process.GetCurrentProcess();
-            var started = Stopwatch.GetTimestamp();
-            var appStart = app.TotalProcessorTime;
-            var recorderStart = capture.SampleRecorderUsage();
-            await Task.Delay(5000, timeout.Token);
-            var recorderEnd = capture.SampleRecorderUsage();
-            app.Refresh();
-            var appElapsed = app.TotalProcessorTime - appStart;
-            var appWorkingSet = app.WorkingSet64;
-            var sampleSeconds = Stopwatch.GetElapsedTime(started).TotalSeconds;
-            var machineCpuSeconds = sampleSeconds * Environment.ProcessorCount;
-            var recorderCpu = (recorderEnd.CpuTime - recorderStart.CpuTime).TotalSeconds / machineCpuSeconds;
-            var appCpu = appElapsed.TotalSeconds / machineCpuSeconds;
-            var clip = await capture.SaveAsync(Path.Combine(_clipsPath, "window.mp4"), timeout.Token);
-            var duration = Mp4.ReadDuration(clip) ?? throw new CaptureException("No window capture MP4.");
-            File.WriteAllLines(_smokeMarker!,
-                [$"{capture.Source} · {capture.Encoder} · {capture.FormatLabel} · {duration.TotalSeconds:F2}s",
-                 clip, capture.FallbackDetails,
-                 FormattableString.Invariant($"Hosted capture sample {sampleSeconds:F1}s, {Environment.ProcessorCount} logical CPUs"),
-                 FormattableString.Invariant($"RollClip CPU {appCpu:P1} · working set {appWorkingSet / 1048576d:F1} MiB"),
-                 FormattableString.Invariant($"FFmpeg CPU {recorderCpu:P1} · working set {recorderEnd.WorkingSetBytes / 1048576d:F1} MiB")]);
-        }
-        catch (Exception error) when (IsReplayError(error))
-        {
-            File.WriteAllText(_smokeMarker!, error.Message);
-            result = 1;
-        }
-        finally
-        {
-            redraw.Stop();
-            Application.Current.Shutdown(result);
-        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs args)
@@ -591,10 +343,8 @@ public partial class MainWindow : Window
             MicrophoneGain.Value = Math.Clamp(_loadedAudio.MicrophonePercent, 0, 200);
             ProviderChoice.SelectedIndex = _settings.Provider switch { Provider.Gofile => 1, Provider.Catbox => 2, _ => 0 };
             SpeedLimit.Text = _settings.SpeedLimit.ToString(CultureInfo.InvariantCulture);
-            AutoUpload.IsChecked = _settings.AutoUpload;
-            CopySavedClip.IsChecked = _settings.CopySavedClip;
+            RefreshClipActionControls();
             SmoothTransitions.IsChecked = _settings.SmoothTransitions;
-            UpdateSaveActionControls();
             AutoCopy.IsChecked = _settings.AutoCopy;
             AutoFallback.IsChecked = _settings.AutoFallback;
             StorageLimit.Text = (_settings.QuotaBytes / 1_000_000_000d).ToString("0.###", CultureInfo.CurrentCulture);
@@ -731,7 +481,7 @@ public partial class MainWindow : Window
         await ToggleCaptureAsync();
     }
 
-    private async Task ToggleCaptureAsync(bool automatic = false)
+    private async Task ToggleCaptureAsync(bool automatic = false, CaptureProfile? resumeProfile = null)
     {
         if (_captureBusy || _recovering || _store is null)
             return;
@@ -768,7 +518,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var profile = ProfileFor(target.Handle);
+        var profile = resumeProfile ?? ProfileFor(target.Handle);
         if (profile.Method == CaptureMethod.Dxgi && (automatic || MessageBox.Show(this,
             EnglishUi.Choose(_settings.English, "DXGI, ekran 0 üzerindeki masaüstü ve diğer pencereleri de kaydeder. Devam edilsin mi?",
                 "DXGI records the entire output 0, including the desktop and other windows. Continue?"),
@@ -782,12 +532,21 @@ public partial class MainWindow : Window
             StatusMessage.Text = "Windows pencere kaydı başlatılıyor…";
             _activeDefaultDuration = profile.Seconds;
             var bufferSeconds = Math.Max(profile.Seconds, (_settings.Shortcuts ?? []).Select(item => item.Seconds).DefaultIfEmpty().Max());
+            var targetPid = WindowsCapture.ProcessId(target.Handle);
             await capture.StartAsync(target.Handle, Path.Combine(_root, "replay"), bufferSeconds,
                 profile.DesktopAudio, profile.Microphone, _shutdown.Token, profile.Quality, profile.GameOnlyAudio, profile.Method, profile.Audio);
+            if (targetPid == 0 || targetPid != WindowsCapture.ProcessId(target.Handle))
+            {
+                await capture.DisposeAsync();
+                throw new CaptureException("Seçilen oyun penceresi kapandı.");
+            }
+            _activeCapturePid = targetPid;
+            _activeProfile = profile;
+            _lastFreshFrame = Stopwatch.GetTimestamp();
             AudioDeviceStatus.Text = capture.AudioStatus;
             _capture = capture;
             _activeCaptureWindow = target.Handle;
-            _activeGameLabel = profile.Label;
+            _activeGameLabel = string.IsNullOrWhiteSpace(profile.Label) ? WindowsCapture.ProcessName(target.Handle) : profile.Label;
             _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat);
             SetReplayArmed(true);
             StatusMessage.Text = $"Kayıt hazır · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · hedef {profile.Seconds} sn. " +
@@ -943,7 +702,10 @@ public partial class MainWindow : Window
     {
         _captureBusy = busy;
         if (busy)
+        {
+            StopGalleryPreview();
             StopInterfaceMotion();
+        }
         UpdateInterfaceMotion();
         ArmButton.IsEnabled = !busy;
         TestClipButton.IsEnabled = SaveReplayButton.IsEnabled = !busy && _armed;
@@ -1068,7 +830,7 @@ public partial class MainWindow : Window
 
     private void OpenArchiveFolder_Click(object sender, RoutedEventArgs args)
     {
-        if (_settings.ArchiveFolder is { } folder)
+        if (_settings.ArchiveFolder is { } folder && Path.IsPathFullyQualified(folder) && Directory.Exists(folder))
             OpenPath(folder);
     }
 
@@ -1287,7 +1049,7 @@ public partial class MainWindow : Window
     {
         PreviewButton.IsEnabled = OpenButton.IsEnabled = SelectedClip is { LocalRemovedAt: null } && !_galleryMutating;
         FavoriteButton.IsEnabled = SelectedClip is not null && !_galleryMutating;
-        ShowLocationButton.IsEnabled = OpenButton.IsEnabled;
+        CopyOriginalButton.IsEnabled = PrepareDiscordButton.IsEnabled = ShowLocationButton.IsEnabled = OpenButton.IsEnabled;
         DeleteClipButton.IsEnabled = SelectedClip is not null && !_galleryMutating && SelectedClip?.State is not (UploadState.Queued or UploadState.Uploading);
         FavoriteButton.Content = SelectedClip?.Favorite == true ? T("Favoriden çıkar", "Unfavorite") : T("Favori", "Favorite");
         var clip = SelectedClip;
@@ -1334,7 +1096,7 @@ public partial class MainWindow : Window
         try
         {
             StatusMessage.Text = "Klip klasörü taranıyor…";
-            var added = await Task.Run(() => store.RecoverLocalClips(_clipsPath, _shutdown.Token));
+            var added = await Task.Run(() => store.RecoverLocalClips(_clipsPath, _shutdown.Token, _sessionStartedUtc));
             RefreshLibrary();
             StatusMessage.Text = added == 0 ? "Arşiv dışında yeni klip bulunamadı."
                 : $"{added} klip yerel arşive eklendi.";

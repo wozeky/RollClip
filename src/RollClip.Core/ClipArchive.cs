@@ -63,6 +63,12 @@ public static class ClipArchive
         var path = Destination(archiveFolder, clip);
         if (!File.Exists(path) || string.Equals(Path.GetFullPath(path), Path.GetFullPath(clip.FilePath), StringComparison.OrdinalIgnoreCase))
             return false;
+        // A linked backup may resolve to the very file quota cleanup would remove.
+        for (string? component = Path.GetFullPath(path); component is not null; component = Path.GetDirectoryName(component))
+        {
+            if ((File.GetAttributes(component) & FileAttributes.ReparsePoint) != 0)
+                return false;
+        }
         await using var source = new FileStream(clip.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
         return source.Length > 0 && await MatchesAsync(source, path, token);

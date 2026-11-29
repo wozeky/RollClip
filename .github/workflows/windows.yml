@@ -2,6 +2,7 @@ name: Windows x64
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +12,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +22,20 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore RollClip.slnx
+      - name: Audit direct and transitive NuGet dependencies
+        shell: pwsh
+        run: |
+          $raw = dotnet package list --project RollClip.slnx --include-transitive --vulnerable --format json --no-restore
+          if ($LASTEXITCODE -ne 0) { throw "Dependency audit failed." }
+          $audit = $raw | ConvertFrom-Json
+          if ($audit.problems) { throw ($audit.problems | ConvertTo-Json) }
+          foreach ($project in $audit.projects) {
+            foreach ($framework in $project.frameworks) {
+              foreach ($package in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                if ($package.vulnerabilities) { throw "NuGet advisory for $($package.id) in $($project.path)" }
+              }
+            }
+          }
       - name: Build
         run: dotnet build RollClip.slnx -c Release --no-restore
       - name: Test
@@ -60,6 +75,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Discord export failed." }
           & $ffmpeg -v error -xerror -i $output -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Discord MP4 did not decode with video and audio." }
+      - name: Measure synthetic recording and archive operations
+        shell: pwsh
+        run: |
+          $ffmpeg = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin/ffmpeg.exe).Path
+          dotnet run --project tools/RollClip.Bench -c Release --no-build -- perf $ffmpeg (Join-Path $env:RUNNER_TEMP "rollclip-performance")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RollClip-performance
+          path: ${{ runner.temp }}/rollclip-performance/performance.json
+          if-no-files-found: error
       - name: Verify WPF startup and diagnostics clipboard
         shell: pwsh
         run: |
@@ -103,7 +128,6 @@ jobs:
             ${{ runner.temp }}/rollclip-window.txt
           if-no-files-found: warn
       - name: Probe native window recording on the hosted desktop
-        continue-on-error: true
         shell: pwsh
         run: |
           $marker = Join-Path $env:RUNNER_TEMP "rollclip-capture.txt"
@@ -135,6 +159,7 @@ jobs:
             }
           }
       - name: Sign RollClip executable when a certificate is configured
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
@@ -158,7 +183,8 @@ jobs:
           if (-not (Test-Path -LiteralPath $compiler)) { throw "Inno Setup is missing from the Windows runner." }
           $package = (Resolve-Path ./artifacts/win-x64).Path
           $output = (New-Item -ItemType Directory -Force ./artifacts/installer).FullName
-          & $compiler "/DPackageDir=$package" "/O$output" ./packaging/RollClip.iss
+          $version = ([xml](Get-Content src/RollClip.App/RollClip.App.csproj -Raw)).Project.PropertyGroup.Version
+          & $compiler "/DReleaseVersion=$version" "/DPackageDir=$package" "/O$output" ./packaging/RollClip.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
           $setup = Join-Path $output 'RollClip-Setup-win-x64.exe'
           $install = Join-Path $env:RUNNER_TEMP 'rollclip-install-check'
@@ -177,6 +203,7 @@ jobs:
             throw "Silent uninstaller smoke failed."
           }
       - name: Sign installer when a certificate is configured
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
@@ -209,11 +236,14 @@ jobs:
   release:
     name: Publish verified Windows preview
     needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v0.4.8]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v')
     runs-on: windows-2025
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: RollClip-win-x64
@@ -232,7 +262,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          $tag = 'v0.4.8'
+          $app = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path "release/win-x64/RollClip.dll"))
+          $tag = "v$($app.FileMajorPart).$($app.FileMinorPart).$($app.FileBuildPart)"
+          $event = Get-Content -Raw $env:GITHUB_EVENT_PATH | ConvertFrom-Json
+          if (-not $event.head_commit.message.Contains("[release $tag]")) { throw "Release version mismatch: $tag" }
           $asset = 'RollClip-win-x64.zip'
           Compress-Archive -Path './release/win-x64/*' -DestinationPath $asset
           $installer = 'RollClip-Setup-win-x64.exe'
@@ -250,13 +283,6 @@ jobs:
           foreach ($entry in $screens.GetEnumerator()) {
             Copy-Item -LiteralPath "./release/screenshots/$($entry.Key)" -Destination $entry.Value -ErrorAction Stop
           }
-          @'
-          - Ayarlar kayıt, ses, klip kaydetme, paylaşım, görünüm ve depolama başlıkları altında düzenlendi.
-          - İsteğe bağlı MP4 pano modu, yeni klibi otomatik yüklemeden dosya olarak panoya alır. Discord sohbetinde Ctrl+V ile eklenebilir.
-          - Sol menü, tambur tipi süre seçici ve ayarlardan kapatılabilen akıcı ekran geçişleri eklendi.
-
-          Windows 11 x64 için Setup ve taşınabilir ZIP, SHA-256 dosyalarıyla birlikte sunulur.
-          '@ | Set-Content -LiteralPath release-notes.md -Encoding utf8
           $releaseAssets = @($asset, "$asset.sha256", $installer, "$installer.sha256") + @($screens.Values)
-          gh release create $tag @releaseAssets --target $env:GITHUB_SHA --title "RollClip $tag · MP4 pano modu" --notes-file release-notes.md --prerelease
+          gh release create $tag @releaseAssets --target $env:GITHUB_SHA --title "RollClip $tag · Windows ön sürümü" --notes-file "docs/releases/$tag.md" --prerelease
           if ($LASTEXITCODE -ne 0) { throw "GitHub prerelease could not be published." }

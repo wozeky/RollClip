@@ -22,7 +22,7 @@ public sealed class ChromeGlass : ContentControl
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         root.AppendChild(presenter);
         Template = new ControlTemplate(typeof(ChromeGlass)) { VisualTree = root };
-        SizeChanged += (_, _) => UpdateMaterial();
+        SizeChanged += (_, _) => UpdateClip();
         IsHitTestVisible = true;
     }
 
@@ -35,12 +35,18 @@ public sealed class ChromeGlass : ContentControl
 
     private static void Rebuild(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((ChromeGlass)d).UpdateMaterial();
 
+    private void UpdateClip()
+    {
+        if (_material is not null)
+            _material.Clip = new RectangleGeometry(new Rect(RenderSize), Radius, Radius);
+    }
+
     private void UpdateMaterial()
     {
-        if (_material is null || ActualWidth <= 0 || ActualHeight <= 0) return;
+        if (_material is null) return;
         _material.Children.Clear();
         _material.IsHitTestVisible = false;
-        _material.Clip = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), Radius, Radius);
+        UpdateClip();
         var tint = new LinearGradientBrush();
         tint.StartPoint = new Point(0, 0); tint.EndPoint = new Point(.85, 1);
         tint.GradientStops.Add(new GradientStop(Color.FromArgb(38, 170, 178, 183), 0));

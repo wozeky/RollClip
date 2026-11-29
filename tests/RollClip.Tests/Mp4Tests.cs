@@ -26,6 +26,13 @@ public sealed class Mp4Tests
             else
                 BinaryPrimitives.WriteUInt64BigEndian(bytes.AsSpan(20 + offset), 16250);
             File.WriteAllBytes(file, bytes);
+            Assert.Null(Mp4.ReadDuration(file));
+            byte[] media = [0, 0, 0, 10, (byte)'m', (byte)'d', (byte)'a', (byte)'t', 0, 1];
+            File.WriteAllBytes(file, [.. bytes, .. media[..^1]]);
+            Assert.Null(Mp4.ReadDuration(file));
+            File.WriteAllBytes(file, [.. media, .. bytes, 1]);
+            Assert.Null(Mp4.ReadDuration(file));
+            File.WriteAllBytes(file, [.. bytes, .. media]);
             Assert.Equal(TimeSpan.FromSeconds(16.25), Mp4.ReadDuration(file));
         }
         finally { File.Delete(file); }

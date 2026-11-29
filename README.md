@@ -2,22 +2,24 @@
 
 **Klibi al, kes, Discord’a yapıştır.** RollClip, Windows 11 x64 için ücretsiz, MIT lisanslı bir oyun klipçisidir. Hesap açmadan F8 ile klip alın veya mevcut MP4’leri sürükleyin. Orijinal klip bilgisayarınızda kalır. Yakalama için OBS kurulumu gerekmez. RollClip, Windows yakalama API’lerini ve paketle gelen FFmpeg’i kullanır.
 
-## İndir
+[Ürün sitesi](https://wozeky.github.io/RollClip/) · [Değişiklikler](CHANGELOG.md) · [Performans ölçümleri](docs/performance.md) · [Ürün karşılaştırması](docs/product-review.md) · [Güvenlik](SECURITY.md)
 
-- **[Windows yükleyicisi](https://github.com/wozeky/RollClip/releases/download/v0.4.7/RollClip-Setup-win-x64.exe)** · Türkçe/İngilizce, kullanıcı hesabına kurulum ve Başlat menüsü kısayolu.
-- **[Taşınabilir Windows ZIP](https://github.com/wozeky/RollClip/releases/download/v0.4.7/RollClip-win-x64.zip)** · ZIP’in tamamını çıkarıp `RollClip.exe` dosyasını çalıştırın.
+## v0.5.0 ön sürümünü indir
 
-SHA-256 dosyaları [Release sayfasında](https://github.com/wozeky/RollClip/releases/tag/v0.4.7) bulunur. **Ayarlar → Dil** üzerinden Türkçe ve İngilizce temel arayüz arasında geçebilirsiniz. Dili kaydedip uygulamayı yeniden açın. Bazı hata ve tanılama metinleri Türkçe kalır.
+- **[Windows yükleyicisi](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe)** · Türkçe/İngilizce, kullanıcı hesabına kurulum ve Başlat menüsü kısayolu.
+- **[Taşınabilir Windows ZIP](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip)** · ZIP’in tamamını çıkarıp `RollClip.exe` dosyasını çalıştırın.
+
+SHA-256 dosyaları [Release sayfasında](https://github.com/wozeky/RollClip/releases/tag/v0.5.0) bulunur. **Ayarlar → Dil** üzerinden Türkçe ve İngilizce temel arayüz arasında geçebilirsiniz. Dili kaydedip uygulamayı yeniden açın. Bazı hata ve tanılama metinleri Türkçe kalır.
 
 ## Ekran görüntüleri
 
 Görüntüler, Windows üzerinde çalışan RollClip uygulamasından alınmıştır.
 
-![RollClip ana ekranı](https://github.com/wozeky/RollClip/releases/download/v0.4.7/RollClip-Ana-Ekran.png)
+![RollClip ana ekranı](docs/screenshots/home.png)
 
 | Ayarlar | Klip arşivi |
 | --- | --- |
-| ![RollClip ayarları](https://github.com/wozeky/RollClip/releases/download/v0.4.7/RollClip-Ayarlar.png) | ![RollClip klip arşivi](https://github.com/wozeky/RollClip/releases/download/v0.4.7/RollClip-Klip-Galerisi.png) |
+| ![RollClip ayarları](docs/screenshots/settings.png) | ![RollClip klip arşivi](docs/screenshots/library.png) |
 
 ## ClipBridge'den geçiş
 
@@ -45,7 +47,7 @@ Kütüphane ve ayarlar `%LOCALAPPDATA%\RollClip` altında saklanır. Uygulama pe
 
 **Ayarlar → Kayıt kalitesi** bölümünde **Yüksek (1080p60)**, **Dengeli (1080p30)** veya **Hafif (720p30)** seçin. **Klip kısayolu** için F6–F11 kullanılabilir. Varsayılan F8’dir. İki ayar da sonraki kayıt oturumunda uygulanır.
 
-Yakalama yalnızca seçilen pencereyi hedefler. Kayıt, seçilen profil için sırasıyla NVIDIA NVENC ve AMD AMF donanım kodlamasını dener. Yazılımsal Media Foundation yedeği 720p30 kullanır. Windows Graphics Capture başlatılamazsa aynı pencere için Windows GDI denenir. GDI, donanım hızlandırmalı bazı oyunlarda boş görüntü verebilir. Kullanılan yakalama yöntemi, kodlayıcı ve kayıt biçimi durum satırında görünür.
+Yakalama yalnızca seçilen pencereyi hedefler. Kayıt, seçilen profil için sırasıyla NVIDIA NVENC, AMD AMF ve Intel QSV donanım kodlamasını dener. Yazılımsal Media Foundation yedeği 720p30 kullanır. Windows Graphics Capture başlatılamazsa aynı pencere için Windows GDI denenir. GDI, donanım hızlandırmalı bazı oyunlarda boş görüntü verebilir. Kullanılan yakalama yöntemi, kodlayıcı ve kayıt biçimi durum satırında görünür.
 
 ## Oyun profilleri ve yakalama
 
@@ -87,6 +89,7 @@ Pencere kontrolleri, galeri filtreleri, favoriler ve araç çubuğu Microsoft Fl
 ## v0.4.0 ile gelenler
 
 - **Galeri:** Grid/liste, isim araması, oyun/tarih/yükleme/favori filtreleri ve tarih/süre/boyut sıralaması. FFmpeg küçük resimleri yalnızca görünen kartlar için üretir ve dosya değişmediği sürece tekrar kullanır.
+  Klip kartının üzerinde kısa süre bekleyince sessiz video önizlemesi oynar. Fare ayrıldığında, galeri kaydırıldığında veya uygulama arka plana geçtiğinde oynatma kapanır. Aynı anda yalnızca bir klip oynatılır; yerel dosyası bulunmayan veya Windows tarafından açılamayan kliplerde küçük resim korunur.
 - **Editör:** Seçili aralığı oynatın, önizleme sesini değiştirin ve gerçek FFmpeg ilerlemesini izleyin. Hassas kesimler yeniden kodlanır. Tam aralıkta uygun ses seçenekleriyle stream copy kullanılır. Paylaşılmış veya yedeklenmiş klipler için yerel orijinali değiştirme devre dışıdır.
 - **Kayıt:** Mevcut tuşa ek olarak Ctrl/Shift ve klip süresi içeren en fazla sekiz kısayol ekleyin. Tampon, kayıttaki en uzun seçili süreyi hedefler. Arka arkaya gelen en fazla üç istek bekleyebilir. Sıradaki klip, işlenmeye başladığı anda elde olan tamponu kullanır.
 - **Ses:** Mikrofon aygıtı ve oyun/sistem ile mikrofon seviyeleri genel ayarda veya oyun profilinde saklanır. Oyun sesi modu başka uygulamaların sesine otomatik geçmez. Kayıt sırasında ses aygıtı hata verirse ilgili iz sessiz kalabilir.
@@ -104,7 +107,7 @@ Windows CI temel WPF yerleşimini sınar. Farklı ekran ölçekleri, global kıs
 
 RollClip yerel kopyayı oluşturur. Drive’a yüklemeyi Google Drive for desktop yapar. Eşitleme tamamlanınca dosyayı Drive web arayüzünde kontrol edin. Paylaşım bağlantısının sona ermesi arşivdeki MP4’ü etkilemez.
 
-![RollClip uzun süreli arşiv ayarları](https://github.com/wozeky/RollClip/releases/download/v0.4.7/RollClip-Arsiv.png)
+![RollClip uzun süreli arşiv ayarları](docs/screenshots/archive.png)
 
 ## Oyun içi doğrulama
 
@@ -144,6 +147,6 @@ Gerçek oyunda F8, NVENC, FPS etkisi, ses senkronu ve anti-cheat davranışı fi
 
 ## Siyah krom arayüz
 
-Ana ekran, sağlanan hareketli referansın panel oranlarını kullanır. Pencereyi üstteki kapsülden seçin; soldaki **15 / 30 / 60 / 120 / 180** seçeneklerinden süreyi belirleyin. **Kayıt** kartındaki anahtarla kaydı başlatın ve **F8** ile klip alın. Alttaki kapsülden arşive ve ayarlara ulaşabilirsiniz. Paylaşım kartındaki **Otomatik** anahtarı yeni kliplerin yüklenmesini açar. Krom yükleme düğmesi arşivde seçili klibi yükler.
+Ana ekran, sağlanan hareketli referansın panel oranlarını kullanır. Pencereyi üstteki kapsülden seçin; soldaki **15 / 30 / 60 / 120 / 180** seçeneklerinden süreyi belirleyin. **Kayıt** kartındaki anahtarla kaydı başlatın ve **F8** ile klip alın. Alttaki kapsülden arşive ve ayarlara ulaşabilirsiniz. Paylaşım kartındaki **Otomatik yükle** anahtarı yeni klipleri seçili servise yükler. Bu anahtarı açmak MP4 pano modunu kapatır. Ayarlardan MP4 pano modunu açmak da otomatik yüklemeyi kapatır.
 
 Yeni kurulumlarda arka plan sabittir. **Ayarlar → Görünüm → Hareketli krom arka plan** ile hareket açılabilir. RollClip arka plandayken hareket duraklar. Kayıt başladığında veya hareket kapatıldığında video çözücüsü kapanır ve aynı krom materyalin sabit görüntüsü kullanılır. [Referans ölçümleri, uygulama ayrıntıları ve bilinen sınırlar](docs/ui-reference.md).

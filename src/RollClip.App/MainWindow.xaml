@@ -242,7 +242,8 @@
         </Grid.RowDefinitions>
         <StackPanel>
          <TextBlock Text="Paylaşım" FontFamily="{StaticResource HeadingFont}" FontSize="17" FontWeight="SemiBold"/>
-         <CheckBox x:Name="AutoUpload" Content="Otomatik" Click="QuickSettings_Click" ToolTip="Yeni klipleri otomatik yükle" Margin="0,10,0,0"/>
+         <CheckBox x:Name="AutoUpload" Content="Otomatik yükle" Click="AutoUpload_Click"
+          ToolTip="Yeni klipleri seçili servise yükler ve MP4 pano modunu kapatır." Margin="0,10,0,0"/>
         </StackPanel>
 
         <Button Grid.Row="2" ToolTipService.ShowOnDisabled="True" x:Name="QuickUploadButton" Style="{StaticResource GlassButton}" Click="LatestClip_Click" IsEnabled="False" ToolTip="Son klibi kes ve paylaş" AutomationProperties.Name="Son klibi kes ve paylaş" Height="68" HorizontalAlignment="Stretch">
@@ -515,7 +516,7 @@
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
            <DataTemplate>
-            <Button local:UiSounds.Cue="{Binding Clip.Id, StringFormat=GalleryCard/{0}}" Style="{StaticResource GlassButton}" Margin="3" Padding="8" HorizontalContentAlignment="Stretch" Click="GalleryCard_Click" MouseDoubleClick="GalleryCard_Open">
+            <Button local:UiSounds.Cue="{Binding Clip.Id, StringFormat=GalleryCard/{0}}" Style="{StaticResource GlassButton}" Margin="3" Padding="8" HorizontalContentAlignment="Stretch" Click="GalleryCard_Click" MouseDoubleClick="GalleryCard_Open" MouseEnter="GalleryPreview_Enter" MouseLeave="GalleryPreview_Leave">
              <Grid>
               <Grid.ColumnDefinitions>
                <ColumnDefinition Width="88"/>
@@ -525,6 +526,9 @@
                <Grid>
                 <TextBlock Text="MP4" Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <Image Stretch="UniformToFill" ClipToBounds="True" Loaded="GalleryImage_Loaded" Unloaded="GalleryImage_Unloaded" DataContextChanged="GalleryImage_ContextChanged" IsVisibleChanged="GalleryImage_VisibilityChanged"/>
+               <MediaElement LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0" Stretch="UniformToFill" ClipToBounds="True" IsHitTestVisible="False" Opacity="0"
+                 MediaOpened="GalleryPreview_Opened" MediaEnded="GalleryPreview_Ended" MediaFailed="GalleryPreview_Failed"
+                 Unloaded="GalleryPreview_Unloaded" DataContextChanged="GalleryPreview_ContextChanged" IsVisibleChanged="GalleryPreview_VisibilityChanged"/>
                </Grid>
               </Border>
               <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
@@ -572,6 +576,8 @@
        <WrapPanel>
         <Button x:Name="PreviewButton" Style="{StaticResource GlassButton}" Content="Önizle" Click="Preview_Click" Margin="0,0,6,6" IsEnabled="False"/>
         <Button x:Name="OpenButton" Style="{StaticResource NeonButton}" Content="Kes ve paylaş" Click="Open_Click" Margin="0,0,6,6"/>
+        <Button x:Name="CopyOriginalButton" Style="{StaticResource GlassButton}" Content="Orijinali kopyala" Click="CopyOriginal_Click" Margin="0,0,6,6"/>
+        <Button x:Name="PrepareDiscordButton" Style="{StaticResource GlassButton}" Content="19 MB hazırla" Click="PrepareDiscord_Click" Margin="0,0,6,6"/>
         <Button x:Name="UploadButton" Style="{StaticResource GlassButton}" Content="Bağlantı oluştur" Click="Upload_Click" Margin="0,0,6,6"/>
         <Button x:Name="CopyButton" Style="{StaticResource GlassButton}" Content="Bağlantıyı kopyala" Click="Copy_Click" Margin="0,0,6,6"/>
         <Button x:Name="CancelUploadButton" Style="{StaticResource GlassButton}" Content="Yüklemeyi iptal et" Click="CancelUpload_Click" Margin="0,0,6,6" Visibility="Collapsed"/>

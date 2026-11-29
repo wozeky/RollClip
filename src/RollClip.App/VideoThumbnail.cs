@@ -49,7 +49,7 @@ internal static class VideoThumbnail
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
                 };
                 string[] arguments = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-threads", "1",
-                    "-ss", FormattableString.Invariant($"{seek:F3}"), "-i", source.FullName, "-map", "0:v:0",
+                    "-ss", FormattableString.Invariant($"{seek:F3}"), "-protocol_whitelist", "file", "-f", "mov", "-i", source.FullName, "-map", "0:v:0",
                     "-vf", "scale=240:136:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=240:136:(ow-iw)/2:(oh-ih)/2",
                     "-filter_threads", "1", "-frames:v", "1", "-threads", "1", "-f", "mjpeg", temporary];
                 foreach (var argument in arguments)
