@@ -201,7 +201,7 @@
                  ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
 
        <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#22FFFFFF" BorderThickness="1"
-               Padding="11,6" VerticalAlignment="Center" MaxWidth="195">
+               Padding="11,6" VerticalAlignment="Center" MaxWidth="232">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
          <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
           <Ellipse.Style>
@@ -370,8 +370,26 @@
         </Grid>
        </Grid>
       </local:ChromeGlass>
-      <TextBlock Text="15  ·  30  ·  60  ·  120  ·  180" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
-                 Foreground="#646872" HorizontalAlignment="Center" Margin="0,5,0,0" IsHitTestVisible="False"/>
+      <Grid Width="492" Margin="0,5,0,0" IsHitTestVisible="False">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+       </Grid.ColumnDefinitions>
+       <TextBlock Text="{DynamicResource Str_ClipLength}" FontSize="12.5" Margin="20,0,14,0" Opacity="0"/>
+       <UniformGrid Grid.Column="1" Rows="1">
+        <TextBlock Text="15" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
+        <TextBlock Text="30" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
+        <TextBlock Text="60" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#9A9EA8" HorizontalAlignment="Center"/>
+        <TextBlock Text="120" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
+        <TextBlock Text="180" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
+       </UniformGrid>
+       <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="14,0,20,0" Opacity="0">
+        <TextBlock Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
+        <TextBlock Text=" " FontSize="11"/>
+        <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"/>
+       </StackPanel>
+      </Grid>
      </StackPanel>
 
      <!-- Single-Line Technical Telemetry + Auto-Upload Capsule -->
@@ -837,8 +855,20 @@
                 </LinearGradientBrush>
                </Rectangle.Fill>
               </Rectangle>
-              <ContentControl Style="{StaticResource FluentFavoriteMarker}" Foreground="#FFFFFF"
-                              HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10"/>
+              <Border Background="#B4050507" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="10"
+                      Padding="7,4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" IsHitTestVisible="False">
+               <Border.Style>
+                <Style TargetType="Border">
+                 <Setter Property="Visibility" Value="Collapsed"/>
+                 <Style.Triggers>
+                  <DataTrigger Binding="{Binding Clip.Favorite}" Value="True">
+                   <Setter Property="Visibility" Value="Visible"/>
+                  </DataTrigger>
+                 </Style.Triggers>
+                </Style>
+               </Border.Style>
+               <ContentControl Style="{StaticResource FluentFavoriteMarker}" Content="&#x2605;" Foreground="#FFFFFF"/>
+              </Border>
               <Border Background="#A608090D" BorderBrush="#28FFFFFF" BorderThickness="1" CornerRadius="10"
                       Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" IsHitTestVisible="False">
                <TextBlock Text="{Binding Size}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#E4E4E7"/>
