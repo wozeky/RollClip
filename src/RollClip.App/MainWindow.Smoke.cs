@@ -220,6 +220,36 @@ public partial class MainWindow
             ExportPng("library");
             if (!Library.IsVisible || Library.ActualHeight <= 0 || !RecoverClipsButton.IsVisible)
                 throw new InvalidOperationException("Library navigation failed.");
+            async Task ExportWindowPngAsync(Window child, string suffix)
+            {
+                child.WindowStartupLocation = WindowStartupLocation.Manual;
+                child.Left = 40;
+                child.Top = 40;
+                child.Show();
+                child.UpdateLayout();
+                await Task.Delay(250, _shutdown.Token);
+                child.UpdateLayout();
+                if (child.Content is FrameworkElement content && content.ActualWidth > 10 && content.ActualHeight > 10)
+                {
+                    var targetWidth = (int)Math.Round(content.ActualWidth);
+                    var targetHeight = (int)Math.Round(content.ActualHeight);
+                    var screenshot = new RenderTargetBitmap(targetWidth, targetHeight, 96, 96, PixelFormats.Pbgra32);
+                    screenshot.Render(content);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(screenshot));
+                    using var output = File.Create(Path.ChangeExtension(_smokeMarker!, suffix + ".png"));
+                    encoder.Save(output);
+                }
+                child.Close();
+            }
+            if (File.Exists(firstReplay))
+            {
+                var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Antrenman klibi", DateTimeOffset.UtcNow,
+                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Test oyunu", Favorite: true, Bookmarks: [0.8, 2.0]);
+                await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _settings.English, _ => { }), "editor");
+            }
+            await ExportWindowPngAsync(new DiscordShareDialog(_settings.English), "discord");
+            Activate();
             ShowPanel("home");
             ExportPng("compact", 900, 700);
             ExportPng("wide", 1000, 700);

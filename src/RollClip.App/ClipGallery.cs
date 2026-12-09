@@ -57,7 +57,7 @@ public partial class MainWindow
         };
         var rows = sorted.Select(clip => new ClipRow(clip, _settings.English)).ToArray();
         var selectedId = select ?? _gallerySelection;
-        var columns = GalleryGrid.IsChecked == true ? 3 : 1;
+        var columns = GalleryGrid.IsChecked == true ? 2 : 1;
         _refreshingLibrary = true;
         try
         {
