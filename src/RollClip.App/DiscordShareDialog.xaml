@@ -3,9 +3,9 @@
  xmlns:local="clr-namespace:RollClip.App"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="{DynamicResource Str_DiscordTitle}" Icon="pack://application:,,,/Assets/RollClip.ico"
- Width="520" SizeToContent="Height" ResizeMode="NoResize"
+ Width="540" SizeToContent="Height" ResizeMode="NoResize"
  WindowStartupLocation="CenterOwner" WindowStyle="None"
- Background="#0A0B0D" Foreground="{StaticResource TextBrush}"
+ Background="#050507" Foreground="{StaticResource TextBrush}"
  FontFamily="{StaticResource BodyFont}" FontSize="13"
  UseLayoutRounding="True" SnapsToDevicePixels="True"
  TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
@@ -13,72 +13,93 @@
   <WindowChrome CaptionHeight="40" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
 
- <Grid Background="#0A0B0D">
-  <!-- Subtle ambient champagne glow -->
-  <Ellipse Width="340" Height="180" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-60,-40,0" IsHitTestVisible="False">
-   <Ellipse.Fill>
-    <RadialGradientBrush>
-     <GradientStop Color="#22D8AA6E" Offset="0"/>
-     <GradientStop Color="#00D8AA6E" Offset="1"/>
-    </RadialGradientBrush>
-   </Ellipse.Fill>
-  </Ellipse>
+ <Grid Background="#F4050507">
+  <!-- Cached Monochrome Glass Background & Subtle Diagonal Prism Streak -->
+  <Grid x:Name="DiscordBackdrop" IsHitTestVisible="False">
+   <Grid.CacheMode>
+    <BitmapCache EnableClearType="False" RenderAtScale="1"/>
+   </Grid.CacheMode>
+   <Viewbox Stretch="UniformToFill">
+    <Canvas Width="560" Height="640">
+     <Path Data="M -40,180 C 160,90 360,340 600,150 L 600,680 L -40,680 Z" Stroke="#14FFFFFF" StrokeThickness="1">
+      <Path.Fill>
+       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#3A15171F" Offset="0"/>
+        <GradientStop Color="#96050507" Offset="1"/>
+       </LinearGradientBrush>
+      </Path.Fill>
+     </Path>
+     <Canvas Width="560" Height="640">
+      <Canvas.Effect>
+       <BlurEffect Radius="20" RenderingBias="Performance"/>
+      </Canvas.Effect>
+      <Path Data="M -40,70 C 180,240 360,290 600,560" Stroke="#4464AEEC" StrokeThickness="28" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -40,80 C 180,250 360,300 600,570" Stroke="#72FFFFFF" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     </Canvas>
+    </Canvas>
+   </Viewbox>
+  </Grid>
 
-  <!-- Custom Liquid Glass Title Bar -->
+  <!-- Minimal Monochrome Title Bar -->
   <Grid Height="40" VerticalAlignment="Top" Panel.ZIndex="10">
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="18,0,0,0" IsHitTestVisible="False">
-    <ContentControl Style="{StaticResource FluentIcon}" FontSize="15" Foreground="{StaticResource AccentBrush}" Tag="{StaticResource FluentUpload}"/>
-    <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold"
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0" IsHitTestVisible="False">
+    <ContentControl Style="{StaticResource FluentIcon}" FontSize="14" Foreground="#FFFFFF" Tag="{StaticResource FluentUpload}"/>
+    <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" FontWeight="SemiBold"
                Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="9,0,0,0"/>
    </StackPanel>
-   <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+   <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
            WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource TitleBarCloseButton}" IsCancel="True"
            ToolTip="{DynamicResource Str_Close}" AutomationProperties.Name="{DynamicResource Str_Close}">
     <ContentControl Style="{StaticResource FluentMeasuredIcon}" Content="&#xD7;" Tag="{StaticResource FluentDismiss}"/>
    </Button>
   </Grid>
 
-  <!-- Main Content -->
-  <StackPanel Margin="22,46,22,20">
-   <TextBlock x:Name="Heading" Text="{DynamicResource Str_DiscordTitle}" FontFamily="{StaticResource HeadingFont}" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
+  <!-- Single Airy Monochrome Liquid Glass Surface -->
+  <local:ChromeGlass Variant="Elevated" Radius="24" BackdropTarget="{Binding ElementName=DiscordBackdrop}" Margin="18,44,18,18">
+   <StackPanel Margin="26,22,26,22">
+    <TextBlock x:Name="Heading" Text="{DynamicResource Str_DiscordTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="26"
+               Foreground="#FFFFFF" Margin="0,0,0,4"/>
+    <TextBlock x:Name="Description" Text="{DynamicResource Str_DiscordDescription}" Style="{StaticResource Caption}"
+               TextWrapping="Wrap" Margin="0,0,0,12"/>
 
-   <!-- Saved Webhook Channels Card -->
-   <Border Style="{StaticResource SectionCard}">
-    <StackPanel>
-     <TextBlock x:Name="Description" Text="{DynamicResource Str_DiscordDescription}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-     <ComboBox x:Name="Channels" DisplayMemberPath="Name" SelectionChanged="ChannelChanged" Margin="0,0,0,10"
-       AutomationProperties.Name="{DynamicResource Str_DiscordChannelsAria}"/>
-     <WrapPanel>
-      <Button x:Name="Send" Style="{StaticResource AccentButton}" Content="{DynamicResource Str_DiscordSendMp4}" Click="Send_Click" IsEnabled="False" Padding="14,6" Margin="0,0,8,0"/>
-      <Button x:Name="Remove" Style="{StaticResource DangerButton}" Content="{DynamicResource Str_DiscordRemoveChannel}" Click="Remove_Click" IsEnabled="False" Padding="12,6"/>
-     </WrapPanel>
-    </StackPanel>
-   </Border>
+    <ComboBox x:Name="Channels" DisplayMemberPath="Name" SelectionChanged="ChannelChanged" Margin="0,0,0,10"
+              AutomationProperties.Name="{DynamicResource Str_DiscordChannelsAria}"/>
+    <WrapPanel>
+     <Button x:Name="Send" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_DiscordSendMp4}"
+             Click="Send_Click" IsEnabled="False" Padding="18,0" MinHeight="36" Margin="0,0,8,0"/>
+     <Button x:Name="Remove" Style="{StaticResource DangerButton}" Content="{DynamicResource Str_DiscordRemoveChannel}"
+             Click="Remove_Click" IsEnabled="False" Padding="14,0" MinHeight="36"/>
+    </WrapPanel>
 
-   <!-- Add Channel Card -->
-   <Border Style="{StaticResource SectionCard}">
-    <StackPanel>
-     <TextBlock x:Name="AddLabel" Text="{DynamicResource Str_DiscordAddChannel}" FontFamily="{StaticResource HeadingFont}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4"/>
-     <TextBlock x:Name="Help" Text="{DynamicResource Str_DiscordWebhookHelp}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-     <TextBlock x:Name="NameLabel" Text="{DynamicResource Str_DiscordChannelNameLabel}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-     <TextBox x:Name="ChannelName" MaxLength="70" AutomationProperties.Name="{DynamicResource Str_DiscordChannelNameAria}" Margin="0,0,0,10"/>
-     <TextBlock x:Name="AddressLabel" Text="{DynamicResource Str_DiscordWebhookUrlLabel}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-     <PasswordBox x:Name="Address" MaxLength="260" AutomationProperties.Name="{DynamicResource Str_DiscordWebhookUrlLabel}" Margin="0,0,0,10"/>
-     <Button x:Name="Add" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DiscordSaveChannel}" Click="Add_Click" HorizontalAlignment="Left" Padding="14,6"/>
-    </StackPanel>
-   </Border>
+    <Separator Margin="0,16"/>
 
-   <!-- Direct Clipboard Dispatch Card -->
-   <Border Style="{StaticResource SectionCard}" Margin="0">
-    <StackPanel>
-     <TextBlock x:Name="DirectHelp" Text="{DynamicResource Str_DiscordDirectHelp}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-     <WrapPanel>
-      <Button x:Name="Direct" Style="{StaticResource AccentButton}" Content="{DynamicResource Str_DiscordOpenAndCopy}" Click="Direct_Click" Padding="14,6" Margin="0,0,8,0"/>
-      <Button x:Name="Cancel" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DiscordCancel}" IsCancel="True" Padding="14,6"/>
-     </WrapPanel>
-     <TextBlock x:Name="Status" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
-    </StackPanel>
-   </Border>
-  </StackPanel>
+    <TextBlock x:Name="AddLabel" Text="{DynamicResource Str_DiscordAddChannel}" FontFamily="{StaticResource HeadingFont}"
+               FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4"/>
+    <TextBlock x:Name="Help" Text="{DynamicResource Str_DiscordWebhookHelp}" Style="{StaticResource Caption}"
+               TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+    <TextBlock x:Name="NameLabel" Text="{DynamicResource Str_DiscordChannelNameLabel}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+    <TextBox x:Name="ChannelName" MaxLength="70" AutomationProperties.Name="{DynamicResource Str_DiscordChannelNameAria}" Margin="0,0,0,9"/>
+
+    <TextBlock x:Name="AddressLabel" Text="{DynamicResource Str_DiscordWebhookUrlLabel}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+    <PasswordBox x:Name="Address" MaxLength="260" AutomationProperties.Name="{DynamicResource Str_DiscordWebhookUrlLabel}" Margin="0,0,0,11"/>
+
+    <Button x:Name="Add" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DiscordSaveChannel}"
+            Click="Add_Click" HorizontalAlignment="Left" Padding="16,0" MinHeight="34"/>
+
+    <Separator Margin="0,16"/>
+
+    <TextBlock x:Name="DirectHelp" Text="{DynamicResource Str_DiscordDirectHelp}" Style="{StaticResource Caption}"
+               TextWrapping="Wrap" Margin="0,0,0,10"/>
+    <WrapPanel>
+     <Button x:Name="Direct" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_DiscordOpenAndCopy}"
+             Click="Direct_Click" Padding="18,0" MinHeight="36" Margin="0,0,8,0"/>
+     <Button x:Name="Cancel" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DiscordCancel}"
+             IsCancel="True" Padding="16,0" MinHeight="36"/>
+    </WrapPanel>
+
+    <TextBlock x:Name="Status" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+   </StackPanel>
+  </local:ChromeGlass>
  </Grid>
 </Window>

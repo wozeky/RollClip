@@ -214,6 +214,8 @@ public partial class MainWindow : Window
         HomeNav.Style = (Style)FindResource(target == HomePanel ? "ActiveNavButton" : "NavButton");
         LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "ActiveNavButton" : "NavButton");
         SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "ActiveNavButton" : "NavButton");
+        RailIndexText.Text = target == LibraryPanel ? "02" : target == SettingsPanel ? "03" : "01";
+        RailActiveBar.VerticalAlignment = target == LibraryPanel ? VerticalAlignment.Center : target == SettingsPanel ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         if (target == HomePanel)
             CenterReplayLength();
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
@@ -262,16 +264,36 @@ public partial class MainWindow : Window
     private void ReplayLength_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs args)
         => CenterReplayLength();
 
+    private void ReplayLength_SizeChanged(object sender, SizeChangedEventArgs args)
+        => UpdateDurationPill();
+
     private void CenterReplayLength()
     {
-        Dispatcher.InvokeAsync(() =>
-        {
-            if (!ReplayLength.IsVisible || ReplayLength.SelectedIndex < 0)
-                return;
+        UpdateDurationPill();
+        Dispatcher.InvokeAsync(UpdateDurationPill, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
 
-            if (ReplayLength.Template.FindName("DurationScroll", ReplayLength) is System.Windows.Controls.ScrollViewer scroll)
-                scroll.ScrollToVerticalOffset(36 * ReplayLength.SelectedIndex);
-        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    private void UpdateDurationPill()
+    {
+        var index = ReplayLength.SelectedIndex;
+        var count = ReplayLength.Items.Count;
+        if (index < 0 || count <= 0)
+            return;
+
+        BufferTickBar.Progress = (index + 1.0) / count;
+        if (!ReplayLength.IsVisible || DurationPillHost.ActualWidth <= 0 || ReplayLength.ActualWidth <= 0)
+            return;
+
+        if (ReplayLength.Template.FindName("DurationScroll", ReplayLength) is System.Windows.Controls.ScrollViewer scroll)
+            scroll.ScrollToVerticalOffset(36 * index);
+
+        double centerX;
+        if (ReplayLength.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement container && container.ActualWidth > 0)
+            centerX = container.TranslatePoint(new Point(container.ActualWidth / 2.0, 0), DurationPillHost).X;
+        else
+            centerX = ReplayLength.TranslatePoint(new Point(0, 0), DurationPillHost).X + (index + 0.5) * (ReplayLength.ActualWidth / count);
+
+        DurationFillPill.Width = Math.Clamp(centerX + 9.0, 48.0, Math.Max(48.0, DurationPillHost.ActualWidth - 4.0));
     }
 
     private void Home_Click(object sender, RoutedEventArgs args) => ShowPanel("home");
@@ -281,6 +303,27 @@ public partial class MainWindow : Window
         ShowPanel("settings");
         if (MicrophoneDevice.Items.Count == 0)
             _ = LoadAudioControlsAsync(_settings.Audio);
+    }
+
+    private void SettingsTab_Click(object sender, RoutedEventArgs args)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string tag } active)
+            return;
+
+        foreach (var tab in new[] { SettingsTabCapture, SettingsTabSharing, SettingsTabAppearance, SettingsTabAudio, SettingsTabArchive })
+            tab.Style = (Style)FindResource(ReferenceEquals(tab, active) ? "ActiveSettingsTabButton" : "SettingsTabButton");
+
+        FrameworkElement section = tag switch
+        {
+            "Sharing" => SettingsSharingSection,
+            "Appearance" => SettingsAppearanceSection,
+            "Audio" => SettingsAudioSection,
+            "Archive" => ArchiveSettings,
+            _ => SettingsCaptureSection
+        };
+        if (tag == "Archive")
+            ArchiveSettings.IsExpanded = true;
+        section.BringIntoView();
     }
     private void Minimize_Click(object sender, RoutedEventArgs args) => WindowState = WindowState.Minimized;
     private void Maximize_Click(object sender, RoutedEventArgs args) =>
@@ -666,6 +709,7 @@ public partial class MainWindow : Window
         if (!armed)
             _pendingReplays.Clear();
         TestClipButton.IsEnabled = SaveReplayButton.IsEnabled = !_captureBusy && _armed;
+        BufferTickBar.ActiveBrush = (System.Windows.Media.Brush)FindResource(armed ? "LiveSignalBrush" : "AccentBrush");
         if (armed)
             _bufferTimer.Start();
         else

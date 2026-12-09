@@ -6,67 +6,121 @@
  Title="{DynamicResource Str_AppName}" Icon="pack://application:,,,/Assets/RollClip.ico"
  Width="1120" Height="760" MinWidth="900" MinHeight="660"
  WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
- Background="#0A0B0D" Foreground="{StaticResource TextBrush}"
+ Background="#050507" Foreground="{StaticResource TextBrush}"
  FontFamily="{StaticResource BodyFont}" FontSize="13"
  UseLayoutRounding="True" SnapsToDevicePixels="True"
  TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
  <WindowChrome.WindowChrome>
-  <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
 
- <Grid x:Name="RootSurface" Background="#EC0A0B0D">
-  <!-- Full-bleed pre-rendered animated liquid chrome substrate -->
+ <Grid x:Name="RootSurface" Background="#F4050507">
+  <!-- Live animated chrome movie substrate (preserved for MaterialSmoke) -->
   <Grid x:Name="ChromeScene" IsHitTestVisible="False">
    <Image x:Name="ChromePoster" Source="Assets/ChromePoster.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
    <MediaElement x:Name="ChromeMovie" LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0"
     Stretch="UniformToFill" MediaOpened="Chrome_Opened" MediaEnded="Chrome_Ended" MediaFailed="Chrome_Failed"/>
-   <Border Background="#58090A0D"/>
+   <Border Background="#44050507"/>
   </Grid>
 
-  <!-- Warm studio champagne ambient reflection (paused automatically during capture/background) -->
-  <Ellipse x:Name="HomeGlow" Width="420" Height="220" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="180,-40,0,0" Opacity="0.65" IsHitTestVisible="False">
+  <!-- Cached sculptural obsidian folds & diagonal optical prism light streak for ChromeGlass refraction -->
+  <Grid x:Name="BackdropCanvas" IsHitTestVisible="False">
+   <Grid.CacheMode>
+    <BitmapCache EnableClearType="False" RenderAtScale="1"/>
+   </Grid.CacheMode>
+   <Viewbox Stretch="UniformToFill">
+    <Canvas Width="1200" Height="840">
+     <!-- Sculptural folded black-glass planes -->
+     <Path Data="M -120,240 C 260,60 660,520 1320,160 L 1320,900 L -120,900 Z" Stroke="#1CFFFFFF" StrokeThickness="1">
+      <Path.Fill>
+       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#4416181F" Offset="0"/>
+        <GradientStop Color="#8807080B" Offset="0.55"/>
+        <GradientStop Color="#B0050507" Offset="1"/>
+       </LinearGradientBrush>
+      </Path.Fill>
+     </Path>
+     <Path Data="M -80,540 C 320,320 760,680 1280,410 L 1280,920 L -80,920 Z" Stroke="#16FFFFFF" StrokeThickness="1">
+      <Path.Fill>
+       <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
+        <GradientStop Color="#3614161C" Offset="0"/>
+        <GradientStop Color="#96050608" Offset="1"/>
+       </LinearGradientBrush>
+      </Path.Fill>
+     </Path>
+     <Path Data="M -60,-60 L 520,-60 C 420,260 690,480 960,860 L -60,860 Z" Stroke="#12FFFFFF" StrokeThickness="1">
+      <Path.Fill>
+       <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,0.8">
+        <GradientStop Color="#2C1A1C24" Offset="0"/>
+        <GradientStop Color="#00050507" Offset="1"/>
+       </LinearGradientBrush>
+      </Path.Fill>
+     </Path>
+
+     <!-- Blurred diagonal optical prism refraction arc behind foreground panels -->
+     <Canvas Width="1200" Height="840">
+      <Canvas.Effect>
+       <BlurEffect Radius="24" RenderingBias="Performance"/>
+      </Canvas.Effect>
+      <Path Data="M -60,70 C 260,290 690,340 1260,730" Stroke="#4C64AEEC" StrokeThickness="42" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -40,92 C 280,312 710,362 1260,750" Stroke="#3CD68C58" StrokeThickness="20" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -60,78 C 260,298 690,348 1260,738" Stroke="#7EFFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -80,690 C 160,610 390,690 640,860" Stroke="#38FFFFFF" StrokeThickness="14" Opacity="0.45"/>
+     </Canvas>
+    </Canvas>
+   </Viewbox>
+  </Grid>
+
+  <!-- Cool silver-ice optical pulse glow (automatically paused when recording/inactive) -->
+  <Ellipse x:Name="HomeGlow" Width="460" Height="260" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" Opacity="0.55" IsHitTestVisible="False">
    <Ellipse.Fill>
     <RadialGradientBrush>
-     <GradientStop Color="#2AD8AA6E" Offset="0"/>
-     <GradientStop Color="#0CD8AA6E" Offset="0.55"/>
-     <GradientStop Color="#00D8AA6E" Offset="1"/>
+     <GradientStop Color="#22DCEBFF" Offset="0"/>
+     <GradientStop Color="#08FFFFFF" Offset="0.55"/>
+     <GradientStop Color="#00FFFFFF" Offset="1"/>
     </RadialGradientBrush>
    </Ellipse.Fill>
   </Ellipse>
 
-  <!-- Unified Custom Windows 11 Liquid Glass Title Bar -->
-  <Grid Height="44" VerticalAlignment="Top" Panel.ZIndex="10">
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="18,0,0,0" IsHitTestVisible="False">
-    <ContentControl x:Name="TitleBarLogo" Style="{StaticResource FluentIcon}" FontSize="16"
-                    Foreground="{StaticResource AccentBrush}" Tag="{StaticResource FluentVideo}"
+  <!-- Unified Custom Monochrome Title Bar + Floating Top Glass Capsule Navigation -->
+  <Grid Height="54" VerticalAlignment="Top" Panel.ZIndex="10">
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0" IsHitTestVisible="False">
+    <ContentControl x:Name="TitleBarLogo" Style="{StaticResource FluentIcon}" FontSize="15"
+                    Foreground="#FFFFFF" Tag="{StaticResource FluentVideo}"
                     AutomationProperties.Name="RollClip"/>
-    <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="11"
-               FontWeight="SemiBold" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="9,0,0,0"/>
+    <TextBlock x:Name="RollClipHeading" Text="RollClip" FontFamily="{StaticResource HeadingFont}" FontSize="13.5"
+               FontWeight="SemiBold" Foreground="#F5F5F7" VerticalAlignment="Center" Margin="9,0,0,0"/>
+    <Ellipse Width="5.5" Height="5.5" Margin="9,1,0,0" VerticalAlignment="Center">
+     <Ellipse.Style>
+      <Style TargetType="Ellipse">
+       <Setter Property="Fill" Value="#3CFFFFFF"/>
+       <Style.Triggers>
+        <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
+         <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
+        </DataTrigger>
+       </Style.Triggers>
+      </Style>
+     </Ellipse.Style>
+    </Ellipse>
    </StackPanel>
 
-   <!-- Live Capture Telemetry Pill -->
-   <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="13" Padding="11,4"
-           Background="#A0121419" BorderBrush="#26FFFFFF" BorderThickness="1" IsHitTestVisible="False">
+   <!-- Floating Top Glass Capsule Navigation -->
+   <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="19" Padding="4"
+           Background="#880E1015" BorderBrush="{StaticResource GlassRim}" BorderThickness="1"
+           WindowChrome.IsHitTestVisibleInChrome="True">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <Ellipse Width="6.5" Height="6.5" Margin="0,0,7,0" VerticalAlignment="Center">
-      <Ellipse.Style>
-       <Style TargetType="Ellipse">
-        <Setter Property="Fill" Value="{StaticResource MutedBrush}"/>
-        <Style.Triggers>
-         <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
-          <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
-         </DataTrigger>
-        </Style.Triggers>
-       </Style>
-      </Ellipse.Style>
-     </Ellipse>
-     <TextBlock Text="{Binding Text, ElementName=CaptureStatus}" FontFamily="{StaticResource MonoFont}"
-                FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+     <Button x:Name="HomeNav" local:UiSounds.Cue="Home2" Style="{StaticResource ActiveNavButton}" Click="Home_Click"
+             Content="{DynamicResource Str_Home}" AutomationProperties.Name="{DynamicResource Str_Home}"/>
+     <Button x:Name="LibraryNav" local:UiSounds.Cue="Library2" Style="{StaticResource NavButton}" Click="Library_Click"
+             Margin="4,0" Content="{DynamicResource Str_NavArchive}" ToolTip="{DynamicResource Str_ClipLibrary}"
+             AutomationProperties.Name="{DynamicResource Str_ClipLibrary}"/>
+     <Button x:Name="SettingsNav" Style="{StaticResource NavButton}" Click="Settings_Click"
+             Content="{DynamicResource Str_Settings}" AutomationProperties.Name="{DynamicResource Str_Settings}"/>
     </StackPanel>
    </Border>
 
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
-               WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,10,0">
+               WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,14,0">
     <Button x:Name="MinimizeWindowButton" Style="{StaticResource TitleBarButton}" Click="Minimize_Click"
             ToolTip="{DynamicResource Str_Minimize}" AutomationProperties.Name="{DynamicResource Str_Minimize}">
      <ContentControl x:Name="MinimizeWindowIcon" Style="{StaticResource FluentMeasuredIcon}" Content="&#x2014;" Tag="{StaticResource FluentMinimize}"/>
@@ -82,756 +136,827 @@
    </StackPanel>
   </Grid>
 
-  <!-- Floating Liquid-Glass Navigation Rail -->
-  <local:ChromeGlass Variant="Rail" Radius="20" Width="62" Margin="14,52,0,18" HorizontalAlignment="Left">
-   <DockPanel Margin="9,12">
-    <Button x:Name="SettingsNav" DockPanel.Dock="Bottom" Style="{StaticResource NavButton}" Click="Settings_Click"
-            ToolTip="{DynamicResource Str_Settings}" AutomationProperties.Name="{DynamicResource Str_Settings}">
-     <ContentControl Style="{StaticResource FluentIcon}" FontSize="17" Tag="{StaticResource FluentSettings}"/>
-    </Button>
-    <StackPanel>
-     <Button x:Name="HomeNav" local:UiSounds.Cue="Home2" Style="{StaticResource ActiveNavButton}" Click="Home_Click"
-             Margin="0,0,0,10" ToolTip="{DynamicResource Str_Home}" AutomationProperties.Name="{DynamicResource Str_Home}">
-      <ContentControl Style="{StaticResource FluentIcon}" FontSize="17" Tag="{StaticResource FluentHome}"/>
-     </Button>
-     <Button x:Name="LibraryNav" local:UiSounds.Cue="Library2" Style="{StaticResource NavButton}" Click="Library_Click"
-             Margin="0,0,0,10" ToolTip="{DynamicResource Str_ClipLibrary}" AutomationProperties.Name="{DynamicResource Str_ClipLibrary}">
-      <ContentControl Style="{StaticResource FluentIcon}" FontSize="17" Tag="{StaticResource FluentVideoClip}"/>
-     </Button>
-     <Separator Margin="4,4"/>
-    </StackPanel>
-   </DockPanel>
-  </local:ChromeGlass>
+  <!-- Minimal Right-Edge Hairline Vertical Index & Live Status Line -->
+  <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,12,20,0" IsHitTestVisible="False" Panel.ZIndex="6">
+   <TextBlock x:Name="RailIndexText" Text="01" FontFamily="{StaticResource MonoFont}" FontSize="10"
+              FontWeight="SemiBold" Foreground="#E4E4E7" HorizontalAlignment="Center"/>
+   <Grid Height="174" Width="8" Margin="0,10">
+    <Border Width="1" Background="#22FFFFFF" HorizontalAlignment="Center"/>
+    <Border x:Name="RailActiveBar" Width="2.5" Height="58" CornerRadius="1.25" HorizontalAlignment="Center" VerticalAlignment="Top">
+     <Border.Style>
+      <Style TargetType="Border">
+       <Setter Property="Background" Value="#FFFFFF"/>
+       <Style.Triggers>
+        <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
+         <Setter Property="Background" Value="{StaticResource LiveSignalBrush}"/>
+        </DataTrigger>
+       </Style.Triggers>
+      </Style>
+     </Border.Style>
+    </Border>
+   </Grid>
+   <TextBlock Text="03" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#585C66" HorizontalAlignment="Center"/>
+  </StackPanel>
 
-  <!-- Main Workspace Stage -->
-  <Grid Margin="92,52,20,18">
+  <!-- Main Workspace Stage (No Full-Height Left Sidebar) -->
+  <Grid Margin="0,56,0,14">
    <Grid.RowDefinitions>
     <RowDefinition Height="*"/>
     <RowDefinition Height="Auto"/>
    </Grid.RowDefinitions>
 
-   <!-- HOME PANEL: Asymmetric Precision Studio Bento Console -->
-   <Grid x:Name="HomePanel" MaxWidth="960" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+   <!-- HOME PANEL: Cinematic Obsidian Studio Cockpit -->
+   <Grid x:Name="HomePanel" Margin="34,0,50,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-    <Grid.RowDefinitions>
-     <RowDefinition Height="Auto"/>
-     <RowDefinition Height="20"/>
-     <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
 
-    <!-- Editorial Brand Header -->
-    <DockPanel VerticalAlignment="Center">
-     <Border DockPanel.Dock="Right" CornerRadius="12" Background="#90121419" BorderBrush="#26FFFFFF" BorderThickness="1"
-             Padding="12,7" VerticalAlignment="Center">
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <TextBlock Text="{DynamicResource Str_ReplaySpecLabel}" FontFamily="{StaticResource MonoFont}" FontSize="10"
-                  Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-       <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" Style="{StaticResource MonoReadout}"
-                  FontSize="12.5" VerticalAlignment="Center"/>
-      </StackPanel>
-     </Border>
+    <!-- Thin 1px Geometric Circle Guides -->
+    <Grid IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center">
+     <Ellipse Width="640" Height="640" Stroke="#12FFFFFF" StrokeThickness="1"/>
+     <Ellipse Width="448" Height="448" Stroke="#1BFFFFFF" StrokeThickness="1"/>
+     <TextBlock Text="+" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#44FFFFFF"
+                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="88,0,0,76"/>
+     <TextBlock Text="+" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#44FFFFFF"
+                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,88,76"/>
+    </Grid>
 
-     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-      <Border Width="44" Height="44" CornerRadius="14" Background="{StaticResource AccentButtonFace}"
-              BorderBrush="{StaticResource AccentRim}" BorderThickness="1">
-       <ContentControl Style="{StaticResource FluentIcon}" FontSize="20" Foreground="{StaticResource AccentBrush}"
-                       Tag="{StaticResource FluentVideo}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-       <TextBlock x:Name="RollClipHeading" Text="RollClip" FontFamily="{StaticResource HeadingFont}" FontSize="23" FontWeight="SemiBold"/>
-       <TextBlock Text="{DynamicResource Str_AppTagline}" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="560">
+     <!-- Floating Glass Capture Source Selector Pill -->
+     <local:ChromeGlass Variant="Elevated" Radius="25" BackdropTarget="{Binding ElementName=BackdropCanvas}" HorizontalAlignment="Stretch">
+      <Grid Margin="8,7">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+       </Grid.ColumnDefinitions>
+
+       <Button local:UiSounds.Cue="RefreshWindows1" Style="{StaticResource RoundButton}" Width="34" Height="34" MinHeight="34"
+               Click="RefreshWindows_Click" ToolTip="{DynamicResource Str_RefreshWindows}"
+               AutomationProperties.Name="{DynamicResource Str_RefreshWindows}">
+        <ContentControl Style="{StaticResource FluentIcon}" FontSize="15" Tag="{StaticResource FluentRefresh}"/>
+       </Button>
+
+       <ComboBox x:Name="CaptureTarget" Grid.Column="1" Tag="{DynamicResource Str_SelectGameWindow}"
+                 DisplayMemberPath="Title" Margin="8,0"
+                 AutomationProperties.Name="{DynamicResource Str_CaptureWindowAria}"
+                 ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
+
+       <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#22FFFFFF" BorderThickness="1"
+               Padding="11,6" VerticalAlignment="Center" MaxWidth="195">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+         <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
+          <Ellipse.Style>
+           <Style TargetType="Ellipse">
+            <Setter Property="Fill" Value="#7A7E8A"/>
+            <Style.Triggers>
+             <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
+              <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
+             </DataTrigger>
+            </Style.Triggers>
+           </Style>
+          </Ellipse.Style>
+         </Ellipse>
+         <TextBlock x:Name="CaptureStatus" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource MonoFont}"
+                    FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+       </Border>
+      </Grid>
+     </local:ChromeGlass>
+
+     <!-- Editorial Display Headline -->
+     <StackPanel HorizontalAlignment="Center" Margin="0,24,0,18">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+       <TextBlock Text="+ " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
+       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#8A8E99"/>
+       <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
+       <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
+       <TextBlock Text=" +" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
       </StackPanel>
+      <TextBlock Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
+                 Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+      <TextBlock Text="{DynamicResource Str_AppTagline}" FontFamily="{StaticResource EditorialFont}" FontStyle="Italic"
+                 FontSize="14.5" Foreground="#9A9EA8" HorizontalAlignment="Center" Margin="0,4,0,0"/>
      </StackPanel>
-    </DockPanel>
 
-    <!-- Primary Asymmetric 2-Column Bento Deck -->
-    <Grid Grid.Row="2">
-     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="1.15*"/>
-      <ColumnDefinition Width="18"/>
-      <ColumnDefinition Width="1*"/>
-     </Grid.ColumnDefinitions>
+     <!-- Sculptural 3-Button Liquid Metaball Control Cluster -->
+     <StackPanel HorizontalAlignment="Center">
+      <Canvas Width="256" Height="108">
+       <!-- Smooth C1-tangent liquid metaball glass cradle -->
+       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
+             Stroke="{StaticResource GlassRim}" StrokeThickness="1.2">
+        <Path.Fill>
+         <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+          <GradientStop Color="#7E161820" Offset="0"/>
+          <GradientStop Color="#9A090A0E" Offset="0.6"/>
+          <GradientStop Color="#8412141B" Offset="1"/>
+         </LinearGradientBrush>
+        </Path.Fill>
+       </Path>
 
-     <!-- Left Column: Capture Source Capsule & Rotary-Style Duration Well -->
-     <Grid>
-      <Grid.RowDefinitions>
-       <RowDefinition Height="Auto"/>
-       <RowDefinition Height="16"/>
-       <RowDefinition Height="*"/>
-      </Grid.RowDefinitions>
+       <!-- Left Glass Circle: Capture On/Off (preserves VerifySwitch ArmTrack + Led) -->
+       <Button x:Name="ArmButton" Canvas.Left="12" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
+               Style="{StaticResource ArmSwitch}" Content="{DynamicResource Str_StartCapture}" Click="Arm_Click">
+        <Button.Resources>
+         <SolidColorBrush x:Key="SwitchOnBrush" Color="#F04444"/>
+        </Button.Resources>
+       </Button>
 
-      <local:ChromeGlass Variant="Elevated" Radius="20">
-       <StackPanel Margin="16,12,16,14">
-        <TextBlock Text="{DynamicResource Str_SourceSection}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
+       <!-- Center Solid Pure White Circle: Save Replay Hotkey Trigger -->
+       <Button x:Name="SaveReplayButton" Canvas.Left="86" Canvas.Top="12" ToolTipService.ShowOnDisabled="True"
+               Style="{StaticResource KeycapActionButton}" Content="F8" IsEnabled="False"
+               Click="SaveReplay_Click" ToolTip="{DynamicResource Str_SaveReplayTip}"
+               AutomationProperties.Name="{DynamicResource Str_SaveReplayAria}"/>
+
+       <!-- Right Glass Circle: Quick Share Latest Clip -->
+       <Button x:Name="QuickUploadButton" Canvas.Left="180" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
+               Style="{StaticResource MetaballSideCircleButton}" IsEnabled="False" Click="LatestClip_Click"
+               ToolTip="{DynamicResource Str_TrimAndShareLatestTip}"
+               AutomationProperties.Name="{DynamicResource Str_ShareLatestClip}">
+        <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentUpload}" FontSize="20"/>
+       </Button>
+      </Canvas>
+
+      <!-- Aligned Micro Labels -->
+      <Grid Width="256" Margin="0,4,0,0" IsHitTestVisible="False">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="88"/>
+        <ColumnDefinition Width="80"/>
+        <ColumnDefinition Width="88"/>
+       </Grid.ColumnDefinitions>
+       <TextBlock Text="{DynamicResource Str_MicroCapture}" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
+                  Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
+       <TextBlock Grid.Column="1" Text="{DynamicResource Str_ReplaySpecLabel}" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
+                  Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
+       <TextBlock Grid.Column="2" Text="{DynamicResource Str_MicroShare}" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
+                  Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
+      </Grid>
+     </StackPanel>
+
+     <!-- Dotted Glass Pill Duration Selector (30 / 60 / 120 ...) -->
+     <StackPanel HorizontalAlignment="Center" Margin="0,20,0,0">
+      <local:ChromeGlass x:Name="DurationPillHost" Variant="Surface" Radius="25" BackdropTarget="{Binding ElementName=BackdropCanvas}" Width="492" Height="50">
+       <Grid>
+        <!-- Sliding Inner Frosted Fill + Vertical White Needle -->
+        <Border x:Name="DurationFillPill" HorizontalAlignment="Left" Width="260" Margin="2" CornerRadius="23"
+                BorderBrush="#4AFFFFFF" BorderThickness="1" IsHitTestVisible="False">
+         <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5">
+           <GradientStop Color="#14FFFFFF" Offset="0"/>
+           <GradientStop Color="#2CFFFFFF" Offset="1"/>
+          </LinearGradientBrush>
+         </Border.Background>
+         <Border Width="2" Height="18" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        </Border>
+
         <Grid>
          <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="10"/>
           <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
          </Grid.ColumnDefinitions>
-         <Button local:UiSounds.Cue="RefreshWindows1" Style="{StaticResource RoundButton}" Width="38" Height="38" MinHeight="38"
-                 Click="RefreshWindows_Click" ToolTip="{DynamicResource Str_RefreshWindows}"
-                 AutomationProperties.Name="{DynamicResource Str_RefreshWindows}">
-          <ContentControl Style="{StaticResource FluentIcon}" FontSize="16" Tag="{StaticResource FluentRefresh}"/>
-         </Button>
-         <ComboBox x:Name="CaptureTarget" Tag="{DynamicResource Str_SelectGameWindow}" Grid.Column="2"
-                   DisplayMemberPath="Title" AutomationProperties.Name="{DynamicResource Str_CaptureWindowAria}"
-                   ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
+
+         <TextBlock Text="{DynamicResource Str_ClipLength}" FontSize="12.5" Foreground="#C8CCD4"
+                    VerticalAlignment="Center" Margin="20,0,14,0" IsHitTestVisible="False"/>
+
+         <ListBox x:Name="ReplayLength" Grid.Column="1" Background="Transparent" BorderThickness="0"
+                  Height="44" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="0"
+                  ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                  PreviewMouseWheel="ReplayLength_MouseWheel" SelectionChanged="ReplayLength_SelectionChanged"
+                  SizeChanged="ReplayLength_SizeChanged"
+                  AutomationProperties.Name="{DynamicResource Str_ClipLengthAria}">
+          <ListBox.Template>
+           <ControlTemplate TargetType="ListBox">
+            <ScrollViewer x:Name="DurationScroll" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+             <ItemsPresenter/>
+            </ScrollViewer>
+           </ControlTemplate>
+          </ListBox.Template>
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemContainerStyle>
+           <Style TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="ToolTip" Value="{Binding}"/>
+            <Setter Property="Template">
+             <Setter.Value>
+              <ControlTemplate TargetType="ListBoxItem">
+               <Border Background="Transparent" Height="44">
+                <Ellipse x:Name="Dot" Width="5" Height="5" Fill="#4EFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+               </Border>
+               <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                 <Setter TargetName="Dot" Property="Fill" Value="#D8FFFFFF"/>
+                 <Setter TargetName="Dot" Property="Width" Value="7"/>
+                 <Setter TargetName="Dot" Property="Height" Value="7"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                 <Setter TargetName="Dot" Property="Opacity" Value="0"/>
+                </Trigger>
+               </ControlTemplate.Triggers>
+              </ControlTemplate>
+             </Setter.Value>
+            </Setter>
+           </Style>
+          </ListBox.ItemContainerStyle>
+         </ListBox>
+
+         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,20,0" IsHitTestVisible="False">
+          <TextBlock Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
+          <TextBlock Text=" " FontSize="11"/>
+          <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                     Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+         </StackPanel>
         </Grid>
+       </Grid>
+      </local:ChromeGlass>
+      <TextBlock Text="15  ·  30  ·  60  ·  120  ·  180" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
+                 Foreground="#646872" HorizontalAlignment="Center" Margin="0,5,0,0" IsHitTestVisible="False"/>
+     </StackPanel>
+
+     <!-- Single-Line Technical Telemetry + Auto-Upload Capsule -->
+     <local:ChromeGlass Variant="Recessed" Radius="18" BackdropTarget="{Binding ElementName=BackdropCanvas}"
+                        HorizontalAlignment="Center" Width="540" Margin="0,14,0,0">
+      <Grid Margin="16,8">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+       </Grid.ColumnDefinitions>
+
+       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <local:TickBar x:Name="BufferTickBar" Width="88" Height="12" Count="20" Progress="0.6" VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding SelectedItem.Content, ElementName=RecordingQualityChoice}" FontFamily="{StaticResource MonoFont}"
+                   FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#525660" VerticalAlignment="Center"/>
+        <TextBlock Text="{DynamicResource Str_TargetSpec}" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
        </StackPanel>
-      </local:ChromeGlass>
 
-      <local:ChromeGlass Grid.Row="2" Variant="Surface" Radius="24" MinHeight="244">
-       <Grid Margin="22,18,22,22">
-        <Grid.RowDefinitions>
-         <RowDefinition Height="Auto"/>
-         <RowDefinition Height="18"/>
-         <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <DockPanel>
-         <Border DockPanel.Dock="Right" CornerRadius="10" Background="{StaticResource AccentSurfaceBrush}"
-                 BorderBrush="#4CE2B878" BorderThickness="1" Padding="10,4" VerticalAlignment="Top">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-           <TextBlock Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="13"/>
-           <TextBlock Text=" " FontSize="11"/>
-           <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource MonoFont}" FontSize="10"
-                      Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-          </StackPanel>
-         </Border>
-         <StackPanel>
-          <TextBlock Text="{DynamicResource Str_ClipLength}" FontFamily="{StaticResource HeadingFont}" FontWeight="SemiBold" FontSize="18"/>
-          <TextBlock Text="{DynamicResource Str_ClipLengthHint}" Style="{StaticResource Caption}" Margin="0,4,10,0" TextWrapping="Wrap"/>
-         </StackPanel>
-        </DockPanel>
-
-        <!-- Recessed Optical Duration Drum Well with Precision Ruler Marks -->
-        <Border Grid.Row="2" Background="{StaticResource WellSurfaceBrush}" BorderBrush="#24FFFFFF" BorderThickness="1"
-                CornerRadius="16" MaxWidth="272" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="12,10">
-         <Grid>
-          <Grid.ColumnDefinitions>
-           <ColumnDefinition Width="Auto"/>
-           <ColumnDefinition Width="*"/>
-           <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-
-          <!-- Left Precision Index Ticks -->
-          <StackPanel VerticalAlignment="Center" Margin="2,0,10,0" IsHitTestVisible="False">
-           <Border Width="8" Height="1" Background="#32FFFFFF" Margin="0,0,0,10" HorizontalAlignment="Left"/>
-           <Border Width="14" Height="2" CornerRadius="1" Background="{StaticResource AccentBrush}" Margin="0,0,0,10" HorizontalAlignment="Left"/>
-           <Border Width="8" Height="1" Background="#32FFFFFF" HorizontalAlignment="Left"/>
-          </StackPanel>
-
-          <ListBox x:Name="ReplayLength" Grid.Column="1" Background="Transparent" BorderBrush="Transparent"
-                   BorderThickness="0" Height="108" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                   Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.CanContentScroll="False"
-                   PreviewMouseWheel="ReplayLength_MouseWheel" SelectionChanged="ReplayLength_SelectionChanged"
-                   AutomationProperties.Name="{DynamicResource Str_ClipLengthAria}">
-           <ListBox.Template>
-            <ControlTemplate TargetType="ListBox">
-             <ScrollViewer x:Name="DurationScroll" Focusable="False" VerticalScrollBarVisibility="Hidden"
-                           HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
-              <ItemsPresenter/>
-             </ScrollViewer>
-            </ControlTemplate>
-           </ListBox.Template>
-           <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Margin="2,36"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-           <ListBox.ItemContainerStyle>
-            <Style TargetType="ListBoxItem">
-             <Setter Property="Foreground" Value="#7A808D"/>
-             <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
-             <Setter Property="FontSize" Value="15"/>
-             <Setter Property="Cursor" Value="Hand"/>
-             <Setter Property="Template">
-              <Setter.Value>
-               <ControlTemplate TargetType="ListBoxItem">
-                <Border x:Name="DurationFace" Height="36" CornerRadius="10" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <ControlTemplate.Triggers>
-                 <Trigger Property="IsSelected" Value="True">
-                  <Setter Property="FontSize" Value="21"/>
-                  <Setter Property="FontWeight" Value="SemiBold"/>
-                  <Setter Property="Foreground" Value="#FFF6E8"/>
-                  <Setter TargetName="DurationFace" Property="BorderBrush" Value="#7AE2B878"/>
-                  <Setter TargetName="DurationFace" Property="Background">
-                   <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                     <GradientStop Color="#3AE2B878" Offset="0"/>
-                     <GradientStop Color="#1CE2B878" Offset="1"/>
-                    </LinearGradientBrush>
-                   </Setter.Value>
-                  </Setter>
-                 </Trigger>
-                 <Trigger Property="IsMouseOver" Value="True">
-                  <Setter TargetName="DurationFace" Property="BorderBrush" Value="#48E2B878"/>
-                 </Trigger>
-                 <Trigger Property="IsKeyboardFocused" Value="True">
-                  <Setter TargetName="DurationFace" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                 </Trigger>
-                </ControlTemplate.Triggers>
-               </ControlTemplate>
-              </Setter.Value>
-             </Setter>
-            </Style>
-           </ListBox.ItemContainerStyle>
-          </ListBox>
-
-          <!-- Right Precision Index Ticks -->
-          <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,2,0" IsHitTestVisible="False">
-           <Border Width="8" Height="1" Background="#32FFFFFF" Margin="0,0,0,10" HorizontalAlignment="Right"/>
-           <Border Width="14" Height="2" CornerRadius="1" Background="{StaticResource AccentBrush}" Margin="0,0,0,10" HorizontalAlignment="Right"/>
-           <Border Width="8" Height="1" Background="#32FFFFFF" HorizontalAlignment="Right"/>
-          </StackPanel>
-         </Grid>
-        </Border>
-       </Grid>
-      </local:ChromeGlass>
-     </Grid>
-
-     <!-- Right Column: Stacked Capture Instrument Deck + Sharing Dispatch -->
-     <Grid Grid.Column="2">
-      <Grid.RowDefinitions>
-       <RowDefinition Height="*"/>
-       <RowDefinition Height="16"/>
-       <RowDefinition Height="Auto"/>
-      </Grid.RowDefinitions>
-
-      <!-- Capture Deck -->
-      <local:ChromeGlass Variant="Elevated" Radius="24">
-       <Grid Margin="22,20">
-        <Grid.RowDefinitions>
-         <RowDefinition Height="Auto"/>
-         <RowDefinition Height="*"/>
-         <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <DockPanel>
-         <Button ToolTipService.ShowOnDisabled="True" DockPanel.Dock="Right"
-                 ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}" x:Name="ArmButton"
-                 Style="{StaticResource ArmSwitch}" Content="{DynamicResource Str_StartCapture}"
-                 Click="Arm_Click" VerticalAlignment="Top"/>
-         <StackPanel>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-           <Ellipse Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center">
-            <Ellipse.Style>
-             <Style TargetType="Ellipse">
-              <Setter Property="Fill" Value="{StaticResource MutedBrush}"/>
-              <Style.Triggers>
-               <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
-                <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
-               </DataTrigger>
-              </Style.Triggers>
-             </Style>
-            </Ellipse.Style>
-           </Ellipse>
-           <TextBlock Text="{DynamicResource Str_Capture}" FontFamily="{StaticResource HeadingFont}" FontSize="18" FontWeight="SemiBold"/>
-          </StackPanel>
-          <TextBlock x:Name="CaptureStatus" Text="{DynamicResource Str_CaptureOff}" Style="{StaticResource Caption}" Margin="0,6,12,0" TextWrapping="Wrap"/>
-         </StackPanel>
-        </DockPanel>
-
-        <Button Grid.Row="2" ToolTipService.ShowOnDisabled="True" x:Name="SaveReplayButton"
-                Style="{StaticResource KeycapActionButton}" Content="F8" IsEnabled="False"
-                Click="SaveReplay_Click" ToolTip="{DynamicResource Str_SaveReplayTip}"
-                AutomationProperties.Name="{DynamicResource Str_SaveReplayAria}"
-                Height="94" Margin="0,18,0,0" HorizontalAlignment="Stretch"/>
-       </Grid>
-      </local:ChromeGlass>
-
-      <!-- Sharing Dispatch Deck -->
-      <local:ChromeGlass Grid.Row="2" Variant="Surface" Radius="22">
-       <StackPanel Margin="22,18,22,20">
-        <TextBlock Text="{DynamicResource Str_Sharing}" FontFamily="{StaticResource HeadingFont}" FontSize="18" FontWeight="SemiBold"/>
+       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Border Width="1" Height="16" Background="#20FFFFFF" Margin="12,0"/>
         <CheckBox x:Name="AutoUpload" Content="{DynamicResource Str_AutoUpload}" Click="AutoUpload_Click"
-                  ToolTip="{DynamicResource Str_AutoUploadTip}" Margin="0,10,0,14"/>
-        <Button ToolTipService.ShowOnDisabled="True" x:Name="QuickUploadButton" Style="{StaticResource AccentButton}"
-                Click="LatestClip_Click" IsEnabled="False" ToolTip="{DynamicResource Str_TrimAndShareLatestTip}"
-                AutomationProperties.Name="{DynamicResource Str_TrimAndShareLatestTip}" Height="48" HorizontalAlignment="Stretch">
-         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentUpload}"
-                          Foreground="{StaticResource AccentBrush}" FontSize="17" Margin="0,0,9,0"/>
-          <TextBlock Text="{DynamicResource Str_ShareLatestClip}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-         </StackPanel>
-        </Button>
+                  ToolTip="{DynamicResource Str_AutoUploadTip}" Margin="0" FontSize="12"/>
        </StackPanel>
-      </local:ChromeGlass>
-     </Grid>
-    </Grid>
+      </Grid>
+     </local:ChromeGlass>
+    </StackPanel>
    </Grid>
 
-   <!-- SETTINGS PANEL -->
-   <Grid x:Name="SettingsPanel" Visibility="Collapsed" MaxWidth="960" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+   <!-- SETTINGS PANEL: Left Glass Tab Menu + Hairline-Divided Monochrome Sheet (Zero Nested Boxes) -->
+   <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,50,0" MaxWidth="1020" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-    <local:ChromeGlass Variant="Surface" Radius="24">
-     <Grid Margin="26,22">
-      <Grid.RowDefinitions>
-       <RowDefinition Height="Auto"/>
-       <RowDefinition Height="*"/>
-       <RowDefinition Height="Auto"/>
-      </Grid.RowDefinitions>
+    <local:ChromeGlass Variant="Surface" Radius="24" BackdropTarget="{Binding ElementName=BackdropCanvas}">
+     <Grid>
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="222"/>
+       <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
 
-      <DockPanel Margin="0,0,0,16">
-       <Button local:UiSounds.Cue="Home3" DockPanel.Dock="Right" Style="{StaticResource RoundButton}"
-               Width="36" Height="36" MinHeight="36" Click="Home_Click"
-               ToolTip="{DynamicResource Str_BackToHome}" AutomationProperties.Name="{DynamicResource Str_CloseSettings}">
-        <ContentControl Style="{StaticResource FluentIcon}" FontSize="15" Tag="{StaticResource FluentDismiss}"/>
-       </Button>
-       <StackPanel>
-        <TextBlock Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource HeadingFont}" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
-       </StackPanel>
-      </DockPanel>
+      <!-- Left Tab Menu + Solid White Primary Save Pill -->
+      <Border BorderBrush="#1CFFFFFF" BorderThickness="0,0,1,0" Background="#2807080B" CornerRadius="23,0,0,23" Padding="20,22">
+       <DockPanel>
+        <Button DockPanel.Dock="Bottom" local:UiSounds.Cue="SaveSettings1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
+                Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_SaveSettings}"
+                Click="SaveSettings_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
 
-      <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-       <Grid Margin="0,0,12,0">
-        <Grid.ColumnDefinitions>
-         <ColumnDefinition Width="*"/>
-         <ColumnDefinition Width="18"/>
-         <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
-
-        <!-- Left Column: Capture Module + Audio Module + Advanced Expander -->
         <StackPanel>
-         <Border Style="{StaticResource SectionCard}">
-          <StackPanel>
-           <TextBlock Text="{DynamicResource Str_SectionCapture}" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
+         <DockPanel Margin="0,0,0,4">
+          <Button DockPanel.Dock="Right" local:UiSounds.Cue="Home3" Style="{StaticResource RoundButton}"
+                  Width="30" Height="30" MinHeight="30" Click="Home_Click"
+                  ToolTip="{DynamicResource Str_BackToHome}" AutomationProperties.Name="{DynamicResource Str_CloseSettings}">
+           <ContentControl Style="{StaticResource FluentIcon}" FontSize="12" Tag="{StaticResource FluentDismiss}"/>
+          </Button>
+          <TextBlock Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}" FontSize="24" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+         </DockPanel>
+         <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,18"/>
 
-           <TextBlock Text="{DynamicResource Str_RecordingQuality}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+         <Button x:Name="SettingsTabCapture" Style="{StaticResource ActiveSettingsTabButton}" Content="{DynamicResource Str_SectionCapture}"
+                 Tag="Capture" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+         <Button x:Name="SettingsTabSharing" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionSharing}"
+                 Tag="Sharing" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+         <Button x:Name="SettingsTabAppearance" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionAppearance}"
+                 Tag="Appearance" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+         <Button x:Name="SettingsTabAudio" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionAudio}"
+                 Tag="Audio" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+         <Button x:Name="SettingsTabArchive" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SettingsTabArchive}"
+                 Tag="Archive" Click="SettingsTab_Click"/>
+        </StackPanel>
+       </DockPanel>
+      </Border>
+
+      <!-- Right Continuous Sheet Separated Cleanly by 1px Hairlines -->
+      <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="26,20,22,20">
+       <StackPanel>
+        <!-- Capture Section -->
+        <StackPanel x:Name="SettingsCaptureSection">
+         <TextBlock Text="{DynamicResource Str_SectionCapture}" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="*"/>
+           <ColumnDefinition Width="16"/>
+           <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+           <RowDefinition Height="Auto"/>
+           <RowDefinition Height="12"/>
+           <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+
+          <StackPanel>
+           <TextBlock Text="{DynamicResource Str_RecordingQuality}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
            <ComboBox x:Name="RecordingQualityChoice" AutomationProperties.Name="{DynamicResource Str_RecordingQuality}"
                      ToolTip="{DynamicResource Str_RecordingQualityTip}">
             <ComboBoxItem Content="{DynamicResource Str_QualityHigh}"/>
             <ComboBoxItem Content="{DynamicResource Str_QualityBalanced}"/>
             <ComboBoxItem Content="{DynamicResource Str_QualityLight}"/>
            </ComboBox>
+          </StackPanel>
 
-           <TextBlock Text="{DynamicResource Str_CaptureMethod}" Style="{StaticResource Caption}" Margin="0,12,0,4"/>
+          <StackPanel Grid.Column="2">
+           <TextBlock Text="{DynamicResource Str_CaptureMethod}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
            <ComboBox x:Name="CaptureMethodChoice" AutomationProperties.Name="{DynamicResource Str_CaptureMethod}">
             <ComboBoxItem Content="{DynamicResource Str_MethodAuto}"/>
             <ComboBoxItem Content="{DynamicResource Str_MethodWgc}"/>
             <ComboBoxItem Content="{DynamicResource Str_MethodDxgi}"/>
             <ComboBoxItem Content="{DynamicResource Str_MethodGdi}"/>
            </ComboBox>
-
-           <Grid Margin="0,12,0,0">
-            <Grid.ColumnDefinitions>
-             <ColumnDefinition Width="0.45*"/>
-             <ColumnDefinition Width="10"/>
-             <ColumnDefinition Width="0.55*"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-             <TextBlock Text="{DynamicResource Str_ClipShortcut}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-             <ComboBox x:Name="ReplayKeyChoice" AutomationProperties.Name="{DynamicResource Str_ClipShortcut}"/>
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-             <TextBlock Text="{DynamicResource Str_GameLabel}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-             <TextBox x:Name="GameName" MaxLength="80" Tag="{DynamicResource Str_GameLabelPlaceholder}"
-                      AutomationProperties.Name="{DynamicResource Str_GameLabel}"/>
-            </StackPanel>
-           </Grid>
           </StackPanel>
-         </Border>
 
-         <Border Style="{StaticResource SectionCard}">
-          <StackPanel>
-           <TextBlock Text="{DynamicResource Str_SectionAudio}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
-           <CheckBox x:Name="DesktopAudio" Content="{DynamicResource Str_SystemAudio}"/>
-           <CheckBox x:Name="GameOnlyAudio" Content="{DynamicResource Str_GameOnlyAudio}"/>
-           <CheckBox x:Name="Microphone" Content="{DynamicResource Str_SeparateMic}"/>
-
-           <TextBlock Text="{DynamicResource Str_MicDevice}" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
-           <DockPanel>
-            <Button local:UiSounds.Cue="RefreshMicrophones1" DockPanel.Dock="Right" Style="{StaticResource GlassButton}"
-                    Content="{DynamicResource Str_Refresh}" Click="RefreshMicrophones_Click" Margin="8,0,0,0"/>
-            <ComboBox x:Name="MicrophoneDevice" AutomationProperties.Name="{DynamicResource Str_MicDevice}"/>
-           </DockPanel>
-           <TextBlock x:Name="AudioDeviceStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,5,0,8"/>
-
-           <Grid Margin="0,4,0,0">
-            <Grid.ColumnDefinitions>
-             <ColumnDefinition Width="Auto"/>
-             <ColumnDefinition Width="*"/>
-             <ColumnDefinition Width="42"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="{DynamicResource Str_SystemGainLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-            <Slider x:Name="SystemGain" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="1"
-                    IsSnapToTickEnabled="True" AutomationProperties.Name="{DynamicResource Str_SystemGainAria}"/>
-            <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=SystemGain, StringFormat=F0}"
-                       Style="{StaticResource MonoReadout}" TextAlignment="Right" VerticalAlignment="Center"/>
-           </Grid>
-
-           <Grid Margin="0,6,0,4">
-            <Grid.ColumnDefinitions>
-             <ColumnDefinition Width="Auto"/>
-             <ColumnDefinition Width="*"/>
-             <ColumnDefinition Width="42"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="{DynamicResource Str_MicGainLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-            <Slider x:Name="MicrophoneGain" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="1"
-                    IsSnapToTickEnabled="True" AutomationProperties.Name="{DynamicResource Str_MicGainAria}"/>
-            <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=MicrophoneGain, StringFormat=F0}"
-                       Style="{StaticResource MonoReadout}" TextAlignment="Right" VerticalAlignment="Center"/>
-           </Grid>
-
-           <CheckBox x:Name="SaveSound" Content="{DynamicResource Str_SaveSound}" Margin="0,8,0,0"/>
+          <StackPanel Grid.Row="2">
+           <TextBlock Text="{DynamicResource Str_ClipShortcut}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+           <ComboBox x:Name="ReplayKeyChoice" AutomationProperties.Name="{DynamicResource Str_ClipShortcut}"/>
           </StackPanel>
-         </Border>
 
-         <Expander Header="{DynamicResource Str_AdvancedExpander}">
-          <StackPanel>
-           <CheckBox x:Name="AutoGame" Content="{DynamicResource Str_AutoGame}"/>
-
-           <TextBlock Text="{DynamicResource Str_SectionExtraShortcuts}" Style="{StaticResource SectionLabel}"/>
-           <ComboBox x:Name="ShortcutList" SelectionChanged="ShortcutList_Changed"
-                     AutomationProperties.Name="{DynamicResource Str_ExtraShortcutsAria}"/>
-           <WrapPanel Margin="0,8,0,0">
-            <ComboBox x:Name="ShortcutKey" MinWidth="72" Margin="0,0,8,6"
-                      AutomationProperties.Name="{DynamicResource Str_ExtraShortcutKeyAria}"/>
-            <CheckBox x:Name="ShortcutCtrl" Content="{DynamicResource Str_Ctrl}" Margin="0,0,10,6"
-                      AutomationProperties.Name="{DynamicResource Str_Ctrl}"/>
-            <CheckBox x:Name="ShortcutShift" Content="{DynamicResource Str_Shift}" Margin="0,0,10,6"
-                      AutomationProperties.Name="{DynamicResource Str_Shift}"/>
-            <ComboBox x:Name="ShortcutLength" MinWidth="82" Margin="0,0,6,6"
-                      AutomationProperties.Name="{DynamicResource Str_ExtraShortcutLengthAria}"/>
-           </WrapPanel>
-           <WrapPanel Margin="0,2,0,0">
-            <Button x:Name="ShortcutCaptureButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_PressKey}"
-                    Click="ShortcutCapture_Click" PreviewKeyDown="ShortcutCapture_KeyDown" Margin="0,0,6,6"
-                    ToolTip="{DynamicResource Str_PressKeyTip}"/>
-            <Button local:UiSounds.Cue="NewShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_New}"
-                    Click="NewShortcut_Click" Margin="0,0,6,6"/>
-            <Button local:UiSounds.Cue="ApplyShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_AddApply}"
-                    Click="ApplyShortcut_Click" Margin="0,0,6,6"/>
-            <Button local:UiSounds.Cue="RemoveShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_RemoveShortcut}"
-                    Click="RemoveShortcut_Click" Margin="0,0,6,6"/>
-           </WrapPanel>
-           <TextBlock x:Name="ShortcutStatus" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
-
-           <TextBlock Text="{DynamicResource Str_SectionGameProfiles}" Style="{StaticResource SectionLabel}"/>
-           <ComboBox x:Name="GameProfilesChoice" AutomationProperties.Name="{DynamicResource Str_SavedGameProfilesAria}"/>
-           <WrapPanel Margin="0,8,0,0">
-            <Button local:UiSounds.Cue="SaveGameProfile1" Content="{DynamicResource Str_SaveForSelectedGame}"
-                    Click="SaveGameProfile_Click" Style="{StaticResource GlassButton}" Margin="0,0,6,6"/>
-            <Button local:UiSounds.Cue="LoadGameProfile1" Content="{DynamicResource Str_LoadProfile}"
-                    Click="LoadGameProfile_Click" Style="{StaticResource GlassButton}" Margin="0,0,6,6"/>
-            <Button local:UiSounds.Cue="RemoveGameProfile1" Content="{DynamicResource Str_DeleteProfile}"
-                    Click="RemoveGameProfile_Click" Style="{StaticResource GlassButton}" Margin="0,0,0,6"/>
-           </WrapPanel>
-
-           <TextBlock Text="{DynamicResource Str_SectionWatchFolder}" Style="{StaticResource SectionLabel}"/>
-           <TextBlock x:Name="ImportFolderLabel" Text="{DynamicResource Str_FolderWatchOff}" TextTrimming="CharacterEllipsis"/>
-           <WrapPanel Margin="0,8,0,0">
-            <Button local:UiSounds.Cue="WatchFolder1" Content="{DynamicResource Str_WatchClipFolder}"
-                    Click="WatchFolder_Click" Style="{StaticResource GlassButton}" Margin="0,0,6,6"/>
-            <Button local:UiSounds.Cue="StopWatching1" Content="{DynamicResource Str_StopWatching}"
-                    Click="StopWatching_Click" Style="{StaticResource GlassButton}" Margin="0,0,0,6"/>
-           </WrapPanel>
+          <StackPanel Grid.Row="2" Grid.Column="2">
+           <TextBlock Text="{DynamicResource Str_GameLabel}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+           <TextBox x:Name="GameName" MaxLength="80" Tag="{DynamicResource Str_GameLabelPlaceholder}"
+                    AutomationProperties.Name="{DynamicResource Str_GameLabel}"/>
           </StackPanel>
-         </Expander>
+         </Grid>
         </StackPanel>
 
-        <!-- Right Column: Sharing Module + Appearance Module + Archive & Diagnostics Expanders -->
-        <StackPanel Grid.Column="2">
-         <Border Style="{StaticResource SectionCard}">
+        <Separator Margin="0,18"/>
+
+        <!-- Sharing Section -->
+        <StackPanel x:Name="SettingsSharingSection">
+         <TextBlock Text="{DynamicResource Str_SectionWhenSaved}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
+         <CheckBox x:Name="CopySavedClip" Click="CopySavedClip_Click" Margin="0,0,0,3">
+          <TextBlock Text="{DynamicResource Str_CopySavedClip}" TextWrapping="Wrap"/>
+         </CheckBox>
+         <TextBlock Text="{DynamicResource Str_CopySavedClipHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+         <TextBlock Text="{DynamicResource Str_SectionSharing}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="*"/>
+           <ColumnDefinition Width="16"/>
+           <ColumnDefinition Width="168"/>
+          </Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="{DynamicResource Str_SectionWhenSaved}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
-
-           <CheckBox x:Name="CopySavedClip" Click="CopySavedClip_Click" Margin="0,0,0,4">
-            <TextBlock Text="{DynamicResource Str_CopySavedClip}" TextWrapping="Wrap"/>
-           </CheckBox>
-           <TextBlock Text="{DynamicResource Str_CopySavedClipHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,10"/>
-
-           <Separator/>
-
-           <TextBlock Text="{DynamicResource Str_SectionSharing}" Style="{StaticResource SectionLabel}" Margin="0,2,0,8"/>
-           <TextBlock Text="{DynamicResource Str_UploadService}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+           <TextBlock Text="{DynamicResource Str_UploadService}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
            <ComboBox x:Name="ProviderChoice" AutomationProperties.Name="{DynamicResource Str_UploadService}">
             <ComboBoxItem Content="{DynamicResource Str_ProviderLitterbox}"/>
             <ComboBoxItem Content="{DynamicResource Str_ProviderGofile}"/>
             <ComboBoxItem Content="{DynamicResource Str_ProviderCatbox}"/>
            </ComboBox>
-
-           <Grid Margin="0,12,0,6">
-            <Grid.ColumnDefinitions>
-             <ColumnDefinition Width="*"/>
-             <ColumnDefinition Width="96"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="{DynamicResource Str_SpeedLimit}" VerticalAlignment="Center"/>
-            <TextBox x:Name="SpeedLimit" Grid.Column="1" FontFamily="{StaticResource MonoFont}"
-                     AutomationProperties.Name="{DynamicResource Str_SpeedLimitAria}"
-                     ToolTip="{DynamicResource Str_SpeedLimitTip}"/>
-           </Grid>
-           <CheckBox x:Name="AutoFallback" Content="{DynamicResource Str_AutoFallback}"/>
-           <CheckBox x:Name="AutoCopy" Content="{DynamicResource Str_AutoCopy}"/>
           </StackPanel>
-         </Border>
+          <StackPanel Grid.Column="2">
+           <TextBlock Text="{DynamicResource Str_SpeedLimit}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+           <TextBox x:Name="SpeedLimit" FontFamily="{StaticResource MonoFont}"
+                    AutomationProperties.Name="{DynamicResource Str_SpeedLimitAria}"
+                    ToolTip="{DynamicResource Str_SpeedLimitTip}"/>
+          </StackPanel>
+         </Grid>
+         <CheckBox x:Name="AutoFallback" Content="{DynamicResource Str_AutoFallback}" Margin="0,10,0,4"/>
+         <CheckBox x:Name="AutoCopy" Content="{DynamicResource Str_AutoCopy}"/>
+        </StackPanel>
 
-         <Border Style="{StaticResource SectionCard}">
+        <Separator Margin="0,18"/>
+
+        <!-- Appearance & Startup Section -->
+        <StackPanel x:Name="SettingsAppearanceSection">
+         <TextBlock Text="{DynamicResource Str_SectionAppearance}" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="220"/>
+           <ColumnDefinition Width="22"/>
+           <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
           <StackPanel>
-           <TextBlock Text="{DynamicResource Str_SectionAppearance}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
-           <CheckBox x:Name="StartWithWindows" Content="{DynamicResource Str_StartWithWindows}"/>
-           <TextBlock Text="{DynamicResource Str_LanguageLabel}" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
+           <TextBlock Text="{DynamicResource Str_LanguageLabel}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
            <ComboBox x:Name="LanguageChoice" AutomationProperties.Name="{DynamicResource Str_LanguageLabel}">
             <ComboBoxItem Content="{DynamicResource Str_LanguageTr}"/>
             <ComboBoxItem Content="{DynamicResource Str_LanguageEn}"/>
            </ComboBox>
-
-           <CheckBox x:Name="MotionEnabled" Content="{DynamicResource Str_MotionEnabled}" Click="Motion_Click" Margin="0,12,0,4"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+           <CheckBox x:Name="StartWithWindows" Content="{DynamicResource Str_StartWithWindows}"/>
+           <CheckBox x:Name="MotionEnabled" Content="{DynamicResource Str_MotionEnabled}" Click="Motion_Click"/>
            <CheckBox x:Name="InterfaceSounds" Content="{DynamicResource Str_InterfaceSounds}" Click="InterfaceSounds_Click"/>
-           <TextBlock Text="{DynamicResource Str_MotionHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,6"/>
            <CheckBox x:Name="SmoothTransitions" Content="{DynamicResource Str_SmoothTransitions}"/>
           </StackPanel>
-         </Border>
-
-         <Expander x:Name="ArchiveSettings" Header="{DynamicResource Str_ArchiveExpander}">
-          <StackPanel>
-           <TextBlock x:Name="ArchiveState" Text="{DynamicResource Str_ArchiveOff}" FontWeight="SemiBold" Margin="0,0,0,4"/>
-           <TextBlock Text="{DynamicResource Str_ArchiveHint}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
-           <TextBox x:Name="ArchiveFolderBox" IsReadOnly="True" Margin="0,8,0,0"
-                    AutomationProperties.Name="{DynamicResource Str_BackupFolderAria}"/>
-           <WrapPanel Margin="0,8,0,0">
-            <Button local:UiSounds.Cue="ChooseArchiveFolder1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
-                    Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ChooseFolder}" Click="ChooseArchiveFolder_Click" Margin="0,0,6,6"/>
-            <Button ToolTipService.ShowOnDisabled="True" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
-                    x:Name="OpenArchiveButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_OpenFolder}"
-                    Click="OpenArchiveFolder_Click" Margin="0,0,6,6" IsEnabled="False"/>
-            <Button local:UiSounds.Cue="ClearArchiveFolder1" ToolTip="{DynamicResource Str_ArchiveExpander}"
-                    Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ArchiveClose}"
-                    Click="ClearArchiveFolder_Click" Margin="0,0,6,6"/>
-            <Button ToolTipService.ShowOnDisabled="True" x:Name="ArchiveExistingButton" Style="{StaticResource GlassButton}"
-                    Content="{DynamicResource Str_ArchiveExisting}" Click="ArchiveExisting_Click"
-                    ToolTip="{DynamicResource Str_ArchiveExistingTip}" IsEnabled="False" Margin="0,0,0,6"/>
-           </WrapPanel>
-           <TextBlock x:Name="ArchiveStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,8"
-                      AutomationProperties.LiveSetting="Polite"/>
-
-           <TextBlock Text="{DynamicResource Str_SectionStorage}" Style="{StaticResource SectionLabel}"/>
-           <TextBlock x:Name="StorageStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-           <WrapPanel>
-            <Button local:UiSounds.Cue="StorageUsage1" Style="{StaticResource GlassButton}"
-                    Content="{DynamicResource Str_MeasureUsage}" Click="StorageUsage_Click" Margin="0,0,6,6"/>
-            <Button local:UiSounds.Cue="ClearThumbnails1" Style="{StaticResource GlassButton}"
-                    Content="{DynamicResource Str_ClearThumbnails}" Click="ClearThumbnails_Click" Margin="0,0,0,6"/>
-           </WrapPanel>
-           <Grid Margin="0,6,0,6">
-            <Grid.ColumnDefinitions>
-             <ColumnDefinition Width="*"/>
-             <ColumnDefinition Width="96"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="{DynamicResource Str_StorageLimit}" VerticalAlignment="Center"/>
-            <TextBox x:Name="StorageLimit" Grid.Column="1" Text="0" FontFamily="{StaticResource MonoFont}"
-                     AutomationProperties.Name="{DynamicResource Str_StorageLimitAria}"/>
-           </Grid>
-           <CheckBox x:Name="AutoCleanup" Content="{DynamicResource Str_AutoCleanup}"/>
-           <CheckBox x:Name="KeepUnshared" Content="{DynamicResource Str_KeepUnshared}" IsChecked="True"/>
-          </StackPanel>
-         </Expander>
-
-         <Expander Header="{DynamicResource Str_UpdatesExpander}">
-          <StackPanel>
-           <TextBlock x:Name="CurrentVersionLabel" Style="{StaticResource MonoReadout}" Margin="0,0,0,6"/>
-           <CheckBox x:Name="AutoUpdates" Content="{DynamicResource Str_AutoUpdates}"/>
-           <CheckBox x:Name="IncludePreviews" Content="{DynamicResource Str_IncludePreviews}"/>
-           <WrapPanel Margin="0,6,0,0">
-            <Button x:Name="CheckUpdateButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CheckUpdate}"
-                    Click="CheckUpdate_Click" Margin="0,0,6,6"/>
-            <Button local:UiSounds.Cue="OpenRelease1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_OpenRelease}"
-                    Click="OpenRelease_Click" Margin="0,0,6,6"/>
-            <Button x:Name="DiagnosticsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CopyDiagnostics}"
-                    Click="CopyDiagnostics_Click" Margin="0,0,6,6" AutomationProperties.Name="{DynamicResource Str_CopyDiagnostics}"/>
-            <Button x:Name="TestClipButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_TestClip}"
-                    Click="TestClip_Click" IsEnabled="False" Margin="0,0,0,6"/>
-           </WrapPanel>
-           <TextBlock x:Name="UpdateStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-          </StackPanel>
-         </Expander>
+         </Grid>
+         <TextBlock Text="{DynamicResource Str_MotionHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
         </StackPanel>
-       </Grid>
-      </ScrollViewer>
 
-      <Border Grid.Row="2" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
-       <Button local:UiSounds.Cue="SaveSettings1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
-               Style="{StaticResource AccentButton}" Content="{DynamicResource Str_SaveSettings}"
-               Click="SaveSettings_Click" HorizontalAlignment="Right" Padding="24,9"/>
-      </Border>
+        <Separator Margin="0,18"/>
+
+        <!-- Audio Section -->
+        <StackPanel x:Name="SettingsAudioSection">
+         <TextBlock Text="{DynamicResource Str_SectionAudio}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
+         <CheckBox x:Name="DesktopAudio" Content="{DynamicResource Str_SystemAudio}"/>
+         <CheckBox x:Name="GameOnlyAudio" Content="{DynamicResource Str_GameOnlyAudio}"/>
+         <CheckBox x:Name="Microphone" Content="{DynamicResource Str_SeparateMic}"/>
+
+         <TextBlock Text="{DynamicResource Str_MicDevice}" Style="{StaticResource Caption}" Margin="0,10,0,5"/>
+         <DockPanel>
+          <Button local:UiSounds.Cue="RefreshMicrophones1" DockPanel.Dock="Right" Style="{StaticResource GlassButton}"
+                  Content="{DynamicResource Str_Refresh}" Click="RefreshMicrophones_Click" Margin="8,0,0,0"/>
+          <ComboBox x:Name="MicrophoneDevice" AutomationProperties.Name="{DynamicResource Str_MicDevice}"/>
+         </DockPanel>
+         <TextBlock x:Name="AudioDeviceStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,5,0,10"/>
+
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="Auto"/>
+           <ColumnDefinition Width="*"/>
+           <ColumnDefinition Width="42"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="{DynamicResource Str_SystemGainLabel}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <Slider x:Name="SystemGain" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="1"
+                  IsSnapToTickEnabled="True" AutomationProperties.Name="{DynamicResource Str_SystemGainAria}"/>
+          <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=SystemGain, StringFormat=F0}"
+                     Style="{StaticResource MonoReadout}" TextAlignment="Right" VerticalAlignment="Center"/>
+         </Grid>
+
+         <Grid Margin="0,6,0,4">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="Auto"/>
+           <ColumnDefinition Width="*"/>
+           <ColumnDefinition Width="42"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="{DynamicResource Str_MicGainLabel}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <Slider x:Name="MicrophoneGain" Grid.Column="1" Minimum="0" Maximum="200" Value="100" TickFrequency="1"
+                  IsSnapToTickEnabled="True" AutomationProperties.Name="{DynamicResource Str_MicGainAria}"/>
+          <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=MicrophoneGain, StringFormat=F0}"
+                     Style="{StaticResource MonoReadout}" TextAlignment="Right" VerticalAlignment="Center"/>
+         </Grid>
+
+         <CheckBox x:Name="SaveSound" Content="{DynamicResource Str_SaveSound}" Margin="0,8,0,0"/>
+        </StackPanel>
+
+        <!-- Archive & Storage Hairline Expander -->
+        <Expander x:Name="ArchiveSettings" Header="{DynamicResource Str_ArchiveExpander}" Margin="0,14,0,4">
+         <StackPanel>
+          <TextBlock x:Name="ArchiveState" Text="{DynamicResource Str_ArchiveOff}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+          <TextBlock Text="{DynamicResource Str_ArchiveHint}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+          <TextBox x:Name="ArchiveFolderBox" IsReadOnly="True" Margin="0,8,0,0"
+                   AutomationProperties.Name="{DynamicResource Str_BackupFolderAria}"/>
+          <WrapPanel Margin="0,8,0,0">
+           <Button local:UiSounds.Cue="ChooseArchiveFolder1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
+                   Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ChooseFolder}" Click="ChooseArchiveFolder_Click" Margin="0,0,6,6"/>
+           <Button ToolTipService.ShowOnDisabled="True" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
+                   x:Name="OpenArchiveButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_OpenFolder}"
+                   Click="OpenArchiveFolder_Click" Margin="0,0,6,6" IsEnabled="False"/>
+           <Button local:UiSounds.Cue="ClearArchiveFolder1" ToolTip="{DynamicResource Str_ArchiveExpander}"
+                   Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ArchiveClose}"
+                   Click="ClearArchiveFolder_Click" Margin="0,0,6,6"/>
+           <Button ToolTipService.ShowOnDisabled="True" x:Name="ArchiveExistingButton" Style="{StaticResource GlassButton}"
+                   Content="{DynamicResource Str_ArchiveExisting}" Click="ArchiveExisting_Click"
+                   ToolTip="{DynamicResource Str_ArchiveExistingTip}" IsEnabled="False" Margin="0,0,0,6"/>
+          </WrapPanel>
+          <TextBlock x:Name="ArchiveStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,10"
+                     AutomationProperties.LiveSetting="Polite"/>
+
+          <TextBlock Text="{DynamicResource Str_SectionStorage}" Style="{StaticResource SectionLabel}"/>
+          <local:TickBar Count="36" Progress="0.28" Height="10" HorizontalAlignment="Left" Width="220" Margin="0,0,0,8"/>
+          <TextBlock x:Name="StorageStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <WrapPanel>
+           <Button local:UiSounds.Cue="StorageUsage1" Style="{StaticResource GlassButton}"
+                   Content="{DynamicResource Str_MeasureUsage}" Click="StorageUsage_Click" Margin="0,0,6,6"/>
+           <Button local:UiSounds.Cue="ClearThumbnails1" Style="{StaticResource GlassButton}"
+                   Content="{DynamicResource Str_ClearThumbnails}" Click="ClearThumbnails_Click" Margin="0,0,0,6"/>
+          </WrapPanel>
+          <Grid Margin="0,6,0,6">
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="108"/>
+           </Grid.ColumnDefinitions>
+           <TextBlock Text="{DynamicResource Str_StorageLimit}" VerticalAlignment="Center"/>
+           <TextBox x:Name="StorageLimit" Grid.Column="1" Text="0" FontFamily="{StaticResource MonoFont}"
+                    AutomationProperties.Name="{DynamicResource Str_StorageLimitAria}"/>
+          </Grid>
+          <CheckBox x:Name="AutoCleanup" Content="{DynamicResource Str_AutoCleanup}"/>
+          <CheckBox x:Name="KeepUnshared" Content="{DynamicResource Str_KeepUnshared}" IsChecked="True"/>
+         </StackPanel>
+        </Expander>
+
+        <!-- Advanced Hairline Expander -->
+        <Expander Header="{DynamicResource Str_AdvancedExpander}">
+         <StackPanel>
+          <CheckBox x:Name="AutoGame" Content="{DynamicResource Str_AutoGame}"/>
+
+          <TextBlock Text="{DynamicResource Str_SectionExtraShortcuts}" Style="{StaticResource SectionLabel}"/>
+          <ComboBox x:Name="ShortcutList" SelectionChanged="ShortcutList_Changed"
+                    AutomationProperties.Name="{DynamicResource Str_ExtraShortcutsAria}"/>
+          <WrapPanel Margin="0,8,0,0">
+           <ComboBox x:Name="ShortcutKey" MinWidth="72" Margin="0,0,8,6"
+                     AutomationProperties.Name="{DynamicResource Str_ExtraShortcutKeyAria}"/>
+           <CheckBox x:Name="ShortcutCtrl" Content="{DynamicResource Str_Ctrl}" Margin="0,0,10,6"
+                     AutomationProperties.Name="{DynamicResource Str_Ctrl}"/>
+           <CheckBox x:Name="ShortcutShift" Content="{DynamicResource Str_Shift}" Margin="0,0,10,6"
+                     AutomationProperties.Name="{DynamicResource Str_Shift}"/>
+           <ComboBox x:Name="ShortcutLength" MinWidth="82" Margin="0,0,6,6"
+                     AutomationProperties.Name="{DynamicResource Str_ExtraShortcutLengthAria}"/>
+          </WrapPanel>
+          <WrapPanel Margin="0,2,0,0">
+           <Button x:Name="ShortcutCaptureButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_PressKey}"
+                   Click="ShortcutCapture_Click" PreviewKeyDown="ShortcutCapture_KeyDown" Margin="0,0,6,6"
+                   ToolTip="{DynamicResource Str_PressKeyTip}"/>
+           <Button local:UiSounds.Cue="NewShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_New}"
+                   Click="NewShortcut_Click" Margin="0,0,6,6"/>
+           <Button local:UiSounds.Cue="ApplyShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_AddApply}"
+                   Click="ApplyShortcut_Click" Margin="0,0,6,6"/>
+           <Button local:UiSounds.Cue="RemoveShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_RemoveShortcut}"
+                   Click="RemoveShortcut_Click" Margin="0,0,6,6"/>
+          </WrapPanel>
+          <TextBlock x:Name="ShortcutStatus" TextWrapping="Wrap" Style="{StaticResource Caption}"/>
+
+          <TextBlock Text="{DynamicResource Str_SectionGameProfiles}" Style="{StaticResource SectionLabel}"/>
+          <ComboBox x:Name="GameProfilesChoice" AutomationProperties.Name="{DynamicResource Str_SavedGameProfilesAria}"/>
+          <WrapPanel Margin="0,8,0,0">
+           <Button local:UiSounds.Cue="SaveGameProfile1" Content="{DynamicResource Str_SaveForSelectedGame}"
+                   Click="SaveGameProfile_Click" Style="{StaticResource GlassButton}" Margin="0,0,6,6"/>
+           <Button local:UiSounds.Cue="LoadGameProfile1" Content="{DynamicResource Str_LoadProfile}"
+                   Click="LoadGameProfile_Click" Style="{StaticResource GlassButton}" Margin="0,0,6,6"/>
+           <Button local:UiSounds.Cue="RemoveGameProfile1" Content="{DynamicResource Str_DeleteProfile}"
+                   Click="RemoveGameProfile_Click" Style="{StaticResource GlassButton}" Margin="0,0,0,6"/>
+          </WrapPanel>
+
+          <TextBlock Text="{DynamicResource Str_SectionWatchFolder}" Style="{StaticResource SectionLabel}"/>
+          <TextBlock x:Name="ImportFolderLabel" Text="{DynamicResource Str_FolderWatchOff}" TextTrimming="CharacterEllipsis"/>
+          <WrapPanel Margin="0,8,0,0">
+           <Button local:UiSounds.Cue="WatchFolder1" Content="{DynamicResource Str_WatchClipFolder}"
+                   Click="WatchFolder_Click" Style="{StaticResource GlassButton}" Margin="0,0,6,6"/>
+           <Button local:UiSounds.Cue="StopWatching1" Content="{DynamicResource Str_StopWatching}"
+                   Click="StopWatching_Click" Style="{StaticResource GlassButton}" Margin="0,0,0,6"/>
+          </WrapPanel>
+         </StackPanel>
+        </Expander>
+
+        <!-- Updates & Diagnostics Hairline Expander -->
+        <Expander Header="{DynamicResource Str_UpdatesExpander}">
+         <StackPanel>
+          <TextBlock x:Name="CurrentVersionLabel" Style="{StaticResource MonoReadout}" Margin="0,0,0,6"/>
+          <CheckBox x:Name="AutoUpdates" Content="{DynamicResource Str_AutoUpdates}"/>
+          <CheckBox x:Name="IncludePreviews" Content="{DynamicResource Str_IncludePreviews}"/>
+          <WrapPanel Margin="0,6,0,0">
+           <Button x:Name="CheckUpdateButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CheckUpdate}"
+                   Click="CheckUpdate_Click" Margin="0,0,6,6"/>
+           <Button local:UiSounds.Cue="OpenRelease1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_OpenRelease}"
+                   Click="OpenRelease_Click" Margin="0,0,6,6"/>
+           <Button x:Name="DiagnosticsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CopyDiagnostics}"
+                   Click="CopyDiagnostics_Click" Margin="0,0,6,6" AutomationProperties.Name="{DynamicResource Str_CopyDiagnostics}"/>
+           <Button x:Name="TestClipButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_TestClip}"
+                   Click="TestClip_Click" IsEnabled="False" Margin="0,0,0,6"/>
+          </WrapPanel>
+          <TextBlock x:Name="UpdateStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+         </StackPanel>
+        </Expander>
+       </StackPanel>
+      </ScrollViewer>
      </Grid>
     </local:ChromeGlass>
    </Grid>
 
-   <!-- LIBRARY PANEL -->
-   <Grid x:Name="LibraryPanel" Visibility="Collapsed" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+   <!-- LIBRARY PANEL: Edge-to-Edge Breathing 16:9 Cards & Single-Row Floating Action Capsule -->
+   <Grid x:Name="LibraryPanel" Visibility="Collapsed" Margin="28,0,48,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-    <local:ChromeGlass Variant="Surface" Radius="24">
-     <Grid Margin="26,22">
+    <Grid.RowDefinitions>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="*"/>
+     <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Editorial Library Header -->
+    <DockPanel Margin="4,0,4,12">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+      <Button local:UiSounds.Cue="Import2" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ImportMp4}"
+              Click="Import_Click" Margin="0,0,8,0"/>
+      <Button local:UiSounds.Cue="Folder1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClipFolder}"
+              Click="Folder_Click" Margin="0,0,8,0"/>
+      <Button x:Name="RecoverClipsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_RecoverClips}"
+              Click="RecoverClips_Click" Margin="0,0,8,0"/>
+      <Button local:UiSounds.Cue="Home4" Style="{StaticResource RoundButton}" Width="34" Height="34" MinHeight="34"
+              Click="Home_Click" ToolTip="{DynamicResource Str_BackToHome}"
+              AutomationProperties.Name="{DynamicResource Str_CloseLibrary}">
+       <ContentControl Style="{StaticResource FluentIcon}" FontSize="13" Tag="{StaticResource FluentDismiss}"/>
+      </Button>
+     </StackPanel>
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontSize="28" Foreground="#FFFFFF"/>
+      <TextBlock Text="{DynamicResource Str_LibrarySubtitle}" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+     </StackPanel>
+    </DockPanel>
+
+    <!-- Single Floating Filter Pill Bar -->
+    <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="18" BackdropTarget="{Binding ElementName=BackdropCanvas}" Margin="0,0,0,10">
+     <Grid Margin="10,7">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="1.2*"/>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+
+      <TextBox x:Name="GallerySearch" MinWidth="136" Margin="0,0,8,0"
+               Tag="{DynamicResource Str_SearchPlaceholder}"
+               ToolTip="{DynamicResource Str_SearchAria}" AutomationProperties.Name="{DynamicResource Str_SearchAria}"
+               TextChanged="GalleryFilter_Changed"/>
+      <ComboBox x:Name="GalleryGame" Grid.Column="1" Width="128" Margin="0,0,8,0"
+                AutomationProperties.Name="{DynamicResource Str_GameFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
+      <ComboBox x:Name="GalleryDate" Grid.Column="2" Width="128" Margin="0,0,8,0"
+                AutomationProperties.Name="{DynamicResource Str_DateFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
+      <ComboBox x:Name="GalleryUpload" Grid.Column="3" Width="138" Margin="0,0,8,0"
+                AutomationProperties.Name="{DynamicResource Str_UploadFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
+      <ComboBox x:Name="GallerySort" Grid.Column="4" Width="104" Margin="0,0,10,0"
+                AutomationProperties.Name="{DynamicResource Str_SortAria}" SelectionChanged="GalleryFilter_Changed"/>
+      <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+       <CheckBox x:Name="GalleryFavorites" ToolTip="{DynamicResource Str_FavoritesOnly}"
+                 AutomationProperties.Name="{DynamicResource Str_FavoritesOnly}" Click="GalleryFilter_Changed" Margin="0,0,10,0">
+        <ContentControl x:Name="FavoriteFilterIcon" Style="{StaticResource FluentFavoriteFilter}" Content="&#x2605;"/>
+       </CheckBox>
+       <CheckBox x:Name="GalleryGrid" ToolTip="{DynamicResource Str_GridView}"
+                 AutomationProperties.Name="{DynamicResource Str_GridView}" Click="GalleryFilter_Changed" Margin="0">
+        <ContentControl x:Name="GalleryViewIcon" Style="{StaticResource FluentGalleryView}" Content="&#x25A6;"/>
+       </CheckBox>
+      </StackPanel>
+     </Grid>
+    </local:ChromeGlass>
+
+    <!-- Edge-to-Edge 16:9 Cinema Cover Cards (Preserves GalleryPreview_Enter Button->Grid->Border->Grid->MediaElement contract) -->
+    <ListBox x:Name="Library" Grid.Row="2" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+     SelectionChanged="Library_SelectionChanged" AutomationProperties.Name="{DynamicResource Str_ClipLibrary}">
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <ItemsControl ItemsSource="{Binding}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+         <DataTemplate>
+          <Button local:UiSounds.Cue="{Binding Clip.Id, StringFormat=GalleryCard/{0}}" Style="{StaticResource GalleryCardButton}"
+                  Margin="6" Click="GalleryCard_Click" MouseDoubleClick="GalleryCard_Open"
+                  MouseEnter="GalleryPreview_Enter" MouseLeave="GalleryPreview_Leave">
+           <Grid>
+            <Grid.RowDefinitions>
+             <RowDefinition Height="Auto"/>
+             <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- First Border child wraps Grid containing MediaElement & Image (contract required) -->
+            <Border Background="#07080C" Height="236" ClipToBounds="True">
+             <Grid>
+              <TextBlock Text="MP4" Foreground="{StaticResource MutedBrush}" FontFamily="{StaticResource MonoFont}"
+                         FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image Stretch="UniformToFill" ClipToBounds="True" Loaded="GalleryImage_Loaded" Unloaded="GalleryImage_Unloaded"
+                     DataContextChanged="GalleryImage_ContextChanged" IsVisibleChanged="GalleryImage_VisibilityChanged"/>
+              <MediaElement LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0" Stretch="UniformToFill"
+                            ClipToBounds="True" IsHitTestVisible="False" Opacity="0"
+                            MediaOpened="GalleryPreview_Opened" MediaEnded="GalleryPreview_Ended" MediaFailed="GalleryPreview_Failed"
+                            Unloaded="GalleryPreview_Unloaded" DataContextChanged="GalleryPreview_ContextChanged"
+                            IsVisibleChanged="GalleryPreview_VisibilityChanged"/>
+              <Rectangle VerticalAlignment="Bottom" Height="64" IsHitTestVisible="False">
+               <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                 <GradientStop Color="#00050507" Offset="0"/>
+                 <GradientStop Color="#CC050507" Offset="1"/>
+                </LinearGradientBrush>
+               </Rectangle.Fill>
+              </Rectangle>
+              <ContentControl Style="{StaticResource FluentFavoriteMarker}" Foreground="#FFFFFF"
+                              HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10"/>
+              <Border Background="#A608090D" BorderBrush="#28FFFFFF" BorderThickness="1" CornerRadius="10"
+                      Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" IsHitTestVisible="False">
+               <TextBlock Text="{Binding Size}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#E4E4E7"/>
+              </Border>
+              <Border Background="#C2050507" BorderBrush="#36FFFFFF" BorderThickness="1" CornerRadius="10"
+                      Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" IsHitTestVisible="False">
+               <TextBlock Text="{Binding Duration}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#FFFFFF" FontWeight="SemiBold"/>
+              </Border>
+             </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="1" Margin="16,11,16,12">
+             <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                         Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14.5" Foreground="#FFFFFF"/>
+             </DockPanel>
+             <TextBlock Text="{Binding GalleryStatus}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GalleryStatus}"
+                        FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+            </StackPanel>
+           </Grid>
+          </Button>
+         </DataTemplate>
+        </ItemsControl.ItemTemplate>
+       </ItemsControl>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+
+    <!-- Monochrome Picture-in-Picture Quick Monitor -->
+    <Border x:Name="QuickPreviewBar" Grid.Row="2" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+            Width="336" Height="224" Margin="0,0,10,10" Background="#F40A0B0E" BorderBrush="{StaticResource GlassRim}"
+            BorderThickness="1" CornerRadius="16" Padding="10">
+     <Grid>
       <Grid.RowDefinitions>
-       <RowDefinition Height="Auto"/>
        <RowDefinition Height="Auto"/>
        <RowDefinition Height="*"/>
        <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-
-      <!-- Header -->
-      <DockPanel Margin="0,0,0,14">
-       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-        <Button local:UiSounds.Cue="Import2" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ImportMp4}"
-                Click="Import_Click" Margin="0,0,8,0"/>
-        <Button local:UiSounds.Cue="Folder1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClipFolder}"
-                Click="Folder_Click" Margin="0,0,8,0"/>
-        <Button x:Name="RecoverClipsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_RecoverClips}"
-                Click="RecoverClips_Click" Margin="0,0,10,0"/>
-        <Button local:UiSounds.Cue="Home4" Style="{StaticResource RoundButton}" Width="36" Height="36" MinHeight="36"
-                Click="Home_Click" ToolTip="{DynamicResource Str_BackToHome}"
-                AutomationProperties.Name="{DynamicResource Str_CloseLibrary}">
-         <ContentControl Style="{StaticResource FluentIcon}" FontSize="15" Tag="{StaticResource FluentDismiss}"/>
-        </Button>
-       </StackPanel>
-       <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource HeadingFont}" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock Text="{DynamicResource Str_LibrarySubtitle}" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
-       </StackPanel>
+      <DockPanel Margin="2,0,2,8">
+       <Button DockPanel.Dock="Right" Style="{StaticResource RoundButton}" Width="26" Height="26" MinHeight="26"
+               Click="QuickPreviewClose_Click" ToolTip="{DynamicResource Str_ClosePreview}">
+        <ContentControl Style="{StaticResource FluentIcon}" FontSize="11" Tag="{StaticResource FluentDismiss}"/>
+       </Button>
+       <TextBlock x:Name="QuickPreviewTitle" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                  VerticalAlignment="Center" Margin="0,0,8,0"/>
       </DockPanel>
-
-      <!-- Recessed Glass Filter Toolbar -->
-      <Border Grid.Row="1" Background="{StaticResource WellSurfaceBrush}" BorderBrush="#1CFFFFFF" BorderThickness="1"
-              CornerRadius="14" Padding="10,8,10,2" Margin="0,0,0,12">
-       <WrapPanel VerticalAlignment="Center">
-        <TextBox x:Name="GallerySearch" MinWidth="172" Margin="0,0,8,6"
-                 Tag="{DynamicResource Str_SearchPlaceholder}"
-                 ToolTip="{DynamicResource Str_SearchAria}" AutomationProperties.Name="{DynamicResource Str_SearchAria}"
-                 TextChanged="GalleryFilter_Changed"/>
-        <ComboBox x:Name="GalleryGame" MinWidth="134" Margin="0,0,8,6"
-                  AutomationProperties.Name="{DynamicResource Str_GameFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
-        <ComboBox x:Name="GalleryDate" MinWidth="136" Margin="0,0,8,6"
-                  AutomationProperties.Name="{DynamicResource Str_DateFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
-        <ComboBox x:Name="GalleryUpload" MinWidth="148" Margin="0,0,8,6"
-                  AutomationProperties.Name="{DynamicResource Str_UploadFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
-        <ComboBox x:Name="GallerySort" MinWidth="112" Margin="0,0,10,6"
-                  AutomationProperties.Name="{DynamicResource Str_SortAria}" SelectionChanged="GalleryFilter_Changed"/>
-        <CheckBox x:Name="GalleryFavorites" ToolTip="{DynamicResource Str_FavoritesOnly}"
-                  AutomationProperties.Name="{DynamicResource Str_FavoritesOnly}" Click="GalleryFilter_Changed" Margin="2,0,10,6">
-         <ContentControl x:Name="FavoriteFilterIcon" Style="{StaticResource FluentFavoriteFilter}" Content="&#x2605;"/>
-        </CheckBox>
-        <CheckBox x:Name="GalleryGrid" ToolTip="{DynamicResource Str_GridView}"
-                  AutomationProperties.Name="{DynamicResource Str_GridView}" Click="GalleryFilter_Changed" Margin="0,0,0,6">
-         <ContentControl x:Name="GalleryViewIcon" Style="{StaticResource FluentGalleryView}" Content="&#x25A6;"/>
-        </CheckBox>
-       </WrapPanel>
+      <Border Grid.Row="1" Background="#000000" CornerRadius="10" ClipToBounds="True" BorderBrush="#22FFFFFF" BorderThickness="1">
+       <MediaElement x:Name="QuickPreviewPlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform" MediaEnded="QuickPreview_Ended"/>
       </Border>
-
-      <!-- Virtualized Clip Feed (Preserves GalleryPreview_Enter Button->Grid->Border->Grid->MediaElement contract) -->
-      <ListBox x:Name="Library" Grid.Row="2" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
-       ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
-       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-       SelectionChanged="Library_SelectionChanged" AutomationProperties.Name="{DynamicResource Str_ClipLibrary}">
-       <ListBox.ItemTemplate>
-        <DataTemplate>
-         <ItemsControl ItemsSource="{Binding}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-           <DataTemplate>
-            <Button local:UiSounds.Cue="{Binding Clip.Id, StringFormat=GalleryCard/{0}}" Style="{StaticResource GalleryCardButton}"
-                    Margin="4" Click="GalleryCard_Click" MouseDoubleClick="GalleryCard_Open"
-                    MouseEnter="GalleryPreview_Enter" MouseLeave="GalleryPreview_Leave">
-             <Grid>
-              <Grid.ColumnDefinitions>
-               <ColumnDefinition Width="128"/>
-               <ColumnDefinition Width="*"/>
-              </Grid.ColumnDefinitions>
-              <Border Background="#0C0E12" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="8" Height="72" ClipToBounds="True">
-               <Grid>
-                <TextBlock Text="MP4" Foreground="{StaticResource MutedBrush}" FontFamily="{StaticResource MonoFont}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Image Stretch="UniformToFill" ClipToBounds="True" Loaded="GalleryImage_Loaded" Unloaded="GalleryImage_Unloaded" DataContextChanged="GalleryImage_ContextChanged" IsVisibleChanged="GalleryImage_VisibilityChanged"/>
-                <MediaElement LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0" Stretch="UniformToFill" ClipToBounds="True" IsHitTestVisible="False" Opacity="0"
-                 MediaOpened="GalleryPreview_Opened" MediaEnded="GalleryPreview_Ended" MediaFailed="GalleryPreview_Failed"
-                 Unloaded="GalleryPreview_Unloaded" DataContextChanged="GalleryPreview_ContextChanged" IsVisibleChanged="GalleryPreview_VisibilityChanged"/>
-                <Border Background="#CC090A0E" CornerRadius="5" Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" IsHitTestVisible="False">
-                 <TextBlock Text="{Binding Duration}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource TextBrush}"/>
-                </Border>
-               </Grid>
-              </Border>
-              <StackPanel Grid.Column="1" Margin="14,0,4,0" VerticalAlignment="Center">
-               <DockPanel>
-                <ContentControl DockPanel.Dock="Left" Style="{StaticResource FluentFavoriteMarker}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
-                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14" Foreground="{StaticResource TextBrush}"/>
-               </DockPanel>
-               <TextBlock Text="{Binding Details}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0"/>
-               <TextBlock Text="{Binding GalleryStatus}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GalleryStatus}" Style="{StaticResource Caption}" Margin="0,3,0,0"/>
-              </StackPanel>
-             </Grid>
-            </Button>
-           </DataTemplate>
-          </ItemsControl.ItemTemplate>
-         </ItemsControl>
-        </DataTemplate>
-       </ListBox.ItemTemplate>
-      </ListBox>
-
-      <!-- Floating Studio Picture-in-Picture Quick Monitor -->
-      <Border x:Name="QuickPreviewBar" Grid.Row="2" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-              Width="336" Height="224" Margin="0,0,10,10" Background="#F5101217" BorderBrush="{StaticResource AccentRim}"
-              BorderThickness="1" CornerRadius="16" Padding="10">
-       <Grid>
-        <Grid.RowDefinitions>
-         <RowDefinition Height="Auto"/>
-         <RowDefinition Height="*"/>
-         <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <DockPanel Margin="2,0,2,8">
-         <Button DockPanel.Dock="Right" Style="{StaticResource RoundButton}" Width="26" Height="26" MinHeight="26"
-                 Click="QuickPreviewClose_Click" ToolTip="{DynamicResource Str_ClosePreview}">
-          <ContentControl Style="{StaticResource FluentIcon}" FontSize="11" Tag="{StaticResource FluentDismiss}"/>
-         </Button>
-         <TextBlock x:Name="QuickPreviewTitle" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                    VerticalAlignment="Center" Margin="0,0,8,0"/>
-        </DockPanel>
-        <Border Grid.Row="1" Background="#000000" CornerRadius="10" ClipToBounds="True" BorderBrush="#20FFFFFF" BorderThickness="1">
-         <MediaElement x:Name="QuickPreviewPlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform" MediaEnded="QuickPreview_Ended"/>
-        </Border>
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
-         <Button x:Name="QuickPreviewPlayButton" Style="{StaticResource GlassButton}" MinHeight="28" Padding="14,3"
-                 FontSize="11.5" Content="{DynamicResource Str_Pause}" Click="QuickPreviewPlay_Click" Margin="0,0,8,0"/>
-         <Button x:Name="QuickPreviewMuteButton" Style="{StaticResource GlassButton}" MinHeight="28" Padding="14,3"
-                 FontSize="11.5" Content="{DynamicResource Str_Mute}" Click="QuickPreviewMute_Click"/>
-        </StackPanel>
-       </Grid>
-      </Border>
-
-      <TextBlock x:Name="GalleryEmpty" Grid.Row="2" Text="{DynamicResource Str_GalleryEmptyDefault}"
-                 Foreground="{StaticResource SecondaryTextBrush}" FontSize="14"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
-
-      <!-- Grouped Bottom Action Dock + Selection Status -->
-      <StackPanel Grid.Row="3" Margin="0,12,0,0">
-       <Border Background="{StaticResource WellSurfaceBrush}" BorderBrush="#1CFFFFFF" BorderThickness="1"
-               CornerRadius="14" Padding="10,8,10,2">
-        <WrapPanel VerticalAlignment="Center">
-         <Button x:Name="OpenButton" Style="{StaticResource AccentButton}" Content="{DynamicResource Str_TrimAndShare}" Click="Open_Click" Margin="0,0,6,6"/>
-         <Button x:Name="PreviewButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_Preview}" Click="Preview_Click" Margin="0,0,6,6" IsEnabled="False"/>
-         <Button x:Name="CopyOriginalButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CopyOriginal}" Click="CopyOriginal_Click" Margin="0,0,6,6"/>
-         <Button x:Name="PrepareDiscordButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_PrepareDiscord}" Click="PrepareDiscord_Click" Margin="0,0,10,6"/>
-
-         <Button x:Name="UploadButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CreateLink}" Click="Upload_Click" Margin="0,0,6,6"/>
-         <Button x:Name="CopyButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CopyLink}" Click="Copy_Click" Margin="0,0,6,6"/>
-         <Button x:Name="CancelUploadButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CancelUpload}" Click="CancelUpload_Click" Margin="0,0,6,6" Visibility="Collapsed"/>
-
-         <Button x:Name="FavoriteButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_Favorite}" Click="Favorite_Click" Margin="0,0,6,6"/>
-         <Button x:Name="ShowLocationButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ShowLocation}" Click="ShowLocation_Click" Margin="0,0,6,6"/>
-         <Button x:Name="DeleteClipButton" Style="{StaticResource DangerButton}" Content="{DynamicResource Str_Delete}" Click="DeleteClip_Click" Margin="0,0,0,6"/>
-        </WrapPanel>
-       </Border>
-       <DockPanel Margin="4,6,4,0">
-        <ContentControl DockPanel.Dock="Left" Style="{StaticResource FluentFavoriteMarker}" Foreground="{StaticResource AccentBrush}" FontSize="11" DataContext="{Binding DataContext, ElementName=GallerySelection}"/>
-        <TextBlock x:Name="GallerySelection" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}"/>
-       </DockPanel>
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+       <Button x:Name="QuickPreviewPlayButton" Style="{StaticResource GlassButton}" MinHeight="28" Padding="14,3"
+               FontSize="11.5" Content="{DynamicResource Str_Pause}" Click="QuickPreviewPlay_Click" Margin="0,0,8,0"/>
+       <Button x:Name="QuickPreviewMuteButton" Style="{StaticResource GlassButton}" MinHeight="28" Padding="14,3"
+               FontSize="11.5" Content="{DynamicResource Str_Mute}" Click="QuickPreviewMute_Click"/>
       </StackPanel>
      </Grid>
-    </local:ChromeGlass>
+    </Border>
+
+    <TextBlock x:Name="GalleryEmpty" Grid.Row="2" Text="{DynamicResource Str_GalleryEmptyDefault}"
+               Foreground="{StaticResource SecondaryTextBrush}" FontSize="14"
+               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+
+    <!-- Single-Row Floating Monochrome Action Capsule + Selection Line -->
+    <StackPanel Grid.Row="3" Margin="0,10,0,0">
+     <local:ChromeGlass Variant="Elevated" Radius="27" BackdropTarget="{Binding ElementName=BackdropCanvas}" HorizontalAlignment="Center">
+      <StackPanel Orientation="Horizontal" Margin="8,6">
+       <Button x:Name="OpenButton" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_TrimAndShare}"
+               Click="Open_Click" MinHeight="38" Height="38" Padding="20,0"/>
+
+       <Border Width="1" Height="22" Background="#22FFFFFF" Margin="10,0"/>
+
+       <Button x:Name="PreviewButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_Preview}"
+               Tag="{StaticResource FluentPlay}" Click="Preview_Click" IsEnabled="False" Margin="0,0,6,0"/>
+       <Button x:Name="PrepareDiscordButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_PrepareDiscord}"
+               Tag="{StaticResource FluentScissors}" Click="PrepareDiscord_Click" Margin="0,0,6,0"/>
+       <Button x:Name="CopyOriginalButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_CopyOriginal}"
+               Tag="{StaticResource FluentCopy}" Click="CopyOriginal_Click" Margin="0,0,6,0"/>
+       <Button x:Name="UploadButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_CreateLink}"
+               Tag="{StaticResource FluentUpload}" Click="Upload_Click" Margin="0,0,6,0"/>
+       <Button x:Name="CopyButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_CopyLink}"
+               Tag="{StaticResource FluentLink}" Click="Copy_Click" Margin="0,0,6,0"/>
+       <Button x:Name="CancelUploadButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_CancelUpload}"
+               Tag="{StaticResource FluentDismiss}" Click="CancelUpload_Click" Visibility="Collapsed" Margin="0,0,6,0"/>
+
+       <Button x:Name="FavoriteButton" Content="{DynamicResource Str_Favorite}" Click="Favorite_Click" Margin="0,0,6,0">
+        <Button.Style>
+         <Style TargetType="Button" BasedOn="{StaticResource GlassActionCircleButton}">
+          <Setter Property="Tag" Value="{StaticResource FluentStar}"/>
+          <Style.Triggers>
+           <Trigger Property="Content" Value="Favoriden çıkar">
+            <Setter Property="Tag" Value="{StaticResource FluentStarFilled}"/>
+           </Trigger>
+           <Trigger Property="Content" Value="Unfavorite">
+            <Setter Property="Tag" Value="{StaticResource FluentStarFilled}"/>
+           </Trigger>
+          </Style.Triggers>
+         </Style>
+        </Button.Style>
+       </Button>
+
+       <Button x:Name="ShowLocationButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_ShowLocation}"
+               Tag="{StaticResource FluentFolder}" Click="ShowLocation_Click" Margin="0,0,6,0"/>
+       <Button x:Name="DeleteClipButton" Style="{StaticResource DangerCircleButton}" Content="{DynamicResource Str_Delete}"
+               Tag="{StaticResource FluentTrash}" Click="DeleteClip_Click"/>
+      </StackPanel>
+     </local:ChromeGlass>
+
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+      <ContentControl Style="{StaticResource FluentFavoriteMarker}" Foreground="#FFFFFF" FontSize="11" DataContext="{Binding DataContext, ElementName=GallerySelection}"/>
+      <TextBlock x:Name="GallerySelection" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}"/>
+     </StackPanel>
+    </StackPanel>
    </Grid>
 
    <!-- Global Floating Status & Progress Pill (Collapses cleanly when idle) -->
-   <Border Grid.Row="1" MaxWidth="740" HorizontalAlignment="Center" Margin="0,12,0,0"
-           Padding="16,7" CornerRadius="14" Background="#E4101217" BorderBrush="#4CE2B878" BorderThickness="1">
+   <Border Grid.Row="1" MaxWidth="740" HorizontalAlignment="Center" Margin="0,10,0,0"
+           Padding="16,7" CornerRadius="16" Background="#EA090A0E" BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
     <Border.Style>
      <Style TargetType="Border">
       <Setter Property="Visibility" Value="Visible"/>

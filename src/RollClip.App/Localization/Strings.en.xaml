@@ -207,4 +207,13 @@
  <sys:String x:Key="Str_DiscordDirectHelp">For a friend or group DM, copy the file and finish sending it in Discord.</sys:String>
  <sys:String x:Key="Str_DiscordOpenAndCopy">Open Discord and copy MP4</sys:String>
  <sys:String x:Key="Str_DiscordCancel">Cancel</sys:String>
+
+ <!-- Editorial & Monochrome Glass Labels -->
+ <sys:String x:Key="Str_HomeHeroTitle">Capture the moment.</sys:String>
+ <sys:String x:Key="Str_NavArchive">Library</sys:String>
+ <sys:String x:Key="Str_MicroCapture">RECORD</sys:String>
+ <sys:String x:Key="Str_MicroShare">SHARE</sys:String>
+ <sys:String x:Key="Str_SettingsTabArchive">Backup &amp; System</sys:String>
+ <sys:String x:Key="Str_TargetSpec">19 MB TARGET</sys:String>
+ <sys:String x:Key="Str_TrimRange">TRIM</sys:String>
 </ResourceDictionary>
