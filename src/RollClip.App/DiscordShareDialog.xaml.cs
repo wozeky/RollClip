@@ -20,6 +20,7 @@ public partial class DiscordShareDialog : Window
     internal DiscordShareDialog(bool english)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => WindowBackdrop.Apply(this, enableSystemBackdrop: false);
         _english = english;
         if (english)
         {

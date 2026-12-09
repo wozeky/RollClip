@@ -210,10 +210,10 @@ public partial class MainWindow : Window
         HomePanel.Visibility = target == HomePanel ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = target == SettingsPanel ? Visibility.Visible : Visibility.Collapsed;
         LibraryPanel.Visibility = target == LibraryPanel ? Visibility.Visible : Visibility.Collapsed;
-        TitleBarLogo.Visibility = HomePanel.Visibility;
-        HomeNav.Style = (Style)FindResource(target == HomePanel ? "NeonButton" : "GlassButton");
-        LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "NeonButton" : "GlassButton");
-        SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "NeonButton" : "GlassButton");
+        TitleBarLogo.Visibility = Visibility.Visible;
+        HomeNav.Style = (Style)FindResource(target == HomePanel ? "ActiveNavButton" : "NavButton");
+        LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "ActiveNavButton" : "NavButton");
+        SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "ActiveNavButton" : "NavButton");
         if (target == HomePanel)
             CenterReplayLength();
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
@@ -678,8 +678,7 @@ public partial class MainWindow : Window
     {
         _activeReplayKey = _settings.ReplayKey is >= 6 and <= 11 ? _settings.ReplayKey : 8;
         SaveReplayButton.Content = ReplayKeyLabel;
-        System.Windows.Automation.AutomationProperties.SetName(SaveReplayButton, $"Klip al · {ReplayKeyLabel}");
-
+        System.Windows.Automation.AutomationProperties.SetName(SaveReplayButton, T($"Klip al · {ReplayKeyLabel}", $"Save clip · {ReplayKeyLabel}"));
     }
 
     private void RefreshCaptureStatus()
@@ -1187,20 +1186,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ApplyWindowCorners()
-    {
-        try
-        {
-            var handle = new WindowInteropHelper(this).Handle;
-            if (handle == 0) return;
-            var preference = 2; // DWMWCP_ROUND
-            _ = DwmSetWindowAttribute(handle, 33, ref preference, sizeof(int));
-        }
-        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { }
-    }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
+    private void ApplyWindowCorners() =>
+        WindowBackdrop.Apply(this, enableSystemBackdrop: _smokeMarker is null);
 
     private void CreateTrayIcon()
     {

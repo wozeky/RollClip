@@ -127,6 +127,45 @@ jobs:
             ${{ runner.temp }}/rollclip-material.txt
             ${{ runner.temp }}/rollclip-window.txt
           if-no-files-found: warn
+      - name: Stage UI review screenshots
+        if: always()
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "ui-screenshots"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          $required = [ordered]@{
+            'rollclip-window.png'             = '01-ana-pencere.png'
+            'rollclip-window.switches-on.png' = '02-ana-pencere-kayit-aktif.png'
+            'rollclip-window.library.png'     = '03-klip-galerisi.png'
+            'rollclip-window.settings.png'    = '04-ayarlar.png'
+            'rollclip-window.archive.png'     = '05-ayarlar-arsiv.png'
+            'rollclip-window.compact.png'     = '06-ana-pencere-kompakt.png'
+          }
+          foreach ($entry in $required.GetEnumerator()) {
+            $src = Join-Path $env:RUNNER_TEMP $entry.Key
+            if (-not (Test-Path -LiteralPath $src)) {
+              throw "Missing UI review screenshot: $src"
+            }
+            Copy-Item -LiteralPath $src -Destination (Join-Path $stage $entry.Value) -Force
+          }
+          $optional = [ordered]@{
+            'rollclip-window.editor.png'  = '07-klip-duzenleyici.png'
+            'rollclip-window.discord.png' = '08-discord-paylasim.png'
+          }
+          foreach ($entry in $optional.GetEnumerator()) {
+            $src = Join-Path $env:RUNNER_TEMP $entry.Key
+            if (Test-Path -LiteralPath $src) {
+              Copy-Item -LiteralPath $src -Destination (Join-Path $stage $entry.Value) -Force
+            }
+          }
+      - name: Upload UI review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: ${{ runner.temp }}/ui-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 30
       - name: Probe native window recording on the hosted desktop
         shell: pwsh
         run: |

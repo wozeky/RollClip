@@ -84,9 +84,15 @@ public partial class ClipEditor : Window
     protected override void OnSourceInitialized(EventArgs args)
     {
         base.OnSourceInitialized(args);
+        WindowBackdrop.Apply(this, enableSystemBackdrop: false);
         if (PresentationSource.FromVisual(this) is HwndSource source)
             source.AddHook(PlayCaptionSound);
     }
+
+    private void Minimize_Click(object sender, RoutedEventArgs args) => WindowState = WindowState.Minimized;
+    private void Maximize_Click(object sender, RoutedEventArgs args) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void Close_Click(object sender, RoutedEventArgs args) => Close();
 
     private static IntPtr PlayCaptionSound(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -217,9 +223,11 @@ public partial class ClipEditor : Window
         BookmarkRail.Children.Clear();
         if (_duration <= 0)
             return;
+        var bookmarkBrush = TryFindResource("AccentBrush") as Brush ?? Brushes.Gold;
         foreach (var time in _bookmarks)
         {
-            var mark = new Button { Width = 9, Height = 14, Padding = new Thickness(0), Background = Brushes.Chartreuse,
+            var mark = new Button { Width = 9, Height = 14, Padding = new Thickness(0), Background = bookmarkBrush,
+                BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(0), MinHeight = 14,
                 ToolTip = $"{Seconds(time)} s", Focusable = false };
             UiSounds.SetCue(mark, "editor/bookmark/" + time.ToString("R", CultureInfo.InvariantCulture));
             mark.Click += (_, _) => Timeline.Value = time;

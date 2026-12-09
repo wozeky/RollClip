@@ -21,6 +21,8 @@ internal static class EnglishUi
         ["Son anları tek tuşla kaydet."] = "Save the last moments with a key.",
         ["Kayıt"] = "Capture", ["Kayıt kapalı"] = "Capture off", ["Kaydı başlat"] = "Start capture",
         ["Kaydı durdur"] = "Stop capture", ["Son klibi MP4 olarak kaydet"] = "Save replay as MP4",
+        ["KLİP KAYDET"] = "SAVE CLIP", ["SN"] = "SEC", ["KAYNAK PENCERE"] = "CAPTURE SOURCE",
+        ["TEKRAR TUŞU"] = "REPLAY KEY", ["Klip ara…"] = "Search clips…",
         ["Paylaşım"] = "Sharing", ["Otomatik yükle"] = "Auto-upload",
         ["Yeni klipleri seçili servise yükler ve MP4 pano modunu kapatır."] =
             "Uploads new clips to the selected service and turns off MP4 clipboard mode.",
@@ -104,8 +106,35 @@ internal static class EnglishUi
 
     public static string Choose(bool english, string turkish, string translation) => english ? translation : turkish;
 
+    public static void ApplyLanguage(bool english)
+    {
+        var app = Application.Current;
+        if (app is null)
+            return;
+
+        var targetPath = english ? "Localization/Strings.en.xaml" : "Localization/Strings.tr.xaml";
+        var merged = app.Resources.MergedDictionaries;
+        var existing = merged.FirstOrDefault(dict =>
+            dict.Source is { } source &&
+            source.OriginalString.Contains("Localization/Strings.", StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null &&
+            existing.Source!.OriginalString.Equals(targetPath, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var next = new ResourceDictionary { Source = new Uri(targetPath, UriKind.Relative) };
+        if (existing is not null)
+        {
+            var index = merged.IndexOf(existing);
+            merged[index] = next;
+        }
+        else
+            merged.Insert(0, next);
+    }
+
     public static void Apply(DependencyObject element)
     {
+        ApplyLanguage(true);
         if (element is Window window && Labels.TryGetValue(window.Title, out var title))
             window.Title = title;
         if (element is TextBlock text && text.ReadLocalValue(TextBlock.TextProperty) is string value &&
