@@ -106,7 +106,7 @@ internal static class EnglishUi
         ["Arşiv"] = "Library",
         ["KAYIT"] = "RECORD",
         ["PAYLAŞ"] = "SHARE",
-        ["Arşiv ve Sistem"] = "Backup & System",
+        ["ARŞİV VE SİSTEM"] = "BACKUP & SYSTEM",
         ["19 MB HEDEF"] = "19 MB TARGET",
         ["KIRPMA"] = "TRIM"
     };

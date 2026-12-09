@@ -213,7 +213,7 @@
  <sys:String x:Key="Str_NavArchive">Arşiv</sys:String>
  <sys:String x:Key="Str_MicroCapture">KAYIT</sys:String>
  <sys:String x:Key="Str_MicroShare">PAYLAŞ</sys:String>
- <sys:String x:Key="Str_SettingsTabArchive">Arşiv ve Sistem</sys:String>
+ <sys:String x:Key="Str_SettingsTabArchive">ARŞİV VE SİSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB HEDEF</sys:String>
  <sys:String x:Key="Str_TrimRange">KIRPMA</sys:String>
 </ResourceDictionary>
