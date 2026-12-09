@@ -213,7 +213,7 @@
  <sys:String x:Key="Str_NavArchive">Library</sys:String>
  <sys:String x:Key="Str_MicroCapture">RECORD</sys:String>
  <sys:String x:Key="Str_MicroShare">SHARE</sys:String>
- <sys:String x:Key="Str_SettingsTabArchive">Backup &amp; System</sys:String>
+ <sys:String x:Key="Str_SettingsTabArchive">BACKUP &amp; SYSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB TARGET</sys:String>
  <sys:String x:Key="Str_TrimRange">TRIM</sys:String>
 </ResourceDictionary>

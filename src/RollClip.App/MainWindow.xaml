@@ -64,7 +64,7 @@
       </Canvas.Effect>
       <Path Data="M -60,70 C 260,290 690,340 1260,730" Stroke="#4C64AEEC" StrokeThickness="42" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
       <Path Data="M -40,92 C 280,312 710,362 1260,750" Stroke="#3CD68C58" StrokeThickness="20" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -60,78 C 260,298 690,348 1260,738" Stroke="#7EFFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -60,78 C 260,298 690,348 1260,738" Stroke="#5EFFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
       <Path Data="M -80,690 C 160,610 390,690 640,860" Stroke="#38FFFFFF" StrokeThickness="14" Opacity="0.45"/>
      </Canvas>
     </Canvas>
@@ -179,7 +179,7 @@
                 HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,88,76"/>
     </Grid>
 
-    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="560">
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="590">
      <!-- Floating Glass Capture Source Selector Pill -->
      <local:ChromeGlass Variant="Elevated" Radius="25" BackdropTarget="{Binding ElementName=BackdropCanvas}" HorizontalAlignment="Stretch">
       <Grid Margin="8,7">
@@ -201,7 +201,7 @@
                  ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
 
        <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#22FFFFFF" BorderThickness="1"
-               Padding="11,6" VerticalAlignment="Center" MaxWidth="232">
+               Padding="11,6" VerticalAlignment="Center" MaxWidth="248">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
          <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
           <Ellipse.Style>
@@ -235,7 +235,7 @@
       <TextBlock Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
                  Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,6,0,0"/>
       <TextBlock Text="{DynamicResource Str_AppTagline}" FontFamily="{StaticResource EditorialFont}" FontStyle="Italic"
-                 FontSize="14.5" Foreground="#9A9EA8" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                 FontSize="14.5" Foreground="#C4C8D2" HorizontalAlignment="Center" Margin="0,4,0,0"/>
      </StackPanel>
 
      <!-- Sculptural 3-Button Liquid Metaball Control Cluster -->

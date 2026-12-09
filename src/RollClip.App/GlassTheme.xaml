@@ -78,11 +78,6 @@
  <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
  <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
 
- <Style TargetType="TextBlock">
-  <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
- </Style>
-
  <Style x:Key="Caption" TargetType="TextBlock">
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
   <Setter Property="FontSize" Value="12"/>
@@ -116,6 +111,7 @@
  <Style TargetType="ToolTip">
   <Setter Property="Background" Value="#F2090A0E"/>
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="BorderBrush" Value="{StaticResource GlassRim}"/>
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Padding" Value="11,6"/>
@@ -453,8 +449,8 @@
   <Setter Property="BorderBrush" Value="Transparent"/>
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
-  <Setter Property="FontSize" Value="13"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontSize" Value="11.5"/>
   <Setter Property="Padding" Value="12,9"/>
   <Setter Property="HorizontalContentAlignment" Value="Left"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -1200,25 +1196,16 @@
   </Setter>
  </Style>
 
- <!-- Library Row Selection -->
+ <!-- Library Row Container (keeps rows edge-to-edge without outer card box) -->
  <Style TargetType="ListBoxItem">
   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-  <Setter Property="Padding" Value="4"/>
+  <Setter Property="Padding" Value="0"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ListBoxItem">
-     <Border x:Name="Row" Padding="{TemplateBinding Padding}" CornerRadius="18" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+     <Border x:Name="Row" Padding="{TemplateBinding Padding}" Background="Transparent" BorderBrush="Transparent" BorderThickness="0">
       <ContentPresenter/>
      </Border>
-     <ControlTemplate.Triggers>
-      <Trigger Property="IsSelected" Value="True">
-       <Setter TargetName="Row" Property="Background" Value="#14FFFFFF"/>
-       <Setter TargetName="Row" Property="BorderBrush" Value="#5CFFFFFF"/>
-      </Trigger>
-      <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="Row" Property="BorderBrush" Value="#30FFFFFF"/>
-      </Trigger>
-     </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
   </Setter>
