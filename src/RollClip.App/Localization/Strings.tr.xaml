@@ -207,4 +207,13 @@
  <sys:String x:Key="Str_DiscordDirectHelp">Arkadaş veya grup sohbeti için dosyayı panoya hazırla ve Discord'da gönder.</sys:String>
  <sys:String x:Key="Str_DiscordOpenAndCopy">Discord'u aç ve MP4'ü kopyala</sys:String>
  <sys:String x:Key="Str_DiscordCancel">Vazgeç</sys:String>
+
+ <!-- Editorial & Monochrome Glass Labels -->
+ <sys:String x:Key="Str_HomeHeroTitle">Anı yakala.</sys:String>
+ <sys:String x:Key="Str_NavArchive">Arşiv</sys:String>
+ <sys:String x:Key="Str_MicroCapture">KAYIT</sys:String>
+ <sys:String x:Key="Str_MicroShare">PAYLAŞ</sys:String>
+ <sys:String x:Key="Str_SettingsTabArchive">Arşiv ve Sistem</sys:String>
+ <sys:String x:Key="Str_TargetSpec">19 MB HEDEF</sys:String>
+ <sys:String x:Key="Str_TrimRange">KIRPMA</sys:String>
 </ResourceDictionary>

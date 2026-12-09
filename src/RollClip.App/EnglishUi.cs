@@ -101,7 +101,14 @@ internal static class EnglishUi
         ["Ön sürümleri dahil et"] = "Include prereleases", ["Kontrol et"] = "Check now",
         ["Sürüm notları / indir"] = "Release notes / download",
         ["Başlangıç ve bitiş saniye cinsinden. Paylaşım kopyası seçilen boyut sınırına uyar."] =
-            "Start and end are in seconds. The share copy fits the selected size limit."
+            "Start and end are in seconds. The share copy fits the selected size limit.",
+        ["Anı yakala."] = "Capture the moment.",
+        ["Arşiv"] = "Library",
+        ["KAYIT"] = "RECORD",
+        ["PAYLAŞ"] = "SHARE",
+        ["Arşiv ve Sistem"] = "Backup & System",
+        ["19 MB HEDEF"] = "19 MB TARGET",
+        ["KIRPMA"] = "TRIM"
     };
 
     public static string Choose(bool english, string turkish, string translation) => english ? translation : turkish;

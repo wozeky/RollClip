@@ -223,11 +223,11 @@ public partial class ClipEditor : Window
         BookmarkRail.Children.Clear();
         if (_duration <= 0)
             return;
-        var bookmarkBrush = TryFindResource("AccentBrush") as Brush ?? Brushes.Gold;
+        var bookmarkBrush = TryFindResource("AccentBrush") as Brush ?? Brushes.White;
         foreach (var time in _bookmarks)
         {
-            var mark = new Button { Width = 9, Height = 14, Padding = new Thickness(0), Background = bookmarkBrush,
-                BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(0), MinHeight = 14,
+            var mark = new Button { Width = 3.5, Height = 7, Padding = new Thickness(0), Background = bookmarkBrush,
+                BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(0), MinHeight = 7,
                 ToolTip = $"{Seconds(time)} s", Focusable = false };
             UiSounds.SetCue(mark, "editor/bookmark/" + time.ToString("R", CultureInfo.InvariantCulture));
             mark.Click += (_, _) => Timeline.Value = time;

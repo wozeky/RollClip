@@ -17,7 +17,7 @@ internal static class WindowBackdrop
     private const int DwmwcpRound = 2;
     private const int DwmsbtMainWindow = 2;      // Mica
     private const int DwmsbtTransientWindow = 3; // Acrylic
-    private const int ObsidianBorderColorRef = 0x003B3F44; // BGR for #443F3B warm titanium
+    private const int ObsidianBorderColorRef = 0x0034302E; // BGR for #2E3034 cool obsidian chrome
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Margins
