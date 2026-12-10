@@ -116,7 +116,7 @@ export const PROMO_COPY = {
       {
         id: 'local',
         title: '100% Local & Open Source',
-        subtitle: 'MIT licensed · Your clips stay on disk',
+        subtitle: 'GPL-3.0 licensed · Your clips stay on disk',
       },
     ] as readonly FeatureItem[],
   },
