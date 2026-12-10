@@ -125,6 +125,8 @@
  <sys:String x:Key="Str_SectionStorage">DEPOLAMA</sys:String>
  <sys:String x:Key="Str_MeasureUsage">Kullanımı ölç</sys:String>
  <sys:String x:Key="Str_ClearThumbnails">Küçük resimleri temizle</sys:String>
+ <sys:String x:Key="Str_NoFolderSelected">Klasör seçilmedi</sys:String>
+ <sys:String x:Key="Str_ZeroUnlimited">0 = sınırsız</sys:String>
  <sys:String x:Key="Str_StorageLimit">Klip sınırı (GB)</sys:String>
  <sys:String x:Key="Str_StorageLimitAria">Klip depolama sınırı, GB</sys:String>
  <sys:String x:Key="Str_AutoCleanup">Yedeği doğrulanan eski klipleri otomatik temizle</sys:String>

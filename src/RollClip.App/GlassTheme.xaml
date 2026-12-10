@@ -199,7 +199,7 @@
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.36"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -264,7 +264,7 @@
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.38"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -332,7 +332,7 @@
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.36"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -385,7 +385,7 @@
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.42"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -880,7 +880,7 @@
        <Setter TargetName="Track" Property="BorderBrush" Value="#FFFFFF"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.4"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -924,7 +924,7 @@
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#CCFFFFFF"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.42"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -960,7 +960,7 @@
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#CCFFFFFF"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.42"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -1029,7 +1029,7 @@
        <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.42"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -1112,7 +1112,7 @@
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.38"/>
+       <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -1333,5 +1333,40 @@
     </Setter>
    </Trigger>
   </Style.Triggers>
+ </Style>
+ <!-- Compact icon-only filter toggle: the checked state is the filled face itself,
+      so no separate unlabeled switch is needed next to the icon. -->
+ <Style x:Key="IconToggle" TargetType="CheckBox">
+  <Setter Property="Foreground" Value="#C8CCD4"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="CheckBox">
+     <Grid Width="34" Height="34">
+      <Border x:Name="Face" CornerRadius="17" Background="#1AFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1"/>
+      <Border x:Name="Hover" CornerRadius="17" Background="#18FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="FocusRing" CornerRadius="18" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+      </Trigger>
+      <Trigger Property="IsChecked" Value="True">
+       <Setter TargetName="Face" Property="Background" Value="#F2F4F7"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="#FFFFFF"/>
+       <Setter Property="Foreground" Value="#0A0B0E"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+       <Setter Property="Opacity" Value="0.55"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
  </Style>
 </ResourceDictionary>
