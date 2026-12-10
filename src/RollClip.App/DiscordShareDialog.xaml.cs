@@ -22,21 +22,7 @@ public partial class DiscordShareDialog : Window
         InitializeComponent();
         SourceInitialized += (_, _) => WindowBackdrop.Apply(this, enableSystemBackdrop: false);
         _english = english;
-        if (english)
-        {
-            Title = Heading.Text = "Send to channel";
-            Description.Text = "Choose a server channel. The file is posted under the channel webhook's identity.";
-            Send.Content = "Send MP4";
-            Remove.Content = "Remove channel";
-            AddLabel.Text = "Add channel";
-            Help.Text = "Open Server Settings → Integrations → Webhooks, create a channel webhook, and paste its URL below.";
-            NameLabel.Text = "Channel name (example: My server · #clips)";
-            AddressLabel.Text = "Webhook URL";
-            Add.Content = "Save channel";
-            DirectHelp.Text = "For a direct or group chat, copy the file to the clipboard and paste it.";
-            Direct.Content = "Copy MP4 and open chat";
-            Cancel.Content = "Cancel";
-        }
+        EnglishUi.ApplyLanguage(_english);
 
         try
         {

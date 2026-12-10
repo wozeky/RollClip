@@ -37,15 +37,15 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     {
         var executable = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
         if (!File.Exists(executable))
-            throw new CaptureException("FFmpeg bulunamadı. GitHub Actions'taki tam RollClip ZIP paketini kullanın.");
+            throw new CaptureException("FFmpeg not found. Use the full RollClip package from GitHub Releases.");
         if (!IsWindow(window) || IsIconic(window))
-            throw new CaptureException("Açık ve küçültülmemiş bir pencere seçin.");
+            throw new CaptureException("Select an open, non-minimized window.");
 
         audio ??= new CaptureAudio();
         var errors = new List<string>();
         var handle = unchecked((ulong)(nuint)window).ToString(CultureInfo.InvariantCulture);
         if (CaptureTargets.IsExcluded(ProcessName(window)))
-            throw new CaptureException("Başlatıcı veya anti-cheat penceresi kayıt hedefi olamaz.");
+            throw new CaptureException("Launcher or anti-cheat windows cannot be captured.");
         var wgcUnavailable = false;
         var methods = method == CaptureMethod.Auto ? new[] { CaptureMethod.Wgc, CaptureMethod.Gdi } : [method];
         var hardwareEncoders = new[] { "h264_nvenc", "h264_amf", "h264_qsv", "h264_mf" };
@@ -81,14 +81,14 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                     {
                         game.Dispose();
                         startup.Token.ThrowIfCancellationRequested();
-                        _audioWarning = "Oyun sesi kullanılamıyor. Sistem sesine geçilmedi.";
+                        _audioWarning = "Game audio unavailable. Did not fall back to system audio.";
                         Trace.WriteLine(error.Message);
                     }
                     if (started)
-                        TryAddAudio(() => game, audio.SystemPercent, "Oyun sesi", canReopen: false);
+                        TryAddAudio(() => game, audio.SystemPercent, "Game audio", canReopen: false);
                 }
                 else if (desktopAudio)
-                    TryAddAudio(() => new WasapiLoopbackCapture(), audio.SystemPercent, "Sistem sesi", DataFlow.Render);
+                    TryAddAudio(() => new WasapiLoopbackCapture(), audio.SystemPercent, "System audio", DataFlow.Render);
                 if (microphone)
                 {
                     if (audio.MicrophoneId is { } deviceId)
@@ -98,12 +98,12 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                             using var enumerator = new MMDeviceEnumerator();
                             using var device = enumerator.GetDevice(deviceId);
                             if (device.State != DeviceState.Active)
-                                throw new InvalidOperationException("Seçilen mikrofon bağlı değil.");
+                                throw new InvalidOperationException("Selected microphone is disconnected.");
                             return new WasapiCapture(device);
-                        }, audio.MicrophonePercent, "Mikrofon");
+                        }, audio.MicrophonePercent, "Microphone");
                     }
                     else
-                        TryAddAudio(() => new WasapiCapture(), audio.MicrophonePercent, "Mikrofon", DataFlow.Capture);
+                        TryAddAudio(() => new WasapiCapture(), audio.MicrophonePercent, "Microphone", DataFlow.Capture);
                 }
 
                 // Video packets can own raw frames. Keep this queue short independently of audio buffering.
@@ -167,7 +167,7 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                 await DisposeAsync();
                 cancellationToken.ThrowIfCancellationRequested();
                 var details = error is OperationCanceledException
-                    ? "İlk kareler zamanında gelmedi. Seçilen pencereyi açık tutun."
+                    ? "First frames did not arrive in time. Keep the selected window visible."
                     : error.Message;
                 if (wgc && details.Contains("Failed to create D3D11VA device", StringComparison.Ordinal))
                     wgcUnavailable = true;
@@ -180,7 +180,7 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                 throw;
             }
         }
-        throw new CaptureException("Windows kaydı başlatılamadı.\n" + string.Join("\n", errors));
+        throw new CaptureException("Could not start Windows capture.\n" + string.Join("\n", errors));
     }
 
     private void TryAddAudio(Func<IWaveIn> create, int gain, string label, DataFlow? defaultFlow = null, bool canReopen = true)
@@ -188,7 +188,7 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         try { _audio.Add(new AudioFeed(create(), gain, label, canReopen ? create : null, defaultFlow)); }
         catch (Exception error) when (error is COMException or CaptureException or InvalidOperationException or ArgumentException)
         {
-            _audioWarning = string.Join(" · ", new[] { _audioWarning, label + " kullanılamıyor." }.OfType<string>());
+            _audioWarning = string.Join(" · ", new[] { _audioWarning, label + " unavailable." }.OfType<string>());
             Trace.WriteLine(error.Message);
         }
     }

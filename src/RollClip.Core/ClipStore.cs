@@ -15,13 +15,13 @@ public sealed class ClipStore
         _path = Path.GetFullPath(path);
         _clips = File.Exists(_path)
             ? (JsonSerializer.Deserialize<Clip[]>(File.ReadAllBytes(_path))
-                ?? throw new InvalidDataException("Klip arşivi okunamadı.")).ToDictionary(clip => clip.Id)
+                ?? throw new InvalidDataException("Could not read clip library.")).ToDictionary(clip => clip.Id)
             : [];
         if (_clips.Values.Any(clip => clip.State == UploadState.Uploading))
         {
             // The previous request might have reached the server before the process exited.
             var recovered = _clips.Values.Select(clip => clip.State == UploadState.Uploading
-                ? clip with { State = UploadState.Failed, Error = "Yükleme kesildi. Yeniden deneyebilirsiniz." }
+                ? clip with { State = UploadState.Failed, Error = "Upload interrupted. You can retry." }
                 : clip).ToDictionary(clip => clip.Id);
             Save(recovered);
         }
@@ -87,7 +87,7 @@ public sealed class ClipStore
                 if (Mp4.ReadDuration(path) is { } duration)
                 {
                     var info = new FileInfo(path);
-                    var title = suffixStart == 0 ? "Kurtarılan klip" : name[..(suffixStart - 1)];
+                    var title = suffixStart == 0 ? "Recovered clip" : name[..(suffixStart - 1)];
                     recovered.Add(new Clip(id, path, title, info.LastWriteTimeUtc, info.Length, duration));
                 }
             }

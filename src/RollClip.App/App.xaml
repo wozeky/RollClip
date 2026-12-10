@@ -6,7 +6,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Localization/Strings.tr.xaml"/>
+                <ResourceDictionary Source="Localization/Strings.en.xaml"/>
                 <ResourceDictionary Source="GlassTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

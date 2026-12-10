@@ -82,7 +82,7 @@ internal sealed class ProcessLoopbackCapture(uint processId) : IWaveIn, IProcess
         }
         catch (Exception error)
         {
-            _started.TrySetException(new CaptureException("Seçili oyunun sesi yakalanamadı. " + error.Message));
+            _started.TrySetException(new CaptureException("Could not capture the selected game's audio. " + error.Message));
             RecordingStopped?.Invoke(this, new StoppedEventArgs(error));
         }
     }
@@ -90,7 +90,7 @@ internal sealed class ProcessLoopbackCapture(uint processId) : IWaveIn, IProcess
     private RawAudioClient Activate()
     {
         if (processId == 0)
-            throw new CaptureException("Ses için pencerenin işlem kimliği okunamadı.");
+            throw new CaptureException("Could not read the window's process ID for audio.");
         var blob = Marshal.AllocCoTaskMem(12);
         try
         {
@@ -104,7 +104,7 @@ internal sealed class ProcessLoopbackCapture(uint processId) : IWaveIn, IProcess
                 try
                 {
                     return _activation.Task.WaitAsync(TimeSpan.FromSeconds(5), _stop.Token).GetAwaiter().GetResult()
-                        ?? throw new CaptureException("Oyun sesi başlatılamadı.");
+                        ?? throw new CaptureException("Could not start game audio.");
                 }
                 catch (Exception error) when (error is TimeoutException or OperationCanceledException)
                 {

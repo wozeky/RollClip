@@ -578,8 +578,8 @@
           <StackPanel>
            <TextBlock Text="{DynamicResource Str_LanguageLabel}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
            <ComboBox x:Name="LanguageChoice" AutomationProperties.Name="{DynamicResource Str_LanguageLabel}">
-            <ComboBoxItem Content="{DynamicResource Str_LanguageTr}"/>
             <ComboBoxItem Content="{DynamicResource Str_LanguageEn}"/>
+            <ComboBoxItem Content="{DynamicResource Str_LanguageTr}"/>
            </ComboBox>
           </StackPanel>
           <StackPanel Grid.Column="2">

@@ -106,7 +106,7 @@
  <sys:String x:Key="Str_AutoCopy">Copy share link to clipboard</sys:String>
  <sys:String x:Key="Str_SectionAppearance">APPEARANCE &amp; STARTUP</sys:String>
  <sys:String x:Key="Str_StartWithWindows">Start in tray with Windows</sys:String>
- <sys:String x:Key="Str_LanguageLabel">Dil · Language</sys:String>
+ <sys:String x:Key="Str_LanguageLabel">Language · Dil</sys:String>
  <sys:String x:Key="Str_LanguageTr">Türkçe</sys:String>
  <sys:String x:Key="Str_LanguageEn">English</sys:String>
  <sys:String x:Key="Str_MotionEnabled">Animate chrome background</sys:String>

@@ -8,7 +8,7 @@ public static class ClipArchive
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(archiveFolder))
-            throw new DirectoryNotFoundException("Yedek klasörüne erişilemiyor.");
+            throw new DirectoryNotFoundException("Backup folder is not accessible.");
 
         var destination = Destination(archiveFolder, clip);
         var directory = Path.GetDirectoryName(destination)!;
@@ -19,12 +19,12 @@ public static class ClipArchive
         await using var source = new FileStream(clip.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (source.Length == 0)
-            throw new IOException("Boş klip yedeklenemiyor.");
+            throw new IOException("Cannot back up an empty clip.");
         if (File.Exists(destination))
         {
             if (await MatchesAsync(source, destination, cancellationToken))
                 return false;
-            throw new IOException("Yedek klasöründe aynı isimde farklı bir dosya var. Mevcut dosya korundu.");
+            throw new IOException("A different file with the same name already exists in the backup folder. Existing file preserved.");
         }
 
         Directory.CreateDirectory(directory);
