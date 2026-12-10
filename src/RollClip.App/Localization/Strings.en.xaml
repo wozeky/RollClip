@@ -5,7 +5,7 @@
  <!-- Brand & Chrome -->
  <sys:String x:Key="Str_AppName">RollClip</sys:String>
  <sys:String x:Key="Str_BrandMark">ROLLCLIP</sys:String>
- <sys:String x:Key="Str_AppTagline">Capture, trim, share to Discord.</sys:String>
+ <sys:String x:Key="Str_AppTagline">Capture, trim, share instantly.</sys:String>
  <sys:String x:Key="Str_Minimize">Minimize</sys:String>
  <sys:String x:Key="Str_MaximizeRestore">Maximize / restore</sys:String>
  <sys:String x:Key="Str_MaximizeRestoreAria">Maximize or restore</sys:String>
@@ -18,7 +18,7 @@
  <sys:String x:Key="Str_CloseSettings">Close settings</sys:String>
  <sys:String x:Key="Str_CloseLibrary">Close library</sys:String>
  <sys:String x:Key="Str_SettingsSubtitle">Capture, audio, sharing and storage preferences</sys:String>
- <sys:String x:Key="Str_LibrarySubtitle">Filter, trim or send clips to Discord</sys:String>
+ <sys:String x:Key="Str_LibrarySubtitle">Filter, trim or share clips</sys:String>
 
  <!-- Home Panel -->
  <sys:String x:Key="Str_SourceSection">CAPTURE SOURCE</sys:String>
@@ -59,7 +59,7 @@
  <sys:String x:Key="Str_GameLabel">Game label</sys:String>
  <sys:String x:Key="Str_GameLabelPlaceholder">e.g. Valorant, CS2…</sys:String>
  <sys:String x:Key="Str_SectionAudio">AUDIO</sys:String>
- <sys:String x:Key="Str_SystemAudio">System audio (including Discord)</sys:String>
+ <sys:String x:Key="Str_SystemAudio">System audio (all apps)</sys:String>
  <sys:String x:Key="Str_GameOnlyAudio">Capture only the selected game's audio</sys:String>
  <sys:String x:Key="Str_SeparateMic">Record microphone separately</sys:String>
  <sys:String x:Key="Str_MicDevice">Microphone device</sys:String>
@@ -93,7 +93,7 @@
  <sys:String x:Key="Str_StopWatching">Stop watching</sys:String>
  <sys:String x:Key="Str_SectionWhenSaved">WHEN A CLIP IS SAVED</sys:String>
  <sys:String x:Key="Str_CopySavedClip">Copy saved MP4 file to clipboard</sys:String>
- <sys:String x:Key="Str_CopySavedClipHint">Press Ctrl+V in Discord to attach the file. This option turns off automatic uploading.</sys:String>
+ <sys:String x:Key="Str_CopySavedClipHint">Press Ctrl+V in any chat to attach the file. This option turns off automatic uploading.</sys:String>
  <sys:String x:Key="Str_SectionSharing">SHARING</sys:String>
  <sys:String x:Key="Str_UploadService">Upload service</sys:String>
  <sys:String x:Key="Str_ProviderLitterbox">Litterbox · 24 hours</sys:String>
@@ -169,7 +169,7 @@
 
  <!-- ClipEditor -->
  <sys:String x:Key="Str_EditorTitle">RollClip · Prepare clip</sys:String>
- <sys:String x:Key="Str_EditorSubtitle">Trim frame by frame, bookmark moments and fit Discord limits</sys:String>
+ <sys:String x:Key="Str_EditorSubtitle">Trim frame by frame, bookmark moments and fit size limits</sys:String>
  <sys:String x:Key="Str_Play">Play</sys:String>
  <sys:String x:Key="Str_PlaySelection">Play selection</sys:String>
  <sys:String x:Key="Str_PreviewVolume">Preview volume</sys:String>
@@ -185,7 +185,7 @@
  <sys:String x:Key="Str_IncludeMic">Include microphone</sys:String>
  <sys:String x:Key="Str_FileSizeTarget">File size target</sys:String>
  <sys:String x:Key="Str_CopyShareFile">Copy share file</sys:String>
- <sys:String x:Key="Str_SendToDiscord">Send to Discord</sys:String>
+ <sys:String x:Key="Str_SendToDiscord">Send to channel</sys:String>
  <sys:String x:Key="Str_OpenMessage">Open message</sys:String>
  <sys:String x:Key="Str_SaveTrimmedCopy">Save trimmed copy</sys:String>
  <sys:String x:Key="Str_OpenShareCopy">Open share copy</sys:String>
@@ -195,19 +195,19 @@
  <sys:String x:Key="Str_EditorHint">Start and end are in seconds. The share copy fits the selected size limit.</sys:String>
 
  <!-- DiscordShareDialog -->
- <sys:String x:Key="Str_DiscordTitle">Send to Discord</sys:String>
+ <sys:String x:Key="Str_DiscordTitle">Send to channel</sys:String>
  <sys:String x:Key="Str_DiscordDescription">Choose a server channel. The file is posted under the channel webhook's identity.</sys:String>
- <sys:String x:Key="Str_DiscordChannelsAria">Saved Discord channels</sys:String>
+ <sys:String x:Key="Str_DiscordChannelsAria">Saved webhook channels</sys:String>
  <sys:String x:Key="Str_DiscordSendMp4">Send MP4</sys:String>
  <sys:String x:Key="Str_DiscordRemoveChannel">Remove channel</sys:String>
  <sys:String x:Key="Str_DiscordAddChannel">Add channel</sys:String>
- <sys:String x:Key="Str_DiscordWebhookHelp">Discord → Server Settings → Integrations → Webhooks. Create a webhook for the channel and enter its URL below.</sys:String>
+ <sys:String x:Key="Str_DiscordWebhookHelp">Open Server Settings → Integrations → Webhooks, create a channel webhook, and paste its URL below.</sys:String>
  <sys:String x:Key="Str_DiscordChannelNameLabel">Channel name (example: My server · #clips)</sys:String>
  <sys:String x:Key="Str_DiscordChannelNameAria">Channel name</sys:String>
- <sys:String x:Key="Str_DiscordWebhookUrlLabel">Discord webhook URL</sys:String>
+ <sys:String x:Key="Str_DiscordWebhookUrlLabel">Webhook URL</sys:String>
  <sys:String x:Key="Str_DiscordSaveChannel">Save channel</sys:String>
- <sys:String x:Key="Str_DiscordDirectHelp">For a friend or group DM, copy the file and finish sending it in Discord.</sys:String>
- <sys:String x:Key="Str_DiscordOpenAndCopy">Open Discord and copy MP4</sys:String>
+ <sys:String x:Key="Str_DiscordDirectHelp">For a direct or group chat, copy the file to the clipboard and paste it.</sys:String>
+ <sys:String x:Key="Str_DiscordOpenAndCopy">Copy MP4 and open chat</sys:String>
  <sys:String x:Key="Str_DiscordCancel">Cancel</sys:String>
 
  <!-- Editorial & Monochrome Glass Labels -->

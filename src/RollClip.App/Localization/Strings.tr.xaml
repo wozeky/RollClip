@@ -5,7 +5,7 @@
  <!-- Brand & Chrome -->
  <sys:String x:Key="Str_AppName">RollClip</sys:String>
  <sys:String x:Key="Str_BrandMark">ROLLCLIP</sys:String>
- <sys:String x:Key="Str_AppTagline">Klip al, kes, Discord’a gönder.</sys:String>
+ <sys:String x:Key="Str_AppTagline">Klip al, kes, anında paylaş.</sys:String>
  <sys:String x:Key="Str_Minimize">Küçült</sys:String>
  <sys:String x:Key="Str_MaximizeRestore">Büyüt / geri yükle</sys:String>
  <sys:String x:Key="Str_MaximizeRestoreAria">Büyüt veya geri yükle</sys:String>
@@ -18,7 +18,7 @@
  <sys:String x:Key="Str_CloseSettings">Ayarları kapat</sys:String>
  <sys:String x:Key="Str_CloseLibrary">Arşivi kapat</sys:String>
  <sys:String x:Key="Str_SettingsSubtitle">Yakalama, ses, paylaşım ve depolama tercihleri</sys:String>
- <sys:String x:Key="Str_LibrarySubtitle">Klipleri filtrele, kırp veya Discord’a gönder</sys:String>
+ <sys:String x:Key="Str_LibrarySubtitle">Klipleri filtrele, kırp veya paylaş</sys:String>
 
  <!-- Home Panel -->
  <sys:String x:Key="Str_SourceSection">KAYNAK PENCERE</sys:String>
@@ -59,7 +59,7 @@
  <sys:String x:Key="Str_GameLabel">Oyun etiketi</sys:String>
  <sys:String x:Key="Str_GameLabelPlaceholder">Örn. Valorant, CS2…</sys:String>
  <sys:String x:Key="Str_SectionAudio">SES</sys:String>
- <sys:String x:Key="Str_SystemAudio">Sistem sesi (Discord dahil)</sys:String>
+ <sys:String x:Key="Str_SystemAudio">Sistem sesi (tüm uygulamalar)</sys:String>
  <sys:String x:Key="Str_GameOnlyAudio">Sistem sesi yerine yalnız seçili oyunun sesi</sys:String>
  <sys:String x:Key="Str_SeparateMic">Mikrofonu ayrı kaydet</sys:String>
  <sys:String x:Key="Str_MicDevice">Mikrofon aygıtı</sys:String>
@@ -93,7 +93,7 @@
  <sys:String x:Key="Str_StopWatching">İzlemeyi kapat</sys:String>
  <sys:String x:Key="Str_SectionWhenSaved">KLİP KAYDEDİLDİĞİNDE</sys:String>
  <sys:String x:Key="Str_CopySavedClip">Kaydedilen MP4 dosyasını panoya kopyala</sys:String>
- <sys:String x:Key="Str_CopySavedClipHint">Discord sohbetinde Ctrl+V ile dosyayı ekleyin. Bu seçenek otomatik yüklemeyi kapatır.</sys:String>
+ <sys:String x:Key="Str_CopySavedClipHint">Sohbette Ctrl+V ile dosyayı ekleyin. Bu seçenek otomatik yüklemeyi kapatır.</sys:String>
  <sys:String x:Key="Str_SectionSharing">PAYLAŞIM</sys:String>
  <sys:String x:Key="Str_UploadService">Yükleme servisi</sys:String>
  <sys:String x:Key="Str_ProviderLitterbox">Litterbox · 24 saat</sys:String>
@@ -169,7 +169,7 @@
 
  <!-- ClipEditor -->
  <sys:String x:Key="Str_EditorTitle">RollClip · Klibi hazırla</sys:String>
- <sys:String x:Key="Str_EditorSubtitle">Kare kare kırp, yer imi ekle ve boyutu Discord’a göre ayarla</sys:String>
+ <sys:String x:Key="Str_EditorSubtitle">Kare kare kırp, yer imi ekle ve boyut sınırına göre ayarla</sys:String>
  <sys:String x:Key="Str_Play">Oynat</sys:String>
  <sys:String x:Key="Str_PlaySelection">Seçimi oynat</sys:String>
  <sys:String x:Key="Str_PreviewVolume">Önizleme ses seviyesi</sys:String>
@@ -185,7 +185,7 @@
  <sys:String x:Key="Str_IncludeMic">Mikrofonu ekle</sys:String>
  <sys:String x:Key="Str_FileSizeTarget">Dosya boyutu hedefi</sys:String>
  <sys:String x:Key="Str_CopyShareFile">Paylaşım dosyasını kopyala</sys:String>
- <sys:String x:Key="Str_SendToDiscord">Discord'a gönder</sys:String>
+ <sys:String x:Key="Str_SendToDiscord">Kanala gönder</sys:String>
  <sys:String x:Key="Str_OpenMessage">Mesajı aç</sys:String>
  <sys:String x:Key="Str_SaveTrimmedCopy">Kırpılmış kopyayı kaydet</sys:String>
  <sys:String x:Key="Str_OpenShareCopy">Paylaşım kopyasını aç</sys:String>
@@ -195,19 +195,19 @@
  <sys:String x:Key="Str_EditorHint">Başlangıç ve bitiş saniye cinsinden. Paylaşım kopyası seçilen boyut sınırına uyar.</sys:String>
 
  <!-- DiscordShareDialog -->
- <sys:String x:Key="Str_DiscordTitle">Discord'a gönder</sys:String>
+ <sys:String x:Key="Str_DiscordTitle">Kanala gönder</sys:String>
  <sys:String x:Key="Str_DiscordDescription">Bir sunucu kanalı seç. Dosya kanalın webhook'u adına gönderilir.</sys:String>
- <sys:String x:Key="Str_DiscordChannelsAria">Kayıtlı Discord kanalları</sys:String>
+ <sys:String x:Key="Str_DiscordChannelsAria">Kayıtlı webhook kanalları</sys:String>
  <sys:String x:Key="Str_DiscordSendMp4">MP4'ü gönder</sys:String>
  <sys:String x:Key="Str_DiscordRemoveChannel">Kanalı kaldır</sys:String>
  <sys:String x:Key="Str_DiscordAddChannel">Kanal ekle</sys:String>
- <sys:String x:Key="Str_DiscordWebhookHelp">Discord → Sunucu Ayarları → Entegrasyonlar → Webhook'lar. Kanal için oluşturduğun webhook'un adresini aşağıya gir.</sys:String>
+ <sys:String x:Key="Str_DiscordWebhookHelp">Sunucu Ayarları → Entegrasyonlar → Webhook'lar bölümünden kanal için oluşturduğun webhook adresini aşağıya gir.</sys:String>
  <sys:String x:Key="Str_DiscordChannelNameLabel">Kanal adı (örnek: Sunucum · #klipler)</sys:String>
  <sys:String x:Key="Str_DiscordChannelNameAria">Kanal adı</sys:String>
- <sys:String x:Key="Str_DiscordWebhookUrlLabel">Discord webhook adresi</sys:String>
+ <sys:String x:Key="Str_DiscordWebhookUrlLabel">Webhook adresi</sys:String>
  <sys:String x:Key="Str_DiscordSaveChannel">Kanalı kaydet</sys:String>
- <sys:String x:Key="Str_DiscordDirectHelp">Arkadaş veya grup sohbeti için dosyayı panoya hazırla ve Discord'da gönder.</sys:String>
- <sys:String x:Key="Str_DiscordOpenAndCopy">Discord'u aç ve MP4'ü kopyala</sys:String>
+ <sys:String x:Key="Str_DiscordDirectHelp">Arkadaş veya grup sohbeti için dosyayı panoya kopyala ve sohbetinde yapıştır.</sys:String>
+ <sys:String x:Key="Str_DiscordOpenAndCopy">MP4'ü kopyala ve sohbeti aç</sys:String>
  <sys:String x:Key="Str_DiscordCancel">Vazgeç</sys:String>
 
  <!-- Editorial & Monochrome Glass Labels -->

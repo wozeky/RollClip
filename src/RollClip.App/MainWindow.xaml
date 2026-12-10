@@ -15,72 +15,80 @@
  </WindowChrome.WindowChrome>
 
  <Grid x:Name="RootSurface" Background="#F4050507">
-  <!-- Live animated chrome movie substrate (preserved for MaterialSmoke) -->
-  <Grid x:Name="ChromeScene" IsHitTestVisible="False">
-   <Image x:Name="ChromePoster" Source="Assets/ChromePoster.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-   <MediaElement x:Name="ChromeMovie" LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0"
-    Stretch="UniformToFill" MediaOpened="Chrome_Opened" MediaEnded="Chrome_Ended" MediaFailed="Chrome_Failed"/>
-   <Border Background="#44050507"/>
-  </Grid>
+  <Grid x:Name="BackdropStage" IsHitTestVisible="False">
+   <!-- Live animated chrome movie substrate (preserved for MaterialSmoke) -->
+   <Grid x:Name="ChromeScene" IsHitTestVisible="False">
+    <Image x:Name="ChromePoster" Source="Assets/ChromePoster.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <MediaElement x:Name="ChromeMovie" LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0"
+     Stretch="UniformToFill" MediaOpened="Chrome_Opened" MediaEnded="Chrome_Ended" MediaFailed="Chrome_Failed"/>
+    <Border Background="#22050507"/>
+   </Grid>
 
-  <!-- Cached sculptural obsidian folds & diagonal optical prism light streak for ChromeGlass refraction -->
-  <Grid x:Name="BackdropCanvas" IsHitTestVisible="False">
-   <Grid.CacheMode>
-    <BitmapCache EnableClearType="False" RenderAtScale="1"/>
-   </Grid.CacheMode>
-   <Viewbox Stretch="UniformToFill">
-    <Canvas Width="1200" Height="840">
-     <!-- Sculptural folded black-glass planes -->
-     <Path Data="M -120,240 C 260,60 660,520 1320,160 L 1320,900 L -120,900 Z" Stroke="#1CFFFFFF" StrokeThickness="1">
-      <Path.Fill>
-       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#4416181F" Offset="0"/>
-        <GradientStop Color="#8807080B" Offset="0.55"/>
-        <GradientStop Color="#B0050507" Offset="1"/>
-       </LinearGradientBrush>
-      </Path.Fill>
-     </Path>
-     <Path Data="M -80,540 C 320,320 760,680 1280,410 L 1280,920 L -80,920 Z" Stroke="#16FFFFFF" StrokeThickness="1">
-      <Path.Fill>
-       <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
-        <GradientStop Color="#3614161C" Offset="0"/>
-        <GradientStop Color="#96050608" Offset="1"/>
-       </LinearGradientBrush>
-      </Path.Fill>
-     </Path>
-     <Path Data="M -60,-60 L 520,-60 C 420,260 690,480 960,860 L -60,860 Z" Stroke="#12FFFFFF" StrokeThickness="1">
-      <Path.Fill>
-       <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,0.8">
-        <GradientStop Color="#2C1A1C24" Offset="0"/>
-        <GradientStop Color="#00050507" Offset="1"/>
-       </LinearGradientBrush>
-      </Path.Fill>
-     </Path>
+   <!-- Cached sculptural obsidian folds & curved optical light ribbons for LiquidGlassEffect refraction -->
+   <Grid x:Name="BackdropCanvas" IsHitTestVisible="False">
+    <Grid.CacheMode>
+     <BitmapCache EnableClearType="False" RenderAtScale="1"/>
+    </Grid.CacheMode>
+    <Viewbox Stretch="UniformToFill">
+     <Canvas Width="1200" Height="840">
+      <!-- Sculptural folded black-glass planes with crisp refractive ridge lines -->
+      <Path Data="M -120,210 C 260,50 660,310 1320,120 L 1320,900 L -120,900 Z" Stroke="#22FFFFFF" StrokeThickness="1.1">
+       <Path.Fill>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+         <GradientStop Color="#44161A26" Offset="0"/>
+         <GradientStop Color="#8807080B" Offset="0.55"/>
+         <GradientStop Color="#B0050507" Offset="1"/>
+        </LinearGradientBrush>
+       </Path.Fill>
+      </Path>
+      <Path Data="M -80,580 C 320,410 760,720 1280,470 L 1280,920 L -80,920 Z" Stroke="#20DCEEFF" StrokeThickness="1.1">
+       <Path.Fill>
+        <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
+         <GradientStop Color="#38141824" Offset="0"/>
+         <GradientStop Color="#96050608" Offset="1"/>
+        </LinearGradientBrush>
+       </Path.Fill>
+      </Path>
+      <Path Data="M -60,-60 L 520,-60 C 420,240 690,520 960,860 L -60,860 Z" Stroke="#14FFFFFF" StrokeThickness="1">
+       <Path.Fill>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,0.8">
+         <GradientStop Color="#2C1A1C24" Offset="0"/>
+         <GradientStop Color="#00050507" Offset="1"/>
+        </LinearGradientBrush>
+       </Path.Fill>
+      </Path>
+      <Path Data="M -80,150 C 290,45 780,220 1280,70" Stroke="#1EFFFFFF" StrokeThickness="1"/>
+      <Path Data="M -80,695 C 330,520 790,670 1280,535" Stroke="#1CE2F2FF" StrokeThickness="1"/>
 
-     <!-- Blurred diagonal optical prism refraction arc behind foreground panels -->
-     <Canvas Width="1200" Height="840" Opacity="0.28">
-      <Canvas.Effect>
-       <BlurEffect Radius="24" RenderingBias="Performance"/>
-      </Canvas.Effect>
-      <Path Data="M -60,70 C 260,290 690,340 1260,730" Stroke="#4C64AEEC" StrokeThickness="42" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -40,92 C 280,312 710,362 1260,750" Stroke="#3CD68C58" StrokeThickness="20" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -60,78 C 260,298 690,348 1260,738" Stroke="#5EFFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -80,690 C 160,610 390,690 640,860" Stroke="#38FFFFFF" StrokeThickness="14" Opacity="0.45"/>
+      <!-- Blurred dual-band optical ribbons framing the center headline while illuminating glass bezels -->
+      <Canvas Width="1200" Height="840" Opacity="0.68">
+       <Canvas.Effect>
+        <BlurEffect Radius="26" RenderingBias="Performance"/>
+       </Canvas.Effect>
+       <!-- Upper optical band (passes behind Top Nav & Source Selector pill) -->
+       <Path Data="M -60,210 C 260,25 740,215 1280,40" Stroke="#566EC2FF" StrokeThickness="38" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -45,230 C 275,45 755,235 1280,60" Stroke="#368878F0" StrokeThickness="22" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -60,218 C 260,33 740,223 1280,48" Stroke="#4CFFFFFF" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <!-- Lower optical band (passes behind Duration pill, Telemetry bar & Library action capsule) -->
+       <Path Data="M -80,715 C 310,510 780,690 1280,485" Stroke="#526EC2FF" StrokeThickness="40" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -60,735 C 330,530 800,710 1280,505" Stroke="#348878F0" StrokeThickness="20" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -80,722 C 310,517 780,697 1280,492" Stroke="#48FFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      </Canvas>
      </Canvas>
-    </Canvas>
-   </Viewbox>
-  </Grid>
+    </Viewbox>
+   </Grid>
 
-  <!-- Cool silver-ice optical pulse glow (automatically paused when recording/inactive) -->
-  <Ellipse x:Name="HomeGlow" Width="460" Height="260" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" Opacity="0.55" IsHitTestVisible="False">
-   <Ellipse.Fill>
-    <RadialGradientBrush>
-     <GradientStop Color="#22DCEBFF" Offset="0"/>
-     <GradientStop Color="#08FFFFFF" Offset="0.55"/>
-     <GradientStop Color="#00FFFFFF" Offset="1"/>
-    </RadialGradientBrush>
-   </Ellipse.Fill>
-  </Ellipse>
+   <!-- Cool silver-ice optical pulse glow (automatically paused when recording/inactive) -->
+   <Ellipse x:Name="HomeGlow" Width="460" Height="260" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" Opacity="0.55" IsHitTestVisible="False">
+    <Ellipse.Fill>
+     <RadialGradientBrush>
+      <GradientStop Color="#22DCEBFF" Offset="0"/>
+      <GradientStop Color="#08FFFFFF" Offset="0.55"/>
+      <GradientStop Color="#00FFFFFF" Offset="1"/>
+     </RadialGradientBrush>
+    </Ellipse.Fill>
+   </Ellipse>
+  </Grid>
 
   <!-- Unified Custom Monochrome Title Bar + Floating Top Glass Capsule Navigation -->
   <Grid Height="54" VerticalAlignment="Top" Panel.ZIndex="10">
@@ -105,10 +113,9 @@
    </StackPanel>
 
    <!-- Floating Top Glass Capsule Navigation -->
-   <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="19" Padding="4"
-           Background="#880E1015" BorderBrush="{StaticResource GlassRim}" BorderThickness="1"
-           WindowChrome.IsHitTestVisibleInChrome="True">
-    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+   <local:ChromeGlass Variant="Elevated" Radius="20" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
      <Button x:Name="HomeNav" local:UiSounds.Cue="Home2" Style="{StaticResource ActiveNavButton}" Click="Home_Click"
              Content="{DynamicResource Str_Home}" AutomationProperties.Name="{DynamicResource Str_Home}"/>
      <Button x:Name="LibraryNav" local:UiSounds.Cue="Library2" Style="{StaticResource NavButton}" Click="Library_Click"
@@ -117,7 +124,7 @@
      <Button x:Name="SettingsNav" Style="{StaticResource NavButton}" Click="Settings_Click"
              Content="{DynamicResource Str_Settings}" AutomationProperties.Name="{DynamicResource Str_Settings}"/>
     </StackPanel>
-   </Border>
+   </local:ChromeGlass>
 
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,14,0">
@@ -175,9 +182,9 @@
      <Ellipse Width="448" Height="448" Stroke="#0CFFFFFF" StrokeThickness="1"/>
     </Grid>
 
-    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="590">
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="664">
      <!-- Floating Glass Capture Source Selector Pill -->
-     <local:ChromeGlass Variant="Elevated" Radius="25" BackdropTarget="{Binding ElementName=BackdropCanvas}" HorizontalAlignment="Stretch">
+     <local:ChromeGlass Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Stretch">
       <Grid Margin="8,7">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
@@ -196,9 +203,13 @@
                  AutomationProperties.Name="{DynamicResource Str_CaptureWindowAria}"
                  ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
 
-       <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#22FFFFFF" BorderThickness="1"
-               Padding="11,6" VerticalAlignment="Center" MaxWidth="248">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#26FFFFFF" BorderThickness="1"
+               Padding="11,6" VerticalAlignment="Center" MaxWidth="318">
+        <Grid VerticalAlignment="Center">
+         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+         </Grid.ColumnDefinitions>
          <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
           <Ellipse.Style>
            <Style TargetType="Ellipse">
@@ -211,10 +222,10 @@
            </Style>
           </Ellipse.Style>
          </Ellipse>
-         <TextBlock x:Name="CaptureStatus" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource MonoFont}"
+         <TextBlock x:Name="CaptureStatus" Grid.Column="1" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource MonoFont}"
                     FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"/>
-        </StackPanel>
+        </Grid>
        </Border>
       </Grid>
      </local:ChromeGlass>
@@ -228,21 +239,31 @@
       </StackPanel>
       <TextBlock Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
                  Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-      <TextBlock Text="{DynamicResource Str_AppTagline}" FontFamily="{StaticResource EditorialFont}" FontStyle="Italic"
-                 FontSize="14.5" Foreground="#C4C8D2" HorizontalAlignment="Center" Margin="0,4,0,0"/>
      </StackPanel>
 
      <!-- Sculptural 3-Button Liquid Metaball Control Cluster -->
      <StackPanel HorizontalAlignment="Center">
       <Canvas Width="256" Height="108">
-       <!-- Smooth C1-tangent liquid metaball glass cradle -->
+       <!-- Soft ambient halo + smooth C1-tangent liquid metaball glass cradle -->
        <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
-             Stroke="{StaticResource GlassRim}" StrokeThickness="1.2">
+             Stroke="#55000000" StrokeThickness="3" IsHitTestVisible="False"/>
+       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
+             Stroke="{StaticResource AccentRim}" StrokeThickness="1.35">
         <Path.Fill>
          <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
-          <GradientStop Color="#7E161820" Offset="0"/>
-          <GradientStop Color="#9A090A0E" Offset="0.6"/>
-          <GradientStop Color="#8412141B" Offset="1"/>
+          <GradientStop Color="#6622283A" Offset="0"/>
+          <GradientStop Color="#7E0B0D14" Offset="0.6"/>
+          <GradientStop Color="#6E1A2030" Offset="1"/>
+         </LinearGradientBrush>
+        </Path.Fill>
+       </Path>
+       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
+             Opacity="0.65" IsHitTestVisible="False">
+        <Path.Fill>
+         <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+          <GradientStop Color="#44FFFFFF" Offset="0"/>
+          <GradientStop Color="#00FFFFFF" Offset="0.45"/>
+          <GradientStop Color="#1ADCEEFF" Offset="1"/>
          </LinearGradientBrush>
         </Path.Fill>
        </Path>
@@ -288,15 +309,15 @@
 
      <!-- Dotted Glass Pill Duration Selector (30 / 60 / 120 ...) -->
      <StackPanel HorizontalAlignment="Center" Margin="0,20,0,0">
-      <local:ChromeGlass x:Name="DurationPillHost" Variant="Surface" Radius="25" BackdropTarget="{Binding ElementName=BackdropCanvas}" Width="492" Height="50">
+      <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" Width="492" Height="50">
        <Grid>
         <!-- Sliding Inner Frosted Fill + Vertical White Needle -->
         <Border x:Name="DurationFillPill" HorizontalAlignment="Left" Width="260" Margin="2" CornerRadius="23"
-                BorderBrush="#4AFFFFFF" BorderThickness="1" IsHitTestVisible="False">
+                BorderBrush="#82FFFFFF" BorderThickness="1" IsHitTestVisible="False">
          <Border.Background>
           <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5">
-           <GradientStop Color="#14FFFFFF" Offset="0"/>
-           <GradientStop Color="#2CFFFFFF" Offset="1"/>
+           <GradientStop Color="#1EFFFFFF" Offset="0"/>
+           <GradientStop Color="#3CE8F4FF" Offset="1"/>
           </LinearGradientBrush>
          </Border.Background>
          <Border Width="2" Height="18" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -387,8 +408,8 @@
      </StackPanel>
 
      <!-- Single-Line Technical Telemetry + Auto-Upload Capsule -->
-     <local:ChromeGlass Variant="Recessed" Radius="18" BackdropTarget="{Binding ElementName=BackdropCanvas}"
-                        HorizontalAlignment="Center" Width="540" Margin="0,14,0,0">
+     <local:ChromeGlass Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+                        HorizontalAlignment="Center" Width="560" Margin="0,14,0,0">
       <Grid Margin="16,8">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*"/>
@@ -417,7 +438,7 @@
    <!-- SETTINGS PANEL: Left Glass Tab Menu + Hairline-Divided Monochrome Sheet (Zero Nested Boxes) -->
    <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,50,0" MaxWidth="1020" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-    <local:ChromeGlass Variant="Surface" Radius="24" BackdropTarget="{Binding ElementName=BackdropCanvas}">
+    <local:ChromeGlass Variant="Surface" Radius="24" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}">
      <Grid>
       <Grid.ColumnDefinitions>
        <ColumnDefinition Width="222"/>
@@ -776,7 +797,7 @@
     </DockPanel>
 
     <!-- Single Floating Filter Pill Bar -->
-    <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="18" BackdropTarget="{Binding ElementName=BackdropCanvas}" Margin="0,0,0,10">
+    <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,0,10">
      <Grid Margin="10,7">
       <Grid.ColumnDefinitions>
        <ColumnDefinition Width="1.2*"/>
@@ -931,7 +952,7 @@
 
     <!-- Single-Row Floating Monochrome Action Capsule + Selection Line -->
     <StackPanel Grid.Row="3" Margin="0,10,0,0">
-     <local:ChromeGlass Variant="Elevated" Radius="27" BackdropTarget="{Binding ElementName=BackdropCanvas}" HorizontalAlignment="Center">
+     <local:ChromeGlass Variant="Elevated" Radius="27" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Center">
       <StackPanel Orientation="Horizontal" Margin="8,6">
        <Button x:Name="OpenButton" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_TrimAndShare}"
                Click="Open_Click" MinHeight="38" Height="38" Padding="20,0"/>
