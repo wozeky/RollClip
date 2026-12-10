@@ -71,7 +71,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float2 nDir = normalize(rawN + 0.0001) * s;
 
             float2 dirInv = nDir * (bevel * InvPanelSize);
-            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - (uv - 0.5) * 0.032);
+            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - (uv - 0.5) * 0.048);
             float2 dispUv = dirInv * OpticsParams.y;
 
             float4 cG = tex2D(input, baseUv);
@@ -82,9 +82,9 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float ndl = dot(nDir, float2(-0.56, -0.83));
             float topSpec = saturate(ndl);
             float botSpec = saturate(-ndl);
-            float rimLight = (fresnel * 0.24 + (topSpec * topSpec + botSpec * botSpec * 0.68) * fresnel * 0.90) * RimIntensity;
+            float rimLight = (fresnel * 0.28 + (topSpec * topSpec + botSpec * botSpec * 0.72) * fresnel * 1.05) * RimIntensity;
 
-            col = col * (1.14 + bevel * 0.34) + float3(0.92, 0.97, 1.0) * rimLight;
+            col = col * (1.18 + bevel * 0.44) + float3(0.92, 0.97, 1.0) * rimLight;
             return float4(saturate(col) * cG.a, cG.a);
         }
         """;

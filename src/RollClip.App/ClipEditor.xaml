@@ -83,7 +83,7 @@
    </Border>
 
    <!-- Single Piece Liquid Glass Editing Bar -->
-   <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="22" BlurRadius="10" BackdropTarget="{Binding ElementName=EditorBackdrop}" Margin="0,10,0,0">
+   <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="22" BlurRadius="8" BackdropTarget="{Binding ElementName=EditorBackdrop}" Margin="0,10,0,0">
     <StackPanel Margin="16,10,16,10">
      <!-- Subrow 1: Tick-Line Trim Scrubber & Hairline Bookmark Rail + Mono Clock & Volume -->
      <Grid>

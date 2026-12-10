@@ -168,11 +168,11 @@ public sealed class ChromeGlass : ContentControl
             return;
 
         var bevelWidth = Variant == GlassVariant.Surface
-            ? Math.Clamp(Math.Min(w, h) * 0.28, 12, 26)
-            : Math.Clamp(Math.Min(w, h) * 0.38, 10, 24);
-        var refractionFactor = Variant == GlassVariant.Elevated ? 0.45 : Variant == GlassVariant.Recessed ? 0.30 : 0.34;
-        var dispersionPx = Variant == GlassVariant.Elevated ? 2.4 : Variant == GlassVariant.Recessed ? 1.2 : 1.6;
-        var rimIntensity = Variant == GlassVariant.Elevated ? 0.92 : Variant == GlassVariant.Recessed ? 0.48 : 0.72;
+            ? Math.Clamp(Math.Min(w, h) * 0.14, 18, 34)
+            : Math.Clamp(Math.Min(w, h) * 0.42, 12, 28);
+        var refractionFactor = Variant == GlassVariant.Elevated ? 0.72 : Variant == GlassVariant.Recessed ? 0.42 : 0.56;
+        var dispersionPx = Variant == GlassVariant.Elevated ? 4.4 : Variant == GlassVariant.Recessed ? 2.0 : 3.2;
+        var rimIntensity = Variant == GlassVariant.Elevated ? 1.22 : Variant == GlassVariant.Recessed ? 0.62 : 0.96;
 
         _glassEffect.UpdateGeometry(w, h, Radius, bevelWidth, bevelWidth * refractionFactor, dispersionPx, rimIntensity);
     }
@@ -335,23 +335,23 @@ public sealed class ChromeGlass : ContentControl
         switch (variant)
         {
             case GlassVariant.Elevated:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x6E, 22, 26, 38), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x86, 9, 11, 17), 0.55));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x72, 19, 24, 35), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x54, 22, 26, 40), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x6C, 9, 11, 18), 0.55));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x58, 19, 25, 38), 1));
                 break;
             case GlassVariant.Recessed:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x88, 8, 10, 14), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x9C, 12, 14, 20), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x7A, 8, 10, 14), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x8E, 12, 14, 20), 1));
                 break;
             case GlassVariant.Rail:
             case GlassVariant.Accent:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x78, 22, 26, 38), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x8C, 11, 13, 20), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x60, 22, 26, 40), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x76, 11, 13, 20), 1));
                 break;
             default:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x8E, 18, 21, 30), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xA4, 8, 10, 15), 0.6));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x92, 16, 19, 28), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x76, 18, 22, 32), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x8E, 8, 10, 16), 0.6));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x7A, 16, 20, 30), 1));
                 break;
         }
 

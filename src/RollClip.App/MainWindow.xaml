@@ -113,7 +113,7 @@
    </StackPanel>
 
    <!-- Floating Top Glass Capsule Navigation -->
-   <local:ChromeGlass Variant="Elevated" Radius="20" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}"
+   <local:ChromeGlass Variant="Elevated" Radius="20" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
                       HorizontalAlignment="Center" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
      <Button x:Name="HomeNav" local:UiSounds.Cue="Home2" Style="{StaticResource ActiveNavButton}" Click="Home_Click"
@@ -182,9 +182,9 @@
      <Ellipse Width="448" Height="448" Stroke="#0CFFFFFF" StrokeThickness="1"/>
     </Grid>
 
-    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="620">
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="664">
      <!-- Floating Glass Capture Source Selector Pill -->
-     <local:ChromeGlass Variant="Elevated" Radius="25" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Stretch">
+     <local:ChromeGlass Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Stretch">
       <Grid Margin="8,7">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
@@ -204,8 +204,12 @@
                  ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
 
        <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#26FFFFFF" BorderThickness="1"
-               Padding="11,6" VerticalAlignment="Center" MaxWidth="276">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+               Padding="11,6" VerticalAlignment="Center" MaxWidth="318">
+        <Grid VerticalAlignment="Center">
+         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+         </Grid.ColumnDefinitions>
          <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
           <Ellipse.Style>
            <Style TargetType="Ellipse">
@@ -218,10 +222,10 @@
            </Style>
           </Ellipse.Style>
          </Ellipse>
-         <TextBlock x:Name="CaptureStatus" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource MonoFont}"
+         <TextBlock x:Name="CaptureStatus" Grid.Column="1" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource MonoFont}"
                     FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"/>
-        </StackPanel>
+        </Grid>
        </Border>
       </Grid>
      </local:ChromeGlass>
@@ -307,7 +311,7 @@
 
      <!-- Dotted Glass Pill Duration Selector (30 / 60 / 120 ...) -->
      <StackPanel HorizontalAlignment="Center" Margin="0,20,0,0">
-      <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="25" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}" Width="492" Height="50">
+      <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" Width="492" Height="50">
        <Grid>
         <!-- Sliding Inner Frosted Fill + Vertical White Needle -->
         <Border x:Name="DurationFillPill" HorizontalAlignment="Left" Width="260" Margin="2" CornerRadius="23"
@@ -406,7 +410,7 @@
      </StackPanel>
 
      <!-- Single-Line Technical Telemetry + Auto-Upload Capsule -->
-     <local:ChromeGlass Variant="Recessed" Radius="18" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}"
+     <local:ChromeGlass Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
                         HorizontalAlignment="Center" Width="560" Margin="0,14,0,0">
       <Grid Margin="16,8">
        <Grid.ColumnDefinitions>
@@ -436,7 +440,7 @@
    <!-- SETTINGS PANEL: Left Glass Tab Menu + Hairline-Divided Monochrome Sheet (Zero Nested Boxes) -->
    <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,50,0" MaxWidth="1020" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-    <local:ChromeGlass Variant="Surface" Radius="24" BlurRadius="14" BackdropTarget="{Binding ElementName=BackdropStage}">
+    <local:ChromeGlass Variant="Surface" Radius="24" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}">
      <Grid>
       <Grid.ColumnDefinitions>
        <ColumnDefinition Width="222"/>
@@ -795,7 +799,7 @@
     </DockPanel>
 
     <!-- Single Floating Filter Pill Bar -->
-    <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="18" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,0,10">
+    <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,0,10">
      <Grid Margin="10,7">
       <Grid.ColumnDefinitions>
        <ColumnDefinition Width="1.2*"/>
@@ -950,7 +954,7 @@
 
     <!-- Single-Row Floating Monochrome Action Capsule + Selection Line -->
     <StackPanel Grid.Row="3" Margin="0,10,0,0">
-     <local:ChromeGlass Variant="Elevated" Radius="27" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Center">
+     <local:ChromeGlass Variant="Elevated" Radius="27" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Center">
       <StackPanel Orientation="Horizontal" Margin="8,6">
        <Button x:Name="OpenButton" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_TrimAndShare}"
                Click="Open_Click" MinHeight="38" Height="38" Padding="20,0"/>
