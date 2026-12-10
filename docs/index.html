@@ -2,49 +2,257 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Windows 11 için açık kaynak oyun klip uygulaması. Son anları kaydet, MP4’ü kes ve Discord’a yapıştır.">
-  <meta name="theme-color" content="#101411">
-  <title>RollClip · Windows için oyun klipleri</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Windows 11 için Obsidian Liquid Glass arayüzlü, yerel ve GNU GPLv3 lisanslı açık kaynak oyun klip uygulaması. F8 ile son anları kaydet, kırp ve tek tıkla paylaş.">
+  <meta name="theme-color" content="#050507">
+  <title>RollClip · Windows 11 için Obsidian Liquid Glass oyun klipçisi</title>
   <link rel="canonical" href="https://wozeky.github.io/RollClip/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="tr_TR">
   <meta property="og:site_name" content="RollClip">
-  <meta property="og:title" content="RollClip · Windows için oyun klipleri">
-  <meta property="og:description" content="F8 ile son anları MP4 olarak kaydet. Orijinali sakla veya Discord için paylaşım kopyası hazırla.">
+  <meta property="og:title" content="RollClip · Anı yakala. Tek tıkla paylaş.">
+  <meta property="og:description" content="Hesap, reklam ve Electron yükü yok. F8 ile son oyun anlarını yerel MP4 olarak kaydet, 19 MB hedefiyle kırp ve anında paylaş.">
   <meta property="og:url" content="https://wozeky.github.io/RollClip/">
   <meta property="og:image" content="https://wozeky.github.io/RollClip/screenshots/home.png">
-  <meta property="og:image:alt" content="RollClip Windows ana ekranı">
+  <meta property="og:image:alt" content="RollClip Obsidian Liquid Glass Windows ana ekranı">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <header><nav aria-label="Ana menü"><a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>RollClip</a><div><a href="#kurulum">Kurulum</a><a href="#sss">SSS</a><a href="https://github.com/wozeky/RollClip">GitHub ↗</a></div></nav></header>
+  <div class="stage-bg" aria-hidden="true">
+    <div class="ribbon ribbon-top"></div>
+    <div class="ribbon ribbon-bottom"></div>
+    <div class="hero-glow"></div>
+  </div>
+
+  <header class="site-header">
+    <nav class="nav-shell" aria-label="Ana menü">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>RollClip</span>
+      </a>
+      <div class="nav-links glass-pill">
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#arayuz">Arayüz</a>
+        <a href="#kurulum">Kurulum</a>
+        <a href="#sss">SSS</a>
+      </div>
+      <a class="nav-github glass-pill" href="https://github.com/wozeky/RollClip">GitHub ↗</a>
+    </nav>
+  </header>
+
   <main id="top">
     <section class="hero">
-      <div><p class="meta">WINDOWS 11 x64 <span> / </span> v0.5.0 ÖN SÜRÜM</p>
-        <h1>Maçın son anı.<br><em>Tek tuşla.</em></h1>
-        <p class="intro">Kayıt açıkken <kbd>F8</kbd>’e bas, az önceki oyunu MP4 olarak sakla. Orijinali panoya kopyala veya Discord için 19 MB’lık bir kesit hazırla.</p>
-        <div class="actions"><a class="primary" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe">Windows için indir ↓</a><a class="secondary" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip">Taşınabilir ZIP</a></div>
-        <a class="detail" href="https://github.com/wozeky/RollClip/releases/tag/v0.5.0">Sürüm notları ve SHA-256 dosyaları ↗</a>
+      <div class="hero-copy">
+        <p class="eyebrow">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>WINDOWS 11 x64</span>
+          <span class="sep">·</span>
+          <span>v0.5.0</span>
+          <span class="sep">·</span>
+          <span>GNU GPLv3</span>
+        </p>
+        <h1>Anı yakala.<br><em>Tek tuşla paylaş.</em></h1>
+        <p class="intro">
+          Kayıt açıkken <kbd>F8</kbd> tuşuna bas, son 15–180 saniyeyi yerel MP4 olarak sakla.
+          OBS veya hesap açmadan oyunu penceresinden yakala, çerçeve hassasiyetinde kırp ve
+          <kbd>Ctrl+V</kbd> ile anında gönder.
+        </p>
+        <div class="actions">
+          <a class="btn-primary" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe">
+            Windows Yükleyici (.exe) ↓
+          </a>
+          <a class="btn-glass" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip">
+            Taşınabilir ZIP
+          </a>
+        </div>
+        <p class="hero-meta">
+          <a href="https://github.com/wozeky/RollClip/releases/tag/v0.5.0">v0.5.0 sürüm notları ve SHA-256 doğrulaması ↗</a>
+        </p>
       </div>
-      <figure><a href="screenshots/home.png"><img src="screenshots/home.png" width="1000" height="750" alt="RollClip’in Windows ana ekranı ve kayıt denetimleri"></a><figcaption>Windows uygulaması · Ana ekran</figcaption></figure>
+
+      <figure class="hero-frame glass-panel">
+        <a href="screenshots/home.png">
+          <img src="screenshots/home.png" width="1000" height="750" alt="RollClip Obsidian Liquid Glass ana ekranı, F8 metaball kontrol kümesi ve süre seçicisi">
+        </a>
+        <figcaption>
+          <span>Native .NET 10 WPF · Obsidian Liquid Glass</span>
+          <span>1080p60 · F8 Replay</span>
+        </figcaption>
+      </figure>
     </section>
-    <section class="features" aria-label="Özellikler">
-      <article><h2>Oyunun sesini seç.</h2><p>Seçili oyunun sesini al, istersen mikrofonu ikinci iz olarak ekle. Düzenlerken mikrofonu dahil edip etmeyeceğine karar ver.</p></article>
-      <article><h2>Orijinali sakla.</h2><p>Klipler Videolar klasöründe kalır. Oyuna göre filtrele, favorilerini ayır ve galeri kartının üzerine gelerek sessizce önizle.</p></article>
-      <article><h2>Kesiti paylaş.</h2><p>Başlangıç ve bitişi seç. Paylaşım kopyasını Discord sohbetine yapıştır veya yapılandırdığın sunucu kanalına gönder.</p></article>
+
+    <section id="ozellikler" class="section-block" aria-labelledby="ozellikler-baslik">
+      <div class="section-head">
+        <p class="eyebrow">MİMARİ VE ÖZELLİKLER</p>
+        <h2 id="ozellikler-baslik">Gereksiz yük yok. Saf hız ve kontrol.</h2>
+      </div>
+      <div class="features-grid">
+        <article class="glass-card">
+          <span class="card-index">01</span>
+          <h3>F8 Replay &amp; Donanım Kodlama</h3>
+          <p>
+            15–180 saniyelik halka tampon ve en fazla 8 özel kısayol. NVIDIA NVENC, AMD AMF ve Intel QSV
+            donanım kodlayıcılarını önceliklendirir; <code>1080p60</code>’a kadar akıcı kayıt alır.
+          </p>
+        </article>
+        <article class="glass-card">
+          <span class="card-index">02</span>
+          <h3>Süreç Bazlı Oyun Sesi</h3>
+          <p>
+            WASAPI <em>process loopback</em> ile yalnızca seçili oyunun sesini yakalar. İsterseniz mikrofonu
+            ikinci bir AAC izi olarak kaydedip paylaşım sırasında dahil edebilirsiniz.
+          </p>
+        </article>
+        <article class="glass-card">
+          <span class="card-index">03</span>
+          <h3>19 MB Paylaşım &amp; Klip Editörü</h3>
+          <p>
+            Başlangıç/bitiş noktalarını kırpın, zaman çizelgesine yer imleri ekleyin ve 10/19/50/100/500 MB
+            hedef boyutlarına uygun MP4’ü panoya kopyalayın ya da şifreli webhook/bağlantı ile gönderin.
+          </p>
+        </article>
+        <article class="glass-card">
+          <span class="card-index">04</span>
+          <h3>Obsidian Glass &amp; Yerel Arşiv</h3>
+          <p>
+            Electron yerine doğrudan WPF + özel optik kırılma gölgelendiricisi. Oyun profilleri, harici
+            klasör izleme ve Google Drive senkronize klasörlere doğrulamalı yedekleme sunar.
+          </p>
+        </article>
+      </div>
     </section>
-    <section class="guide" id="kurulum"><div><p class="meta">BAŞLARKEN</p><h2>İlk klibini kaydet.</h2><p>Windows 11 x64 gerekir. Kurulum paketi FFmpeg ile .NET çalışma zamanını içerir. Donanım kodlama kullanılabilirse RollClip NVENC, AMF veya QSV’yi dener.</p></div>
-      <ol><li><strong>Kur veya ZIP’i çıkar.</strong><p>Setup dosyasını çalıştır. Taşınabilir pakette klasörün tamamını çıkarıp RollClip.exe’yi aç.</p></li><li><strong>Oyun penceresini seç.</strong><p>Oyunu aç, RollClip’te pencere listesini yenile. Ses kaynağını seçip kaydı başlat.</p></li><li><strong>F8’e bas.</strong><p>Orijinal klibi doğrudan yapıştırmak için ayarlarda MP4 pano modunu aç. Galerideki “19 MB hazırla” paylaşım kopyasını hazırlar.</p></li></ol>
+
+    <section id="arayuz" class="section-block" aria-labelledby="arayuz-baslik">
+      <div class="section-head">
+        <p class="eyebrow">UYGULAMA TURU</p>
+        <h2 id="arayuz-baslik">Obsidian Liquid Glass deneyimi.</h2>
+      </div>
+      <div class="gallery-grid">
+        <figure class="glass-panel gallery-item">
+          <a href="screenshots/library.png">
+            <img src="screenshots/library.png" width="1000" height="750" alt="RollClip klip arşivi, filtreler, favoriler ve hızlı önizleme çubuğu" loading="lazy">
+          </a>
+          <figcaption>
+            <strong>Klip Arşivi</strong>
+            <span>Oyun, tarih ve yükleme filtreleri, favoriler ve tek tıkla 19 MB hazırlama</span>
+          </figcaption>
+        </figure>
+        <figure class="glass-panel gallery-item">
+          <a href="screenshots/editor.png">
+            <img src="screenshots/editor.png" width="860" height="660" alt="RollClip dahili klip düzenleyici ve zaman çizelgesi yer imleri" loading="lazy">
+          </a>
+          <figcaption>
+            <strong>Klip Düzenleyici</strong>
+            <span>Zaman çizelgesi yer imleri, kare hassasiyetli kırpma ve hedef boyut profili</span>
+          </figcaption>
+        </figure>
+        <figure class="glass-panel gallery-item">
+          <a href="screenshots/settings.png">
+            <img src="screenshots/settings.png" width="1000" height="750" alt="RollClip kayıt kalitesi, WGC/GDI/DXGI yakalama ve görünüm ayarları" loading="lazy">
+          </a>
+          <figcaption>
+            <strong>Ayarlar</strong>
+            <span>Yakalama yöntemi (WGC/GDI/DXGI), oyun profilleri ve TR/EN dil seçimi</span>
+          </figcaption>
+        </figure>
+        <figure class="glass-panel gallery-item">
+          <a href="screenshots/archive.png">
+            <img src="screenshots/archive.png" width="1000" height="750" alt="RollClip ses kazanç ayarları, uzun süreli yedekleme ve depolama kotası" loading="lazy">
+          </a>
+          <figcaption>
+            <strong>Ses, Arşiv ve Kota</strong>
+            <span>Bağımsız mikrofon kazancı, Drive yedekleme klasörü ve doğrulamalı temizlik</span>
+          </figcaption>
+        </figure>
+      </div>
     </section>
-    <section id="sss" class="faq"><h2>Sık sorulan sorular</h2>
-      <details><summary>Kliplerim internete yükleniyor mu?</summary><p>Kayıt, galeri ve dışa aktarma çevrimdışı çalışır. Otomatik yükleme varsayılan olarak kapalıdır. Bağlantı oluşturma, webhook gönderimi ve seçtiğin çevrimiçi güncelleme kontrolleri ağ kullanır. Discord webhook adresleri Windows kullanıcı hesabına bağlı DPAPI ile korunur.</p></details>
-      <details><summary>Discord konuşması kayda girer mi?</summary><p>“Yalnız seçili oyunun sesi” oyun işlemi ve alt işlemlerini hedefler. “Sistem sesi” varsayılan çıkışı kaydeder. Mikrofon ayrı bir ayardır.</p></details>
-      <details><summary>Valorant ile test edildi mi?</summary><p>Yakalama Windows grafik ve ses API’lerini kullanır. Bu sürüm için canlı Valorant/Vanguard maç testi yapılmadı.</p></details>
-      <details><summary>Dosyanın bütünlüğünü nasıl kontrol ederim?</summary><p>PowerShell’de <code>Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256</code> komutunu çalıştır. Sonucu aynı sürümdeki .sha256 dosyasıyla karşılaştır.</p></details>
-      <details><summary>Uygulamayı kaldırırsam kliplerime ne olur?</summary><p>Windows’un Yüklü uygulamalar ekranından RollClip’i kaldırabilirsin. Kaldırıcı kişisel video ve ayar klasörlerini korur.</p></details>
+
+    <section id="kurulum" class="section-block guide-grid" aria-labelledby="kurulum-baslik">
+      <div class="guide-intro">
+        <p class="eyebrow">HIZLI BAŞLANGIÇ</p>
+        <h2 id="kurulum-baslik">Üç adımda ilk klibiniz hazır.</h2>
+        <p>
+          Windows 11 x64 (build 22000+) gerekir. Kurulum paketi ve taşınabilir arşiv; .NET 10 çalışma
+          zamanını ve SHA-256 doğrulamalı FFmpeg motorunu kendi içinde taşır.
+        </p>
+      </div>
+      <ol class="steps-list">
+        <li class="glass-card step-card">
+          <strong>1. Kur veya ZIP’i çıkar</strong>
+          <p><code>RollClip-Setup-win-x64.exe</code> ile kullanıcı hesabınıza kurun ya da taşınabilir ZIP’i açıp <code>RollClip.exe</code>’yi başlatın.</p>
+        </li>
+        <li class="glass-card step-card">
+          <strong>2. Pencereyi seç ve kaydı aç</strong>
+          <p>Üst kapsülden oyun penceresini seçin, süreyi belirleyin ve kayıt anahtarını aktif hale getirin.</p>
+        </li>
+        <li class="glass-card step-card">
+          <strong>3. F8 ile al, kırp ve yapıştır</strong>
+          <p><code>F8</code> ile son anları yakalayın. Arşivden veya düzenleyiciden paylaşım dosyasını panoya alıp sohbette <code>Ctrl+V</code> yapın.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="sss" class="section-block faq-section" aria-labelledby="sss-baslik">
+      <div class="section-head">
+        <p class="eyebrow">SIK SORULAN SORULAR</p>
+        <h2 id="sss-baslik">Gizlilik, performans ve lisans.</h2>
+      </div>
+      <div class="faq-list glass-panel">
+        <details>
+          <summary>Kliplerim internete veya üçüncü taraf sunuculara yükleniyor mu?</summary>
+          <p>
+            Hayır. Yakalama, arşiv yönetimi ve MP4 dışa aktarma tamamen çevrimdışı çalışır. Otomatik yükleme varsayılan olarak kapalıdır.
+            Yalnızca siz açıkça “Bağlantı oluştur”, webhook gönderimi veya güncelleme kontrolü seçtiğinizde ağ kullanılır; sunucu webhook
+            adresleri Windows DPAPI (CurrentUser) ile şifrelenir.
+          </p>
+        </details>
+        <details>
+          <summary>Sadece oyunun sesini alıp sohbet seslerini dışarıda bırakabilir miyim?</summary>
+          <p>
+            Evet. “Yalnız seçili oyunun sesi” modu Windows WASAPI <em>process loopback</em> kullanarak yalnızca hedef oyun sürecini ve alt
+            süreçlerini kaydeder. Mikrofon ayrı bir iz olarak eklenebilir.
+          </p>
+        </details>
+        <details>
+          <summary>İndirdiğim kurulum dosyasının bütünlüğünü nasıl doğrularım?</summary>
+          <p>
+            PowerShell üzerinde <code>Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256</code> komutunu çalıştırıp çıkan değeri
+            GitHub Releases sayfasındaki ilgili <code>.sha256</code> dosyasıyla karşılaştırabilirsiniz.
+          </p>
+        </details>
+        <details>
+          <summary>Uygulamayı kaldırırsam kaydettiğim klipler silinir mi?</summary>
+          <p>
+            Hayır. Windows Yüklü Uygulamalar üzerinden RollClip kaldırıldığında <code>Videolar\RollClip</code> altındaki kişisel klipleriniz
+            ve ayar klasörünüz korunur.
+          </p>
+        </details>
+        <details>
+          <summary>RollClip hangi açık kaynak lisansıyla dağıtılıyor?</summary>
+          <p>
+            RollClip kaynak kodları <strong>GNU General Public License v3.0 (GNU GPLv3)</strong> altında özgür ve açık kaynaklıdır.
+            Paketle birlikte gelen FFmpeg ikilisi ayrı yürütülebilir dosya olarak LGPL koşullarıyla sunulur; üçüncü taraf bildirimleri
+            depodaki <code>docs/licenses/</code> dizininde yer alır.
+          </p>
+        </details>
+      </div>
     </section>
   </main>
-  <footer><span>RollClip · MIT</span><a href="https://github.com/wozeky/RollClip/issues">Sorun bildir ↗</a><a href="https://github.com/wozeky/RollClip/releases">Tüm sürümler ↗</a></footer>
-</body></html>
+
+  <footer class="site-footer">
+    <div class="footer-shell">
+      <p class="footer-copy">
+        © 2026 RollClip · <a href="https://github.com/wozeky/RollClip/blob/main/LICENSE">GNU General Public License v3.0 (GPLv3)</a>
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com/wozeky/RollClip">GitHub ↗</a>
+        <a href="https://github.com/wozeky/RollClip/releases">Sürümler ↗</a>
+        <a href="https://github.com/wozeky/RollClip/issues">Sorun Bildir ↗</a>
+        <a href="https://github.com/wozeky/RollClip/blob/main/SECURITY.md">Güvenlik ↗</a>
+        <a href="https://github.com/wozeky/RollClip/blob/main/LICENSE">Lisans ↗</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
