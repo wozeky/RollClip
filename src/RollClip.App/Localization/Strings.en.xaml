@@ -125,6 +125,8 @@
  <sys:String x:Key="Str_SectionStorage">STORAGE</sys:String>
  <sys:String x:Key="Str_MeasureUsage">Measure usage</sys:String>
  <sys:String x:Key="Str_ClearThumbnails">Clear thumbnails</sys:String>
+ <sys:String x:Key="Str_NoFolderSelected">No folder selected</sys:String>
+ <sys:String x:Key="Str_ZeroUnlimited">0 = unlimited</sys:String>
  <sys:String x:Key="Str_StorageLimit">Clip limit (GB)</sys:String>
  <sys:String x:Key="Str_StorageLimitAria">Clip storage limit, GB</sys:String>
  <sys:String x:Key="Str_AutoCleanup">Clean up old clips with verified backups</sys:String>

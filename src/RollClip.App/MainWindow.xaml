@@ -58,7 +58,7 @@
      </Path>
 
      <!-- Blurred diagonal optical prism refraction arc behind foreground panels -->
-     <Canvas Width="1200" Height="840">
+     <Canvas Width="1200" Height="840" Opacity="0.28">
       <Canvas.Effect>
        <BlurEffect Radius="24" RenderingBias="Performance"/>
       </Canvas.Effect>
@@ -137,7 +137,7 @@
   </Grid>
 
   <!-- Minimal Right-Edge Hairline Vertical Index & Live Status Line -->
-  <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,12,20,0" IsHitTestVisible="False" Panel.ZIndex="6">
+  <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,12,20,0" IsHitTestVisible="False" Panel.ZIndex="6" Visibility="Collapsed">
    <TextBlock x:Name="RailIndexText" Text="01" FontFamily="{StaticResource MonoFont}" FontSize="10"
               FontWeight="SemiBold" Foreground="#E4E4E7" HorizontalAlignment="Center"/>
    <Grid Height="174" Width="8" Margin="0,10">
@@ -171,12 +171,8 @@
 
     <!-- Thin 1px Geometric Circle Guides -->
     <Grid IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center">
-     <Ellipse Width="640" Height="640" Stroke="#12FFFFFF" StrokeThickness="1"/>
-     <Ellipse Width="448" Height="448" Stroke="#1BFFFFFF" StrokeThickness="1"/>
-     <TextBlock Text="+" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#44FFFFFF"
-                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="88,0,0,76"/>
-     <TextBlock Text="+" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#44FFFFFF"
-                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,88,76"/>
+     <Ellipse Width="640" Height="640" Stroke="#08FFFFFF" StrokeThickness="1"/>
+     <Ellipse Width="448" Height="448" Stroke="#0CFFFFFF" StrokeThickness="1"/>
     </Grid>
 
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="590">
@@ -226,11 +222,9 @@
      <!-- Editorial Display Headline -->
      <StackPanel HorizontalAlignment="Center" Margin="0,24,0,18">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-       <TextBlock Text="+ " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
        <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#8A8E99"/>
        <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
        <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
-       <TextBlock Text=" +" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
       </StackPanel>
       <TextBlock Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
                  Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,6,0,0"/>
@@ -521,7 +515,7 @@
          <CheckBox x:Name="CopySavedClip" Click="CopySavedClip_Click" Margin="0,0,0,3">
           <TextBlock Text="{DynamicResource Str_CopySavedClip}" TextWrapping="Wrap"/>
          </CheckBox>
-         <TextBlock Text="{DynamicResource Str_CopySavedClipHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+         <TextBlock Text="{DynamicResource Str_CopySavedClipHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,22"/>
 
          <TextBlock Text="{DynamicResource Str_SectionSharing}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
          <Grid>
@@ -540,7 +534,7 @@
           </StackPanel>
           <StackPanel Grid.Column="2">
            <TextBlock Text="{DynamicResource Str_SpeedLimit}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
-           <TextBox x:Name="SpeedLimit" FontFamily="{StaticResource MonoFont}"
+           <TextBox x:Name="SpeedLimit" FontFamily="{StaticResource MonoFont}" Tag="{DynamicResource Str_ZeroUnlimited}"
                     AutomationProperties.Name="{DynamicResource Str_SpeedLimitAria}"
                     ToolTip="{DynamicResource Str_SpeedLimitTip}"/>
           </StackPanel>
@@ -628,7 +622,7 @@
          <StackPanel>
           <TextBlock x:Name="ArchiveState" Text="{DynamicResource Str_ArchiveOff}" FontWeight="SemiBold" Margin="0,0,0,4"/>
           <TextBlock Text="{DynamicResource Str_ArchiveHint}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
-          <TextBox x:Name="ArchiveFolderBox" IsReadOnly="True" Margin="0,8,0,0"
+          <TextBox x:Name="ArchiveFolderBox" IsReadOnly="True" Margin="0,8,0,0" Tag="{DynamicResource Str_NoFolderSelected}"
                    AutomationProperties.Name="{DynamicResource Str_BackupFolderAria}"/>
           <WrapPanel Margin="0,8,0,0">
            <Button local:UiSounds.Cue="ChooseArchiveFolder1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
@@ -660,7 +654,10 @@
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="108"/>
            </Grid.ColumnDefinitions>
-           <TextBlock Text="{DynamicResource Str_StorageLimit}" VerticalAlignment="Center"/>
+           <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{DynamicResource Str_StorageLimit}"/>
+            <TextBlock Text="{DynamicResource Str_ZeroUnlimited}" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
+           </StackPanel>
            <TextBox x:Name="StorageLimit" Grid.Column="1" Text="0" FontFamily="{StaticResource MonoFont}"
                     AutomationProperties.Name="{DynamicResource Str_StorageLimitAria}"/>
           </Grid>
@@ -790,7 +787,7 @@
        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
 
-      <TextBox x:Name="GallerySearch" MinWidth="136" Margin="0,0,8,0"
+      <TextBox x:Name="GallerySearch" MinWidth="136" Margin="0,0,8,0" VerticalAlignment="Center"
                Tag="{DynamicResource Str_SearchPlaceholder}"
                ToolTip="{DynamicResource Str_SearchAria}" AutomationProperties.Name="{DynamicResource Str_SearchAria}"
                TextChanged="GalleryFilter_Changed"/>
@@ -803,13 +800,13 @@
       <ComboBox x:Name="GallerySort" Grid.Column="4" Width="104" Margin="0,0,10,0"
                 AutomationProperties.Name="{DynamicResource Str_SortAria}" SelectionChanged="GalleryFilter_Changed"/>
       <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
-       <CheckBox x:Name="GalleryFavorites" ToolTip="{DynamicResource Str_FavoritesOnly}"
-                 AutomationProperties.Name="{DynamicResource Str_FavoritesOnly}" Click="GalleryFilter_Changed" Margin="0,0,10,0">
-        <ContentControl x:Name="FavoriteFilterIcon" Style="{StaticResource FluentFavoriteFilter}" Content="&#x2605;"/>
+       <CheckBox x:Name="GalleryFavorites" Style="{StaticResource IconToggle}" ToolTip="{DynamicResource Str_FavoritesOnly}"
+                 AutomationProperties.Name="{DynamicResource Str_FavoritesOnly}" Click="GalleryFilter_Changed" Margin="0,0,6,0">
+        <ContentControl x:Name="FavoriteFilterIcon" Style="{StaticResource FluentFavoriteFilter}" Content="&#x2605;" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=CheckBox}}"/>
        </CheckBox>
-       <CheckBox x:Name="GalleryGrid" ToolTip="{DynamicResource Str_GridView}"
+       <CheckBox x:Name="GalleryGrid" Style="{StaticResource IconToggle}" ToolTip="{DynamicResource Str_GridView}"
                  AutomationProperties.Name="{DynamicResource Str_GridView}" Click="GalleryFilter_Changed" Margin="0">
-        <ContentControl x:Name="GalleryViewIcon" Style="{StaticResource FluentGalleryView}" Content="&#x25A6;"/>
+        <ContentControl x:Name="GalleryViewIcon" Style="{StaticResource FluentGalleryView}" Content="&#x25A6;" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=CheckBox}}"/>
        </CheckBox>
       </StackPanel>
      </Grid>
@@ -978,7 +975,7 @@
      </local:ChromeGlass>
 
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
-      <ContentControl Style="{StaticResource FluentFavoriteMarker}" Foreground="#FFFFFF" FontSize="11" DataContext="{Binding DataContext, ElementName=GallerySelection}"/>
+      <ContentControl Style="{StaticResource FluentFavoriteMarker}" Foreground="#FFFFFF" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center" DataContext="{Binding DataContext, ElementName=GallerySelection}"/>
       <TextBlock x:Name="GallerySelection" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}"/>
      </StackPanel>
     </StackPanel>
