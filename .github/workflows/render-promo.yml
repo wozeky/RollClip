@@ -1,0 +1,93 @@
+name: Render Promo Video
+
+on:
+  pull_request:
+    paths:
+      - 'promo-video/**'
+      - '.github/workflows/render-promo.yml'
+  workflow_dispatch:
+    inputs:
+      format:
+        description: 'Composition format to render'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - RollClipVertical
+          - RollClipLandscape
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: promo-video
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: promo-video/package-lock.json
+
+      - name: Install Chromium headless system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libnss3 \
+            libdbus-1-3 \
+            libatk1.0-0 \
+            libasound2t64 \
+            libxrandr2 \
+            libxkbcommon-dev \
+            libxfixes3 \
+            libxcomposite1 \
+            libxdamage1 \
+            libgbm-dev \
+            libcups2 \
+            libcairo2 \
+            libpango-1.0-0 \
+            libatk-bridge2.0-0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check TypeScript
+        run: npx tsc --noEmit
+
+      - name: Ensure Remotion headless browser
+        run: npx remotion browser ensure
+
+      - name: Render RollClipVertical (1080x1920 @ 60fps)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.format == 'both' || inputs.format == 'RollClipVertical' }}
+        run: npx remotion render RollClipVertical out/rollclip-vertical.mp4 --codec=h264
+
+      - name: Render RollClipLandscape (1920x1080 @ 60fps)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.format == 'both' || inputs.format == 'RollClipLandscape' }}
+        run: npx remotion render RollClipLandscape out/rollclip-landscape.mp4 --codec=h264
+
+      - name: Verify rendered MP4 outputs
+        run: |
+          ls -lh out/*.mp4
+          for file in out/*.mp4; do
+            test -s "$file"
+          done
+
+      - name: Upload promo videos artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rollclip-promo-videos
+          path: promo-video/out/*.mp4
+          if-no-files-found: error
+          retention-days: 30

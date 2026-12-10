@@ -4,3 +4,6 @@
 artifacts/
 TestResults/
 *.user
+promo-video/out/
+promo-video/node_modules/
+
