@@ -16,6 +16,8 @@ interface UiRevealSceneProps {
   readonly isVertical: boolean;
 }
 
+const F8_TRIGGER_FRAME = 108;
+
 export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -24,12 +26,12 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
   const enter = spring({
     frame,
     fps,
-    config: SPRING_PRESETS.cinematic,
+    config: SPRING_PRESETS.snappy,
   });
 
   const exitProgress = interpolate(
     frame,
-    [totalFrames - 30, totalFrames],
+    [totalFrames - 22, totalFrames],
     [0, 1],
     {
       extrapolateLeft: 'clamp',
@@ -38,56 +40,67 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
     },
   );
 
-  // Continuous gentle 3D orbit + soft zoom across the 5-second showcase
+  // Continuous 3D camera sweep + smooth zoom across the home window
   const driftProgress = interpolate(frame, [0, totalFrames], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.sin),
   });
 
-  const entryRotateX = interpolate(enter, [0, 1], [15, 0]);
+  const entryRotateX = interpolate(enter, [0, 1], [16, 0]);
   const entryRotateY = interpolate(enter, [0, 1], [-12, 0]);
-  const entryY = interpolate(enter, [0, 1], [78, 0]);
+  const entryY = interpolate(enter, [0, 1], [74, 0]);
 
-  const orbitRotateX = interpolate(driftProgress, [0, 1], [5.2, 1.4]);
-  const orbitRotateY = interpolate(driftProgress, [0, 1], [-5.5, 4.8]);
-  const smoothZoom = interpolate(driftProgress, [0, 1], [0.95, 1.065]);
+  const orbitRotateX = interpolate(driftProgress, [0, 1], [5.4, 1.2]);
+  const orbitRotateY = interpolate(driftProgress, [0, 1], [-5.5, 4.5]);
+  const smoothZoom = interpolate(driftProgress, [0, 1], [0.95, 1.07]);
 
-  const exitScale = interpolate(exitProgress, [0, 1], [1, 0.94]);
-  const exitY = interpolate(exitProgress, [0, 1], [0, -28]);
+  // Tactile F8 press impulse at F8_TRIGGER_FRAME
+  const isSaved = frame >= F8_TRIGGER_FRAME;
+  const pressScale = interpolate(
+    frame,
+    [F8_TRIGGER_FRAME - 4, F8_TRIGGER_FRAME + 2, F8_TRIGGER_FRAME + 12],
+    [1, 0.88, 1],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
+  );
+  const saveFlashOpacity = interpolate(
+    frame,
+    [F8_TRIGGER_FRAME, F8_TRIGGER_FRAME + 6, F8_TRIGGER_FRAME + 28],
+    [0, 0.22, 0],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
+  );
+
+  const exitScale = interpolate(exitProgress, [0, 1], [1, 0.93]);
+  const exitY = interpolate(exitProgress, [0, 1], [0, -32]);
   const sceneOpacity =
-    interpolate(enter, [0, 0.35], [0, 1], { extrapolateRight: 'clamp' }) *
+    interpolate(enter, [0, 0.3], [0, 1], { extrapolateRight: 'clamp' }) *
     interpolate(exitProgress, [0, 1], [1, 0]);
 
-  // Dual specular light refraction sweeps passing over the liquid glass frame
-  const primarySweep = interpolate(frame, [48, 172], [-0.35, 1.35], {
+  // Dual specular refraction sweeps synced with reveal + F8 clip capture
+  const primarySweep = interpolate(frame, [26, 112], [-0.35, 1.35], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.quad),
   });
-  const secondarySweep = interpolate(frame, [188, 286], [-0.35, 1.35], {
+  const saveSweep = interpolate(frame, [F8_TRIGGER_FRAME, F8_TRIGGER_FRAME + 78], [-0.35, 1.35], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.quad),
   });
-  const activeSweep = frame < 180 ? primarySweep : secondarySweep;
-  const activeSweepOpacity = frame < 180 ? 1 : 0.72;
-
-  // Travelling top-rim chrome glint synced with primary sweep
+  const activeSweep = frame < F8_TRIGGER_FRAME ? primarySweep : saveSweep;
+  const activeSweepOpacity = frame < F8_TRIGGER_FRAME ? 0.92 : 1;
   const rimGlintX = interpolate(activeSweep, [-0.35, 1.35], [-15, 115]);
 
-  // Calm surgical-red REC indicator pulse
-  const recPulse = 0.55 + 0.45 * Math.sin((frame / 28) * Math.PI);
+  const recPulse = 0.55 + 0.45 * Math.sin((frame / 22) * Math.PI);
 
-  // HUD strip entrance
   const hudEnter = spring({
-    frame: Math.max(0, frame - 26),
+    frame: Math.max(0, frame - 18),
     fps,
     config: SPRING_PRESETS.snappy,
   });
-  const hudY = interpolate(hudEnter, [0, 1], [28, 0]);
+  const hudY = interpolate(hudEnter, [0, 1], [24, 0]);
 
-  const windowWidth = isVertical ? 940 : 1000;
+  const windowWidth = isVertical ? 948 : 1000;
   const windowHeight = Math.round(windowWidth * 0.75);
 
   return (
@@ -98,16 +111,15 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
         opacity: sceneOpacity,
       }}
     >
-      {/* Subtle overhead ambient glow cast behind the glass window */}
+      {/* Focused obsidian overhead halo */}
       <div
         style={{
           position: 'absolute',
-          width: isVertical ? 880 : 1160,
+          width: isVertical ? 900 : 1180,
           height: isVertical ? 680 : 620,
           borderRadius: '50%',
           background:
-            'radial-gradient(circle, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 45%, transparent 72%)',
-          filter: 'blur(36px)',
+            'radial-gradient(circle, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 45%, transparent 72%)',
           transform: `scale(${smoothZoom})`,
           pointerEvents: 'none',
         }}
@@ -118,20 +130,20 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: isVertical ? 44 : 28,
+          gap: isVertical ? 40 : 26,
           transform: `translate3d(0, ${exitY}px, 0) scale(${exitScale})`,
         }}
       >
-        {/* Minimal vertical top anchor header */}
+        {/* Vertical top title anchor inside Reels/Shorts safe zone */}
         {isVertical && (
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 12,
+              gap: 10,
               opacity: hudEnter,
-              transform: `translate3d(0, ${interpolate(hudEnter, [0, 1], [-18, 0])}px, 0)`,
+              transform: `translate3d(0, ${interpolate(hudEnter, [0, 1], [-16, 0])}px, 0)`,
             }}
           >
             <div
@@ -140,8 +152,8 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
                 alignItems: 'baseline',
                 gap: 6,
                 fontFamily: THEME.fontFamily,
-                fontSize: 42,
-                fontWeight: 700,
+                fontSize: 44,
+                fontWeight: 800,
                 letterSpacing: '-0.04em',
                 color: THEME.textPrimary,
               }}
@@ -149,8 +161,8 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
               <span>{PROMO_COPY.uiReveal.brandLabel}</span>
               <span
                 style={{
-                  width: 9,
-                  height: 9,
+                  width: 10,
+                  height: 10,
                   borderRadius: '50%',
                   backgroundColor: THEME.accentRed,
                   boxShadow: `0 0 14px ${THEME.accentRedGlow}`,
@@ -171,7 +183,7 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
           </div>
         )}
 
-        {/* 3D Perspective Obsidian Liquid Glass Window Frame */}
+        {/* 3D Perspective Obsidian Liquid Glass Window */}
         <div
           style={{
             perspective: 1800,
@@ -194,12 +206,11 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
               style={{
                 padding: isVertical ? 12 : 14,
                 background:
-                  'linear-gradient(160deg, rgba(255, 255, 255, 0.065) 0%, rgba(12, 13, 18, 0.88) 38%, rgba(8, 8, 12, 0.94) 100%)',
+                  'linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0%, rgba(12, 13, 18, 0.88) 38%, rgba(8, 8, 12, 0.94) 100%)',
                 boxShadow:
-                  '0 45px 120px rgba(0, 0, 0, 0.85), 0 8px 30px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+                  '0 45px 120px rgba(0, 0, 0, 0.85), 0 8px 30px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
               }}
             >
-              {/* Travelling specular highlight along top bezel edge */}
               <div
                 style={{
                   position: 'absolute',
@@ -207,14 +218,13 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
                   left: 0,
                   right: 0,
                   height: 2,
-                  background: `linear-gradient(90deg, transparent ${rimGlintX - 22}%, rgba(255, 255, 255, 0.65) ${rimGlintX}%, transparent ${rimGlintX + 22}%)`,
+                  background: `linear-gradient(90deg, transparent ${rimGlintX - 22}%, rgba(255, 255, 255, 0.72) ${rimGlintX}%, transparent ${rimGlintX + 22}%)`,
                   opacity: activeSweepOpacity,
                   pointerEvents: 'none',
                   zIndex: 4,
                 }}
               />
 
-              {/* Authentic RollClip WPF Screenshot */}
               <div
                 style={{
                   position: 'relative',
@@ -236,22 +246,25 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
                   }}
                 />
 
-                {/* Optical inner refraction overlay across screenshot glass */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background:
-                      'linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, transparent 28%, transparent 82%, rgba(5, 5, 7, 0.35) 100%)',
-                    pointerEvents: 'none',
-                  }}
-                />
+                {/* Subtle F8 shutter capture glint */}
+                {saveFlashOpacity > 0.001 && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background:
+                        'radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.75) 0%, transparent 72%)',
+                      opacity: saveFlashOpacity,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                )}
               </div>
             </GlassSurface>
           </div>
         </div>
 
-        {/* Floating Obsidian Glass Telemetry Pill */}
+        {/* Interactive Tactile F8 Telemetry Pill */}
         <div
           style={{
             opacity: hudEnter,
@@ -260,31 +273,25 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
         >
           <GlassSurface
             borderRadius={999}
-            sweepProgress={secondarySweep}
-            sweepOpacity={0.55}
+            sweepProgress={saveSweep}
+            sweepOpacity={0.85}
+            active={isSaved}
             style={{
-              padding: isVertical ? '16px 30px' : '12px 26px',
+              padding: isVertical ? '16px 32px' : '12px 26px',
               display: 'flex',
               alignItems: 'center',
               gap: isVertical ? 22 : 20,
             }}
           >
-            {/* Surgical Red REC indicator */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 9,
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <span
                 style={{
                   width: 9,
                   height: 9,
                   borderRadius: '50%',
                   backgroundColor: THEME.accentRed,
-                  opacity: recPulse,
-                  boxShadow: `0 0 12px ${THEME.accentRed}`,
+                  opacity: isSaved ? 1 : recPulse,
+                  boxShadow: `0 0 14px ${THEME.accentRed}`,
                 }}
               />
               <span
@@ -292,11 +299,11 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
                   fontFamily: THEME.fontFamily,
                   fontSize: isVertical ? 18 : 16,
                   fontWeight: 700,
-                  letterSpacing: '0.08em',
+                  letterSpacing: '0.09em',
                   color: THEME.textPrimary,
                 }}
               >
-                {PROMO_COPY.uiReveal.liveBadge}
+                {isSaved ? PROMO_COPY.uiReveal.savedBadge : PROMO_COPY.uiReveal.liveBadge}
               </span>
             </div>
 
@@ -308,25 +315,20 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
               }}
             />
 
-            {/* Sculpted F8 Keycap */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <span
                 style={{
                   fontFamily: THEME.fontFamily,
-                  fontSize: isVertical ? 17 : 15,
-                  fontWeight: 700,
-                  color: THEME.textPrimary,
-                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                  border: `1px solid ${THEME.glassBorderActive}`,
-                  borderRadius: 8,
-                  padding: '4px 11px',
+                  fontSize: isVertical ? 18 : 16,
+                  fontWeight: 800,
+                  color: isSaved ? '#07080B' : THEME.textPrimary,
+                  backgroundColor: isSaved ? '#FFFFFF' : 'rgba(255, 255, 255, 0.08)',
+                  border: `1px solid ${isSaved ? '#FFFFFF' : THEME.glassBorderActive}`,
+                  borderRadius: 9,
+                  padding: '4px 12px',
                   letterSpacing: '0.02em',
+                  transform: `scale(${pressScale})`,
+                  display: 'inline-block',
                 }}
               >
                 {PROMO_COPY.uiReveal.hotkey}
@@ -334,12 +336,12 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
               <span
                 style={{
                   fontFamily: THEME.fontFamily,
-                  fontSize: isVertical ? 18 : 16,
+                  fontSize: isVertical ? 19 : 16,
                   fontWeight: 500,
-                  color: THEME.textSecondary,
+                  color: isSaved ? THEME.textPrimary : THEME.textSecondary,
                 }}
               >
-                {PROMO_COPY.uiReveal.specs.join('  ·  ')}
+                {(isSaved ? PROMO_COPY.uiReveal.savedSpecs : PROMO_COPY.uiReveal.specs).join('  ·  ')}
               </span>
             </div>
           </GlassSurface>

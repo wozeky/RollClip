@@ -29,61 +29,65 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
   const { fps } = useVideoConfig();
 
   const logoEnter = spring({
-    frame: Math.max(0, frame - 6),
+    frame: Math.max(0, frame - 4),
     fps,
     config: SPRING_PRESETS.authoritative,
   });
 
   const dotEnter = spring({
-    frame: Math.max(0, frame - 22),
+    frame: Math.max(0, frame - 18),
     fps,
     config: {
-      damping: 13,
-      stiffness: 260,
-      mass: 0.65,
+      damping: 12,
+      stiffness: 290,
+      mass: 0.62,
     },
   });
 
   const taglineEnter = spring({
-    frame: Math.max(0, frame - 26),
+    frame: Math.max(0, frame - 22),
     fps,
-    config: SPRING_PRESETS.cinematic,
+    config: SPRING_PRESETS.snappy,
   });
 
   const ctaEnter = spring({
-    frame: Math.max(0, frame - 40),
+    frame: Math.max(0, frame - 34),
+    fps,
+    config: SPRING_PRESETS.snappy,
+  });
+
+  const footerEnter = spring({
+    frame: Math.max(0, frame - 46),
     fps,
     config: SPRING_PRESETS.cinematic,
   });
 
-  // Single refined concentric ripple radiating from the surgical red dot on impact
-  const rippleProgress = interpolate(frame, [24, 72], [0, 1], {
+  const rippleProgress = interpolate(frame, [20, 66], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.cubic),
   });
-  const rippleScale = interpolate(rippleProgress, [0, 1], [1, 3.6]);
-  const rippleOpacity = interpolate(rippleProgress, [0, 0.15, 1], [0, 0.55, 0]);
+  const rippleScale = interpolate(rippleProgress, [0, 1], [1, 3.8]);
+  const rippleOpacity = interpolate(rippleProgress, [0, 0.15, 1], [0, 0.6, 0]);
 
-  // Specular glint crossing the GitHub glass pill once before holding clean
-  const pillSweep = interpolate(frame, [66, 134], [-0.35, 1.35], {
+  const pillSweep = interpolate(frame, [56, 120], [-0.35, 1.35], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.quad),
   });
 
-  const haloOpacity = interpolate(frame, [0, 48], [0, 1], {
+  const haloOpacity = interpolate(frame, [0, 42], [0, 1], {
     extrapolateRight: 'clamp',
   });
 
-  const brandSize = isVertical ? 142 : 156;
-  const dotSize = isVertical ? 24 : 26;
-  const taglineSize = isVertical ? 30 : 28;
-  const urlSize = isVertical ? 30 : 28;
+  const brandSize = isVertical ? 148 : 158;
+  const dotSize = isVertical ? 25 : 26;
+  const taglineSize = isVertical ? 32 : 28;
+  const urlSize = isVertical ? 31 : 28;
 
-  const logoY = interpolate(logoEnter, [0, 1], [38, 0]);
+  const logoY = interpolate(logoEnter, [0, 1], [36, 0]);
   const logoTracking = interpolate(logoEnter, [0, 1], [0.015, -0.05]);
-  const ctaY = interpolate(ctaEnter, [0, 1], [28, 0]);
+  const ctaY = interpolate(ctaEnter, [0, 1], [24, 0]);
 
   return (
     <AbsoluteFill
@@ -92,17 +96,15 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
         alignItems: 'center',
       }}
     >
-      {/* Subtle focused obsidian spotlight behind the lockup */}
       <div
         style={{
           position: 'absolute',
-          width: isVertical ? 760 : 980,
-          height: isVertical ? 760 : 560,
+          width: isVertical ? 780 : 980,
+          height: isVertical ? 780 : 560,
           borderRadius: '50%',
           background:
-            'radial-gradient(circle, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 45%, transparent 72%)',
+            'radial-gradient(circle, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.018) 45%, transparent 72%)',
           opacity: haloOpacity,
-          filter: 'blur(32px)',
           pointerEvents: 'none',
         }}
       />
@@ -112,16 +114,15 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: isVertical ? 34 : 28,
+          gap: isVertical ? 32 : 26,
         }}
       >
-        {/* Monumental RollClip Wordmark + Surgical Red Dot */}
         <div
           style={{
             display: 'flex',
             alignItems: 'baseline',
             justifyContent: 'center',
-            opacity: interpolate(logoEnter, [0, 0.35], [0, 1], {
+            opacity: interpolate(logoEnter, [0, 0.3], [0, 1], {
               extrapolateRight: 'clamp',
             }),
             transform: `translate3d(0, ${logoY}px, 0)`,
@@ -152,7 +153,6 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
               transform: `scale(${dotEnter})`,
             }}
           >
-            {/* Concentric precision ring */}
             <span
               style={{
                 position: 'absolute',
@@ -163,7 +163,6 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
                 opacity: rippleOpacity,
               }}
             />
-            {/* Core surgical red dot */}
             <span
               style={{
                 width: dotSize,
@@ -176,7 +175,6 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
           </span>
         </div>
 
-        {/* Restrained tagline */}
         <div
           style={{
             fontFamily: THEME.fontFamily,
@@ -185,16 +183,15 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
             letterSpacing: '-0.015em',
             color: THEME.textSecondary,
             opacity: taglineEnter,
-            transform: `translate3d(0, ${interpolate(taglineEnter, [0, 1], [16, 0])}px, 0)`,
+            transform: `translate3d(0, ${interpolate(taglineEnter, [0, 1], [14, 0])}px, 0)`,
           }}
         >
           {PROMO_COPY.outro.tagline}
         </div>
 
-        {/* Obsidian Liquid Glass GitHub URL CTA Pill */}
         <div
           style={{
-            marginTop: isVertical ? 14 : 8,
+            marginTop: isVertical ? 10 : 6,
             opacity: ctaEnter,
             transform: `translate3d(0, ${ctaY}px, 0)`,
           }}
@@ -205,18 +202,13 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
             sweepOpacity={0.95}
             active
             style={{
-              padding: isVertical ? '22px 44px' : '18px 40px',
+              padding: isVertical ? '22px 46px' : '18px 40px',
               display: 'flex',
               alignItems: 'center',
               gap: 16,
             }}
           >
-            <span
-              style={{
-                display: 'inline-flex',
-                color: THEME.textSecondary,
-              }}
-            >
+            <span style={{ display: 'inline-flex', color: THEME.textSecondary }}>
               <GitHubMark size={isVertical ? 28 : 26} />
             </span>
             <span
@@ -231,6 +223,20 @@ export const OutroScene: React.FC<OutroSceneProps> = ({ isVertical }) => {
               {PROMO_COPY.outro.repoUrl}
             </span>
           </GlassSurface>
+        </div>
+
+        <div
+          style={{
+            fontFamily: THEME.fontFamily,
+            fontSize: isVertical ? 18 : 16,
+            fontWeight: 600,
+            letterSpacing: '0.16em',
+            color: THEME.textMuted,
+            opacity: footerEnter,
+            marginTop: 4,
+          }}
+        >
+          {PROMO_COPY.outro.metaFooter}
         </div>
       </div>
     </AbsoluteFill>

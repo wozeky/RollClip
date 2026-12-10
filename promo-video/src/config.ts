@@ -36,93 +36,116 @@ export const VIDEO_CONFIG = {
   readonly formats: Record<VideoOrientation, CompositionFormat>;
 };
 
+// Fast-paced 5-beat launch cadence (900 frames / 15.0s @ 60 FPS)
 export const SCENE_TIMING = {
   hook: {
     from: 0,
-    durationInFrames: 192,
+    durationInFrames: 146,
   },
   uiReveal: {
-    from: 174,
-    durationInFrames: 318,
+    from: 132,
+    durationInFrames: 234,
+  },
+  workflow: {
+    from: 352,
+    durationInFrames: 204,
   },
   features: {
-    from: 474,
-    durationInFrames: 258,
+    from: 542,
+    durationInFrames: 202,
   },
   outro: {
-    from: 714,
-    durationInFrames: 186,
+    from: 730,
+    durationInFrames: 170,
   },
 } as const;
 
 export const THEME = {
   bg: '#050507',
-  surface: 'rgba(13, 14, 19, 0.76)',
-  surfaceElevated: 'rgba(19, 20, 27, 0.86)',
+  surface: 'rgba(13, 14, 19, 0.78)',
+  surfaceElevated: 'rgba(19, 20, 27, 0.88)',
   glassBorder: 'rgba(255, 255, 255, 0.08)',
-  glassBorderActive: 'rgba(255, 255, 255, 0.16)',
-  glassTopHighlight: 'rgba(255, 255, 255, 0.14)',
+  glassBorderActive: 'rgba(255, 255, 255, 0.18)',
+  glassTopHighlight: 'rgba(255, 255, 255, 0.16)',
   textPrimary: '#FFFFFF',
-  textSecondary: 'rgba(255, 255, 255, 0.60)',
-  textMuted: 'rgba(255, 255, 255, 0.36)',
+  textSecondary: 'rgba(255, 255, 255, 0.62)',
+  textMuted: 'rgba(255, 255, 255, 0.38)',
   accentRed: '#FF2D2D',
-  accentRedGlow: 'rgba(255, 45, 45, 0.28)',
+  accentRedGlow: 'rgba(255, 45, 45, 0.32)',
   fontFamily:
     "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
 } as const;
 
 export const SPRING_PRESETS = {
+  punch: {
+    damping: 16,
+    stiffness: 290,
+    mass: 0.7,
+  },
   snappy: {
     damping: 18,
-    stiffness: 220,
-    mass: 0.78,
+    stiffness: 240,
+    mass: 0.76,
   },
   cinematic: {
     damping: 22,
-    stiffness: 115,
-    mass: 1.05,
+    stiffness: 130,
+    mass: 1.0,
   },
   authoritative: {
-    damping: 20,
-    stiffness: 145,
-    mass: 0.95,
+    damping: 19,
+    stiffness: 165,
+    mass: 0.92,
   },
 } as const;
 
 export const PROMO_COPY = {
   hook: {
+    eyebrow: 'WINDOWS 11 · NATIVE',
     lines: ['No bloat', 'No accounts', 'No paywalls'] as readonly string[],
   },
   uiReveal: {
     screenshotPath: 'screenshots/home.png',
     brandLabel: 'RollClip',
+    caption: 'Native Instant Replay for Windows 11',
     liveBadge: 'REC',
+    savedBadge: 'SAVED',
     hotkey: 'F8',
-    caption: 'Instant Replay for Windows 11',
-    specs: ['1080p60', '60s Buffer', '< 19 MB'] as readonly string[],
+    specs: ['1080p60', '60s Buffer', 'Local MP4'] as readonly string[],
+    savedSpecs: ['Clip Saved', 'Ready to Share'] as readonly string[],
+  },
+  workflow: {
+    libraryPath: 'screenshots/library.png',
+    editorPath: 'screenshots/editor.png',
+    libraryStep: '01 · LIBRARY',
+    libraryHeadline: 'Filter, favorite & preview.',
+    editorStep: '02 · TRIM & SHARE',
+    editorHeadline: 'Trim & paste under 19 MB.',
+    shortcutBadge: 'Ctrl+V',
   },
   features: {
     items: [
       {
         id: 'discord',
-        title: '1-Click < 19 MB Discord',
+        title: '1-Click < 19 MB Share',
         subtitle: 'Auto-sized MP4 straight to clipboard',
       },
       {
         id: 'native',
         title: 'Native WPF · Liquid Glass',
-        subtitle: 'Hardware NVENC, AMF & QSV — zero Electron',
+        subtitle: 'NVENC, AMF & QSV — zero Electron',
       },
       {
         id: 'local',
         title: '100% Local & Open Source',
-        subtitle: 'GPL-3.0 licensed · Your clips stay on disk',
+        subtitle: 'GNU GPLv3 · Your clips stay on disk',
       },
     ] as readonly FeatureItem[],
   },
   outro: {
     brandName: 'RollClip',
-    tagline: 'Clip. Trim. Paste to Discord.',
+    tagline: 'Built natively for Windows 11.',
     repoUrl: 'github.com/wozeky/RollClip',
+    metaFooter: 'FREE · OPEN SOURCE · GNU GPLv3',
   },
 } as const;
