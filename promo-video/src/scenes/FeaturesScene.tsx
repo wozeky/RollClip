@@ -34,7 +34,7 @@ const FeatureIcon: React.FC<{
 }> = ({ id, size, accentActive }) => {
   const strokeColor = accentActive ? THEME.textPrimary : 'rgba(255, 255, 255, 0.78)';
 
-  if (id === 'discord') {
+  if (id === 'gpu') {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
         <path
@@ -48,26 +48,16 @@ const FeatureIcon: React.FC<{
     );
   }
 
-  if (id === 'native') {
+  if (id === 'audio') {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <rect
-          x={3.5}
-          y={4.5}
-          width={17}
-          height={15}
-          rx={3.5}
-          stroke={strokeColor}
-          strokeWidth={1.75}
-        />
         <path
-          d="M3.5 9.5H20.5"
+          d="M4 10V14M8 7V17M12 4V20M16 8V16M20 10V14"
           stroke={strokeColor}
-          strokeWidth={1.5}
-          strokeOpacity={0.75}
+          strokeWidth={1.9}
+          strokeLinecap="round"
         />
-        <circle cx={7} cy={7} r={0.9} fill={THEME.accentRed} />
-        <circle cx={10} cy={7} r={0.9} fill="rgba(255,255,255,0.45)" />
+        <circle cx={12} cy={4} r={1.2} fill={accentActive ? THEME.accentRed : strokeColor} />
       </svg>
     );
   }

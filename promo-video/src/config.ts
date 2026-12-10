@@ -8,7 +8,7 @@ export interface CompositionFormat {
 }
 
 export interface FeatureItem {
-  readonly id: 'discord' | 'native' | 'local';
+  readonly id: 'gpu' | 'audio' | 'local';
   readonly title: string;
   readonly subtitle: string;
 }
@@ -107,38 +107,39 @@ export const PROMO_COPY = {
   uiReveal: {
     screenshotPath: 'screenshots/home.png',
     brandLabel: 'RollClip',
-    caption: 'Native Instant Replay for Windows 11',
+    caption: 'Native 1080p60 Instant Replay for Windows 11',
     liveBadge: 'REC',
     savedBadge: 'SAVED',
     hotkey: 'F8',
-    specs: ['1080p60', '60s Buffer', 'Local MP4'] as readonly string[],
-    savedSpecs: ['Clip Saved', 'Ready to Share'] as readonly string[],
+    specs: ['1080p60 GPU', '15–180s Buffer', 'Zero Electron'] as readonly string[],
+    savedSpecs: ['Instant Replay Saved', 'Local MP4'] as readonly string[],
   },
   workflow: {
     libraryPath: 'screenshots/library.png',
     editorPath: 'screenshots/editor.png',
-    libraryStep: '01 · LIBRARY',
-    libraryHeadline: 'Filter, favorite & preview.',
-    editorStep: '02 · TRIM & SHARE',
-    editorHeadline: 'Trim & paste under 19 MB.',
+    libraryStep: '01 · CLIP LIBRARY',
+    libraryHeadline: 'Search, filter & preview instantly.',
+    editorStep: '02 · BUILT-IN EDITOR',
+    editorHeadline: 'Trim, bookmark & share anywhere.',
     shortcutBadge: 'Ctrl+V',
+    shortcutText: 'Frame-accurate trim · Instant paste',
   },
   features: {
     items: [
       {
-        id: 'discord',
-        title: '1-Click < 19 MB Share',
-        subtitle: 'Auto-sized MP4 straight to clipboard',
+        id: 'gpu',
+        title: '1080p60 GPU Instant Replay',
+        subtitle: 'NVENC, AMF & QSV · Zero OBS, zero Electron',
       },
       {
-        id: 'native',
-        title: 'Native WPF · Liquid Glass',
-        subtitle: 'NVENC, AMF & QSV — zero Electron',
+        id: 'audio',
+        title: 'Per-Game Audio Isolation',
+        subtitle: 'WASAPI game loopback + separate mic track',
       },
       {
         id: 'local',
         title: '100% Local & Open Source',
-        subtitle: 'GNU GPLv3 · Your clips stay on disk',
+        subtitle: 'GNU GPLv3 · Auto-profiles & Drive backup',
       },
     ] as readonly FeatureItem[],
   },

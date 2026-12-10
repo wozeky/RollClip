@@ -6,15 +6,15 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-050507)
 ![Stack](https://img.shields.io/badge/.NET%2010-WPF%20%C2%B7%20FFmpeg-1c1f26)
 
-**Capture the moment. Trim cleanly. Share in one click.**
+**Capture the moment. Isolate game audio. Own every clip locally.**
 
-**RollClip** is a fast, lightweight, open-source (**GNU GPLv3**) instant replay and game clipping app built natively for **Windows 11 x64** in **.NET 10 / WPF** with an **Obsidian Liquid Glass** interface. No accounts, no bloat, no paywalls, and no Electron overhead — hit **F8** to save your last gameplay moments locally as MP4, trim frame-by-frame, and paste directly to chat.
+**RollClip** is a fast, lightweight, open-source (**GNU GPLv3**) instant replay and game clipping app built natively for **Windows 11 x64** in **.NET 10 / WPF**. No accounts, no Electron RAM bloat, no OBS setup, and no paywalls — capture `1080p60` hardware-encoded gameplay with isolated per-game audio, hit **`F8`** to save the last 15–180 seconds locally, trim frame-by-frame, and share anywhere.
 
 **[Live Website](https://wozeky.github.io/RollClip/)** · **[Download v0.5.0](https://github.com/wozeky/RollClip/releases/tag/v0.5.0)** · **[Changelog](CHANGELOG.md)** · **[Capture Architecture](docs/recording.md)** · **[Performance](docs/performance.md)** · **[Security](SECURITY.md)**
 
 ---
 
-![RollClip Obsidian Liquid Glass Home Screen](docs/screenshots/home.png)
+![RollClip Windows 11 Home Screen](docs/screenshots/home.png)
 
 | Clip Library | Clip Editor |
 | :---: | :---: |
@@ -24,20 +24,20 @@
 
 ---
 
-## Highlights
+## Core Capabilities
 
-- **Instant Replay Buffer (`F8` + 8 Extra Shortcuts)**
-  Rolling `15 / 30 / 60 / 120 / 180 s` buffer writes only the moments you actually save. Add up to 8 custom shortcuts (`F6–F12` or `Ctrl`/`Shift` + key) with independent clip lengths.
-- **Hardware-Accelerated Capture Without OBS**
-  Uses Windows Graphics Capture (`WGC`), `GDI`, or full-display `DXGI` (`ddagrab`) with a bundled, SHA-256 verified FFmpeg engine. Prioritizes **NVIDIA NVENC**, **AMD AMF**, and **Intel Quick Sync (QSV)**, with software Media Foundation (`720p30`) fallback. Quality presets: **High (`1080p60`)**, **Balanced (`1080p30`)**, and **Light (`720p30`)**.
-- **Per-Game Process Audio & Separate Microphone Track**
-  Captures only the selected game's process tree via Windows WASAPI *process loopback*, keeping voice chat out of your clips unless you choose system audio. Optionally record your microphone as a second AAC track and toggle it during export.
-- **Built-In Clip Editor & Flexible Sharing**
-  Timeline bookmarks, frame-accurate trim bounds, and size-target presets (**10 / 19 / 50 / 100 / 500 MB**). Copy share-ready MP4s straight to your clipboard (`Ctrl+V`), post to saved server channel webhooks protected with Windows DPAPI, or generate account-free share links via **Litterbox**, **Gofile**, or **Catbox**.
-- **Native .NET 10 WPF · Obsidian Liquid Glass**
-  Zero browser runtime. Features a custom optical refraction shader (`LiquidGlassEffect`), sculptural metaball controls, smart-pausing chrome motion backdrop, optional subtle UI audio cues, and **English (default) / Turkish** language switching live inside Settings.
-- **Per-Game Profiles, Folder Watch & Local Backup**
-  Save per-executable capture profiles with auto-start, watch external recording folders (such as ShadowPlay), and mirror new clips to a Google Drive-synced folder with verified backup-aware storage cleanup.
+- **GPU-Accelerated Instant Replay (`1080p60`, Zero OBS Setup)**
+  Captures directly via Windows Graphics Capture (`WGC`), `GDI`, or full-display `DXGI` (`ddagrab`) using a bundled, SHA-256 verified FFmpeg engine. Automatically prioritizes **NVIDIA NVENC**, **AMD AMF**, and **Intel Quick Sync (QSV)** hardware encoders for low-overhead `1080p60` (`High`), `1080p30` (`Balanced`), or `720p30` (`Light`) capture without tanking frame rates.
+- **Per-Game Audio Isolation & Separate Microphone Track**
+  Uses native Windows 11 WASAPI *process loopback* to record **only the selected game's process tree** — keeping Discord voice chat, music, and browser audio out of your clips. Optionally records your microphone onto a second independent AAC track so you can mute or mix it on export.
+- **Multi-Hotkey Rolling Buffer (`F8` + 8 Custom Hotkeys)**
+  Maintains a rolling `15 / 30 / 60 / 120 / 180 s` replay buffer that writes to disk only when you save a moment. Bind up to 8 extra hotkeys (`F6–F12` or `Ctrl`/`Shift` + key) with independent clip durations.
+- **Per-Game Auto-Capture Profiles & Folder Watch**
+  Save per-executable capture profiles that automatically arm recording when your game launches. Watch external capture folders (such as ShadowPlay) to bring existing recordings into the same searchable library.
+- **Built-In Clip Library, Frame-Accurate Editor & Flexible Sharing**
+  Filter by game, date, favorites, or upload status with instant hover preview. Drop timeline bookmarks, trim frame-by-frame, toggle mic audio, and export at original quality or target size presets (`10–500 MB`) — copy straight to clipboard (`Ctrl+V`), post to DPAPI-encrypted channel webhooks, or generate account-free share links (**Litterbox**, **Gofile**, **Catbox**).
+- **100% Local-First, Native Windows 11 & Open Source (GNU GPLv3)**
+  Zero Electron runtime, zero telemetry, zero login walls, and automatic Drive-synced backup with verified quota cleanup. Ships in **English** by default with live **English / Türkçe** switching inside Settings.
 
 ---
 
@@ -58,10 +58,10 @@ Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256
 
 ### 2. Record Your First Clip
 
-1. Launch your game, refresh the window list from the top capsule, and select the game window.
+1. Launch your game, refresh the window list from the top bar, and select the game window.
 2. Pick your replay buffer duration (`15–180 s`) and toggle **Record** on.
-3. Press **`F8`** right after a clutch play — the MP4 is saved immediately to `Videos\RollClip`.
-4. Open **Library** or the **Clip Editor** to trim, prepare a **19 MB** share copy, and press `Ctrl+V` in chat.
+3. Press **`F8`** right after a clutch play — the `1080p60` MP4 is saved immediately to `Videos\RollClip`.
+4. Open **Library** or the **Clip Editor** to trim, bookmark, mute/mix mic audio, and copy or share directly.
 
 > **Language:** RollClip launches in **English** by default. Switch between **English** and **Türkçe** anytime under **Settings → Appearance & Startup → Language · Dil**.
 >

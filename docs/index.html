@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Fast, lightweight, open-source (GNU GPLv3) instant replay and game clipping app built natively for Windows 11 with an Obsidian Liquid Glass UI.">
+  <meta name="description" content="Fast, lightweight, open-source (GNU GPLv3) instant replay and game clipping app built natively for Windows 11 — 1080p60 GPU capture, per-game WASAPI audio isolation, and built-in clip editor.">
   <meta name="theme-color" content="#050507">
   <title>RollClip · Native Windows 11 Instant Replay &amp; Game Clipper</title>
   <link rel="canonical" href="https://wozeky.github.io/RollClip/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="RollClip">
-  <meta property="og:title" content="RollClip · Capture the moment. Share in one click.">
-  <meta property="og:description" content="No bloat. No accounts. No paywalls. Native .NET 10 WPF instant replay for Windows 11 — save local MP4 clips with F8, trim, and paste anywhere.">
+  <meta property="og:title" content="RollClip · Native 1080p60 Instant Replay for Windows 11">
+  <meta property="og:description" content="No bloat. No accounts. No paywalls. Native .NET 10 GPU instant replay with per-game WASAPI audio isolation, separate mic track, and built-in editor.">
   <meta property="og:url" content="https://wozeky.github.io/RollClip/">
   <meta property="og:image" content="https://wozeky.github.io/RollClip/screenshots/home.png">
-  <meta property="og:image:alt" content="RollClip Obsidian Liquid Glass Windows 11 home screen">
+  <meta property="og:image:alt" content="RollClip Windows 11 instant replay home screen">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="site.css">
 </head>
@@ -52,11 +52,11 @@
           <span class="sep">·</span>
           <span>GNU GPLv3</span>
         </p>
-        <h1>Capture the moment.<br><em>Share in one click.</em></h1>
+        <h1>Capture the moment.<br><em>Own every clip.</em></h1>
         <p class="intro">
-          Press <kbd>F8</kbd> while capturing to save the last 15–180 seconds as a local MP4.
-          Zero accounts, zero Electron bloat — capture your game window natively, trim frame-by-frame,
-          and paste straight to chat with <kbd>Ctrl+V</kbd>.
+          Press <kbd>F8</kbd> to save the last 15–180 seconds of gameplay in 1080p60 via GPU hardware
+          encoding. Per-game WASAPI audio isolation, separate mic track, built-in editor, and zero
+          accounts or Electron bloat.
         </p>
         <div class="actions">
           <a class="btn-primary" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe">
@@ -73,51 +73,55 @@
 
       <figure class="hero-frame glass-panel">
         <a href="screenshots/home.png">
-          <img src="screenshots/home.png" width="1000" height="750" alt="RollClip Obsidian Liquid Glass home window showing F8 metaball controls and duration slider">
+          <img src="screenshots/home.png" width="1000" height="750" alt="RollClip Windows 11 home window showing F8 instant replay controls and duration slider">
         </a>
         <figcaption>
-          <span>Native .NET 10 WPF · Obsidian Liquid Glass</span>
-          <span>1080p60 · F8 Replay</span>
+          <span>Native .NET 10 · WGC / DXGI</span>
+          <span>1080p60 GPU · F8 Replay</span>
         </figcaption>
       </figure>
     </section>
 
     <section id="features" class="section-block" aria-labelledby="features-heading">
       <div class="section-head">
-        <p class="eyebrow">ARCHITECTURE &amp; CAPABILITIES</p>
+        <p class="eyebrow">CORE ENGINE</p>
         <h2 id="features-heading">Zero bloat. Pure native speed.</h2>
       </div>
       <div class="features-grid">
         <article class="glass-card">
           <span class="card-index">01</span>
-          <h3>F8 Replay &amp; Hardware Encoding</h3>
+          <h3>1080p60 GPU Instant Replay</h3>
           <p>
-            Rolling 15–180 second replay buffer plus up to 8 custom hotkeys. Automatically prioritizes
-            NVIDIA NVENC, AMD AMF, and Intel QSV hardware encoders for crisp <code>1080p60</code> clips.
+            Rolling 15–180 second replay buffer plus up to 8 custom hotkeys. Captures natively via
+            WGC/DXGI with <strong>NVIDIA NVENC</strong>, <strong>AMD AMF</strong>, and <strong>Intel QSV</strong>
+            hardware encoding — zero OBS setup, zero Electron overhead.
           </p>
         </article>
         <article class="glass-card">
           <span class="card-index">02</span>
-          <h3>Per-Game Process Audio</h3>
+          <h3>Per-Game Audio Isolation</h3>
           <p>
-            Captures only the target game's audio via Windows WASAPI <em>process loopback</em>, keeping
-            background apps out. Record your microphone on a separate AAC track and toggle it on export.
+            Captures only the selected game's audio via Windows 11 WASAPI <em>process loopback</em>,
+            keeping voice chat and music out. Record your microphone on a separate AAC track and
+            toggle or mix it on export.
           </p>
         </article>
         <article class="glass-card">
           <span class="card-index">03</span>
-          <h3>19 MB Ready &amp; Built-In Editor</h3>
+          <h3>Built-In Library &amp; Trim Editor</h3>
           <p>
-            Trim with frame precision, drop timeline bookmarks, and fit 10 / 19 / 50 / 100 / 500 MB
-            size targets. Copy straight to clipboard or post via DPAPI-encrypted channel webhooks and links.
+            Search and filter by game or date with silent hover preview. Drop timeline bookmarks,
+            trim frame-by-frame, and copy MP4s straight to clipboard (<kbd>Ctrl+V</kbd>) or post via
+            DPAPI-encrypted channel webhooks and links.
           </p>
         </article>
         <article class="glass-card">
           <span class="card-index">04</span>
-          <h3>Obsidian Liquid Glass &amp; Local Archive</h3>
+          <h3>Auto-Profiles &amp; Local Privacy</h3>
           <p>
-            Built natively in WPF with a custom optical refraction shader instead of Electron. Includes
-            per-game profiles, external folder watch, Drive-synced backup, and English/Turkish UI support.
+            Per-game profiles arm capture automatically when your game starts. Watch external capture
+            folders, mirror clips to a Drive-synced backup with verified quota cleanup, and switch
+            English/Turkish live — 100% offline &amp; GPLv3.
           </p>
         </article>
       </div>
@@ -125,26 +129,26 @@
 
     <section id="interface" class="section-block" aria-labelledby="interface-heading">
       <div class="section-head">
-        <p class="eyebrow">INTERFACE TOUR</p>
-        <h2 id="interface-heading">Crafted in Obsidian Liquid Glass.</h2>
+        <p class="eyebrow">WORKFLOW</p>
+        <h2 id="interface-heading">Built natively for Windows 11.</h2>
       </div>
       <div class="gallery-grid">
         <figure class="glass-panel gallery-item">
           <a href="screenshots/library.png">
-            <img src="screenshots/library.png" width="1000" height="750" alt="RollClip clip library with search, game and date filters, favorites, and floating action capsule" loading="lazy">
+            <img src="screenshots/library.png" width="1000" height="750" alt="RollClip clip library with search, game and date filters, favorites, and floating action bar" loading="lazy">
           </a>
           <figcaption>
             <strong>Clip Library</strong>
-            <span>Game, date, and upload filters, favorites, silent hover preview, and 1-click 19 MB export</span>
+            <span>Search, game &amp; date filters, favorites, silent hover preview, and instant clipboard copy</span>
           </figcaption>
         </figure>
         <figure class="glass-panel gallery-item">
           <a href="screenshots/editor.png">
-            <img src="screenshots/editor.png" width="860" height="660" alt="RollClip built-in clip editor with timeline bookmarks, trim controls, and target size selector" loading="lazy">
+            <img src="screenshots/editor.png" width="860" height="660" alt="RollClip built-in clip editor with timeline bookmarks, trim controls, and export options" loading="lazy">
           </a>
           <figcaption>
             <strong>Clip Editor</strong>
-            <span>Timeline bookmarks, precise start/end trim controls, and automatic size-target fitting</span>
+            <span>Timeline bookmarks, frame-accurate trim bounds, mic mute toggle, and flexible export targets</span>
           </figcaption>
         </figure>
         <figure class="glass-panel gallery-item">
@@ -153,7 +157,7 @@
           </a>
           <figcaption>
             <strong>Settings</strong>
-            <span>Capture quality, WGC/GDI/DXGI method, sharing preferences, and English/Turkish language switch</span>
+            <span>GPU quality presets, WGC/GDI/DXGI capture method, custom hotkeys, and English/Turkish switch</span>
           </figcaption>
         </figure>
         <figure class="glass-panel gallery-item">
@@ -184,11 +188,11 @@
         </li>
         <li class="glass-card step-card">
           <strong>2. Select your game &amp; arm capture</strong>
-          <p>Pick the game window from the top glass capsule, set your buffer length, and switch recording on.</p>
+          <p>Pick your game window (or save a per-game auto-capture profile), set your buffer length, and toggle recording on.</p>
         </li>
         <li class="glass-card step-card">
-          <strong>3. Hit F8, trim, and paste</strong>
-          <p>Press <code>F8</code> to save the last moments locally. Copy a 19 MB share file from the library or editor and press <code>Ctrl+V</code>.</p>
+          <strong>3. Hit F8, trim, and share</strong>
+          <p>Press <code>F8</code> to save the last moments locally as a <code>1080p60</code> MP4. Trim in the built-in editor and paste anywhere with <code>Ctrl+V</code>.</p>
         </li>
       </ol>
     </section>
