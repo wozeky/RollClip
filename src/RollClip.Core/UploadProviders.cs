@@ -41,11 +41,11 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (file.Length == 0)
-            throw new UploadException("Dosya boş.");
+            throw new UploadException("File is empty.");
         if (isLitterbox && file.Length > LitterboxMaximumBytes)
-            throw new UploadException("Litterbox'ın 1 GB dosya sınırı aşıldı.", rejectedForCapacity: true);
+            throw new UploadException("Litterbox 1 GB file limit exceeded.", rejectedForCapacity: true);
         if (isCatbox && file.Length > CatboxMaximumBytes)
-            throw new UploadException("Catbox'ın 200 MB dosya sınırı aşıldı.", rejectedForCapacity: true);
+            throw new UploadException("Catbox 200 MB file limit exceeded.", rejectedForCapacity: true);
 
         // Use a neutral name for the upload. Imported filenames stay on the local device.
         using var multipart = new MultipartFormDataContent();
@@ -64,7 +64,7 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
             int status = (int)response.StatusCode;
             var retry = response.Headers.RetryAfter;
             var wait = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow);
-            throw new UploadException($"{Id} HTTP {status} döndürdü.",
+            throw new UploadException($"{Id} HTTP {status} error.",
                 status is 408 or 429 or >= 500 and <= 599, wait, rejectedForCapacity: status == 413);
         }
 
@@ -89,14 +89,14 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
             var root = document.RootElement;
             var status = root.GetProperty("status").GetString();
             if (status != "ok")
-                throw new UploadException("Gofile yüklemeyi kabul etmedi.",
+                throw new UploadException("Gofile rejected the upload.",
                     status is "error-notAvail" or "error-rateLimit", rejectedForCapacity: status == "error-limits");
             return ValidateLink(root.GetProperty("data").GetProperty("downloadPage").GetString(),
                 "gofile.io", "/d/");
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            throw new UploadException("Gofile yanıtı okunamadı.");
+            throw new UploadException("Could not read Gofile response.");
         }
     }
 
@@ -106,7 +106,7 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
             || !uri.IsDefaultPort || uri.Host != host || uri.UserInfo.Length != 0
             || !uri.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal)
             || uri.AbsolutePath.Length <= prefix.Length || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-            throw new UploadException("Servis geçerli bir paylaşım bağlantısı döndürmedi.");
+            throw new UploadException("Service did not return a valid share link.");
         return uri;
     }
 

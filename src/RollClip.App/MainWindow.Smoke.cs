@@ -175,6 +175,14 @@ public partial class MainWindow
                 AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
                     { CopySavedClip: true, AutoUpload: false, SmoothTransitions: false })
                 throw new InvalidOperationException("Clip clipboard and transition settings did not persist.");
+            if (!_settings.English || LanguageChoice.SelectedIndex != 0)
+                throw new InvalidOperationException("English must be the default language.");
+            LanguageChoice.SelectedIndex = 1;
+            if (!SaveSettings() || _settings.English || !Equals(FindResource("Str_Settings"), "Ayarlar"))
+                throw new InvalidOperationException("Switching to Turkish in Settings did not apply.");
+            LanguageChoice.SelectedIndex = 0;
+            if (!SaveSettings() || !_settings.English || !Equals(FindResource("Str_Settings"), "Settings"))
+                throw new InvalidOperationException("Switching back to English in Settings did not apply.");
             CopySavedClip.IsChecked = false;
             SmoothTransitions.IsChecked = true;
             InterfaceSounds.IsChecked = true;
@@ -198,17 +206,17 @@ public partial class MainWindow
             {
                 if (!await TryCopySavedClipAsync(firstReplay) || !Clipboard.GetFileDropList().Contains(firstReplay))
                     throw new InvalidOperationException("The clipboard did not contain the MP4 file.");
-                var first = new Clip(Guid.NewGuid(), firstReplay, "Antrenman klibi", DateTimeOffset.UtcNow,
-                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Test oyunu", Favorite: true);
-                var second = new Clip(Guid.NewGuid(), secondReplay, "Maç özeti", first.CreatedAt.AddMinutes(-2),
-                    new FileInfo(secondReplay).Length, Mp4.ReadDuration(secondReplay), Game: "Test oyunu");
+                var first = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
+                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true);
+                var second = new Clip(Guid.NewGuid(), secondReplay, "Match replay", first.CreatedAt.AddMinutes(-2),
+                    new FileInfo(secondReplay).Length, Mp4.ReadDuration(secondReplay), Game: "Valorant");
                 foreach (var clip in new[] { first, second })
                 {
                     _store.Add(clip);
                     if (await VideoThumbnail.LoadAsync(clip, Path.Combine(_root, "thumbnails"), _shutdown.Token) is null)
                         throw new InvalidOperationException("The gallery could not render a thumbnail for the synthetic replay.");
                 }
-                GallerySearch.Text = "Antrenman";
+                GallerySearch.Text = "Clutch";
                 if (Library.Items.Count != 1 || _galleryRows.Single().Clip.Id != first.Id)
                     throw new InvalidOperationException("Gallery text filtering did not find the correct clip.");
                 GallerySearch.Clear();
@@ -247,8 +255,8 @@ public partial class MainWindow
             }
             if (File.Exists(firstReplay))
             {
-                var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Antrenman klibi", DateTimeOffset.UtcNow,
-                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Test oyunu", Favorite: true, Bookmarks: [0.8, 2.0]);
+                var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
+                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true, Bookmarks: [0.8, 2.0]);
                 await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _settings.English, _ => { }), "editor");
             }
             await ExportWindowPngAsync(new DiscordShareDialog(_settings.English), "discord");
@@ -257,7 +265,7 @@ public partial class MainWindow
             ExportPng("compact", 900, 700);
             ExportPng("wide", 1000, 700);
             DiagnosticsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-            if (!Clipboard.GetText().Contains("Tanılama raporu", StringComparison.Ordinal))
+            if (!Clipboard.GetText().Contains("Diagnostics report", StringComparison.Ordinal))
                 throw new InvalidOperationException("Diagnostics clipboard failed.");
             VerifyIcon(MinimizeWindowIcon, "FluentMinimize");
             VerifyIcon(CloseWindowIcon, "FluentDismiss");

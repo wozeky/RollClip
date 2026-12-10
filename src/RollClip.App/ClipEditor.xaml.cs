@@ -47,12 +47,8 @@ public partial class ClipEditor : Window
         _english = english;
         _storeBookmarks = storeBookmarks;
         _bookmarks = clip.Bookmarks ?? [];
-        if (english)
-        {
-            EnglishUi.Apply(this);
-            SendDiscordButton.Content = "Send to channel";
-            OpenDiscordMessage.Content = "Open message";
-        }
+        EnglishUi.ApplyLanguage(_english);
+        PositionText.Text = _english ? "0 s" : "0 sn";
         foreach (var preset in ClipExport.SizePresets)
             ExportSizeChoice.Items.Add(new ComboBoxItem { Content = preset.Label, Tag = preset.Bytes });
         ExportSizeChoice.SelectedIndex = 0;
@@ -75,7 +71,7 @@ public partial class ClipEditor : Window
                 Preview.Position = TimeSpan.FromSeconds(end);
             }
             Timeline.Value = Preview.Position.TotalSeconds;
-            PositionText.Text = $"{Seconds(Timeline.Value)} sn";
+            PositionText.Text = $"{Seconds(Timeline.Value)} {(_english ? "s" : "sn")}";
             _updating = false;
         };
         _timer.Start();
@@ -245,7 +241,7 @@ public partial class ClipEditor : Window
         try { Process.Start(new ProcessStartInfo(_discordPath) { UseShellExecute = true }); }
         catch (Exception error) when (error is IOException or Win32Exception)
         {
-            Feedback.Text = "Paylaşım kopyası açılamadı. " + error.Message;
+            Feedback.Text = EnglishUi.Choose(_english, "Paylaşım kopyası açılamadı. ", "Could not open share copy. ") + error.Message;
         }
     }
 
@@ -331,7 +327,10 @@ public partial class ClipEditor : Window
                 limit = Math.Min(limit, ClipExport.DiscordBytes);
             var copy = discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
                 !_clip.SeparateMicrophone && Mute.IsChecked != true && source.Length <= limit;
-            var destination = copy ? source.FullName : Path.Combine(_folder, $"{(discord ? "Paylaşım" : "Kırpılmış klip")}-{id:N}.mp4");
+            var filePrefix = discord
+                ? EnglishUi.Choose(_english, "Paylaşım", "Share")
+                : EnglishUi.Choose(_english, "Kırpılmış klip", "Trimmed clip");
+            var destination = copy ? source.FullName : Path.Combine(_folder, $"{filePrefix}-{id:N}.mp4");
             if (!copy)
             {
                 Feedback.Text = EnglishUi.Choose(_english, "Video hazırlanıyor…", "Preparing video…");
@@ -391,7 +390,7 @@ public partial class ClipEditor : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ExternalException)
         {
-            Feedback.Text = "Klip hazırlanamadı. " + error.Message;
+            Feedback.Text = EnglishUi.Choose(_english, "Klip hazırlanamadı. ", "Could not prepare clip. ") + error.Message;
         }
         finally
         {

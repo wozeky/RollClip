@@ -20,11 +20,11 @@ interface FeaturesSceneProps {
   readonly isVertical: boolean;
 }
 
-const CARD_DELAYS = [10, 38, 66] as const;
+const CARD_DELAYS = [6, 26, 46] as const;
 const SWEEP_WINDOWS = [
-  [24, 108],
-  [76, 160],
-  [128, 212],
+  [16, 86],
+  [54, 124],
+  [92, 166],
 ] as const;
 
 const FeatureIcon: React.FC<{
@@ -99,7 +99,7 @@ export const FeaturesScene: React.FC<FeaturesSceneProps> = ({ isVertical }) => {
 
   const exitProgress = interpolate(
     frame,
-    [totalFrames - 30, totalFrames],
+    [totalFrames - 22, totalFrames],
     [0, 1],
     {
       extrapolateLeft: 'clamp',
@@ -109,13 +109,13 @@ export const FeaturesScene: React.FC<FeaturesSceneProps> = ({ isVertical }) => {
   );
 
   const containerOpacity = interpolate(exitProgress, [0, 1], [1, 0]);
-  const containerY = interpolate(exitProgress, [0, 1], [0, -32]);
+  const containerY = interpolate(exitProgress, [0, 1], [0, -28]);
 
-  const cardWidth = isVertical ? 900 : 1080;
-  const titleFontSize = isVertical ? 42 : 44;
+  const cardWidth = isVertical ? 908 : 1080;
+  const titleFontSize = isVertical ? 43 : 44;
   const subtitleFontSize = isVertical ? 23 : 22;
   const iconBoxSize = isVertical ? 72 : 68;
-  const cardGap = isVertical ? 30 : 24;
+  const cardGap = isVertical ? 28 : 22;
 
   return (
     <AbsoluteFill
@@ -135,18 +135,18 @@ export const FeaturesScene: React.FC<FeaturesSceneProps> = ({ isVertical }) => {
         }}
       >
         {PROMO_COPY.features.items.map((item, index) => {
-          const delay = CARD_DELAYS[index] ?? index * 28;
-          const [sweepStart, sweepEnd] = SWEEP_WINDOWS[index] ?? [30, 110];
+          const delay = CARD_DELAYS[index] ?? index * 20;
+          const [sweepStart, sweepEnd] = SWEEP_WINDOWS[index] ?? [20, 90];
 
           const enter = spring({
             frame: Math.max(0, frame - delay),
             fps,
-            config: SPRING_PRESETS.snappy,
+            config: SPRING_PRESETS.punch,
           });
 
-          const translateY = interpolate(enter, [0, 1], [44, 0]);
-          const scale = interpolate(enter, [0, 1], [0.96, 1]);
-          const cardOpacity = interpolate(enter, [0, 0.35], [0, 1], {
+          const translateY = interpolate(enter, [0, 1], [40, 0]);
+          const scale = interpolate(enter, [0, 1], [0.95, 1]);
+          const cardOpacity = interpolate(enter, [0, 0.3], [0, 1], {
             extrapolateRight: 'clamp',
           });
 
@@ -161,11 +161,11 @@ export const FeaturesScene: React.FC<FeaturesSceneProps> = ({ isVertical }) => {
             },
           );
 
-          const isHighlighted = frame >= sweepStart && frame <= sweepEnd + 24;
+          const isHighlighted = frame >= sweepStart && frame <= sweepEnd + 20;
           const accentBarScale = interpolate(
             frame,
-            [sweepStart, sweepStart + 16, sweepEnd + 16, sweepEnd + 36],
-            [0.35, 1, 1, 0.55],
+            [sweepStart, sweepStart + 14, sweepEnd + 14, sweepEnd + 30],
+            [0.35, 1, 1, 0.58],
             {
               extrapolateLeft: 'clamp',
               extrapolateRight: 'clamp',
@@ -186,13 +186,12 @@ export const FeaturesScene: React.FC<FeaturesSceneProps> = ({ isVertical }) => {
                 sweepOpacity={0.95}
                 active={isHighlighted}
                 style={{
-                  padding: isVertical ? '38px 40px' : '32px 42px',
+                  padding: isVertical ? '36px 40px' : '30px 42px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: isVertical ? 28 : 30,
                 }}
               >
-                {/* Surgical Red Precision Accent Bar */}
                 <div
                   style={{
                     width: 4,
@@ -207,7 +206,6 @@ export const FeaturesScene: React.FC<FeaturesSceneProps> = ({ isVertical }) => {
                   }}
                 />
 
-                {/* Obsidian Glass Icon Well */}
                 <div
                   style={{
                     width: iconBoxSize,
@@ -230,7 +228,6 @@ export const FeaturesScene: React.FC<FeaturesSceneProps> = ({ isVertical }) => {
                   />
                 </div>
 
-                {/* Copy Block */}
                 <div
                   style={{
                     display: 'flex',

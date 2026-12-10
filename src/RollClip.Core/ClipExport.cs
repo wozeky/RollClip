@@ -24,7 +24,7 @@ public static class ClipExport
         bool copyWholeClip = false)
     {
         if (!double.IsFinite(start) || start < 0 || !double.IsFinite(end) || end - start < 0.25)
-            throw new ArgumentException("En az 0,25 saniyelik bir aralık seçin.");
+            throw new ArgumentException("Select a range of at least 0.25 seconds.");
         var seconds = end - start;
         var limit = maxBytes ?? DiscordBytes;
         if (limit <= 0)
@@ -84,7 +84,7 @@ public static class ClipExport
                 }
                 rate = (int)(rate * (limit / (double)size) * 0.9);
             }
-            throw new IOException($"Bu aralık {limit / 1_000_000} MB sınırına sığmadı. Daha kısa kesin veya bağlantıyı paylaşın.");
+            throw new IOException($"This range could not fit under {limit / 1_000_000} MB. Trim it shorter or share a link.");
         }
         finally
         {
@@ -95,7 +95,7 @@ public static class ClipExport
     private static void VerifyDuration(string file, double seconds)
     {
         if (Mp4.ReadDuration(file) is not { } duration || Math.Abs(duration.TotalSeconds - seconds) > 0.5)
-            throw new IOException("Dışa aktarılan MP4 eksik veya okunamıyor.");
+            throw new IOException("Exported MP4 is incomplete or unreadable.");
     }
 
     private static async Task RunAsync(string ffmpeg, IEnumerable<string> arguments, double seconds,
@@ -108,7 +108,7 @@ public static class ClipExport
         };
         foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-progress", "pipe:1" }.Concat(arguments))
             info.ArgumentList.Add(argument);
-        using var process = Process.Start(info) ?? throw new IOException("Video dönüştürücü başlatılamadı.");
+        using var process = Process.Start(info) ?? throw new IOException("Could not start video encoder.");
         if (OperatingSystem.IsWindows())
             try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
             catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -132,7 +132,7 @@ public static class ClipExport
         await report;
         var errorText = await errors;
         if (process.ExitCode != 0)
-            throw new IOException("Klip dışa aktarılamadı. " + errorText.Trim());
+            throw new IOException("Could not export clip. " + errorText.Trim());
     }
 
     private static async Task ReadProgressAsync(Process process, double seconds, IProgress<double>? progress)

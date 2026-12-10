@@ -101,7 +101,7 @@
                ValueChanged="Timeline_Changed" Margin="0,1,0,0" AutomationProperties.Name="{DynamicResource Str_PreviewPosition}"/>
       </StackPanel>
 
-      <TextBlock x:Name="PositionText" Grid.Column="1" Style="{StaticResource MonoReadout}" Width="68" Text="0 sn"
+      <TextBlock x:Name="PositionText" Grid.Column="1" Style="{StaticResource MonoReadout}" Width="68" Text="0 s"
                  TextAlignment="Right" Margin="12,0,12,0" VerticalAlignment="Center"/>
       <ContentControl Grid.Column="2" Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentVolume}"
                       FontSize="14" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>

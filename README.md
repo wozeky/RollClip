@@ -6,70 +6,72 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-050507)
 ![Stack](https://img.shields.io/badge/.NET%2010-WPF%20%C2%B7%20FFmpeg-1c1f26)
 
-**Anı yakala. Klibi kırp. Tek tıkla paylaş.**
+**Capture the moment. Trim cleanly. Share in one click.**
 
-**RollClip**, Windows 11 x64 için geliştirilmiş, **Obsidian Liquid Glass** arayüzlü, ücretsiz ve **GNU GPLv3** lisanslı açık kaynak oyun klipçisidir. Hesap açma, abonelik veya Electron yükü olmadan **F8** ile son oyun anlarını yerel MP4 olarak kaydeder; düzenler ve saniyeler içinde panoya ya da paylaşım bağlantısına hazırlar.
+**RollClip** is a fast, lightweight, open-source (**GNU GPLv3**) instant replay and game clipping app built natively for **Windows 11 x64** in **.NET 10 / WPF** with an **Obsidian Liquid Glass** interface. No accounts, no bloat, no paywalls, and no Electron overhead — hit **F8** to save your last gameplay moments locally as MP4, trim frame-by-frame, and paste directly to chat.
 
-**[Canlı Web Sitesi](https://wozeky.github.io/RollClip/)** · **[v0.5.0 İndir](https://github.com/wozeky/RollClip/releases/tag/v0.5.0)** · **[Sürüm Geçmişi](CHANGELOG.md)** · **[Kayıt Mimarisi](docs/recording.md)** · **[Performans Ölçümleri](docs/performance.md)** · **[Güvenlik](SECURITY.md)**
+**[Live Website](https://wozeky.github.io/RollClip/)** · **[Download v0.5.0](https://github.com/wozeky/RollClip/releases/tag/v0.5.0)** · **[Changelog](CHANGELOG.md)** · **[Capture Architecture](docs/recording.md)** · **[Performance](docs/performance.md)** · **[Security](SECURITY.md)**
 
 ---
 
-![RollClip Obsidian Liquid Glass Ana Ekranı](docs/screenshots/home.png)
+![RollClip Obsidian Liquid Glass Home Screen](docs/screenshots/home.png)
 
-| Klip Arşivi | Klip Düzenleyici |
+| Clip Library | Clip Editor |
 | :---: | :---: |
-| ![RollClip Klip Arşivi](docs/screenshots/library.png) | ![RollClip Klip Düzenleyici](docs/screenshots/editor.png) |
-| **Ayarlar** | **Yedekleme ve Depolama** |
-| ![RollClip Ayarlar](docs/screenshots/settings.png) | ![RollClip Arşiv ve Depolama](docs/screenshots/archive.png) |
+| ![RollClip Clip Library](docs/screenshots/library.png) | ![RollClip Clip Editor](docs/screenshots/editor.png) |
+| **Settings** | **Audio, Backup & Storage** |
+| ![RollClip Settings](docs/screenshots/settings.png) | ![RollClip Audio and Storage Settings](docs/screenshots/archive.png) |
 
 ---
 
-## Öne Çıkan Özellikler
+## Highlights
 
-- **Anlık Replay Tamponu (`F8` + 8 Ek Kısayol)**
-  `15 / 30 / 60 / 120 / 180 sn` halka tamponu ile yalnızca kaydetmek istediğiniz anlar diske yazılır. Her biri `Ctrl` / `Shift` kombinasyonlu, bağımsız klip süreli en fazla 8 ek kısayol tanımlanabilir (`F6–F11` veya tuş kombinasyonu).
-- **OBS Olmadan Donanım Hızlandırmalı Yakalama**
-  Windows Graphics Capture (`WGC`), `GDI` ve tam ekran `DXGI` (`ddagrab`) destekler. **NVIDIA NVENC**, **AMD AMF** ve **Intel QSV** donanım kodlamalarını otomatik önceliklendirir; donanım kodlama açılamazsa yazılımsal Media Foundation (`720p30`) yedeğine geçer. Kalite profilleri: **Yüksek (`1080p60`)**, **Dengeli (`1080p30`)**, **Hafif (`720p30`)**.
-- **Süreç Bazlı Oyun Sesi ve Ayrı Mikrofon İzi**
-  Windows WASAPI *process loopback* ile yalnızca seçili oyunun ve alt süreçlerinin sesini yakalar; dilerseniz mikrofonu ayrı bir ikinci AAC ses izi olarak kaydedip dışa aktarım sırasında dahil edebilir veya kapatabilirsiniz.
-- **Dahili Klip Düzenleyici ve Esnek Paylaşım**
-  Zaman çizelgesi yer imleri, kare hassasiyetinde başlangıç/bitiş kırpma ve hedef boyut sınırları (**10 / 19 / 50 / 100 / 500 MB**). Tek tıkla panoya MP4 kopyalayın (`Ctrl+V`), Windows DPAPI ile şifrelenmiş sunucu kanal webhook'una gönderin ya da hesapsız **Litterbox**, **Gofile** veya **Catbox** bağlantısı üretin.
-- **Native .NET 10 WPF · Obsidian Liquid Glass Arayüz**
-  Sıfır tarayıcı çekirdeği, özel optik kırılma gölgelendiricisi (`LiquidGlassEffect`), metaball kontrol kümesi, kayıt ve arka planda otomatik duraklayan hareketli krom arka plan, isteğe bağlı arayüz sesleri ve Türkçe/İngilizce dil desteği.
-- **Oyun Profilleri, Klasör İzleme ve Yerel Yedekleme**
-  İşlem adına bağlı otomatik kayıt profilleri, harici kayıt klasörlerini (ör. ShadowPlay) otomatik izleme ve Google Drive ile eşitlenen klasöre içerik doğrulamalı arka plan yedekleme.
+- **Instant Replay Buffer (`F8` + 8 Extra Shortcuts)**
+  Rolling `15 / 30 / 60 / 120 / 180 s` buffer writes only the moments you actually save. Add up to 8 custom shortcuts (`F6–F12` or `Ctrl`/`Shift` + key) with independent clip lengths.
+- **Hardware-Accelerated Capture Without OBS**
+  Uses Windows Graphics Capture (`WGC`), `GDI`, or full-display `DXGI` (`ddagrab`) with a bundled, SHA-256 verified FFmpeg engine. Prioritizes **NVIDIA NVENC**, **AMD AMF**, and **Intel Quick Sync (QSV)**, with software Media Foundation (`720p30`) fallback. Quality presets: **High (`1080p60`)**, **Balanced (`1080p30`)**, and **Light (`720p30`)**.
+- **Per-Game Process Audio & Separate Microphone Track**
+  Captures only the selected game's process tree via Windows WASAPI *process loopback*, keeping voice chat out of your clips unless you choose system audio. Optionally record your microphone as a second AAC track and toggle it during export.
+- **Built-In Clip Editor & Flexible Sharing**
+  Timeline bookmarks, frame-accurate trim bounds, and size-target presets (**10 / 19 / 50 / 100 / 500 MB**). Copy share-ready MP4s straight to your clipboard (`Ctrl+V`), post to saved server channel webhooks protected with Windows DPAPI, or generate account-free share links via **Litterbox**, **Gofile**, or **Catbox**.
+- **Native .NET 10 WPF · Obsidian Liquid Glass**
+  Zero browser runtime. Features a custom optical refraction shader (`LiquidGlassEffect`), sculptural metaball controls, smart-pausing chrome motion backdrop, optional subtle UI audio cues, and **English (default) / Turkish** language switching live inside Settings.
+- **Per-Game Profiles, Folder Watch & Local Backup**
+  Save per-executable capture profiles with auto-start, watch external recording folders (such as ShadowPlay), and mirror new clips to a Google Drive-synced folder with verified backup-aware storage cleanup.
 
 ---
 
-## Kurulum ve Hızlı Başlangıç
+## Installation & Quick Start
 
-**Gereksinimler:** Windows 11 x64 (build 22000+). Yükleyici ve taşınabilir paket, sabitlenmiş ve SHA-256 ile doğrulanmış FFmpeg ile birlikte self-contained olarak gelir.
+**Requirements:** Windows 11 x64 (build 22000+). Both the installer and portable package are self-contained and bundle the .NET 10 runtime and pinned FFmpeg binary.
 
-### 1. İndirin
+### 1. Download
 
-- **[Windows Yükleyicisi (`RollClip-Setup-win-x64.exe`)](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe)** — Kullanıcı hesabına kurulum, Başlat menüsü kısayolu ve Türkçe/İngilizce sihirbaz.
-- **[Taşınabilir Paket (`RollClip-win-x64.zip`)](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip)** — Arşivi çıkarıp doğrudan `RollClip.exe` dosyasını çalıştırın.
+- **[Windows Installer (`RollClip-Setup-win-x64.exe`)](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe)** — Per-user setup, Start Menu shortcut, English/Turkish installer.
+- **[Portable ZIP (`RollClip-win-x64.zip`)](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip)** — Extract the archive and launch `RollClip.exe`.
 
-Bütünlük doğrulaması için sürüm sayfasındaki `.sha256` dosyalarıyla karşılaştırın:
+Verify download integrity against the `.sha256` checksum on the release page:
 
 ```powershell
 Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256
 ```
 
-### 2. İlk Klibinizi Alın
+### 2. Record Your First Clip
 
-1. Oyunu açın ve üstteki kapsülden pencere listesini yenileyip oyun penceresini seçin.
-2. Soldan replay süresini (`15–180 sn`) belirleyin ve **Kayıt** anahtarını açın.
-3. Unutulmaz an yaşandığında **`F8`** tuşuna basın — klip yerel `Videolar\RollClip` klasörüne kaydedilir.
-4. **Arşiv** sekmesinden veya düzenleyiciden tek tıkla **19 MB paylaşım dosyası** hazırlayıp sohbetlere `Ctrl+V` ile yapıştırın.
+1. Launch your game, refresh the window list from the top capsule, and select the game window.
+2. Pick your replay buffer duration (`15–180 s`) and toggle **Record** on.
+3. Press **`F8`** right after a clutch play — the MP4 is saved immediately to `Videos\RollClip`.
+4. Open **Library** or the **Clip Editor** to trim, prepare a **19 MB** share copy, and press `Ctrl+V` in chat.
 
-> **ClipBridge'den geçiş:** Eski uygulamayı sistem tepsisinden kapatıp RollClip'i çalıştırdığınızda mevcut arşiv yolları, ayarlar ve klipler otomatik olarak korunur.
+> **Language:** RollClip launches in **English** by default. Switch between **English** and **Türkçe** anytime under **Settings → Appearance & Startup → Language · Dil**.
+>
+> **Migrating from ClipBridge:** Exit ClipBridge from the system tray and launch RollClip; existing settings, library paths, and clips are preserved automatically.
 
 ---
 
-## Kaynak Koddan Derleme
+## Build From Source
 
-Geliştirme ve yerel derleme için **.NET 10 SDK** gerekir. Çekirdek kütüphane ve birim testleri Linux üzerinde de çalışır; masaüstü uygulaması Windows 11 hedefler.
+Requires the **.NET 10 SDK**. The core library and unit tests build and run on both Windows and Linux; the desktop app targets Windows 11.
 
 ```powershell
 dotnet restore RollClip.slnx
@@ -77,35 +79,35 @@ dotnet build RollClip.slnx -c Release --no-restore
 dotnet test RollClip.slnx -c Release --no-build
 ```
 
-Canlı kayıt testi için paketlenmiş FFmpeg ikilisi `tools/Install-CaptureEngine.ps1` betiğiyle uygulama çıktısının altındaki `ffmpeg/` dizinine kurulur. Sentetik performans ve aktarım ölçümleri `tools/RollClip.Bench` ile çalıştırılır.
+For live capture on Windows, bundle the pinned FFmpeg binary into the output `ffmpeg/` directory using `tools/Install-CaptureEngine.ps1`. Synthetic recording and archive benchmarks live in `tools/RollClip.Bench`.
 
-### Proje Yapısı
+### Repository Layout
 
-| Dizin | Açıklama |
+| Path | Purpose |
 | --- | --- |
-| [`src/RollClip.App`](src/RollClip.App) | .NET 10 WPF masaüstü arayüzü, WASAPI/WGC/DXGI yakalama ve `LiquidGlassEffect` gölgelendiricisi |
-| [`src/RollClip.Core`](src/RollClip.Core) | Replay tampon yönetimi, FFmpeg MP4 dışa aktarma, arşivleme, webhook ve yükleme kuyruğu |
-| [`tests/RollClip.Tests`](tests/RollClip.Tests) | Çekirdek mantık, MP4 ayrıştırma, profil ve yükleme birim testleri |
-| [`tools/`](tools) | FFmpeg kurulum betiği, sentetik benchmark (`RollClip.Bench`) ve krom arka plan üreticisi |
-| [`packaging/`](packaging) | Inno Setup kullanıcı yükleyici betiği (`RollClip.iss`) |
-| [`docs/`](docs) | Mimari belgeler, performans raporları, ekran görüntüleri ve [GitHub Pages](https://wozeky.github.io/RollClip/) kaynağı |
-| [`promo-video/`](promo-video) | Remotion tabanlı 60 FPS dikey/yatay tanıtım videosu projesi |
+| [`src/RollClip.App`](src/RollClip.App) | Native .NET 10 WPF app, WGC/GDI/DXGI capture, WASAPI audio, and `LiquidGlassEffect` shader |
+| [`src/RollClip.Core`](src/RollClip.Core) | Rolling replay buffer, FFmpeg MP4 export, clip library, backup verification, and upload queue |
+| [`tests/RollClip.Tests`](tests/RollClip.Tests) | Unit tests for replay timing, MP4 parsing, profiles, diagnostics, and upload providers |
+| [`tools/`](tools) | FFmpeg installer script, synthetic benchmark suite (`RollClip.Bench`), and chrome backdrop generator |
+| [`packaging/`](packaging) | Inno Setup per-user installer definition (`RollClip.iss`) |
+| [`docs/`](docs) | Architecture notes, benchmarks, screenshots, and [GitHub Pages](https://wozeky.github.io/RollClip/) site source |
+| [`promo-video/`](promo-video) | Remotion TypeScript project rendering 60 FPS 9:16 vertical & 16:9 landscape launch videos |
 
 ---
 
-## Katkıda Bulunma
+## Contributing
 
-Hata bildirimleri, arayüz iyileştirmeleri, donanım kodlama testleri ve yeni özellik katkıları her zaman memnuniyetle karşılanır!
+Bug reports, UI refinements, hardware encoder tests, and feature pull requests are always welcome!
 
-1. Depoyu fork'layın ve yeni bir dal oluşturun (`git checkout -b feat/yeni-ozellik`).
-2. Değişikliklerinizi yapıp `dotnet test RollClip.slnx` ile testlerin geçtiğini doğrulayın.
-3. Görsel veya donanıma bağlı değişikliklerde Windows doğrulama notlarınızı ekleyin (ayrıntılar için [CONTRIBUTING.md](CONTRIBUTING.md) ve [doğrulama listesi](docs/release-validation.md)).
-4. Açıklayıcı bir Pull Request gönderin.
+1. Fork the repository and create a branch (`git checkout -b feat/your-feature`).
+2. Make your changes and verify `dotnet test RollClip.slnx` passes with zero failures.
+3. For visual or hardware-dependent changes, include Windows verification notes (see [CONTRIBUTING.md](CONTRIBUTING.md) and [release-validation.md](docs/release-validation.md)).
+4. Open a pull request against `main`.
 
 ---
 
-## Lisans
+## License
 
-Bu proje **GNU General Public License v3.0 (GPL-3.0)** ile lisanslanmıştır. Tam lisans metni için [LICENSE](LICENSE) dosyasına bakın.
+RollClip is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for the complete license text.
 
-Üçüncü taraf bileşen ve yazı tipi bildirimleri [`docs/licenses/`](docs/licenses/) dizininde korunmaktadır; paketle gelen FFmpeg ayrı bir yürütülebilir dosya olarak LGPL koşulları altında sunulur.
+Third-party component and font notices are preserved in [`docs/licenses/`](docs/licenses/), and the bundled FFmpeg executable is distributed separately under LGPL terms.

@@ -35,7 +35,7 @@ internal sealed partial class WindowsCapture
             _defaultFlow = defaultFlow;
             _label = label;
             Gain = Math.Clamp(gain, 0, 200);
-            _status = label + " hazır";
+            _status = label + " ready";
             try
             {
                 var format = capture.WaveFormat;
@@ -44,7 +44,7 @@ internal sealed partial class WindowsCapture
                 var input = (isFloat, format.BitsPerSample) switch
                 {
                     (true, 32) => "f32le", (false, 16) => "s16le", (false, 24) => "s24le", (false, 32) => "s32le",
-                    _ => throw new CaptureException("Windows ses aygıtının PCM biçimi desteklenmiyor.")
+                    _ => throw new CaptureException("Unsupported Windows audio device PCM format.")
                 };
                 var name = "rollclip-audio-" + Guid.NewGuid().ToString("N");
                 _buffer = new BufferedWaveProvider(format)
@@ -85,7 +85,7 @@ internal sealed partial class WindowsCapture
             if (!_stop.IsCancellationRequested && ReferenceEquals(sender, _capture))
             {
                 Interlocked.Exchange(ref _needsDevice, 1);
-                Volatile.Write(ref _status, "Ses aygıtı kesildi · kayıt sessiz devam ediyor");
+                Volatile.Write(ref _status, "Audio device disconnected · recording muted");
                 if (args.Exception is { } error)
                     Trace.WriteLine(error.Message);
             }
@@ -117,11 +117,11 @@ internal sealed partial class WindowsCapture
                 _capture.DataAvailable += OnData;
                 _capture.RecordingStopped += OnRecordingStopped;
                 _capture.StartRecording();
-                Volatile.Write(ref _status, _label + " hazır");
+                Volatile.Write(ref _status, _label + " ready");
             }
             catch (Exception error) when (error is COMException or InvalidOperationException or ArgumentException or NotSupportedException)
             {
-                Volatile.Write(ref _status, _label + " yeniden bağlanmayı bekliyor");
+                Volatile.Write(ref _status, _label + " waiting to reconnect");
                 Interlocked.Exchange(ref _needsDevice, 1);
                 Trace.WriteLine(error.Message);
             }
@@ -139,7 +139,7 @@ internal sealed partial class WindowsCapture
                 catch (Exception error) when (error is COMException or InvalidOperationException or CaptureException)
                 {
                     Interlocked.Exchange(ref _needsDevice, 1);
-                    Volatile.Write(ref _status, "Ses aygıtı açılamadı · kayıt sessiz devam ediyor");
+                    Volatile.Write(ref _status, "Audio device unavailable · recording muted");
                     Trace.WriteLine(error.Message);
                 }
                 var format = _buffer.WaveFormat;
@@ -173,7 +173,7 @@ internal sealed partial class WindowsCapture
             catch (Exception error) when (error is IOException or COMException or InvalidOperationException or TimeoutException)
             {
                 if (!_stop.IsCancellationRequested)
-                    _failure.TrySetException(new CaptureException("Ses kaynağı başlatılamadı. " + error.Message));
+                    _failure.TrySetException(new CaptureException("Could not start audio source. " + error.Message));
             }
             finally { _pipe.Dispose(); }
         }

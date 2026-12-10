@@ -378,7 +378,7 @@ public partial class MainWindow : Window
         try
         {
             if (Path.IsPathFullyQualified(_clipsPath) is false)
-                throw new IOException("Windows video klasörü bulunamadı.");
+                throw new IOException("Windows Videos folder could not be found.");
             Directory.CreateDirectory(_clipsPath);
             _settings = AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) ?? new ClipSettings();
             _loadedAudio = _settings.Audio ?? new CaptureAudio();
@@ -401,7 +401,7 @@ public partial class MainWindow : Window
                 try { StartWithWindows.IsChecked = ReadAndMigrateStartup(); }
                 catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException)
                 {
-                    StatusMessage.Text = "Windows başlangıç ayarı güncellenemedi. " + error.Message;
+                    StatusMessage.Text = T("Windows başlangıç ayarı güncellenemedi. ", "Could not update Windows startup setting. ") + error.Message;
                 }
             }
             ReplayLength.ItemsSource = ReplayDurations.Options;
@@ -414,10 +414,9 @@ public partial class MainWindow : Window
             CaptureMethodChoice.SelectedIndex = (int)_settings.Method;
             SaveSound.IsChecked = _settings.SaveSound;
             InterfaceSounds.IsChecked = UiSounds.Enabled = _settings.InterfaceSounds;
-            LanguageChoice.SelectedIndex = _settings.English ? 1 : 0;
+            LanguageChoice.SelectedIndex = _settings.English ? 0 : 1;
+            EnglishUi.ApplyLanguage(_settings.English);
             LoadGameProfiles();
-            if (_settings.English)
-                EnglishUi.Apply(this);
             GameName.Text = _settings.Game ?? "";
             MotionEnabled.IsChecked = _settings.Motion;
             ArchiveFolderBox.Text = _settings.ArchiveFolder ?? "";
@@ -443,14 +442,15 @@ public partial class MainWindow : Window
                     return;
                 UploadProgress.Value = percent;
                 if (percent >= 100)
-                    StatusMessage.Text = "Dosya gönderildi. Servisten bağlantı bekleniyor…";
+                    StatusMessage.Text = T("Dosya gönderildi. Servisten bağlantı bekleniyor…", "File uploaded. Waiting for share link…");
                 else if (_store?.Find(id) is { } active && Stopwatch.GetElapsedTime(_uploadStarted).TotalSeconds > 0.5)
                 {
                     var elapsed = Stopwatch.GetElapsedTime(_uploadStarted).TotalSeconds;
                     var sent = active.Bytes * Math.Clamp(percent, 0, 100) / 100;
                     var rate = sent / elapsed;
                     var remaining = rate > 0 ? $" · ~{(active.Bytes - sent) / rate:F0} s" : "";
-                    StatusMessage.Text = $"{active.Provider} · %{percent:F0} · {rate / 1024:F0} KiB/s{remaining}";
+                    StatusMessage.Text = T($"{active.Provider} · %{percent:F0} · {rate / 1024:F0} KiB/s{remaining}",
+                        $"{active.Provider} · {percent:F0}% · {rate / 1024:F0} KiB/s{remaining}");
                 }
             });
             RefreshLibrary();
@@ -477,7 +477,7 @@ public partial class MainWindow : Window
             or FormatException or System.Security.SecurityException)
         {
             _diagnostics.CaptureFailed(error);
-            StatusMessage.Text = "Klip arşivi veya ayarlar açılamadı. " + error.Message;
+            StatusMessage.Text = T("Klip arşivi veya ayarlar açılamadı. ", "Could not open clip library or settings. ") + error.Message;
             RefreshButtons();
         }
     }
@@ -488,7 +488,7 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            StatusMessage.Text = "Yükleme kuyruğu arşivi güncelleyemedi. " + error.Message;
+            StatusMessage.Text = T("Yükleme kuyruğu arşivi güncelleyemedi. ", "Upload queue could not update the library. ") + error.Message;
         }
     }
 
@@ -537,7 +537,7 @@ public partial class MainWindow : Window
             {
                 await active.DisposeAsync();
                 _diagnostics.CaptureStopped();
-                StatusMessage.Text = "Pencere kaydı durdu.";
+                StatusMessage.Text = T("Pencere kaydı durdu.", "Window capture stopped.");
             }
             catch (Exception error) when (IsReplayError(error))
             {
@@ -550,14 +550,14 @@ public partial class MainWindow : Window
         _diagnostics.BeginCapture();
         if (CaptureTarget.SelectedItem is not WindowsCapture.CaptureWindow target)
         {
-            _diagnostics.CaptureFailed(new CaptureException("Açık ve küçültülmemiş bir pencere seçin."));
-            StatusMessage.Text = "Oyun yakalama bölümünden bir pencere seçin.";
+            _diagnostics.CaptureFailed(new CaptureException("Select an open, non-minimized window."));
+            StatusMessage.Text = T("Oyun yakalama bölümünden bir pencere seçin.", "Select a game window to capture first.");
             CaptureTarget.Focus();
             return;
         }
         if (!automatic && !SaveSettings())
         {
-            _diagnostics.CaptureFailed(new CaptureException("Kayıt ayarları kaydedilemedi."));
+            _diagnostics.CaptureFailed(new CaptureException("Could not save capture settings."));
             return;
         }
 
@@ -572,7 +572,7 @@ public partial class MainWindow : Window
         var capture = new WindowsCapture();
         try
         {
-            StatusMessage.Text = "Windows pencere kaydı başlatılıyor…";
+            StatusMessage.Text = T("Windows pencere kaydı başlatılıyor…", "Starting Windows capture…");
             _activeDefaultDuration = profile.Seconds;
             var bufferSeconds = Math.Max(profile.Seconds, (_settings.Shortcuts ?? []).Select(item => item.Seconds).DefaultIfEmpty().Max());
             var targetPid = WindowsCapture.ProcessId(target.Handle);
@@ -581,7 +581,7 @@ public partial class MainWindow : Window
             if (targetPid == 0 || targetPid != WindowsCapture.ProcessId(target.Handle))
             {
                 await capture.DisposeAsync();
-                throw new CaptureException("Seçilen oyun penceresi kapandı.");
+                throw new CaptureException(T("Seçilen oyun penceresi kapandı.", "The selected game window closed."));
             }
             _activeCapturePid = targetPid;
             _activeProfile = profile;
@@ -592,8 +592,11 @@ public partial class MainWindow : Window
             _activeGameLabel = string.IsNullOrWhiteSpace(profile.Label) ? WindowsCapture.ProcessName(target.Handle) : profile.Label;
             _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat);
             SetReplayArmed(true);
-            StatusMessage.Text = $"Kayıt hazır · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · hedef {profile.Seconds} sn. " +
-                (_hotkeyRegistered ? $"Klip için {ReplayKeyLabel}." : "Klip al düğmesini kullanın.");
+            StatusMessage.Text = T(
+                $"Kayıt hazır · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · hedef {profile.Seconds} sn. " +
+                (_hotkeyRegistered ? $"Klip için {ReplayKeyLabel}." : "Klip al düğmesini kullanın."),
+                $"Capture ready · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · {profile.Seconds}s buffer. " +
+                (_hotkeyRegistered ? $"Press {ReplayKeyLabel} to save a clip." : "Use the save clip button."));
             NotifyStatus(T("Kayıt başladı.", "Capture started."));
             _ = WatchCaptureAsync(capture);
         }
@@ -616,7 +619,7 @@ public partial class MainWindow : Window
             _capture = null;
             _diagnostics.CaptureFailed(error);
             SetReplayArmed(false);
-            ShowReplayStatus("Pencere kaydı durdu. " + ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
+            ShowReplayStatus(T("Pencere kaydı durdu. ", "Window capture stopped. ") + ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
             try { await capture.DisposeAsync(); }
             catch (Exception cleanupError) when (IsReplayError(cleanupError)) { }
         }
@@ -653,7 +656,7 @@ public partial class MainWindow : Window
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(25));
             var id = Guid.NewGuid();
-            var name = (test ? "Test klibi " : "Klip ") + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
+            var name = (test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
             StatusMessage.Text = T("Klip kaydediliyor…", "Saving clip…");
             var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
@@ -676,7 +679,8 @@ public partial class MainWindow : Window
         {
             _diagnostics.SaveFailed(error, mp4Ready);
             if (!_shutdown.IsCancellationRequested)
-                ShowReplayStatus(mp4Ready ? "MP4 diskte, arşive eklenemedi. Klip klasörünü tarayın."
+                ShowReplayStatus(mp4Ready
+                    ? T("MP4 diskte, arşive eklenemedi. Klip klasörünü tarayın.", "MP4 saved to disk, but could not be added to library. Use Recover clips.")
                     : ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
         }
         finally
@@ -760,9 +764,9 @@ public partial class MainWindow : Window
         or OperationCanceledException or IOException or UnauthorizedAccessException or Win32Exception
         or ArgumentException or InvalidOperationException;
 
-    private static string ReplayErrorMessage(Exception error) => error switch
+    private string ReplayErrorMessage(Exception error) => error switch
     {
-        OperationCanceledException => "Kayıt işlemi zaman aşımına uğradı.",
+        OperationCanceledException => T("Kayıt işlemi zaman aşımına uğradı.", "Capture operation timed out."),
         _ => error.Message
     };
 
@@ -785,10 +789,10 @@ public partial class MainWindow : Window
     {
         var settings = _settings;
         var upload = allowUpload && settings.AutoUpload;
-        var store = _store ?? throw new InvalidOperationException("Klip arşivi hazır değil.");
+        var store = _store ?? throw new InvalidOperationException("Clip library is not ready.");
         var clip = await Task.Run(() =>
         {
-            var duration = Mp4.ReadDuration(path) ?? throw new IOException("Klip okunamadı.");
+            var duration = Mp4.ReadDuration(path) ?? throw new IOException("Clip could not be read.");
             var saved = new Clip(id, path, name, DateTimeOffset.UtcNow, new FileInfo(path).Length, duration,
                 Game: game, Provider: settings.Provider, State: upload ? UploadState.Queued : UploadState.Local,
                 FallbackProvider: settings.FallbackProvider, PendingArchiveFolder: settings.ArchiveFolder,
@@ -798,7 +802,9 @@ public partial class MainWindow : Window
         }, _shutdown.Token);
         _diagnostics.ClipChanged(clip, Stopwatch.GetTimestamp());
         RefreshLibrary(clip.Id);
-        StatusMessage.Text = upload ? "Klip kaydedildi, yükleme sıraya alındı." : "Klip yerel arşive kaydedildi.";
+        StatusMessage.Text = upload
+            ? T("Klip kaydedildi, yükleme sıraya alındı.", "Clip saved and queued for upload.")
+            : T("Klip yerel arşive kaydedildi.", "Clip saved to local library.");
         if (upload)
             _queue?.Signal();
         if (clip.PendingArchiveFolder is { } folder)
@@ -818,7 +824,7 @@ public partial class MainWindow : Window
             _uploadStarted = changedAt;
             UploadProgress.Value = 0;
             UploadProgress.Visibility = Visibility.Visible;
-            StatusMessage.Text = "Yerel MP4 hazır. Yükleniyor…";
+            StatusMessage.Text = T("Yerel MP4 hazır. Yükleniyor…", "Local MP4 ready. Uploading…");
             NotifyStatus(T("Klip yükleniyor.", "Uploading clip."));
         }
         else if (_progressId == clip.Id)
@@ -830,16 +836,19 @@ public partial class MainWindow : Window
         if (clip.State == UploadState.Uploaded)
         {
             var copied = _settings.AutoCopy && TryCopyAutomaticLink(clip.ShareUrl);
-            var timing = clip.Timing is null ? "" : $" · {clip.Timing.LinkReady.TotalSeconds:F1} sn";
-            var lifetime = clip.Provider == Provider.Litterbox ? " · Litterbox: 24 saat" : "";
-            StatusMessage.Text = (copied ? "Bağlantı panoya kopyalandı" : "Paylaşım bağlantısı hazır") + timing + lifetime;
+            var unit = T("sn", "s");
+            var timing = clip.Timing is null ? "" : $" · {clip.Timing.LinkReady.TotalSeconds:F1} {unit}";
+            var lifetime = clip.Provider == Provider.Litterbox ? T(" · Litterbox: 24 saat", " · Litterbox: 24 hours") : "";
+            StatusMessage.Text = (copied
+                ? T("Bağlantı panoya kopyalandı", "Link copied to clipboard")
+                : T("Paylaşım bağlantısı hazır", "Share link ready")) + timing + lifetime;
             NotifyStatus(StatusMessage.Text);
         }
         else if (clip.State == UploadState.Cancelled)
             StatusMessage.Text = T("Yükleme iptal edildi.", "Upload cancelled.");
         else if (clip.Error is not null)
         {
-            StatusMessage.Text = clip.Error + (clip.NextAttempt is null ? "" : " Otomatik yeniden denenecek.");
+            StatusMessage.Text = clip.Error + (clip.NextAttempt is null ? "" : T(" Otomatik yeniden denenecek.", " Will retry automatically."));
             if (clip.State == UploadState.Failed)
                 NotifyStatus(StatusMessage.Text, Forms.ToolTipIcon.Warning);
         }
@@ -847,7 +856,7 @@ public partial class MainWindow : Window
 
     private void ChooseArchiveFolder_Click(object sender, RoutedEventArgs args)
     {
-        var dialog = new OpenFolderDialog { Title = "Drive ile eşitlenen arşiv klasörünü seçin" };
+        var dialog = new OpenFolderDialog { Title = T("Drive ile eşitlenen arşiv klasörünü seçin", "Choose a Drive-synced backup folder") };
         if (dialog.ShowDialog(this) == true)
         {
             ArchiveFolderBox.Text = dialog.FolderName;
@@ -865,8 +874,8 @@ public partial class MainWindow : Window
     {
         var saved = _settings.ArchiveFolder ?? "";
         var changed = !string.Equals(saved, ArchiveFolderBox.Text, StringComparison.Ordinal);
-        ArchiveState.Text = changed ? "Değişikliği uygulamak için ayarları kaydedin."
-            : saved.Length > 0 ? "Otomatik kopya açık" : "Otomatik kopya kapalı";
+        ArchiveState.Text = changed ? T("Değişikliği uygulamak için ayarları kaydedin.", "Save settings to apply this change.")
+            : saved.Length > 0 ? T("Otomatik kopya açık", "Automatic backup on") : T("Otomatik kopya kapalı", "Automatic backup off");
         OpenArchiveButton.IsEnabled = !changed && saved.Length > 0;
         ArchiveExistingButton.IsEnabled = OpenArchiveButton.IsEnabled && !_archiveBulkRunning;
     }
@@ -901,7 +910,8 @@ public partial class MainWindow : Window
             {
                 if (_settings.ArchiveFolder != folder)
                     return;
-                ArchiveStatus.Text = "Klipler arşiv klasörüne kopyalanıyor…";
+                ArchiveStatus.Text = T("Klipler arşiv klasörüne kopyalanıyor…", "Copying clips to backup folder…");
+                var english = _settings.English;
                 var (copied, existing, failed, reason) = await Task.Run(async () =>
                 {
                     var copied = 0;
@@ -932,10 +942,12 @@ public partial class MainWindow : Window
                         {
                             failed++;
                             reason ??= error is DirectoryNotFoundException
-                                ? "Arşiv klasörünü ve Drive bağlantısını kontrol edin."
-                                : error is FileNotFoundException ? "Yerel klip dosyası bulunamadı."
-                                : error is UnauthorizedAccessException ? "Dosyaya veya klasöre erişim yok."
-                                : "Dosya kopyalanamadı. Boş alanı ve mevcut kopyayı kontrol edin.";
+                                ? EnglishUi.Choose(english, "Arşiv klasörünü ve Drive bağlantısını kontrol edin.", "Check the backup folder and Drive connection.")
+                                : error is FileNotFoundException
+                                    ? EnglishUi.Choose(english, "Yerel klip dosyası bulunamadı.", "Local clip file not found.")
+                                    : error is UnauthorizedAccessException
+                                        ? EnglishUi.Choose(english, "Dosyaya veya klasöre erişim yok.", "Access denied to file or folder.")
+                                        : EnglishUi.Choose(english, "Dosya kopyalanamadı. Boş alanı ve mevcut kopyayı kontrol edin.", "Could not copy file. Check free space and existing copy.");
                         }
                     }
                     return (copied, existing, failed, reason);
@@ -943,10 +955,13 @@ public partial class MainWindow : Window
                 RefreshLibrary();
                 if (_settings.ArchiveFolder != folder)
                     return;
-                ArchiveStatus.Text = clips.Count == 0 ? "Yedeklenecek klip yok."
-                    : $"{copied} kopyalandı · {existing} doğrulandı · {failed} başarısız. {reason}".TrimEnd();
+                ArchiveStatus.Text = clips.Count == 0
+                    ? T("Yedeklenecek klip yok.", "No clips to back up.")
+                    : T($"{copied} kopyalandı · {existing} doğrulandı · {failed} başarısız. {reason}",
+                        $"{copied} copied · {existing} verified · {failed} failed. {reason}").TrimEnd();
                 if (failed > 0)
-                    StatusMessage.Text = "Bazı klipler yedeklenemedi. Ayarlardan yeniden deneyebilirsiniz.";
+                    StatusMessage.Text = T("Bazı klipler yedeklenemedi. Ayarlardan yeniden deneyebilirsiniz.",
+                        "Some clips could not be backed up. You can retry from Settings.");
             }
             finally { _archiveGate.Release(); }
         }
@@ -979,7 +994,7 @@ public partial class MainWindow : Window
         if (!int.TryParse(SpeedLimit.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) ||
             limit is < 0 or > 100000)
         {
-            StatusMessage.Text = "Hız sınırı için 0–100000 arasında bir sayı girin.";
+            StatusMessage.Text = T("Hız sınırı için 0–100000 arasında bir sayı girin.", "Enter a rate limit between 0 and 100000.");
             return false;
         }
         if (!double.TryParse(StorageLimit.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var storageGb)
@@ -1008,7 +1023,7 @@ public partial class MainWindow : Window
                 _pendingImportFolder, _pendingImportSince, GameOnlyAudio.IsChecked == true, AutoGame.IsChecked == true,
                 WindowsCapture.ProcessName((CaptureTarget.SelectedItem as WindowsCapture.CaptureWindow)?.Handle ?? 0)
                     ?? _settings.AutoGameProcess, SelectedCaptureMethod, SaveSound.IsChecked == true,
-                false, LanguageChoice.SelectedIndex == 1, _shortcutDraft.ToArray(), ReadAudioControls(), (long)(storageGb * 1_000_000_000),
+                false, LanguageChoice.SelectedIndex == 0, _shortcutDraft.ToArray(), ReadAudioControls(), (long)(storageGb * 1_000_000_000),
                 AutoCleanup.IsChecked == true, KeepUnshared.IsChecked == true,
                 AutoUpdates.IsChecked == true, IncludePreviews.IsChecked == true, InterfaceSounds.IsChecked == true,
                 CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true);
@@ -1018,6 +1033,11 @@ public partial class MainWindow : Window
             var languageChanged = _settings.English != settings.English;
             Volatile.Write(ref _settings, settings);
             UiSounds.Enabled = settings.InterfaceSounds;
+            if (languageChanged)
+            {
+                EnglishUi.ApplyLanguage(settings.English);
+                ApplyDynamicLanguageRefresh();
+            }
             RefreshArchiveControls();
             UpdateImportFolderLabel();
             if (_armed)
@@ -1027,19 +1047,52 @@ public partial class MainWindow : Window
             UpdateInterfaceMotion();
             if (_smokeMarker is null)
                 SaveStartupPreference(StartWithWindows.IsChecked == true);
-            StatusMessage.Text = _armed ? "Ayarlar kaydedildi ve kısayollar anlık güncellendi."
-                : "Ayarlar kaydedildi.";
+            StatusMessage.Text = _armed
+                ? T("Ayarlar kaydedildi ve kısayollar anlık güncellendi.", "Settings saved and hotkeys updated.")
+                : T("Ayarlar kaydedildi.", "Settings saved.");
             if (languageChanged)
-                StatusMessage.Text = EnglishUi.Choose(settings.English, "Dil kaydedildi. Uygulamadan çıkıp yeniden açın.",
-                    "Language saved. Exit and reopen RollClip to apply it.");
+                StatusMessage.Text = EnglishUi.Choose(settings.English, "Dil Türkçe olarak güncellendi.",
+                    "Language updated to English.");
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException
             or FormatException)
         {
-            StatusMessage.Text = "Ayarlar kaydedilirken hata oluştu. " + error.Message;
+            StatusMessage.Text = T("Ayarlar kaydedilirken hata oluştu. ", "Could not save settings. ") + error.Message;
             return false;
         }
+    }
+
+    private void ApplyDynamicLanguageRefresh()
+    {
+        ArmButton.Content = _armed ? T("Kaydı durdur", "Stop capture") : T("Kaydı başlat", "Start capture");
+        RefreshCaptureStatus();
+        RefreshGalleryFilterLabels();
+        RefreshLibrary();
+        if (_tray?.ContextMenuStrip is { Items.Count: > 0 } menu)
+            menu.Items[0].Text = T("Çıkış", "Exit");
+    }
+
+    private void RefreshGalleryFilterLabels()
+    {
+        var dateIndex = Math.Max(0, GalleryDate.SelectedIndex);
+        var uploadIndex = Math.Max(0, GalleryUpload.SelectedIndex);
+        var sortIndex = Math.Max(0, GallerySort.SelectedIndex);
+        _refreshingLibrary = true;
+        try
+        {
+            GalleryDate.ItemsSource = new[] { T("Tüm tarihler", "All dates"), T("Son 7 gün", "Last 7 days"), T("Son 30 gün", "Last 30 days") };
+            GalleryUpload.ItemsSource = new[]
+            {
+                T("Tüm yüklemeler", "All uploads"), T("Yerel", "Local"), T("Sırada", "Queued"),
+                T("Yükleniyor", "Uploading"), T("Yüklendi", "Uploaded"), T("Başarısız", "Failed"), T("İptal", "Cancelled")
+            };
+            GallerySort.ItemsSource = new[] { T("En yeni", "Newest"), T("En eski", "Oldest"), T("En uzun", "Longest"), T("En büyük", "Largest") };
+            GalleryDate.SelectedIndex = dateIndex;
+            GalleryUpload.SelectedIndex = uploadIndex;
+            GallerySort.SelectedIndex = sortIndex;
+        }
+        finally { _refreshingLibrary = false; }
     }
 
     private static bool ReadAndMigrateStartup()
@@ -1068,7 +1121,7 @@ public partial class MainWindow : Window
 
     private static void SetStartupCommand(RegistryKey startup)
     {
-        var exe = Environment.ProcessPath ?? throw new IOException("Uygulama yolu bulunamadı.");
+        var exe = Environment.ProcessPath ?? throw new IOException("Application path could not be found.");
         startup.SetValue(ProductName, $"\"{exe}\" --tray");
     }
 
@@ -1119,7 +1172,7 @@ public partial class MainWindow : Window
         if (_store?.Snapshot().FirstOrDefault() is { } clip)
             await EditClipAsync(clip);
         else
-            StatusMessage.Text = "Henüz paylaşılacak bir klip yok.";
+            StatusMessage.Text = T("Henüz paylaşılacak bir klip yok.", "No clips to share yet.");
     }
 
     private void Folder_Click(object sender, RoutedEventArgs args) => OpenPath(_clipsPath);
@@ -1130,7 +1183,7 @@ public partial class MainWindow : Window
             return;
         if (_armed || _captureBusy)
         {
-            StatusMessage.Text = "Klip klasörünü taramak için önce kaydı durdurun.";
+            StatusMessage.Text = T("Klip klasörünü taramak için önce kaydı durdurun.", "Stop capture before scanning the clip folder.");
             return;
         }
         _busy = _recovering = true;
@@ -1138,16 +1191,17 @@ public partial class MainWindow : Window
         RecoverClipsButton.IsEnabled = false;
         try
         {
-            StatusMessage.Text = "Klip klasörü taranıyor…";
+            StatusMessage.Text = T("Klip klasörü taranıyor…", "Scanning clip folder…");
             var added = await Task.Run(() => store.RecoverLocalClips(_clipsPath, _shutdown.Token, _sessionStartedUtc));
             RefreshLibrary();
-            StatusMessage.Text = added == 0 ? "Arşiv dışında yeni klip bulunamadı."
-                : $"{added} klip yerel arşive eklendi.";
+            StatusMessage.Text = added == 0
+                ? T("Arşiv dışında yeni klip bulunamadı.", "No unindexed clips found.")
+                : T($"{added} klip yerel arşive eklendi.", $"{added} clip(s) added to the local library.");
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            StatusMessage.Text = "Klip klasörü taranamadı. " + error.Message;
+            StatusMessage.Text = T("Klip klasörü taranamadı. ", "Could not scan the clip folder. ") + error.Message;
         }
         finally
         {
@@ -1160,19 +1214,22 @@ public partial class MainWindow : Window
     private void OpenPath(string path)
     {
         try { using var shell = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (Win32Exception error) { StatusMessage.Text = "Dosya veya klasör açılamadı. " + error.Message; }
+        catch (Win32Exception error) { StatusMessage.Text = T("Dosya veya klasör açılamadı. ", "Could not open file or folder. ") + error.Message; }
     }
 
     private void Copy_Click(object sender, RoutedEventArgs args) =>
         StatusMessage.Text = SelectedClip is { } clip && clip.LinkExpired(DateTimeOffset.UtcNow)
-            ? "Bağlantının süresi doldu. Yeni bağlantı oluşturabilirsiniz."
-            : TryCopy(SelectedClip?.ShareUrl) ? "Bağlantı panoya kopyalandı." : "Panoya erişilemedi.";
+            ? T("Bağlantının süresi doldu. Yeni bağlantı oluşturabilirsiniz.", "This link has expired. You can create a new link.")
+            : TryCopy(SelectedClip?.ShareUrl)
+                ? T("Bağlantı panoya kopyalandı.", "Link copied to clipboard.")
+                : T("Panoya erişilemedi.", "Could not access the clipboard.");
 
     private void CopyDiagnostics_Click(object sender, RoutedEventArgs args)
     {
         var version = typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0, 0);
         StatusMessage.Text = TryCopy(_diagnostics.BuildReport(version, _hotkeyRegistered, ReplayKeyLabel))
-            ? "Tanılama raporu panoya kopyalandı." : "Tanılama raporu kopyalanamadı.";
+            ? T("Tanılama raporu panoya kopyalandı.", "Diagnostics report copied to clipboard.")
+            : T("Tanılama raporu kopyalanamadı.", "Could not copy diagnostics report.");
     }
 
     private static async Task<bool> TryCopySavedClipAsync(string path)
@@ -1222,11 +1279,11 @@ public partial class MainWindow : Window
         try
         {
             if (_queue?.Enqueue(clip.Id, _settings.Provider, _settings.FallbackProvider, renew: true) is not null)
-                StatusMessage.Text = "Klip yükleme sırasına alındı.";
+                StatusMessage.Text = T("Klip yükleme sırasına alındı.", "Clip queued for upload.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            StatusMessage.Text = "Kuyruk kaydedilemedi. " + error.Message;
+            StatusMessage.Text = T("Kuyruk kaydedilemedi. ", "Could not save upload queue. ") + error.Message;
         }
     }
 
@@ -1335,7 +1392,7 @@ public partial class MainWindow : Window
         RecordingQuality Quality = RecordingQuality.High, int ReplayKey = 8, string? ArchiveFolder = null,
         string? ImportFolder = null, DateTimeOffset? ImportSince = null, bool GameOnlyAudio = false,
         bool AutoGame = false, string? AutoGameProcess = null, CaptureMethod Method = CaptureMethod.Auto,
-        bool SaveSound = true, bool SaveNotice = false, bool English = false, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
+        bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true)
     {
@@ -1355,13 +1412,21 @@ public partial class MainWindow : Window
             Clip.PendingArchiveFolder is not null ? EnglishUi.Choose(English, "Yedek bekliyor", "Backup pending") :
             Clip.BackupCopiedAt is not null ? EnglishUi.Choose(English, "Arşive kopyalandı", "Copied to backup folder") : null
         }.Where(value => !string.IsNullOrWhiteSpace(value)));
-        public string Date => Clip.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+        public string Date => English
+            ? Clip.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            : Clip.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
         public string Duration => Clip.Duration?.ToString(@"m\:ss") ?? "—";
         public string Size => $"{Clip.Bytes / 1_000_000d:F1} MB";
         public string? ShareLabel => Clip.ShareUrl is not { } url ? null
-            : Clip.LinkExpired(DateTimeOffset.UtcNow) ? "Bağlantının süresi doldu. Yeni bağlantı oluşturabilirsiniz."
-            : Clip.LinkExpiresAt is { } expiry ? $"Bağlantı sonu: {expiry.ToLocalTime():dd.MM HH:mm} · {url}"
-            : Clip.Provider == Provider.Litterbox ? $"Litterbox · 24 saatlik bağlantı · {url}" : Clip.Provider == Provider.Catbox ? $"Catbox · kalıcı bağlantı · {url}" : url;
+            : Clip.LinkExpired(DateTimeOffset.UtcNow)
+                ? EnglishUi.Choose(English, "Bağlantının süresi doldu. Yeni bağlantı oluşturabilirsiniz.", "Link expired. You can create a new link.")
+            : Clip.LinkExpiresAt is { } expiry
+                ? EnglishUi.Choose(English, $"Bağlantı sonu: {expiry.ToLocalTime():dd.MM HH:mm} · {url}", $"Expires: {expiry.ToLocalTime():yyyy-MM-dd HH:mm} · {url}")
+            : Clip.Provider == Provider.Litterbox
+                ? EnglishUi.Choose(English, $"Litterbox · 24 saatlik bağlantı · {url}", $"Litterbox · 24-hour link · {url}")
+            : Clip.Provider == Provider.Catbox
+                ? EnglishUi.Choose(English, $"Catbox · kalıcı bağlantı · {url}", $"Catbox · permanent link · {url}")
+            : url;
         public string Status => Clip.State switch
         {
             UploadState.Local => EnglishUi.Choose(English, "Yerel", "Local"),

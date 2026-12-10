@@ -21,27 +21,27 @@ public class ReplayDiagnosticsTests
         report.ClipChanged(clip, readyAt);
         report.ClipChanged(clip with { Id = Guid.NewGuid(), State = UploadState.Uploaded }, readyAt + Stopwatch.Frequency);
 
-        Assert.Contains("Son kaydedilen klibin paylaşımı: Sırada", report.BuildReport(Version, true));
-        Assert.Contains("MP4 hazır → paylaşım bağlantısı hazır: Ölçülmedi", report.BuildReport(Version, true));
+        Assert.Contains("Latest clip share status: Queued", report.BuildReport(Version, true));
+        Assert.Contains("MP4 ready → share link ready: Not measured", report.BuildReport(Version, true));
 
         report.ClipChanged(clip with { State = UploadState.Uploaded, ShareUrl = "https://example.test/private" },
             readyAt + 4 * Stopwatch.Frequency);
         var result = report.BuildReport(Version, true);
         Assert.Contains("RollClip 1.2.3", result);
-        Assert.Contains("Kodlayıcı: AMD AMF", result);
-        Assert.Contains("Kayıt biçimi: 1920x1080 @ 60 FPS", result);
-        Assert.Contains("Tetikleyici: F8", result);
-        Assert.Contains("Tetikleme → MP4 hazır: 1.00 sn", result);
-        Assert.Contains("Son kaydedilen klibin süresi: 59.00 sn", result);
-        Assert.Contains("MP4 hazır → paylaşım bağlantısı hazır: 4.00 sn", result);
+        Assert.Contains("Encoder: AMD AMF", result);
+        Assert.Contains("Recording format: 1920x1080 @ 60 FPS", result);
+        Assert.Contains("Trigger: F8", result);
+        Assert.Contains("Trigger → MP4 ready: 1.00 s", result);
+        Assert.Contains("Latest clip duration: 59.00 s", result);
+        Assert.Contains("MP4 ready → share link ready: 4.00 s", result);
         Assert.DoesNotContain("private", result);
 
         report.BeginSave(viaHotkey: false);
         report.SaveFailed(new OperationCanceledException(), mp4Ready: false);
         result = report.BuildReport(Version, true);
-        Assert.Contains("Son klip alma denemesi: Başarısız", result);
-        Assert.Contains("Tetikleme → MP4 hazır: Ölçülmedi", result);
-        Assert.Contains("Son kaydedilen klibin süresi: 59.00 sn", result);
+        Assert.Contains("Latest clip save: Failed", result);
+        Assert.Contains("Trigger → MP4 ready: Not measured", result);
+        Assert.Contains("Latest clip duration: 59.00 s", result);
     }
 
     [Fact]
@@ -62,11 +62,11 @@ public class ReplayDiagnosticsTests
         }, 2 * Stopwatch.Frequency);
 
         var result = report.BuildReport(Version, false);
-        Assert.Contains("Kayıt durumu: Başarısız", result);
-        Assert.Contains("Yakalama yöntemi: Windows GDI", result);
-        Assert.Contains("Yedek yöntem nedeni: Direct3D 11 yakalama aygıtı açılamadı.", result);
-        Assert.Contains("Kayıt hatası: Yakalama motoru hata bildirdi.", result);
-        Assert.Contains("Yükleme hatası: Yükleme servisi HTTP 429 döndürdü.", result);
+        Assert.Contains("Capture status: Failed", result);
+        Assert.Contains("Capture method: Windows GDI", result);
+        Assert.Contains("Fallback reason: Direct3D 11 capture device could not be opened.", result);
+        Assert.Contains("Capture error: Capture engine reported an error.", result);
+        Assert.Contains("Upload error: Upload service returned HTTP 429.", result);
         Assert.DoesNotContain("PrivateName", result);
         Assert.DoesNotContain("game-title", result);
         Assert.DoesNotContain("https://", result);
@@ -78,12 +78,12 @@ public class ReplayDiagnosticsTests
     {
         var report = new ReplayDiagnostics();
         report.BeginCapture();
-        report.CaptureFailed(new CaptureException("Açık ve küçültülmemiş bir pencere seçin."));
+        report.CaptureFailed(new CaptureException("Select an open, non-minimized window."));
         var result = report.BuildReport(Version, false);
-        Assert.Contains("Kayıt hatası: Kayıt için açık bir pencere seçilmedi.", result);
-        Assert.Contains("F8 kısayolu: Etkin değil", result);
-        Assert.Contains("Son klip alma denemesi: Henüz denenmedi", result);
-        Assert.Contains("Son kaydedilen klibin süresi: Ölçülmedi", result);
+        Assert.Contains("Capture error: No open window was selected for capture.", result);
+        Assert.Contains("F8 shortcut: Inactive", result);
+        Assert.Contains("Latest clip save: Not attempted", result);
+        Assert.Contains("Latest clip duration: Not measured", result);
     }
 
     private static Clip MakeClip() => new(Guid.NewGuid(), "private.mp4", "private", DateTimeOffset.UtcNow,

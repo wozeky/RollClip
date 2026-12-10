@@ -81,7 +81,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 _ready.TrySetResult();
             }
             await _process.WaitForExitAsync();
-            throw new CaptureException(await _errors is { Length: > 0 } error ? error : "Windows görüntü akışı durdu.");
+            throw new CaptureException(await _errors is { Length: > 0 } error ? error : "Windows video stream stopped.");
         }
         catch (Exception error)
         {
@@ -97,9 +97,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
         try
         {
             if (_segments.Count == 0)
-                throw new CaptureException("İlk kayıt parçasının tamamlanmasını bekleyin.");
+                throw new CaptureException("Wait for the first replay segment to finish.");
             if (BufferedDuration is null)
-                throw new CaptureException("Pencereden yeni görüntü gelmiyor. Pencereyi geri açın.");
+                throw new CaptureException("No new frames from the window. Restore the window.");
             var manifest = new StringBuilder("ffconcat version 1.0\n");
             foreach (var part in SelectSegments(requestedSeconds))
             {
@@ -135,7 +135,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 var errorText = await errors;
                 cancellationToken.ThrowIfCancellationRequested();
                 if (mux.ExitCode != 0 || Mp4.ReadDuration(temporary) is null)
-                    throw new CaptureException("MP4 kaydedilemedi. " + errorText);
+                    throw new CaptureException("Could not save MP4. " + errorText);
                 File.Move(temporary, outputPath);
                 return destination;
             }
@@ -178,7 +178,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         };
         foreach (var argument in arguments)
             info.ArgumentList.Add(argument);
-        return Process.Start(info) ?? throw new CaptureException("FFmpeg başlatılamadı.");
+        return Process.Start(info) ?? throw new CaptureException("Could not start FFmpeg.");
     }
 
     private static async Task TerminateAsync(Process process)
@@ -212,7 +212,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 !double.TryParse(start, CultureInfo.InvariantCulture, out var startTime) ||
                 !double.TryParse(end, CultureInfo.InvariantCulture, out var endTime) ||
                 !double.IsFinite(startTime) || !double.IsFinite(endTime) || endTime <= startTime)
-                throw new CaptureException("Kayıt parçasının zaman bilgisi okunamadı.");
+                throw new CaptureException("Could not read replay segment timing.");
             return new Segment(file, startTime, endTime);
         }
     }

@@ -112,7 +112,7 @@ public sealed class UploadQueue
         try
         {
             if (!_providers.TryGetValue(clip.Provider, out var provider))
-                throw new UploadException("Yükleme servisi bulunamadı.");
+                throw new UploadException("Upload service not found.");
             var progress = new CallbackProgress(percent => Progress?.Invoke(id, percent));
             var uploaded = await provider.UploadAsync(clip.FilePath, _speedLimit(), progress, uploadToken);
             Update(id, current => current with { State = UploadState.Uploaded, ShareUrl = uploaded.ShareUrl.AbsoluteUri, FallbackProvider = null,
@@ -122,7 +122,7 @@ public sealed class UploadQueue
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             Update(id, current => current with { State = UploadState.Failed, NextAttempt = null,
-                Error = "Uygulama kapatılırken yükleme kesildi." });
+                Error = "Upload interrupted while closing the app." });
             throw;
         }
         catch (OperationCanceledException) when (uploadToken.IsCancellationRequested) { }
@@ -131,7 +131,7 @@ public sealed class UploadQueue
             Update(id, current => current with
             {
                 State = UploadState.Queued, Provider = clip.FallbackProvider.Value, FallbackProvider = null,
-                Attempts = 0, NextAttempt = null, Error = error.Message + " Alternatif servis sıraya alındı."
+                Attempts = 0, NextAttempt = null, Error = error.Message + " Fallback service queued."
             });
         }
         catch (Exception error) when (error is UploadException or HttpRequestException or IOException
@@ -145,9 +145,9 @@ public sealed class UploadQueue
                 delay = requested > TimeSpan.FromDays(30) ? TimeSpan.FromDays(30) : requested;
             var message = error is UploadException ? error.Message : error switch
             {
-                HttpRequestException => "Yükleme servisine bağlanılamadı.",
-                OperationCanceledException => "Yükleme zaman aşımına uğradı.",
-                _ => "Yerel video dosyası okunamadı."
+                HttpRequestException => "Could not connect to the upload service.",
+                OperationCanceledException => "Upload timed out.",
+                _ => "Could not read the local video file."
             };
             Update(id, current => current with
             {

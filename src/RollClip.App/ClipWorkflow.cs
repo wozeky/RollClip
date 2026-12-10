@@ -30,12 +30,13 @@ public partial class MainWindow
 
     private void WatchFolder_Click(object sender, RoutedEventArgs args)
     {
-        var dialog = new OpenFolderDialog { Title = "Kayıt uygulamanızın klip klasörünü seçin" };
+        var dialog = new OpenFolderDialog { Title = T("Kayıt uygulamanızın klip klasörünü seçin", "Choose your capture app's clip folder") };
         if (dialog.ShowDialog(this) != true)
             return;
         if (IsInside(dialog.FolderName, _clipsPath) || IsInside(_clipsPath, dialog.FolderName))
         {
-            StatusMessage.Text = "RollClip’in arşivini içermeyen harici bir klip klasörü seçin.";
+            StatusMessage.Text = T("RollClip’in arşivini içermeyen harici bir klip klasörü seçin.",
+                "Choose an external clip folder outside RollClip's library.");
             return;
         }
         if (!string.Equals(dialog.FolderName, _settings.ImportFolder, StringComparison.OrdinalIgnoreCase))
@@ -117,7 +118,7 @@ public partial class MainWindow
                             65536, FileOptions.Asynchronous))
                             await input.CopyToAsync(output, _shutdown.Token);
                         if (await Task.Run(() => Mp4.ReadDuration(temporary), _shutdown.Token) is null)
-                            throw new InvalidDataException("MP4 tamamlanmamış veya okunamıyor.");
+                            throw new InvalidDataException("MP4 is incomplete or unreadable.");
                         File.Move(temporary, destination);
                     }
                     finally
@@ -138,8 +139,10 @@ public partial class MainWindow
             }
             if (!watched)
             {
-                StatusMessage.Text = failed == 0 ? $"{imported} klip içe aktarıldı."
-                    : $"{imported} klip alındı. {failed} MP4 okunamadı veya hâlâ yazılıyor.";
+                StatusMessage.Text = failed == 0
+                    ? T($"{imported} klip içe aktarıldı.", $"{imported} clip(s) imported.")
+                    : T($"{imported} klip alındı. {failed} MP4 okunamadı veya hâlâ yazılıyor.",
+                        $"{imported} clip(s) imported. {failed} MP4 file(s) could not be read or are still being written.");
                 if (imported > 0)
                     ShowPanel("library");
             }
@@ -167,7 +170,8 @@ public partial class MainWindow
             if (_capture is not null && !_captureBusy && WindowsCapture.ProcessId(_activeCaptureWindow) != _activeCapturePid)
             {
                 await ToggleCaptureAsync(automatic: true);
-                ShowReplayStatus("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
+                ShowReplayStatus(T("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
+                        "Game window closed. Waiting for it to reopen if auto-capture is enabled."),
                     System.Windows.Forms.ToolTipIcon.Info);
             }
             else if (_capture is { } session && !_captureBusy)
@@ -239,7 +243,8 @@ public partial class MainWindow
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            ImportFolderLabel.ToolTip = "Klip klasörü geçici olarak okunamadı. Yeniden denenecek.";
+            ImportFolderLabel.ToolTip = T("Klip klasörü geçici olarak okunamadı. Yeniden denenecek.",
+                "Clip folder is temporarily unreadable. Will retry.");
         }
         finally { _backgroundRunning = false; }
     }
@@ -252,14 +257,15 @@ public partial class MainWindow
             return;
         if (!File.Exists(clip.FilePath))
         {
-            StatusMessage.Text = "Yerel video bulunamadı.";
+            StatusMessage.Text = T("Yerel video bulunamadı.", "Local video file not found.");
             return;
         }
         _editing = true;
         try
         {
             ShowWindow();
-            var editor = new ClipEditor(clip, Path.Combine(_clipsPath, "Paylaşım"), _settings.English,
+            var shareDir = Path.Combine(_clipsPath, T("Paylaşım", "Share"));
+            var editor = new ClipEditor(clip, shareDir, _settings.English,
                 bookmarks => _store?.Change(clip.Id, current => current with { Bookmarks = bookmarks })) { Owner = this };
             if (prepareDiscord)
                 editor.PrepareDiscordOnOpen();
@@ -282,9 +288,9 @@ public partial class MainWindow
                     }
                     finally { _archiveGate.Release(); }
                 }
-                var destination = Path.Combine(_clipsPath, $"Kırpılmış klip-{editor.SavedId:N}.mp4");
+                var destination = Path.Combine(_clipsPath, $"{T("Kırpılmış klip", "Trimmed clip")}-{editor.SavedId:N}.mp4");
                 File.Move(path, destination);
-                await AddClipAsync(destination, clip.Name + " · Kırpılmış", editor.SavedId, clip.Game, allowUpload: false, bookmarks: editor.SavedBookmarks);
+                await AddClipAsync(destination, clip.Name + T(" · Kırpılmış", " · Trimmed"), editor.SavedId, clip.Game, allowUpload: false, bookmarks: editor.SavedBookmarks);
                 if (editor.ReplaceRequested)
                     StatusMessage.Text = T("Orijinal kullanımda veya korumalı. Düzenleme ayrı klip olarak kaydedildi.",
                         "The original is busy or protected. The edit was saved as a separate clip.");
@@ -293,7 +299,7 @@ public partial class MainWindow
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception error) when (IsReplayError(error))
         {
-            StatusMessage.Text = "Klip düzenleyici işlemi tamamlanamadı. " + error.Message;
+            StatusMessage.Text = T("Klip düzenleyici işlemi tamamlanamadı. ", "Clip editor operation failed. ") + error.Message;
         }
         finally { _editing = false; }
     }

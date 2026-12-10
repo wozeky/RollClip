@@ -24,7 +24,8 @@ public partial class MainWindow
                 var thumbnails = DirectoryBytes(Path.Combine(_root, "thumbnails"), "*", nested: false);
                 var replay = DirectoryBytes(Path.Combine(_root, "replay"), "*", nested: true);
                 var staging = DirectoryBytes(_clipsPath, "*.partial", nested: false);
-                var exports = DirectoryBytes(Path.Combine(_clipsPath, "Paylaşım"), "*.partial", nested: false);
+                var exports = DirectoryBytes(Path.Combine(_clipsPath, "Share"), "*.partial", nested: false)
+                    + DirectoryBytes(Path.Combine(_clipsPath, "Paylaşım"), "*.partial", nested: false);
                 return (Count: local.Length, Bytes: local.Sum(file => file.Length), thumbnails, Temporary: replay + staging + exports);
             }, _shutdown.Token);
             StorageStatus.Text = T($"{stats.Count} klip · {stats.Bytes / 1_000_000d:F1} MB · Küçük resim {stats.thumbnails / 1_000_000d:F1} MB · Geçici {stats.Temporary / 1_000_000d:F1} MB",
