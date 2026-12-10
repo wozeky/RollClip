@@ -313,7 +313,7 @@ export const WorkflowScene: React.FC<WorkflowSceneProps> = ({ isVertical }) => {
                 color: THEME.textPrimary,
               }}
             >
-              Auto-sized MP4 · Ready to paste
+              {PROMO_COPY.workflow.shortcutText}
             </span>
           </GlassSurface>
         </div>
