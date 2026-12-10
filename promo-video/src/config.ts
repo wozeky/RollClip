@@ -8,7 +8,7 @@ export interface CompositionFormat {
 }
 
 export interface FeatureItem {
-  readonly id: 'gpu' | 'audio' | 'local';
+  readonly id: 'gpu' | 'editor' | 'local';
   readonly title: string;
   readonly subtitle: string;
 }
@@ -128,13 +128,13 @@ export const PROMO_COPY = {
     items: [
       {
         id: 'gpu',
-        title: '1080p60 GPU Instant Replay',
+        title: 'Zero-Lag GPU Recording',
         subtitle: 'NVENC, AMF & QSV · Zero OBS, zero Electron',
       },
       {
-        id: 'audio',
-        title: 'Per-Game Audio Isolation',
-        subtitle: 'WASAPI game loopback + separate mic track',
+        id: 'editor',
+        title: 'Clip Editor',
+        subtitle: 'Trim, cut & export · No external editor needed',
       },
       {
         id: 'local',

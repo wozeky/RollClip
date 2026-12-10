@@ -48,16 +48,36 @@ const FeatureIcon: React.FC<{
     );
   }
 
-  if (id === 'audio') {
+  if (id === 'editor') {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path
-          d="M4 10V14M8 7V17M12 4V20M16 8V16M20 10V14"
+        <circle
+          cx={6.5}
+          cy={6.5}
+          r={2.5}
           stroke={strokeColor}
-          strokeWidth={1.9}
-          strokeLinecap="round"
+          strokeWidth={1.75}
         />
-        <circle cx={12} cy={4} r={1.2} fill={accentActive ? THEME.accentRed : strokeColor} />
+        <circle
+          cx={6.5}
+          cy={17.5}
+          r={2.5}
+          stroke={strokeColor}
+          strokeWidth={1.75}
+        />
+        <path
+          d="M8.27 8.27L19.5 19.5M19.5 4.5L8.27 15.73"
+          stroke={strokeColor}
+          strokeWidth={1.75}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle
+          cx={12}
+          cy={12}
+          r={1.2}
+          fill={accentActive ? THEME.accentRed : strokeColor}
+        />
       </svg>
     );
   }
