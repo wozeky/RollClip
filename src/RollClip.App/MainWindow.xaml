@@ -239,8 +239,6 @@
       </StackPanel>
       <TextBlock Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
                  Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-      <TextBlock Text="{DynamicResource Str_AppTagline}" FontFamily="{StaticResource EditorialFont}" FontStyle="Italic"
-                 FontSize="14.5" Foreground="#C4C8D2" HorizontalAlignment="Center" Margin="0,4,0,0"/>
      </StackPanel>
 
      <!-- Sculptural 3-Button Liquid Metaball Control Cluster -->
