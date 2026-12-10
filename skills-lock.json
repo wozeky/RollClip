@@ -14,6 +14,13 @@
       "source": "vercel-labs/skills",
       "sourceType": "github"
     },
+    "handoff": {
+      "commit": "9bc9e0c586b06a4469bec807a3fcdf6c739e48f4",
+      "computedHash": "0b3d410b64a2de0e2c0e5e27064c41307c74c9232ff5bfba23494614087d9abb",
+      "skillPath": "SKILL.md",
+      "source": "YourAKShaw/handoff",
+      "sourceType": "github"
+    },
     "karpathy-guidelines": {
       "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2",
       "computedHash": "e64131803b0a34b8c39afc11338a74f8305cf8f69f750620bdf6cb38f6865c52",
