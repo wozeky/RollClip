@@ -13,7 +13,7 @@ internal static class EnglishUi
         ["Klip arşivi"] = "Clip library", ["Arşivi kapat"] = "Close library", ["Klip klasörü"] = "Clip folder",
         ["Orijinali kopyala"] = "Copy original", ["19 MB hazırla"] = "Prepare 19 MB",
         ["Klasörü tara"] = "Recover clips", ["Klibi hazırla"] = "Prepare clip",
-        ["Klip al, kes, Discord’a gönder."] = "Capture, trim, share to Discord.",
+        ["Klip al, kes, anında paylaş."] = "Capture, trim, share instantly.",
         ["Son klibi kes ve paylaş"] = "Trim and share latest clip", ["Kes ve paylaş"] = "Trim and share",
         ["Tanılama raporunu kopyala"] = "Copy diagnostics", ["Pencereleri yenile"] = "Refresh windows",
         ["Oyun penceresini seç"] = "Select game window", ["Kaydedilecek pencere"] = "Window to capture",
@@ -32,7 +32,7 @@ internal static class EnglishUi
         ["Yakalama yöntemi"] = "Capture method", ["Otomatik · WGC → GDI"] = "Auto · WGC → GDI",
         ["WGC · Pencere"] = "WGC · Window", ["DXGI · Ekran 0 (tüm ekran)"] = "DXGI · Output 0 (full display)", ["GDI · Pencere"] = "GDI · Window",
         ["Klip kısayolu"] = "Clip shortcut", ["Oyun etiketi"] = "Game label",
-        ["Sistem sesi (Discord dahil)"] = "System audio (including Discord)",
+        ["Sistem sesi (tüm uygulamalar)"] = "System audio (all apps)",
         ["Sistem sesi yerine yalnız seçili oyunun sesi"] = "Capture only the selected game's audio",
         ["Mikrofonu ayrı kaydet"] = "Record microphone separately", ["Seçilen oyun açılınca kaydı başlat"] = "Start capture when the selected game opens",
         ["OYUN PROFİLLERİ"] = "GAME PROFILES", ["Kayıtlı oyun profilleri"] = "Saved game profiles",
@@ -44,8 +44,8 @@ internal static class EnglishUi
         ["SES"] = "AUDIO", ["KLİP KAYDEDİLDİĞİNDE"] = "WHEN A CLIP IS SAVED",
         ["GÖRÜNÜM VE BAŞLANGIÇ"] = "APPEARANCE & STARTUP",
         ["Kaydedilen MP4 dosyasını panoya kopyala"] = "Copy saved MP4 file to clipboard",
-        ["Discord sohbetinde Ctrl+V ile dosyayı ekleyin. Bu seçenek otomatik yüklemeyi kapatır."] =
-            "Press Ctrl+V in Discord to attach the file. This option turns off automatic uploading.",
+        ["Sohbette Ctrl+V ile dosyayı ekleyin. Bu seçenek otomatik yüklemeyi kapatır."] =
+            "Press Ctrl+V in any chat to attach the file. This option turns off automatic uploading.",
         ["Akıcı ekran geçişleri"] = "Smooth page transitions",
         ["Gelişmiş kayıt, profiller ve ek kısayollar"] = "Advanced capture, profiles & shortcuts",
         ["Arşiv yedekleme ve depolama"] = "Backup & storage",

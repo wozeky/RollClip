@@ -6,7 +6,7 @@ public static class ClipExport
 {
     public const long DiscordBytes = 19_000_000;
     public static IReadOnlyList<(string Label, long Bytes)> SizePresets { get; } =
-        Array.AsReadOnly(new[] { ("19 MB · Discord", DiscordBytes), ("10 MB", 10_000_000L),
+        Array.AsReadOnly(new[] { ("19 MB", DiscordBytes), ("10 MB", 10_000_000L),
             ("50 MB", 50_000_000L), ("100 MB", 100_000_000L), ("500 MB", 500_000_000L) });
 
     private const int AudioRate = 96_000;

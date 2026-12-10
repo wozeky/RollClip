@@ -666,7 +666,7 @@ public partial class MainWindow : Window
             {
                 var copied = await TryCopySavedClipAsync(saved.FilePath);
                 StatusMessage.Text = copied
-                    ? T("MP4 panoda. Discord sohbetinde Ctrl+V ile ekleyin.", "MP4 copied. Press Ctrl+V in Discord to attach it.")
+                    ? T("MP4 panoda. Sohbette Ctrl+V ile ekleyin.", "MP4 copied. Press Ctrl+V in any chat to attach it.")
                     : T("Klip kaydedildi ancak dosya panoya kopyalanamadı.", "Clip saved, but the file could not be copied to the clipboard.");
             }
             if (test)

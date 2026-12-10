@@ -24,17 +24,17 @@ public partial class DiscordShareDialog : Window
         _english = english;
         if (english)
         {
-            Title = Heading.Text = "Send to Discord";
+            Title = Heading.Text = "Send to channel";
             Description.Text = "Choose a server channel. The file is posted under the channel webhook's identity.";
             Send.Content = "Send MP4";
             Remove.Content = "Remove channel";
             AddLabel.Text = "Add channel";
-            Help.Text = "Discord → Server Settings → Integrations → Webhooks. Create a webhook for the channel and enter its URL below.";
+            Help.Text = "Open Server Settings → Integrations → Webhooks, create a channel webhook, and paste its URL below.";
             NameLabel.Text = "Channel name (example: My server · #clips)";
-            AddressLabel.Text = "Discord webhook URL";
+            AddressLabel.Text = "Webhook URL";
             Add.Content = "Save channel";
-            DirectHelp.Text = "For a friend or group DM, copy the file and finish sending it in Discord.";
-            Direct.Content = "Open Discord and copy MP4";
+            DirectHelp.Text = "For a direct or group chat, copy the file to the clipboard and paste it.";
+            Direct.Content = "Copy MP4 and open chat";
             Cancel.Content = "Cancel";
         }
 
@@ -67,7 +67,7 @@ public partial class DiscordShareDialog : Window
         var name = ChannelName.Text.Trim();
         if (name.Length == 0 || !DiscordWebhook.TryReadAddress(Address.Password, out var endpoint))
         {
-            Status.Text = T("Kanal adını ve geçerli bir Discord webhook adresini gir.", "Enter a channel name and a valid Discord webhook URL.");
+            Status.Text = T("Kanal adını ve geçerli bir webhook adresini gir.", "Enter a channel name and a valid webhook URL.");
             return;
         }
         if (_channels.Count >= 30 || _channels.Any(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))

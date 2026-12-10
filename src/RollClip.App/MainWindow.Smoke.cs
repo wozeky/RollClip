@@ -59,6 +59,9 @@ public partial class MainWindow
             }
 
             ShowPanel("home");
+            UpdateLayout();
+            if (!LiquidGlassEffect.IsShaderReady)
+                throw new InvalidOperationException("Liquid glass pixel shader failed to compile: " + LiquidGlassEffect.ShaderCompileError);
             ExportPng("");
             void VerifySwitch(System.Windows.Controls.Control control, string name, string knobName, bool on)
             {

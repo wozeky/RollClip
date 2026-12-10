@@ -50,7 +50,7 @@ public partial class ClipEditor : Window
         if (english)
         {
             EnglishUi.Apply(this);
-            SendDiscordButton.Content = "Send to Discord";
+            SendDiscordButton.Content = "Send to channel";
             OpenDiscordMessage.Content = "Open message";
         }
         foreach (var preset in ClipExport.SizePresets)
@@ -273,7 +273,7 @@ public partial class ClipEditor : Window
         try { Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }); }
         catch (Win32Exception)
         {
-            Feedback.Text = EnglishUi.Choose(_english, "Discord açılamadı.", "Discord could not be opened.");
+            Feedback.Text = EnglishUi.Choose(_english, "Sohbet bağlantısı açılamadı.", "Chat link could not be opened.");
         }
     }
 
@@ -331,7 +331,7 @@ public partial class ClipEditor : Window
                 limit = Math.Min(limit, ClipExport.DiscordBytes);
             var copy = discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
                 !_clip.SeparateMicrophone && Mute.IsChecked != true && source.Length <= limit;
-            var destination = copy ? source.FullName : Path.Combine(_folder, $"{(discord ? "Discord" : "Kırpılmış klip")}-{id:N}.mp4");
+            var destination = copy ? source.FullName : Path.Combine(_folder, $"{(discord ? "Paylaşım" : "Kırpılmış klip")}-{id:N}.mp4");
             if (!copy)
             {
                 Feedback.Text = EnglishUi.Choose(_english, "Video hazırlanıyor…", "Preparing video…");
@@ -357,16 +357,16 @@ public partial class ClipEditor : Window
                     _discordMessage = null;
                     OpenDiscordMessage.Visibility = Visibility.Collapsed;
                     ExportProgress.Visibility = Visibility.Collapsed;
-                    Feedback.Text = EnglishUi.Choose(_english, "Discord'a yükleniyor…", "Uploading to Discord…");
+                    Feedback.Text = EnglishUi.Choose(_english, "Kanala yükleniyor…", "Uploading to channel…");
                     await using var video = File.OpenRead(destination);
                     _discordMessage = await DiscordWebhook.SendAsync(DiscordClient, webhook, video, cancellation.Token);
                     OpenDiscordMessage.Visibility = Visibility.Visible;
-                    Feedback.Text = EnglishUi.Choose(_english, "Klip Discord kanalına gönderildi.", "Clip sent to the Discord channel.");
+                    Feedback.Text = EnglishUi.Choose(_english, "Klip kanala gönderildi.", "Clip sent to the channel.");
                 }
                 else
                 {
                     Clipboard.SetFileDropList(new StringCollection { destination });
-                    Feedback.Text = EnglishUi.Choose(_english, "Dosya panoda. Discord'da Ctrl+V ile ekleyebilirsiniz.", "File copied. Press Ctrl+V in Discord to attach it.");
+                    Feedback.Text = EnglishUi.Choose(_english, "Dosya panoda. Ctrl+V ile ekleyebilirsiniz.", "File copied. Press Ctrl+V to attach it.");
                     if (openDiscord)
                         OpenDiscord(DiscordHome);
                 }
@@ -387,7 +387,7 @@ public partial class ClipEditor : Window
         catch (OperationCanceledException) { Feedback.Text = EnglishUi.Choose(_english, "Dışa aktarma iptal edildi.", "Export cancelled."); }
         catch (Exception error) when (error is HttpRequestException or JsonException)
         {
-            Feedback.Text = EnglishUi.Choose(_english, "Discord gönderimi doğrulanamadı. Tekrar denemeden önce kanalı kontrol et.", "Discord delivery could not be confirmed. Check the channel before retrying.");
+            Feedback.Text = EnglishUi.Choose(_english, "Kanal gönderimi doğrulanamadı. Tekrar denemeden önce kanalı kontrol et.", "Channel delivery could not be confirmed. Check the channel before retrying.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ExternalException)
         {

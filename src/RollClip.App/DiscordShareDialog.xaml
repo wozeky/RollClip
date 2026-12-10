@@ -14,27 +14,29 @@
  </WindowChrome.WindowChrome>
 
  <Grid Background="#F4050507">
-  <!-- Cached Monochrome Glass Background & Subtle Diagonal Prism Streak -->
+  <!-- Cached Monochrome Glass Background & Subtle Optical Refraction Ribbon -->
   <Grid x:Name="DiscordBackdrop" IsHitTestVisible="False">
    <Grid.CacheMode>
     <BitmapCache EnableClearType="False" RenderAtScale="1"/>
    </Grid.CacheMode>
    <Viewbox Stretch="UniformToFill">
-    <Canvas Width="560" Height="640">
-     <Path Data="M -40,180 C 160,90 360,340 600,150 L 600,680 L -40,680 Z" Stroke="#14FFFFFF" StrokeThickness="1">
+    <Canvas Width="560" Height="640" Opacity="0.62">
+     <Path Data="M -40,180 C 160,90 360,340 600,150 L 600,680 L -40,680 Z" Stroke="#20FFFFFF" StrokeThickness="1.1">
       <Path.Fill>
        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#3A15171F" Offset="0"/>
+        <GradientStop Color="#44161A26" Offset="0"/>
         <GradientStop Color="#96050507" Offset="1"/>
        </LinearGradientBrush>
       </Path.Fill>
      </Path>
+     <Path Data="M -40,470 C 180,380 390,520 600,400" Stroke="#1ADCEEFF" StrokeThickness="1.1"/>
      <Canvas Width="560" Height="640">
       <Canvas.Effect>
-       <BlurEffect Radius="20" RenderingBias="Performance"/>
+       <BlurEffect Radius="22" RenderingBias="Performance"/>
       </Canvas.Effect>
-      <Path Data="M -40,70 C 180,240 360,290 600,560" Stroke="#4464AEEC" StrokeThickness="28" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -40,80 C 180,250 360,300 600,570" Stroke="#72FFFFFF" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -40,70 C 180,240 360,290 600,560" Stroke="#4C6EC2FF" StrokeThickness="30" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -40,92 C 180,262 360,312 600,582" Stroke="#2E8878F0" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -40,80 C 180,250 360,300 600,570" Stroke="#58FFFFFF" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
      </Canvas>
     </Canvas>
    </Viewbox>
@@ -55,7 +57,7 @@
   </Grid>
 
   <!-- Single Airy Monochrome Liquid Glass Surface -->
-  <local:ChromeGlass Variant="Elevated" Radius="24" BackdropTarget="{Binding ElementName=DiscordBackdrop}" Margin="18,44,18,18">
+  <local:ChromeGlass Variant="Elevated" Radius="24" BlurRadius="12" BackdropTarget="{Binding ElementName=DiscordBackdrop}" Margin="18,44,18,18">
    <StackPanel Margin="26,22,26,22">
     <TextBlock x:Name="Heading" Text="{DynamicResource Str_DiscordTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="26"
                Foreground="#FFFFFF" Margin="0,0,0,4"/>

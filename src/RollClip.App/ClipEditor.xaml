@@ -14,28 +14,29 @@
  </WindowChrome.WindowChrome>
 
  <Grid x:Name="EditorRoot" Background="#F4050507">
-  <!-- Cached Obsidian Sculptural Curves & Prism Light Refraction -->
+  <!-- Cached Obsidian Sculptural Curves & Optical Refraction Ribbon -->
   <Grid x:Name="EditorBackdrop" IsHitTestVisible="False">
    <Grid.CacheMode>
     <BitmapCache EnableClearType="False" RenderAtScale="1"/>
    </Grid.CacheMode>
    <Viewbox Stretch="UniformToFill">
     <Canvas Width="900" Height="700">
-     <Path Data="M -60,480 C 240,340 580,580 960,360 L 960,740 L -60,740 Z" Stroke="#16FFFFFF" StrokeThickness="1">
+     <Path Data="M -60,480 C 240,340 580,580 960,360 L 960,740 L -60,740 Z" Stroke="#24FFFFFF" StrokeThickness="1.2">
       <Path.Fill>
        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#3814161D" Offset="0"/>
-        <GradientStop Color="#90050507" Offset="1"/>
+        <GradientStop Color="#44161A26" Offset="0"/>
+        <GradientStop Color="#96050507" Offset="1"/>
        </LinearGradientBrush>
       </Path.Fill>
      </Path>
+     <Path Data="M -40,565 C 260,645 580,475 940,595" Stroke="#22DCEEFF" StrokeThickness="1.2"/>
      <Canvas Width="900" Height="700">
       <Canvas.Effect>
-       <BlurEffect Radius="22" RenderingBias="Performance"/>
+       <BlurEffect Radius="24" RenderingBias="Performance"/>
       </Canvas.Effect>
-      <Path Data="M -40,460 C 260,560 620,420 940,650" Stroke="#4C64AEEC" StrokeThickness="34" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -30,480 C 270,580 630,440 940,670" Stroke="#38D68C58" StrokeThickness="16" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -40,468 C 260,568 620,428 940,658" Stroke="#78FFFFFF" StrokeThickness="8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -40,480 C 260,580 620,450 940,640" Stroke="#546EC2FF" StrokeThickness="36" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -30,505 C 270,605 630,475 940,665" Stroke="#348878F0" StrokeThickness="18" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M -40,488 C 260,588 620,458 940,648" Stroke="#56FFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
      </Canvas>
     </Canvas>
    </Viewbox>
@@ -82,7 +83,7 @@
    </Border>
 
    <!-- Single Piece Liquid Glass Editing Bar -->
-   <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="22" BackdropTarget="{Binding ElementName=EditorBackdrop}" Margin="0,10,0,0">
+   <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="22" BlurRadius="10" BackdropTarget="{Binding ElementName=EditorBackdrop}" Margin="0,10,0,0">
     <StackPanel Margin="16,10,16,10">
      <!-- Subrow 1: Tick-Line Trim Scrubber & Hairline Bookmark Rail + Mono Clock & Volume -->
      <Grid>
@@ -110,16 +111,29 @@
 
      <Separator Margin="0,7,0,8"/>
 
-     <!-- Subrow 2: 3-Button Liquid Metaball Playback Cluster + Export Size & White Send Discord Pill -->
+     <!-- Subrow 2: 3-Button Liquid Metaball Playback Cluster + Export Size & Primary Send Pill -->
      <DockPanel>
       <!-- Left: Smooth C1 Metaball 3-Cluster -->
       <Canvas DockPanel.Dock="Left" Width="156" Height="56" Margin="0,0,12,0">
        <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
-             Canvas.Top="-2" Stroke="{StaticResource GlassRim}" StrokeThickness="1.1">
+             Canvas.Top="-2" Stroke="#55000000" StrokeThickness="2.8" IsHitTestVisible="False"/>
+       <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
+             Canvas.Top="-2" Stroke="{StaticResource AccentRim}" StrokeThickness="1.3">
         <Path.Fill>
          <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
-          <GradientStop Color="#7C161820" Offset="0"/>
-          <GradientStop Color="#9A090A0E" Offset="1"/>
+          <GradientStop Color="#6622283A" Offset="0"/>
+          <GradientStop Color="#7E0B0D14" Offset="0.6"/>
+          <GradientStop Color="#6E1A2030" Offset="1"/>
+         </LinearGradientBrush>
+        </Path.Fill>
+       </Path>
+       <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
+             Canvas.Top="-2" Opacity="0.62" IsHitTestVisible="False">
+        <Path.Fill>
+         <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+          <GradientStop Color="#44FFFFFF" Offset="0"/>
+          <GradientStop Color="#00FFFFFF" Offset="0.45"/>
+          <GradientStop Color="#1ADCEEFF" Offset="1"/>
          </LinearGradientBrush>
         </Path.Fill>
        </Path>
@@ -133,7 +147,7 @@
                Content="{DynamicResource Str_AddBookmark}" Tag="{StaticResource FluentBookmark}" Click="AddBookmark_Click"/>
       </Canvas>
 
-      <!-- Right: Target Preset + Solid White Discord Pill + Circular Export Actions -->
+      <!-- Right: Target Preset + Solid White Channel Pill + Circular Export Actions -->
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
        <ComboBox x:Name="ExportSizeChoice" Width="142" MinHeight="34" Margin="0,0,8,0"
                  AutomationProperties.Name="{DynamicResource Str_FileSizeTarget}"/>
