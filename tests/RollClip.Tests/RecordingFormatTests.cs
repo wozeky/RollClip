@@ -20,7 +20,15 @@ public sealed class RecordingFormatTests
     [Fact]
     public void LightProfileReducesBitrateEvenWithSoftwareEncoder()
     {
-        Assert.True(RecordingFormat.Select(RecordingQuality.Light, true).Mbps
-            < RecordingFormat.Select(RecordingQuality.High, true).Mbps);
+        var light = RecordingFormat.Select(RecordingQuality.Light, true);
+        var highSw = RecordingFormat.Select(RecordingQuality.High, true);
+        var highHw = RecordingFormat.Select(RecordingQuality.High, false);
+        var balancedHw = RecordingFormat.Select(RecordingQuality.Balanced, false);
+
+        Assert.Equal((4, 6), (light.Mbps, light.MaxMbps));
+        Assert.Equal((6, 8), (highSw.Mbps, highSw.MaxMbps));
+        Assert.Equal((8, 10), (balancedHw.Mbps, balancedHw.MaxMbps));
+        Assert.Equal((12, 14), (highHw.Mbps, highHw.MaxMbps));
+        Assert.True(light.Mbps < highSw.Mbps);
     }
 }
