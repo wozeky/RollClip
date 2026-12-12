@@ -36,7 +36,8 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
         {
             Provider.Litterbox => "https://litterbox.catbox.moe/resources/internals/api.php",
             Provider.Catbox => "https://catbox.moe/user/api.php",
-            _ => "https://upload.gofile.io/uploadfile"
+            Provider.Gofile => "https://upload.gofile.io/uploadfile",
+            _ => throw new ArgumentOutOfRangeException(nameof(provider))
         };
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -68,14 +69,30 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
                 status is 408 or 429 or >= 500 and <= 599, wait, rejectedForCapacity: status == 413);
         }
 
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var body = await ReadBoundedTextAsync(response.Content, 65536, cancellationToken);
         var link = Id switch
         {
             Provider.Litterbox => ParseLitterbox(body),
             Provider.Catbox => ParseCatbox(body),
-            _ => ParseGofile(body)
+            Provider.Gofile => ParseGofile(body),
+            _ => throw new ArgumentOutOfRangeException(nameof(provider))
         };
         return new UploadResult(link, new UploadTiming(video.BodyWrittenAt ?? watch.Elapsed, watch.Elapsed));
+    }
+
+    private static async Task<string> ReadBoundedTextAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+    {
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[4096];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > maxBytes)
+                throw new UploadException("Service did not return a valid share link.");
+            buffer.Write(chunk, 0, read);
+        }
+        return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
 
     private static Uri ParseLitterbox(string body) => ValidateLink(body.Trim(), "litter.catbox.moe", "/");
@@ -107,6 +124,9 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
             || !uri.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal)
             || uri.AbsolutePath.Length <= prefix.Length || uri.Query.Length != 0 || uri.Fragment.Length != 0)
             throw new UploadException("Service did not return a valid share link.");
+        var remainder = uri.AbsolutePath[prefix.Length..];
+        if (remainder.Length == 0 || remainder.Contains('/') || remainder.Contains("..", StringComparison.Ordinal))
+            throw new UploadException("Service did not return a valid share link.");
         return uri;
     }
 
@@ -128,6 +148,7 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
             CancellationToken cancellationToken)
         {
             input.Position = 0;
+            var totalLength = input.Length;
             var pacing = Stopwatch.StartNew();
             var lastReport = TimeSpan.Zero;
             var blockSize = limitKibPerSecond > 0 ? (int)Math.Clamp(limitKibPerSecond * 256L, 1024L, 65536L) : 65536;
@@ -144,10 +165,11 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
                 }
                 await stream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 sent += read;
-                if (pacing.Elapsed - lastReport >= TimeSpan.FromMilliseconds(200) || sent == input.Length)
+                if (pacing.Elapsed - lastReport >= TimeSpan.FromMilliseconds(200) || sent >= totalLength)
                 {
                     lastReport = pacing.Elapsed;
-                    progress?.Report(100d * sent / input.Length);
+                    if (totalLength > 0)
+                        progress?.Report(Math.Clamp(100d * sent / totalLength, 0, 100));
                 }
             }
             BodyWrittenAt = transfer.Elapsed;

@@ -1,18 +1,22 @@
 ---
-name: Sorun bildir
-about: Kayıt, ses, paylaşım veya kurulum hatası
+name: Bug Report
+about: Report a capture, audio, editing, sharing, or installer problem
 title: ''
 labels: ''
 assignees: ''
 ---
-## Beklenen ve görülen davranış
+## Expected vs Actual Behavior
 
-## Tekrarlama adımları
+## Steps to Reproduce
 
-## Ortam
+## Environment
 
-RollClip sürümü, Windows derlemesi, GPU/sürücü, kayıt profili ve ses modu.
+- RollClip version:
+- Windows 11 build:
+- GPU and driver version:
+- Capture profile and method (WGC / DXGI / GDI):
+- Audio mode (Game audio / System audio / Mic):
 
-## Tanılama
+## Diagnostics
 
-Kişisel yolları, webhook adreslerini ve özel paylaşım bağlantılarını çıkarın.
+Paste the diagnostics summary if relevant. Remove personal file paths, webhook URLs, and private share links before posting.

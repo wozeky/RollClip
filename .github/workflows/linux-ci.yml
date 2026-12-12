@@ -1,0 +1,98 @@
+name: Linux CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  dotnet-core:
+    name: Build, Audit & Core Tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore RollClip.slnx
+      - name: Audit direct and transitive NuGet dependencies
+        run: |
+          audit_json="$RUNNER_TEMP/nuget-audit.json"
+          dotnet package list --project RollClip.slnx --include-transitive --vulnerable --format json --no-restore > "$audit_json"
+          python3 - "$audit_json" <<'PY'
+          import json, pathlib, sys
+          data = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          if data.get("problems"):
+              raise SystemExit(f"Dependency audit problems: {data['problems']}")
+          for project in data.get("projects", []):
+              for fw in project.get("frameworks", []):
+                  for pkg in fw.get("topLevelPackages", []) + fw.get("transitivePackages", []):
+                      if pkg.get("vulnerabilities"):
+                          raise SystemExit(f"NuGet advisory for {pkg['id']} in {project['path']}")
+          print("NuGet dependency audit passed with 0 vulnerabilities.")
+          PY
+      - name: Build solution
+        run: dotnet build RollClip.slnx -c Release --no-restore
+      - name: Run unit tests and enforce 80%+ Core line coverage
+        run: |
+          results="$RUNNER_TEMP/rollclip-test-results"
+          rm -rf "$results"
+          VSTEST_DISABLE_ARTIFACTS_DIRECTORY_VERIFICATION=1 dotnet test tests/RollClip.Tests/RollClip.Tests.csproj -c Release --no-build --verbosity normal --results-directory "$results" --collect:"XPlat Code Coverage"
+          python3 - "$results" <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          reports = list(pathlib.Path(sys.argv[1]).rglob("coverage.cobertura.xml"))
+          if not reports:
+              raise SystemExit("Coverage report was not generated.")
+          root = ET.parse(reports[0]).getroot()
+          pkg = next((p for p in root.findall("./packages/package") if p.attrib.get("name") == "RollClip.Core"), None)
+          if pkg is None:
+              raise SystemExit("RollClip.Core missing from coverage report.")
+          line_rate = float(pkg.attrib["line-rate"]) * 100.0
+          branch_rate = float(pkg.attrib["branch-rate"]) * 100.0
+          print(f"RollClip.Core coverage: {line_rate:.1f}% line, {branch_rate:.1f}% branch")
+          if line_rate < 80.0:
+              raise SystemExit(f"RollClip.Core line coverage ({line_rate:.1f}%) is below the 80.0% threshold.")
+          PY
+      - name: Check Python tooling syntax
+        run: python3 -m py_compile tools/generate_chrome.py
+
+  promo-and-docs:
+    name: Promo Video Typecheck & Asset Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: promo-video/package-lock.json
+      - name: Install promo-video dependencies
+        working-directory: promo-video
+        run: npm ci
+      - name: Type-check promo-video TypeScript
+        working-directory: promo-video
+        run: npx tsc --noEmit
+      - name: Verify shared screenshots and site assets
+        run: |
+          test -s docs/favicon.ico
+          for name in home library editor; do
+            cmp -s "docs/screenshots/${name}.png" "promo-video/public/screenshots/${name}.png" || {
+              echo "Screenshot mismatch for ${name}.png between docs/screenshots and promo-video/public/screenshots"
+              exit 1
+            }
+          done

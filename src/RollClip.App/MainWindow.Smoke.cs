@@ -257,9 +257,9 @@ public partial class MainWindow
             {
                 var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
                     new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true, Bookmarks: [0.8, 2.0]);
-                await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _settings.English, _ => { }), "editor");
+                await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { }), "editor");
             }
-            await ExportWindowPngAsync(new DiscordShareDialog(_settings.English), "discord");
+            await ExportWindowPngAsync(new DiscordShareDialog(_settings.English, _root), "discord");
             Activate();
             ShowPanel("home");
             ExportPng("compact", 900, 700);
@@ -348,7 +348,7 @@ public partial class MainWindow
                  FormattableString.Invariant($"RollClip CPU {appCpu:P1} · working set {appWorkingSet / 1048576d:F1} MiB"),
                  FormattableString.Invariant($"FFmpeg CPU {recorderCpu:P1} · working set {recorderEnd.WorkingSetBytes / 1048576d:F1} MiB")]);
         }
-        catch (Exception error) when (IsReplayError(error))
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
             File.WriteAllText(_smokeMarker!, error.Message);
             result = 1;

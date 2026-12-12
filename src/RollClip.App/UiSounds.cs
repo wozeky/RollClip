@@ -59,8 +59,8 @@ public static class UiSounds
             case ComboBox { IsDropDownOpen: true }:
                 return;
             case ListBoxItem or ComboBoxItem:
-                for (var child = args.OriginalSource as DependencyObject; child is Visual && child != control;
-                     child = VisualTreeHelper.GetParent(child))
+                for (var child = args.OriginalSource as DependencyObject; child is not null && child != control;
+                     child = child is Visual ? VisualTreeHelper.GetParent(child) : LogicalTreeHelper.GetParent(child))
                     if (child is ButtonBase)
                         return;
                 if (ItemsControl.ItemsControlFromItemContainer(control) is { } owner)
@@ -125,6 +125,8 @@ public static class UiSounds
     /// <summary>Plays a short, gentle two-note chime once per saved clip with anti-spam debouncing.</summary>
     internal static void PlayClipSaved()
     {
+        if (!_available)
+            return;
         var now = Stopwatch.GetTimestamp();
         var elapsedMs = Stopwatch.GetElapsedTime(_lastClipSavedTick, now).TotalMilliseconds;
         if (_lastClipSavedTick != 0 && elapsedMs < 450)

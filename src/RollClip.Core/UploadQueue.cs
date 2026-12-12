@@ -1,6 +1,6 @@
 namespace RollClip.Core;
 
-public sealed class UploadQueue
+public sealed class UploadQueue : IDisposable
 {
     private const int MaxAttempts = 3;
     private readonly ClipStore _store;
@@ -10,6 +10,8 @@ public sealed class UploadQueue
     private readonly object _activeGate = new();
     private Guid? _activeId;
     private CancellationTokenSource? _activeUpload;
+    private int _disposed;
+    private int _running;
 
     public UploadQueue(ClipStore store, IEnumerable<IUploadProvider> providers, Func<int> speedLimit)
     {
@@ -23,12 +25,27 @@ public sealed class UploadQueue
 
     public Clip? Enqueue(Guid id, Provider provider, Provider? fallback = null, bool renew = false)
     {
-        if (!_providers.ContainsKey(provider) || (fallback is { } other && (other == provider || !_providers.ContainsKey(other))))
+        if (!_providers.ContainsKey(provider))
             throw new ArgumentOutOfRangeException(nameof(provider));
-        var clip = _store.Change(id, current => (current.State is UploadState.Local or UploadState.Failed or UploadState.Cancelled || (renew && current.State == UploadState.Uploaded))
-            ? current with { State = UploadState.Queued, Provider = provider, Attempts = 0, NextAttempt = null, Error = null,
-                FallbackProvider = fallback }
-            : null);
+        if (fallback is { } other && (other == provider || !_providers.ContainsKey(other)))
+            throw new ArgumentOutOfRangeException(nameof(fallback));
+        var clip = _store.Change(id, current =>
+            current.LocalRemovedAt is null &&
+            (current.State is UploadState.Local or UploadState.Failed or UploadState.Cancelled ||
+             (renew && current.State == UploadState.Uploaded))
+                ? current with
+                {
+                    State = UploadState.Queued,
+                    Provider = provider,
+                    Attempts = 0,
+                    NextAttempt = null,
+                    Error = null,
+                    FallbackProvider = fallback,
+                    ShareUrl = renew ? null : current.ShareUrl,
+                    Timing = renew ? null : current.Timing,
+                    LinkExpiresAt = renew ? null : current.LinkExpiresAt
+                }
+                : null);
         if (clip is not null)
         {
             Changed?.Invoke(clip);
@@ -49,9 +66,17 @@ public sealed class UploadQueue
             ? current with { State = UploadState.Cancelled, Error = null, NextAttempt = null, FallbackProvider = null } : null);
         if (clip is null)
             return false;
+        CancellationTokenSource? toCancel = null;
         lock (_activeGate)
+        {
             if (_activeId == id)
-                _activeUpload?.Cancel();
+                toCancel = _activeUpload;
+        }
+        if (toCancel is not null)
+        {
+            try { toCancel.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
         Changed?.Invoke(clip);
         Signal();
         return true;
@@ -59,27 +84,37 @@ public sealed class UploadQueue
 
     public void Signal()
     {
+        if (Volatile.Read(ref _disposed) != 0)
+            return;
         try { _wake.Release(); }
-        catch (SemaphoreFullException) { }
+        catch (Exception error) when (error is SemaphoreFullException or ObjectDisposedException) { }
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        if (Interlocked.Exchange(ref _running, 1) != 0)
+            throw new InvalidOperationException("Upload queue worker is already running.");
+        try
         {
-            var now = DateTimeOffset.UtcNow;
-            var queued = _store.Snapshot().Where(clip => clip.State == UploadState.Queued)
-                .OrderBy(clip => clip.NextAttempt ?? DateTimeOffset.MinValue).ThenBy(clip => clip.CreatedAt)
-                .FirstOrDefault();
-            if (queued is not null && (queued.NextAttempt is null || queued.NextAttempt <= now))
-                await UploadAsync(queued.Id, cancellationToken);
-            else
+            while (!cancellationToken.IsCancellationRequested)
             {
-                var wait = queued?.NextAttempt - now ?? TimeSpan.FromMinutes(1);
-                await _wake.WaitAsync(wait > TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : wait,
-                    cancellationToken);
+                var now = DateTimeOffset.UtcNow;
+                var queued = _store.Snapshot().Where(clip => clip.State == UploadState.Queued)
+                    .OrderBy(clip => clip.NextAttempt ?? DateTimeOffset.MinValue).ThenBy(clip => clip.CreatedAt)
+                    .FirstOrDefault();
+                if (queued is not null && (queued.NextAttempt is null || queued.NextAttempt <= now))
+                    await UploadAsync(queued.Id, cancellationToken);
+                else
+                {
+                    var wait = queued?.NextAttempt - now ?? TimeSpan.FromMinutes(1);
+                    if (wait < TimeSpan.Zero)
+                        wait = TimeSpan.Zero;
+                    await _wake.WaitAsync(wait > TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : wait,
+                        cancellationToken);
+                }
             }
         }
+        finally { Volatile.Write(ref _running, 0); }
     }
 
     private async Task UploadAsync(Guid id, CancellationToken cancellationToken)
@@ -104,7 +139,7 @@ public sealed class UploadQueue
     private async Task UploadCoreAsync(Guid id, CancellationToken uploadToken, CancellationToken cancellationToken)
     {
         var clip = _store.Change(id, current => current.State == UploadState.Queued
-            ? current with { State = UploadState.Uploading, Attempts = current.Attempts + 1, Error = null }
+            ? current with { State = UploadState.Uploading, Attempts = current.Attempts + 1, NextAttempt = null, Error = null }
             : null);
         if (clip is null)
             return;
@@ -115,23 +150,39 @@ public sealed class UploadQueue
                 throw new UploadException("Upload service not found.");
             var progress = new CallbackProgress(percent => Progress?.Invoke(id, percent));
             var uploaded = await provider.UploadAsync(clip.FilePath, _speedLimit(), progress, uploadToken);
-            Update(id, current => current with { State = UploadState.Uploaded, ShareUrl = uploaded.ShareUrl.AbsoluteUri, FallbackProvider = null,
-                Timing = uploaded.Timing, LinkExpiresAt = clip.Provider == Provider.Litterbox ? DateTimeOffset.UtcNow.AddHours(24) : null,
-                Error = null, NextAttempt = null });
+            Update(id, current => current with
+            {
+                State = UploadState.Uploaded,
+                ShareUrl = uploaded.ShareUrl.AbsoluteUri,
+                FallbackProvider = null,
+                Timing = uploaded.Timing,
+                LinkExpiresAt = clip.Provider == Provider.Litterbox ? DateTimeOffset.UtcNow.AddHours(24) : null,
+                Error = null,
+                NextAttempt = null
+            });
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            Update(id, current => current with { State = UploadState.Failed, NextAttempt = null,
-                Error = "Upload interrupted while closing the app." });
+            Update(id, current => current with
+            {
+                State = UploadState.Failed,
+                NextAttempt = null,
+                Error = "Upload interrupted while closing the app."
+            });
             throw;
         }
         catch (OperationCanceledException) when (uploadToken.IsCancellationRequested) { }
-        catch (UploadException error) when (error.RejectedForCapacity && clip.FallbackProvider is not null)
+        catch (UploadException error) when (error.RejectedForCapacity &&
+            clip.FallbackProvider is { } fallback && fallback != clip.Provider && _providers.ContainsKey(fallback))
         {
             Update(id, current => current with
             {
-                State = UploadState.Queued, Provider = clip.FallbackProvider.Value, FallbackProvider = null,
-                Attempts = 0, NextAttempt = null, Error = error.Message + " Fallback service queued."
+                State = UploadState.Queued,
+                Provider = fallback,
+                FallbackProvider = null,
+                Attempts = 0,
+                NextAttempt = null,
+                Error = error.Message + " Fallback service queued."
             });
         }
         catch (Exception error) when (error is UploadException or HttpRequestException or IOException
@@ -140,9 +191,15 @@ public sealed class UploadQueue
             var retry = error is HttpRequestException or OperationCanceledException
                 || error is UploadException { Retryable: true };
             var canRetry = retry && clip.Attempts < MaxAttempts;
-            var delay = TimeSpan.FromSeconds(5 * Math.Pow(2, clip.Attempts - 1));
-            if (error is UploadException { RetryAfter: { } requested } && requested > delay)
-                delay = requested > TimeSpan.FromDays(30) ? TimeSpan.FromDays(30) : requested;
+            DateTimeOffset? nextAttempt = null;
+            if (canRetry)
+            {
+                var exponent = Math.Clamp(clip.Attempts - 1, 0, 10);
+                var delay = TimeSpan.FromSeconds(5 * Math.Pow(2, exponent));
+                if (error is UploadException { RetryAfter: { } requested } && requested > delay)
+                    delay = requested > TimeSpan.FromDays(30) ? TimeSpan.FromDays(30) : requested;
+                nextAttempt = DateTimeOffset.UtcNow + delay;
+            }
             var message = error is UploadException ? error.Message : error switch
             {
                 HttpRequestException => "Could not connect to the upload service.",
@@ -151,8 +208,18 @@ public sealed class UploadQueue
             };
             Update(id, current => current with
             {
-                State = canRetry ? UploadState.Queued : UploadState.Failed, Error = message,
-                NextAttempt = canRetry ? DateTimeOffset.UtcNow + delay : null
+                State = canRetry ? UploadState.Queued : UploadState.Failed,
+                Error = message,
+                NextAttempt = nextAttempt
+            });
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Update(id, current => current with
+            {
+                State = UploadState.Failed,
+                NextAttempt = null,
+                Error = "Upload attempt failed."
             });
         }
     }
@@ -161,6 +228,13 @@ public sealed class UploadQueue
     {
         if (_store.Change(id, item => item.State == UploadState.Uploading ? update(item) : null) is { } clip)
             Changed?.Invoke(clip);
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        _wake.Dispose();
     }
 
     private sealed class CallbackProgress(Action<double> callback) : IProgress<double>

@@ -23,7 +23,9 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     private string? _audioWarning;
     public string AudioStatus => string.Join(" · ", new[] { _audioWarning }.Concat(_audio.Select(feed => feed.Status)).OfType<string>());
     public bool SeparateMicrophone { get; private set; }
-    public Task Completion => WatchCompletionAsync(_recorder!.Completion, _audio.Select(feed => feed.Failure).ToArray());
+    public Task Completion => _recorder is { } recorder
+        ? WatchCompletionAsync(recorder.Completion, _audio.Select(feed => feed.Failure).ToArray())
+        : Task.CompletedTask;
 
     private static async Task WatchCompletionAsync(Task recorder, Task[] failures)
     {

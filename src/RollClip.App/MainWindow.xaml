@@ -143,37 +143,10 @@
    </StackPanel>
   </Grid>
 
-  <!-- Minimal Right-Edge Hairline Vertical Index & Live Status Line -->
-  <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,12,20,0" IsHitTestVisible="False" Panel.ZIndex="6" Visibility="Collapsed">
-   <TextBlock x:Name="RailIndexText" Text="01" FontFamily="{StaticResource MonoFont}" FontSize="10"
-              FontWeight="SemiBold" Foreground="#E4E4E7" HorizontalAlignment="Center"/>
-   <Grid Height="174" Width="8" Margin="0,10">
-    <Border Width="1" Background="#22FFFFFF" HorizontalAlignment="Center"/>
-    <Border x:Name="RailActiveBar" Width="2.5" Height="58" CornerRadius="1.25" HorizontalAlignment="Center" VerticalAlignment="Top">
-     <Border.Style>
-      <Style TargetType="Border">
-       <Setter Property="Background" Value="#FFFFFF"/>
-       <Style.Triggers>
-        <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
-         <Setter Property="Background" Value="{StaticResource LiveSignalBrush}"/>
-        </DataTrigger>
-       </Style.Triggers>
-      </Style>
-     </Border.Style>
-    </Border>
-   </Grid>
-   <TextBlock Text="03" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#585C66" HorizontalAlignment="Center"/>
-  </StackPanel>
-
-  <!-- Main Workspace Stage (No Full-Height Left Sidebar) -->
+  <!-- Main Workspace Stage (Clean Full-Width Centered Layout) -->
   <Grid Margin="0,56,0,14">
-   <Grid.RowDefinitions>
-    <RowDefinition Height="*"/>
-    <RowDefinition Height="Auto"/>
-   </Grid.RowDefinitions>
-
    <!-- HOME PANEL: Cinematic Obsidian Studio Cockpit -->
-   <Grid x:Name="HomePanel" Margin="34,0,50,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+   <Grid x:Name="HomePanel" Margin="36,0,36,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
 
     <!-- Thin 1px Geometric Circle Guides -->
@@ -183,8 +156,9 @@
     </Grid>
 
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="664">
-     <!-- Floating Glass Capture Source Selector Pill -->
-     <local:ChromeGlass Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Stretch">
+     <!-- Floating Glass Capture Source Selector Pill (#1 3D Tilt) -->
+     <local:ChromeGlass Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+                        HorizontalAlignment="Stretch" local:MotionCraft.EnableTilt="True">
       <Grid Margin="8,7">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
@@ -230,14 +204,15 @@
       </Grid>
      </local:ChromeGlass>
 
-     <!-- Editorial Display Headline -->
+     <!-- Editorial Display Headline (#14 Shimmer Text + #13 Text Reveal) -->
      <StackPanel HorizontalAlignment="Center" Margin="0,24,0,18">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#8A8E99"/>
+       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#8A8E99"
+                  local:MotionCraft.ShimmerText="True"/>
        <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
        <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
       </StackPanel>
-      <TextBlock Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
+      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
                  Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,6,0,0"/>
      </StackPanel>
 
@@ -307,9 +282,10 @@
       </Grid>
      </StackPanel>
 
-     <!-- Dotted Glass Pill Duration Selector (30 / 60 / 120 ...) -->
+     <!-- Dotted Glass Pill Duration Selector (#1 3D Tilt + #2 Number Pop-In) -->
      <StackPanel HorizontalAlignment="Center" Margin="0,20,0,0">
-      <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" Width="492" Height="50">
+      <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+                         Width="492" Height="50" local:MotionCraft.EnableTilt="True">
        <Grid>
         <!-- Sliding Inner Frosted Fill + Vertical White Needle -->
         <Border x:Name="DurationFillPill" HorizontalAlignment="Left" Width="260" Margin="2" CornerRadius="23"
@@ -377,7 +353,7 @@
          </ListBox>
 
          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,20,0" IsHitTestVisible="False">
-          <TextBlock Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
+          <TextBlock x:Name="DurationReadout" Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
           <TextBlock Text=" " FontSize="11"/>
           <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
                      Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
@@ -409,7 +385,7 @@
 
      <!-- Single-Line Technical Telemetry + Auto-Upload Capsule -->
      <local:ChromeGlass Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
-                        HorizontalAlignment="Center" Width="560" Margin="0,14,0,0">
+                        HorizontalAlignment="Center" Width="560" Margin="0,14,0,0" local:MotionCraft.EnableTilt="True">
       <Grid Margin="16,8">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*"/>
@@ -435,8 +411,8 @@
     </StackPanel>
    </Grid>
 
-   <!-- SETTINGS PANEL: Left Glass Tab Menu + Hairline-Divided Monochrome Sheet (Zero Nested Boxes) -->
-   <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,50,0" MaxWidth="1020" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+   <!-- SETTINGS PANEL: Left Glass Tab Menu + Hairline-Divided Monochrome Sheet -->
+   <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,28,0" MaxWidth="1020" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
     <local:ChromeGlass Variant="Surface" Radius="24" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}">
      <Grid>
@@ -453,15 +429,9 @@
                 Click="SaveSettings_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
 
         <StackPanel>
-         <DockPanel Margin="0,0,0,4">
-          <Button DockPanel.Dock="Right" local:UiSounds.Cue="Home3" Style="{StaticResource RoundButton}"
-                  Width="30" Height="30" MinHeight="30" Click="Home_Click"
-                  ToolTip="{DynamicResource Str_BackToHome}" AutomationProperties.Name="{DynamicResource Str_CloseSettings}">
-           <ContentControl Style="{StaticResource FluentIcon}" FontSize="12" Tag="{StaticResource FluentDismiss}"/>
-          </Button>
-          <TextBlock Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}" FontSize="24" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-         </DockPanel>
-         <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,18"/>
+         <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}"
+                    FontSize="24" Foreground="#FFFFFF" Margin="0,0,0,4"/>
+         <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,18"/>
 
          <Button x:Name="SettingsTabCapture" Style="{StaticResource ActiveSettingsTabButton}" Content="{DynamicResource Str_SectionCapture}"
                  Tag="Capture" Click="SettingsTab_Click" Margin="0,0,0,4"/>
@@ -560,8 +530,8 @@
                     ToolTip="{DynamicResource Str_SpeedLimitTip}"/>
           </StackPanel>
          </Grid>
-         <CheckBox x:Name="AutoFallback" Content="{DynamicResource Str_AutoFallback}" Margin="0,10,0,4"/>
-         <CheckBox x:Name="AutoCopy" Content="{DynamicResource Str_AutoCopy}"/>
+         <CheckBox x:Name="AutoFallback" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_AutoFallback}" Margin="0,10,0,4"/>
+         <CheckBox x:Name="AutoCopy" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_AutoCopy}"/>
         </StackPanel>
 
         <Separator Margin="0,18"/>
@@ -577,13 +547,13 @@
           </Grid.ColumnDefinitions>
           <StackPanel>
            <TextBlock Text="{DynamicResource Str_LanguageLabel}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
-           <ComboBox x:Name="LanguageChoice" AutomationProperties.Name="{DynamicResource Str_LanguageLabel}">
+           <ComboBox x:Name="LanguageChoice" SelectionChanged="LanguageChoice_Changed" AutomationProperties.Name="{DynamicResource Str_LanguageLabel}">
             <ComboBoxItem Content="{DynamicResource Str_LanguageEn}"/>
             <ComboBoxItem Content="{DynamicResource Str_LanguageTr}"/>
            </ComboBox>
           </StackPanel>
           <StackPanel Grid.Column="2">
-           <CheckBox x:Name="StartWithWindows" Content="{DynamicResource Str_StartWithWindows}"/>
+           <CheckBox x:Name="StartWithWindows" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_StartWithWindows}"/>
            <CheckBox x:Name="MotionEnabled" Content="{DynamicResource Str_MotionEnabled}" Click="Motion_Click"/>
            <CheckBox x:Name="InterfaceSounds" Content="{DynamicResource Str_InterfaceSounds}" Click="InterfaceSounds_Click"/>
            <CheckBox x:Name="SmoothTransitions" Content="{DynamicResource Str_SmoothTransitions}"/>
@@ -635,7 +605,7 @@
                      Style="{StaticResource MonoReadout}" TextAlignment="Right" VerticalAlignment="Center"/>
          </Grid>
 
-         <CheckBox x:Name="SaveSound" Content="{DynamicResource Str_SaveSound}" Margin="0,8,0,0"/>
+         <CheckBox x:Name="SaveSound" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_SaveSound}" Margin="0,8,0,0"/>
         </StackPanel>
 
         <!-- Archive & Storage Hairline Expander -->
@@ -662,7 +632,7 @@
                      AutomationProperties.LiveSetting="Polite"/>
 
           <TextBlock Text="{DynamicResource Str_SectionStorage}" Style="{StaticResource SectionLabel}"/>
-          <local:TickBar Count="36" Progress="0.28" Height="10" HorizontalAlignment="Left" Width="220" Margin="0,0,0,8"/>
+          <local:TickBar x:Name="StorageTickBar" Count="36" Progress="0" Height="10" HorizontalAlignment="Left" Width="220" Margin="0,0,0,8"/>
           <TextBlock x:Name="StorageStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
           <WrapPanel>
            <Button local:UiSounds.Cue="StorageUsage1" Style="{StaticResource GlassButton}"
@@ -682,15 +652,15 @@
            <TextBox x:Name="StorageLimit" Grid.Column="1" Text="0" FontFamily="{StaticResource MonoFont}"
                     AutomationProperties.Name="{DynamicResource Str_StorageLimitAria}"/>
           </Grid>
-          <CheckBox x:Name="AutoCleanup" Content="{DynamicResource Str_AutoCleanup}"/>
-          <CheckBox x:Name="KeepUnshared" Content="{DynamicResource Str_KeepUnshared}" IsChecked="True"/>
+          <CheckBox x:Name="AutoCleanup" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_AutoCleanup}"/>
+          <CheckBox x:Name="KeepUnshared" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_KeepUnshared}" IsChecked="True"/>
          </StackPanel>
         </Expander>
 
         <!-- Advanced Hairline Expander -->
         <Expander Header="{DynamicResource Str_AdvancedExpander}">
          <StackPanel>
-          <CheckBox x:Name="AutoGame" Content="{DynamicResource Str_AutoGame}"/>
+          <CheckBox x:Name="AutoGame" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_AutoGame}"/>
 
           <TextBlock Text="{DynamicResource Str_SectionExtraShortcuts}" Style="{StaticResource SectionLabel}"/>
           <ComboBox x:Name="ShortcutList" SelectionChanged="ShortcutList_Changed"
@@ -698,16 +668,16 @@
           <WrapPanel Margin="0,8,0,0">
            <ComboBox x:Name="ShortcutKey" MinWidth="72" Margin="0,0,8,6"
                      AutomationProperties.Name="{DynamicResource Str_ExtraShortcutKeyAria}"/>
-           <CheckBox x:Name="ShortcutCtrl" Content="{DynamicResource Str_Ctrl}" Margin="0,0,10,6"
+           <CheckBox x:Name="ShortcutCtrl" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_Ctrl}" Margin="0,0,10,6"
                      AutomationProperties.Name="{DynamicResource Str_Ctrl}"/>
-           <CheckBox x:Name="ShortcutShift" Content="{DynamicResource Str_Shift}" Margin="0,0,10,6"
+           <CheckBox x:Name="ShortcutShift" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_Shift}" Margin="0,0,10,6"
                      AutomationProperties.Name="{DynamicResource Str_Shift}"/>
            <ComboBox x:Name="ShortcutLength" MinWidth="82" Margin="0,0,6,6"
                      AutomationProperties.Name="{DynamicResource Str_ExtraShortcutLengthAria}"/>
           </WrapPanel>
           <WrapPanel Margin="0,2,0,0">
            <Button x:Name="ShortcutCaptureButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_PressKey}"
-                   Click="ShortcutCapture_Click" PreviewKeyDown="ShortcutCapture_KeyDown" Margin="0,0,6,6"
+                   Click="ShortcutCapture_Click" PreviewKeyDown="ShortcutCapture_KeyDown" LostKeyboardFocus="ShortcutCapture_LostFocus" Margin="0,0,6,6"
                    ToolTip="{DynamicResource Str_PressKeyTip}"/>
            <Button local:UiSounds.Cue="NewShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_New}"
                    Click="NewShortcut_Click" Margin="0,0,6,6"/>
@@ -744,8 +714,8 @@
         <Expander Header="{DynamicResource Str_UpdatesExpander}">
          <StackPanel>
           <TextBlock x:Name="CurrentVersionLabel" Style="{StaticResource MonoReadout}" Margin="0,0,0,6"/>
-          <CheckBox x:Name="AutoUpdates" Content="{DynamicResource Str_AutoUpdates}"/>
-          <CheckBox x:Name="IncludePreviews" Content="{DynamicResource Str_IncludePreviews}"/>
+          <CheckBox x:Name="AutoUpdates" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_AutoUpdates}"/>
+          <CheckBox x:Name="IncludePreviews" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_IncludePreviews}"/>
           <WrapPanel Margin="0,6,0,0">
            <Button x:Name="CheckUpdateButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CheckUpdate}"
                    Click="CheckUpdate_Click" Margin="0,0,6,6"/>
@@ -766,7 +736,7 @@
    </Grid>
 
    <!-- LIBRARY PANEL: Edge-to-Edge Breathing 16:9 Cards & Single-Row Floating Action Capsule -->
-   <Grid x:Name="LibraryPanel" Visibility="Collapsed" Margin="28,0,48,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+   <Grid x:Name="LibraryPanel" Visibility="Collapsed" Margin="28,0,28,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
     <Grid.RowDefinitions>
      <RowDefinition Height="Auto"/>
@@ -775,23 +745,46 @@
      <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <!-- Editorial Library Header -->
+    <!-- Editorial Library Header (#13 Text Reveal + #2 Number Pop-In + #8 Avatar Group Hover + #5 Gooey Plus Reveal) -->
     <DockPanel Margin="4,0,4,12">
      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-      <Button local:UiSounds.Cue="Import2" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ImportMp4}"
-              Click="Import_Click" Margin="0,0,8,0"/>
-      <Button local:UiSounds.Cue="Folder1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClipFolder}"
-              Click="Folder_Click" Margin="0,0,8,0"/>
+      <!-- #8 Avatar Group Hover: recent games filter cluster -->
+      <StackPanel x:Name="GameAvatarGroup" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
+                  MouseEnter="GameAvatarGroup_MouseEnter" MouseLeave="GameAvatarGroup_MouseLeave"/>
+
+      <!-- #5 Gooey Plus Reveal: expands Import MP4 & Clip Folder cleanly -->
+      <local:ChromeGlass Variant="Elevated" Radius="18" BlurRadius="6" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,8,0">
+       <StackPanel Orientation="Horizontal" Margin="3">
+        <StackPanel x:Name="GooeyActionsTray" Orientation="Horizontal" MaxWidth="0" Opacity="0" ClipToBounds="True">
+         <Button local:UiSounds.Cue="Import2" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ImportMp4}"
+                 Click="Import_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="2,0,6,0"/>
+         <Button local:UiSounds.Cue="Folder1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClipFolder}"
+                 Click="Folder_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="0,0,6,0"/>
+        </StackPanel>
+        <Button x:Name="GooeyPlusButton" Style="{StaticResource RoundButton}" Width="30" Height="30" MinHeight="30"
+                Click="GooeyPlus_Click" ToolTip="{DynamicResource Str_ImportMp4}" AutomationProperties.Name="{DynamicResource Str_ImportMp4}">
+         <TextBlock x:Name="GooeyPlusGlyph" Text="+" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" RenderTransformOrigin="0.5,0.5">
+          <TextBlock.RenderTransform>
+           <RotateTransform x:Name="GooeyPlusRotate" Angle="0"/>
+          </TextBlock.RenderTransform>
+         </TextBlock>
+        </Button>
+       </StackPanel>
+      </local:ChromeGlass>
+
       <Button x:Name="RecoverClipsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_RecoverClips}"
-              Click="RecoverClips_Click" Margin="0,0,8,0"/>
-      <Button local:UiSounds.Cue="Home4" Style="{StaticResource RoundButton}" Width="34" Height="34" MinHeight="34"
-              Click="Home_Click" ToolTip="{DynamicResource Str_BackToHome}"
-              AutomationProperties.Name="{DynamicResource Str_CloseLibrary}">
-       <ContentControl Style="{StaticResource FluentIcon}" FontSize="13" Tag="{StaticResource FluentDismiss}"/>
-      </Button>
+              Click="RecoverClips_Click"/>
      </StackPanel>
+
      <StackPanel VerticalAlignment="Center">
-      <TextBlock Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontSize="28" Foreground="#FFFFFF"/>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontSize="28" Foreground="#FFFFFF"/>
+       <Border x:Name="LibraryCountHost" Background="#20FFFFFF" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="10"
+               Padding="8,2" VerticalAlignment="Center" Margin="10,4,0,0" Visibility="Collapsed">
+        <TextBlock x:Name="LibraryCountBadge" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold" Foreground="#E4E4E7"/>
+       </Border>
+      </StackPanel>
       <TextBlock Text="{DynamicResource Str_LibrarySubtitle}" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
      </StackPanel>
     </DockPanel>
@@ -822,18 +815,18 @@
                 AutomationProperties.Name="{DynamicResource Str_SortAria}" SelectionChanged="GalleryFilter_Changed"/>
       <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
        <CheckBox x:Name="GalleryFavorites" Style="{StaticResource IconToggle}" ToolTip="{DynamicResource Str_FavoritesOnly}"
-                 AutomationProperties.Name="{DynamicResource Str_FavoritesOnly}" Click="GalleryFilter_Changed" Margin="0,0,6,0">
+                 AutomationProperties.Name="{DynamicResource Str_FavoritesOnly}" Click="GalleryFavorites_Click" Margin="0,0,6,0">
         <ContentControl x:Name="FavoriteFilterIcon" Style="{StaticResource FluentFavoriteFilter}" Content="&#x2605;" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=CheckBox}}"/>
        </CheckBox>
        <CheckBox x:Name="GalleryGrid" Style="{StaticResource IconToggle}" ToolTip="{DynamicResource Str_GridView}"
-                 AutomationProperties.Name="{DynamicResource Str_GridView}" Click="GalleryFilter_Changed" Margin="0">
+                 AutomationProperties.Name="{DynamicResource Str_GridView}" Click="GalleryGrid_Click" Margin="0">
         <ContentControl x:Name="GalleryViewIcon" Style="{StaticResource FluentGalleryView}" Content="&#x25A6;" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=CheckBox}}"/>
        </CheckBox>
       </StackPanel>
      </Grid>
     </local:ChromeGlass>
 
-    <!-- Edge-to-Edge 16:9 Cinema Cover Cards (Preserves GalleryPreview_Enter Button->Grid->Border->Grid->MediaElement contract) -->
+    <!-- Edge-to-Edge 16:9 Cinema Cover Cards (#1 3D Tilt + #9 Card Stack Hover + #12 Skeleton Loader & Reveal + #15 Organic Shimmer) -->
     <ListBox x:Name="Library" Grid.Row="2" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -845,6 +838,7 @@
         <ItemsControl.ItemTemplate>
          <DataTemplate>
           <Button local:UiSounds.Cue="{Binding Clip.Id, StringFormat=GalleryCard/{0}}" Style="{StaticResource GalleryCardButton}"
+                  local:MotionCraft.EnableTilt="True"
                   Margin="6" Click="GalleryCard_Click" MouseDoubleClick="GalleryCard_Open"
                   MouseEnter="GalleryPreview_Enter" MouseLeave="GalleryPreview_Leave">
            <Grid>
@@ -856,8 +850,24 @@
             <!-- First Border child wraps Grid containing MediaElement & Image (contract required) -->
             <Border Background="#07080C" Height="236" ClipToBounds="True">
              <Grid>
-              <TextBlock Text="MP4" Foreground="{StaticResource MutedBrush}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <!-- #12 Skeleton Loader + #15 Organic Shimmer while thumbnail decodes -->
+              <Grid x:Name="ThumbSkeleton" Background="#0A0C12" IsHitTestVisible="False">
+               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="120" Opacity="0.55">
+                <Border Height="8" CornerRadius="4" Background="#1EFFFFFF" Margin="18,0,18,8"/>
+                <Border Height="6" CornerRadius="3" Background="#14FFFFFF" Margin="30,0,30,0"/>
+               </StackPanel>
+               <Rectangle Width="180" HorizontalAlignment="Left" IsHitTestVisible="False"
+                          local:MotionCraft.OrganicShimmer="True">
+                <Rectangle.Fill>
+                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.35">
+                  <GradientStop Color="#00FFFFFF" Offset="0"/>
+                  <GradientStop Color="#16DCEEFF" Offset="0.45"/>
+                  <GradientStop Color="#22FFFFFF" Offset="0.55"/>
+                  <GradientStop Color="#00FFFFFF" Offset="1"/>
+                 </LinearGradientBrush>
+                </Rectangle.Fill>
+               </Rectangle>
+              </Grid>
               <Image Stretch="UniformToFill" ClipToBounds="True" Loaded="GalleryImage_Loaded" Unloaded="GalleryImage_Unloaded"
                      DataContextChanged="GalleryImage_ContextChanged" IsVisibleChanged="GalleryImage_VisibilityChanged"/>
               <MediaElement LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0" Stretch="UniformToFill"
@@ -1001,30 +1011,52 @@
      </StackPanel>
     </StackPanel>
    </Grid>
-
-   <!-- Global Floating Status & Progress Pill (Collapses cleanly when idle) -->
-   <Border Grid.Row="1" MaxWidth="740" HorizontalAlignment="Center" Margin="0,10,0,0"
-           Padding="16,7" CornerRadius="16" Background="#EA090A0E" BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
-    <Border.Style>
-     <Style TargetType="Border">
-      <Setter Property="Visibility" Value="Visible"/>
-      <Style.Triggers>
-       <MultiDataTrigger>
-        <MultiDataTrigger.Conditions>
-         <Condition Binding="{Binding Text, ElementName=StatusMessage}" Value=""/>
-         <Condition Binding="{Binding Visibility, ElementName=UploadProgress}" Value="Collapsed"/>
-        </MultiDataTrigger.Conditions>
-        <Setter Property="Visibility" Value="Collapsed"/>
-       </MultiDataTrigger>
-      </Style.Triggers>
-     </Style>
-    </Border.Style>
-    <StackPanel>
-     <ProgressBar x:Name="UploadProgress" Height="3.5" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,6"/>
-     <TextBlock x:Name="StatusMessage" Text="" Foreground="{StaticResource TextBrush}" FontSize="12"
-                TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-    </StackPanel>
-   </Border>
   </Grid>
+
+  <!-- #17 Floating Toast Open/Close + #7 Success Check (Zero Layout Shift) -->
+  <Border x:Name="ToastHost" Panel.ZIndex="20" MaxWidth="680" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+          Margin="0,0,0,18" Padding="14,8" CornerRadius="18" Background="#F20B0D14" BorderBrush="#38FFFFFF" BorderThickness="1"
+          IsVisibleChanged="ToastHost_VisibilityChanged">
+   <Border.Style>
+    <Style TargetType="Border">
+     <Setter Property="Visibility" Value="Visible"/>
+     <Style.Triggers>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Text, ElementName=StatusMessage}" Value=""/>
+        <Condition Binding="{Binding Visibility, ElementName=UploadProgress}" Value="Collapsed"/>
+       </MultiDataTrigger.Conditions>
+       <Setter Property="Visibility" Value="Collapsed"/>
+      </MultiDataTrigger>
+     </Style.Triggers>
+    </Style>
+   </Border.Style>
+   <StackPanel>
+    <ProgressBar x:Name="UploadProgress" Height="3.5" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,6"/>
+    <Grid>
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+     </Grid.ColumnDefinitions>
+     <!-- #7 Animated Success Check SVG Path -->
+     <Canvas x:Name="ToastCheckHost" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed">
+      <Ellipse Width="18" Height="18" Fill="#22FFFFFF" Stroke="#66FFFFFF" StrokeThickness="1"/>
+      <Path x:Name="ToastCheckPath" Data="M 4.8,9.4 L 7.8,12.4 L 13.4,6.0"
+            Stroke="#FFFFFF" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+            StrokeLineJoin="Round" StrokeDashArray="24 24" StrokeDashOffset="24"/>
+     </Canvas>
+     <TextBlock x:Name="StatusMessage" Grid.Column="1" Text="" Foreground="{StaticResource TextBrush}" FontSize="12"
+                VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+     <Button Grid.Column="2" Style="{StaticResource RoundButton}" Width="22" Height="22" MinHeight="22" Margin="10,0,0,0"
+             Click="DismissToast_Click" ToolTip="{DynamicResource Str_Close}" AutomationProperties.Name="{DynamicResource Str_Close}">
+      <TextBlock Text="&#xD7;" FontSize="12" Foreground="#A1A1AA" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+     </Button>
+    </Grid>
+   </StackPanel>
+  </Border>
+
+  <!-- #4 Confetti Burst & #18 Like Burst Particle Overlay -->
+  <Canvas x:Name="FxOverlayCanvas" Panel.ZIndex="30" IsHitTestVisible="False"/>
  </Grid>
 </Window>

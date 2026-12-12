@@ -3,7 +3,7 @@ using RollClip.Core;
 
 namespace RollClip.Tests;
 
-public class ReplayDiagnosticsTests
+public sealed class ReplayDiagnosticsTests
 {
     private static readonly Version Version = new(1, 2, 3);
 
@@ -84,6 +84,49 @@ public class ReplayDiagnosticsTests
         Assert.Contains("F8 shortcut: Inactive", result);
         Assert.Contains("Latest clip save: Not attempted", result);
         Assert.Contains("Latest clip duration: Not measured", result);
+    }
+
+    [Fact]
+    public void CoversCancelledStateStoppedCaptureHotkeySanitizationAndErrorCategories()
+    {
+        var report = new ReplayDiagnostics();
+        report.BeginCapture();
+        report.CaptureStarted("Other", "Other", "WGC/NVENC · nvencodeapi64.dll missing");
+        report.CaptureStopped();
+        report.BeginSave(viaHotkey: true, hotkey: "C:/secret/path/injected");
+        var clip = MakeClip();
+        report.Mp4Ready(clip.Id, 0, Stopwatch.Frequency);
+        report.ClipChanged(clip with { State = UploadState.Cancelled, Error = "Catbox 200 MB file limit exceeded. Fallback service queued." }, 2 * Stopwatch.Frequency);
+        report.SaveFailed(new UnauthorizedAccessException("C:/Users/Alice"), mp4Ready: true);
+
+        var text = report.BuildReport(new Version(1, 2), true, hotkey: "C:/secret/hotkey");
+        Assert.Contains("RollClip 1.2.0", text);
+        Assert.Contains("Capture status: Stopped", text);
+        Assert.Contains("Capture method: Unknown", text);
+        Assert.Contains("Encoder: Unknown", text);
+        Assert.Contains("Fallback reason: NVIDIA NVENC device or driver was unavailable.", text);
+        Assert.Contains("Custom shortcut: Active", text);
+        Assert.Contains("Trigger: Custom", text);
+        Assert.Contains("Latest clip save: MP4 ready, failed to add to library", text);
+        Assert.Contains("Clip save error: Windows denied access to the file or device.", text);
+        Assert.Contains("Latest clip share status: Cancelled", text);
+        Assert.Contains("Upload error: Upload service file size limit exceeded.", text);
+        Assert.DoesNotContain("Alice", text);
+        Assert.DoesNotContain("secret", text);
+
+        report.CaptureFailed(new CaptureException("Launcher or anti-cheat windows cannot be captured."));
+        Assert.Contains("Launcher or anti-cheat window was excluded", report.BuildReport(Version, true));
+
+        report.CaptureFailed(new CaptureException("Could not start game audio."));
+        Assert.Contains("Windows audio capture source could not be started.", report.BuildReport(Version, true));
+
+        report.CaptureFailed(new IOException("disk"));
+        Assert.Contains("Local file or library operation could not be completed.", report.BuildReport(Version, true));
+
+        report.CaptureFailed(new System.ComponentModel.Win32Exception(5));
+        Assert.Contains("Windows device or capture process could not be started.", report.BuildReport(Version, true));
+
+        Assert.Throws<ArgumentNullException>(() => report.BuildReport(null!, true));
     }
 
     private static Clip MakeClip() => new(Guid.NewGuid(), "private.mp4", "private", DateTimeOffset.UtcNow,

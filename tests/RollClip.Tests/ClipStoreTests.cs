@@ -124,10 +124,93 @@ public sealed class ClipStoreTests
         store.Add(clip);
 
         Assert.True(store.DeleteLocal(clip.Id, root.Path, out _, keepHistory: true));
+        Assert.False(store.DeleteLocal(clip.Id, root.Path, out _, keepHistory: true));
         var retained = Assert.Single(new ClipStore(index).Snapshot());
         Assert.NotNull(retained.LocalRemovedAt);
         Assert.Equal(clip.ShareUrl, retained.ShareUrl);
         Assert.False(File.Exists(local));
+    }
+
+    [Fact]
+    public void ReplaceLocalUpdatesBytesDurationBookmarksAndRejectsInvalidSources()
+    {
+        using var root = new TemporaryDirectory();
+        var managed = Directory.CreateDirectory(Path.Combine(root.Path, "clips")).FullName;
+        var original = Path.Combine(managed, "match.mp4");
+        var prepared = Path.Combine(root.Path, "trimmed.mp4");
+        File.WriteAllBytes(original, BuildMp4(5.0));
+        File.WriteAllBytes(prepared, BuildMp4(2.5));
+
+        var index = Path.Combine(root.Path, "library.json");
+        var store = new ClipStore(index);
+        var clip = new Clip(Guid.NewGuid(), original, "Match", DateTimeOffset.UtcNow, new FileInfo(original).Length,
+            TimeSpan.FromSeconds(5), SeparateMicrophone: true);
+        store.Add(clip);
+
+        // Same path and missing prepared path are rejected
+        Assert.Null(store.ReplaceLocal(clip.Id, original, managed, [1.0], null));
+        Assert.Null(store.ReplaceLocal(clip.Id, Path.Combine(root.Path, "missing.mp4"), managed, [1.0], null));
+
+        var bookmarks = new[] { 0.5, 1.5 };
+        var updated = store.ReplaceLocal(clip.Id, prepared, managed, bookmarks, "/backup");
+        Assert.NotNull(updated);
+        bookmarks[0] = 999; // Mutating caller array must not mutate stored clip
+        Assert.NotNull(updated!.Bookmarks);
+        Assert.Equal([0.5, 1.5], updated.Bookmarks!);
+        Assert.Equal(TimeSpan.FromSeconds(2.5), updated.Duration);
+        Assert.False(updated.SeparateMicrophone);
+        Assert.Equal("/backup", updated.PendingArchiveFolder);
+        Assert.Equal(TimeSpan.FromSeconds(2.5), Mp4.ReadDuration(original));
+
+        // Now PendingArchiveFolder is set, so CanReplaceLocal is false
+        Assert.False(updated.CanReplaceLocal);
+        Assert.Null(store.ReplaceLocal(clip.Id, prepared, managed, [], null));
+    }
+
+    [Fact]
+    public void ToleratesDuplicateAndNullEntriesInLibraryAndHandlesMissingRecoveryDir()
+    {
+        using var root = new TemporaryDirectory();
+        var index = Path.Combine(root.Path, "library.json");
+        var id = Guid.NewGuid();
+        var clipA = new Clip(id, Path.Combine(root.Path, "a.mp4"), "First", DateTimeOffset.UtcNow, 10, null,
+            State: UploadState.Uploading, NextAttempt: DateTimeOffset.UtcNow.AddMinutes(5));
+        var clipB = clipA with { Name = "Second" };
+        AtomicJson.Write(index, new Clip?[] { null, clipA, clipB });
+
+        Assert.Null(AtomicJson.Read<Clip[]>(Path.Combine(root.Path, "absent.json")));
+        var raw = AtomicJson.Read<Clip?[]>(index);
+        Assert.Equal(3, raw!.Length);
+
+        var store = new ClipStore(index);
+        var loaded = Assert.Single(store.Snapshot());
+        Assert.Equal("Second", loaded.Name);
+        Assert.Equal(UploadState.Failed, loaded.State);
+        Assert.Null(loaded.NextAttempt);
+
+        // Missing directory returns 0 safely instead of throwing
+        Assert.Equal(0, store.RecoverLocalClips(Path.Combine(root.Path, "does-not-exist")));
+
+        // Leading-hyphen GUID filename falls back to "Recovered clip" title
+        var recoverDir = Directory.CreateDirectory(Path.Combine(root.Path, "recover")).FullName;
+        var guid = Guid.NewGuid();
+        File.WriteAllBytes(Path.Combine(recoverDir, $"-{guid:N}.mp4"), BuildMp4(1.5));
+        Assert.Equal(1, store.RecoverLocalClips(recoverDir));
+        Assert.Equal("Recovered clip", store.Find(guid)!.Name);
+    }
+
+    private static byte[] BuildMp4(double seconds)
+    {
+        var bytes = new byte[45];
+        BinaryPrimitives.WriteUInt32BigEndian(bytes, 36);
+        "moov"u8.CopyTo(bytes.AsSpan(4));
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8), 28);
+        "mvhd"u8.CopyTo(bytes.AsSpan(12));
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(28), 1000);
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(32), (uint)Math.Round(seconds * 1000));
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(36), 9);
+        "mdat"u8.CopyTo(bytes.AsSpan(40));
+        return bytes;
     }
 
     private sealed class TemporaryDirectory : IDisposable

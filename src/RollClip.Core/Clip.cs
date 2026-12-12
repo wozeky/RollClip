@@ -26,14 +26,16 @@ public sealed record Clip(
     bool Favorite = false, DateTimeOffset? BackupCopiedAt = null, string? BackupFolder = null, DateTimeOffset? LocalRemovedAt = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool CanReplaceLocal => LocalRemovedAt is null && State == UploadState.Local && ShareUrl is null && BackupCopiedAt is null && PendingArchiveFolder is null;
+    public bool CanReplaceLocal => LocalRemovedAt is null &&
+        State is UploadState.Local or UploadState.Failed or UploadState.Cancelled &&
+        ShareUrl is null && BackupCopiedAt is null && PendingArchiveFolder is null;
 
     public bool LinkExpired(DateTimeOffset now) => LinkExpiresAt is { } expires && expires <= now;
 }
 
 public sealed record UploadTiming(TimeSpan BodyWritten, TimeSpan LinkReady)
 {
-    public TimeSpan ResponseWait => LinkReady - BodyWritten;
+    public TimeSpan ResponseWait => LinkReady > BodyWritten ? LinkReady - BodyWritten : TimeSpan.Zero;
 }
 
 public sealed record UploadResult(Uri ShareUrl, UploadTiming Timing);

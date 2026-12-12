@@ -1,0 +1,59 @@
+name: Deploy Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/index.html'
+      - 'docs/site.css'
+      - 'docs/favicon.ico'
+      - 'docs/screenshots/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish docs site to gh-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage static site files
+        run: |
+          stage="$RUNNER_TEMP/site"
+          rm -rf "$stage"
+          mkdir -p "$stage/screenshots"
+          cp docs/index.html docs/site.css docs/favicon.ico "$stage/"
+          cp docs/screenshots/*.png "$stage/screenshots/"
+          touch "$stage/.nojekyll"
+      - name: Push changes to gh-pages
+        run: |
+          stage="$RUNNER_TEMP/site"
+          worktree="$RUNNER_TEMP/gh-pages"
+          rm -rf "$worktree"
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages:gh-pages
+            git worktree add "$worktree" gh-pages
+          else
+            git worktree add --orphan -b gh-pages "$worktree"
+          fi
+          find "$worktree" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          cp -a "$stage"/. "$worktree"/
+          git -C "$worktree" add -A
+          if git -C "$worktree" diff --cached --quiet; then
+            echo "gh-pages is already up to date."
+            exit 0
+          fi
+          git -C "$worktree" config user.name "github-actions[bot]"
+          git -C "$worktree" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$worktree" commit -m "docs: deploy site from ${GITHUB_SHA::7}"
+          git -C "$worktree" push origin gh-pages

@@ -1,6 +1,7 @@
 # RollClip
 
 [![Windows CI](https://github.com/wozeky/RollClip/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wozeky/RollClip/actions/workflows/windows.yml)
+[![Linux CI](https://github.com/wozeky/RollClip/actions/workflows/linux-ci.yml/badge.svg?branch=main)](https://github.com/wozeky/RollClip/actions/workflows/linux-ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/wozeky/RollClip?include_prereleases&color=111318)](https://github.com/wozeky/RollClip/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-F04444.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-050507)

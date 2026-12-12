@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Destination)
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # Upstream rotates autobuilds. This release contains the previously verified LGPL engine,
 # its license and corresponding-source pointers. Never execute an unverified download.
@@ -21,8 +22,8 @@ try {
     }
   } finally { $archive.Dispose() }
   $filters = & (Join-Path $Destination "bin/ffmpeg.exe") -hide_banner -filters
-  if ($LASTEXITCODE -ne 0 -or -not ($filters -match "\bgfxcapture\b")) {
-    throw "The pinned FFmpeg build is missing Windows Graphics Capture."
+  if ($LASTEXITCODE -ne 0 -or -not ($filters -match "\bgfxcapture\b") -or -not ($filters -match "\bddagrab\b")) {
+    throw "The pinned FFmpeg build is missing required Windows capture filters (gfxcapture/ddagrab)."
   }
 } finally {
   Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue

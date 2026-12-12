@@ -192,7 +192,10 @@
  <sys:String x:Key="Str_Cancel">İptal</sys:String>
  <sys:String x:Key="Str_ReplaceOriginal">Yerel orijinalin yerine kaydet</sys:String>
  <sys:String x:Key="Str_ExportProgressAria">Dışa aktarma ilerlemesi</sys:String>
- <sys:String x:Key="Str_EditorHint">Başlangıç ve bitiş saniye cinsinden. Paylaşım kopyası seçilen boyut sınırına uyar.</sys:String>
+ <sys:String x:Key="Str_StepBackFrame">1 kare geri (Sol ok)</sys:String>
+ <sys:String x:Key="Str_StepForwardFrame">1 kare ileri (Sağ ok)</sys:String>
+ <sys:String x:Key="Str_OriginalQuality">Orijinal kalite</sys:String>
+ <sys:String x:Key="Str_EditorHint">Başlangıç ve bitiş saniye cinsinden (Boşluk: oynat, ←/→: 1 kare, I/O: kırp, B: yer imi).</sys:String>
 
  <!-- DiscordShareDialog -->
  <sys:String x:Key="Str_DiscordTitle">Kanala gönder</sys:String>

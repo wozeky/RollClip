@@ -37,4 +37,70 @@ public sealed class Mp4Tests
         }
         finally { File.Delete(file); }
     }
+
+    [Fact]
+    public void SupportsExtended64BitAndEofBoxesAndRejectsCorruptVariants()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            // Valid 64-bit extended moov box + length=0 (EOF) mdat box
+            var mvhd = new byte[28];
+            BinaryPrimitives.WriteUInt32BigEndian(mvhd, 28);
+            "mvhd"u8.CopyTo(mvhd.AsSpan(4));
+            BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(20), 1000);
+            BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(24), 4500);
+
+            var moov = new byte[16 + mvhd.Length];
+            BinaryPrimitives.WriteUInt32BigEndian(moov, 1); // 64-bit extended size marker
+            "moov"u8.CopyTo(moov.AsSpan(4));
+            BinaryPrimitives.WriteUInt64BigEndian(moov.AsSpan(8), (ulong)moov.Length);
+            mvhd.CopyTo(moov.AsSpan(16));
+
+            byte[] eofMdat = [0, 0, 0, 0, (byte)'m', (byte)'d', (byte)'a', (byte)'t', 0xAA, 0xBB];
+            File.WriteAllBytes(file, [.. moov, .. eofMdat]);
+            Assert.Equal(TimeSpan.FromSeconds(4.5), Mp4.ReadDuration(file));
+
+            // Invalid: size == 1 with 64-bit largesize == 0 must be rejected
+            var badExtended = (byte[])moov.Clone();
+            BinaryPrimitives.WriteUInt64BigEndian(badExtended.AsSpan(8), 0);
+            File.WriteAllBytes(file, [.. badExtended, .. eofMdat]);
+            Assert.Null(Mp4.ReadDuration(file));
+
+            // Empty mdat (no payload bytes) must be rejected
+            byte[] emptyMdat = [0, 0, 0, 8, (byte)'m', (byte)'d', (byte)'a', (byte)'t'];
+            File.WriteAllBytes(file, [.. moov, .. emptyMdat]);
+            Assert.Null(Mp4.ReadDuration(file));
+
+            // Unknown duration (uint.MaxValue) and scale == 0 and sub-tick rounding to zero must be rejected
+            var badMvhd = (byte[])mvhd.Clone();
+            BinaryPrimitives.WriteUInt32BigEndian(badMvhd.AsSpan(24), uint.MaxValue);
+            badMvhd.CopyTo(moov.AsSpan(16));
+            File.WriteAllBytes(file, [.. moov, .. eofMdat]);
+            Assert.Null(Mp4.ReadDuration(file));
+
+            BinaryPrimitives.WriteUInt32BigEndian(badMvhd.AsSpan(20), 0);
+            BinaryPrimitives.WriteUInt32BigEndian(badMvhd.AsSpan(24), 100);
+            badMvhd.CopyTo(moov.AsSpan(16));
+            File.WriteAllBytes(file, [.. moov, .. eofMdat]);
+            Assert.Null(Mp4.ReadDuration(file));
+
+            BinaryPrimitives.WriteUInt32BigEndian(badMvhd.AsSpan(20), uint.MaxValue);
+            BinaryPrimitives.WriteUInt32BigEndian(badMvhd.AsSpan(24), 1);
+            badMvhd.CopyTo(moov.AsSpan(16));
+            File.WriteAllBytes(file, [.. moov, .. eofMdat]);
+            Assert.Null(Mp4.ReadDuration(file));
+
+            // Invalid mvhd version
+            badMvhd[8] = 9;
+            badMvhd.CopyTo(moov.AsSpan(16));
+            File.WriteAllBytes(file, [.. moov, .. eofMdat]);
+            Assert.Null(Mp4.ReadDuration(file));
+
+            // Empty file
+            File.WriteAllBytes(file, []);
+            Assert.Null(Mp4.ReadDuration(file));
+        }
+        finally { File.Delete(file); }
+    }
 }

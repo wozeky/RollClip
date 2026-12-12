@@ -1,7 +1,11 @@
-## Kullanıcıya etkisi
+## User Impact
 
-## Doğrulama
+Summarize what changed for RollClip users and why.
 
-Çalıştırılan testler, ortam ve sonuçlar.
+## Verification
 
-## Test edilemeyen senaryolar
+List the tests, environment, and results you ran (e.g., `dotnet build`, `dotnet test`, Windows smoke checks, or promo-video typecheck).
+
+## Untested Scenarios
+
+Note any hardware-dependent or Windows-only paths that were not verified locally.

@@ -1,20 +1,27 @@
+using System.Diagnostics;
 using System.Globalization;
 
 namespace RollClip.Core;
 
 public static class ClipArchive
 {
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     public static async Task<bool> CopyAsync(string archiveFolder, Clip clip, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(archiveFolder))
             throw new DirectoryNotFoundException("Backup folder is not accessible.");
+        if (ClipStore.HasSymbolicLinkAncestor(archiveFolder))
+            throw new IOException("Backup folder cannot use symbolic links.");
 
         var destination = Destination(archiveFolder, clip);
         var directory = Path.GetDirectoryName(destination)!;
-        if (string.Equals(Path.GetFullPath(clip.FilePath), Path.GetFullPath(destination),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        if (string.Equals(Path.GetFullPath(clip.FilePath), Path.GetFullPath(destination), PathComparison))
             return false;
+        if (ClipStore.IsSymbolicLink(clip.FilePath))
+            throw new IOException("Cannot back up a symbolic link.");
 
         await using var source = new FileStream(clip.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -22,12 +29,16 @@ public static class ClipArchive
             throw new IOException("Cannot back up an empty clip.");
         if (File.Exists(destination))
         {
+            if (ClipStore.IsSymbolicLink(destination))
+                throw new IOException("Backup destination cannot be a symbolic link.");
             if (await MatchesAsync(source, destination, cancellationToken))
                 return false;
             throw new IOException("A different file with the same name already exists in the backup folder. Existing file preserved.");
         }
 
         Directory.CreateDirectory(directory);
+        if (ClipStore.HasSymbolicLinkAncestor(directory))
+            throw new IOException("Backup folder cannot use symbolic links.");
         var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".partial";
         try
         {
@@ -43,8 +54,15 @@ public static class ClipArchive
         }
         finally
         {
-            if (File.Exists(temporary))
-                File.Delete(temporary);
+            try
+            {
+                if (File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine(error.Message);
+            }
         }
     }
 
@@ -53,22 +71,24 @@ public static class ClipArchive
         var date = clip.CreatedAt.UtcDateTime;
         var directory = Path.Combine(archiveFolder, date.ToString("yyyy", CultureInfo.InvariantCulture),
             date.ToString("MM", CultureInfo.InvariantCulture));
-        var label = string.Concat((clip.Game ?? clip.Name).Take(48)
+        var raw = !string.IsNullOrWhiteSpace(clip.Game) ? clip.Game : clip.Name ?? "";
+        var label = string.Concat(raw.Take(48)
             .Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_' ? c : '_')).Trim();
+        if (label.Length == 0)
+            label = "Clip";
         return Path.Combine(directory, FormattableString.Invariant($"{date:yyyy-MM-dd_HH-mm-ss}Z_{label}_{clip.Id:N}.mp4"));
     }
 
     public static async Task<bool> VerifyAsync(string archiveFolder, Clip clip, CancellationToken token)
     {
         var path = Destination(archiveFolder, clip);
-        if (!File.Exists(path) || string.Equals(Path.GetFullPath(path), Path.GetFullPath(clip.FilePath), StringComparison.OrdinalIgnoreCase))
+        if (!File.Exists(path) || !File.Exists(clip.FilePath) ||
+            string.Equals(Path.GetFullPath(path), Path.GetFullPath(clip.FilePath), PathComparison))
             return false;
-        // A linked backup may resolve to the very file quota cleanup would remove.
-        for (string? component = Path.GetFullPath(path); component is not null; component = Path.GetDirectoryName(component))
-        {
-            if ((File.GetAttributes(component) & FileAttributes.ReparsePoint) != 0)
-                return false;
-        }
+        // Reject symbolic links / junctions (which could resolve to the local file),
+        // while allowing OneDrive / Google Drive cloud-placeholder reparse points.
+        if (ClipStore.HasSymbolicLinkAncestor(path) || ClipStore.IsSymbolicLink(clip.FilePath))
+            return false;
         await using var source = new FileStream(clip.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
         return source.Length > 0 && await MatchesAsync(source, path, token);
@@ -83,15 +103,22 @@ public static class ClipArchive
 
         var sourceBuffer = new byte[65536];
         var archiveBuffer = new byte[65536];
-        for (var remaining = source.Length; remaining > 0;)
+        try
         {
-            var count = (int)Math.Min(sourceBuffer.Length, remaining);
-            await source.ReadExactlyAsync(sourceBuffer.AsMemory(0, count), token);
-            await archived.ReadExactlyAsync(archiveBuffer.AsMemory(0, count), token);
-            if (!sourceBuffer.AsSpan(0, count).SequenceEqual(archiveBuffer.AsSpan(0, count)))
-                return false;
-            remaining -= count;
+            for (var remaining = source.Length; remaining > 0;)
+            {
+                var count = (int)Math.Min(sourceBuffer.Length, remaining);
+                await source.ReadExactlyAsync(sourceBuffer.AsMemory(0, count), token);
+                await archived.ReadExactlyAsync(archiveBuffer.AsMemory(0, count), token);
+                if (!sourceBuffer.AsSpan(0, count).SequenceEqual(archiveBuffer.AsSpan(0, count)))
+                    return false;
+                remaining -= count;
+            }
+            return true;
         }
-        return true;
+        catch (EndOfStreamException)
+        {
+            return false;
+        }
     }
 }

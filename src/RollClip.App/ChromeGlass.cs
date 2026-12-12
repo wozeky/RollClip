@@ -61,6 +61,7 @@ public sealed class ChromeGlass : ContentControl
     private VisualBrush? _backdropBrush;
     private LiquidGlassEffect? _glassEffect;
     private Rect _lastBackdropRect = Rect.Empty;
+    private bool _layoutSubscribed;
 
     public ChromeGlass()
     {
@@ -73,8 +74,21 @@ public sealed class ChromeGlass : ContentControl
 
         Loaded += (_, _) =>
         {
+            if (!_layoutSubscribed)
+            {
+                LayoutUpdated += OnLayoutUpdated;
+                _layoutSubscribed = true;
+            }
             UpdateBackdropViewbox();
             UpdateLensOptics();
+        };
+        Unloaded += (_, _) =>
+        {
+            if (_layoutSubscribed)
+            {
+                LayoutUpdated -= OnLayoutUpdated;
+                _layoutSubscribed = false;
+            }
         };
         SizeChanged += (_, _) =>
         {
@@ -90,9 +104,10 @@ public sealed class ChromeGlass : ContentControl
                 UpdateLensOptics();
             }
         };
-        LayoutUpdated += (_, _) => UpdateBackdropViewbox();
         IsHitTestVisible = true;
     }
+
+    private void OnLayoutUpdated(object? sender, EventArgs args) => UpdateBackdropViewbox();
 
     private static SolidColorBrush CreateBackdropFallbackBrush()
     {

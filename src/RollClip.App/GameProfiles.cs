@@ -81,13 +81,13 @@ public partial class MainWindow
     {
         if (GameProfilesChoice.SelectedItem is not string process || !_gameProfiles.TryGetValue(process, out var profile))
             return;
-        RecordingQualityChoice.SelectedIndex = (int)profile.Quality;
-        ReplayLength.SelectedItem = profile.Seconds;
+        RecordingQualityChoice.SelectedIndex = Enum.IsDefined(profile.Quality) ? (int)profile.Quality : 0;
+        ReplayLength.SelectedItem = ReplayDurations.Options.Contains(profile.Seconds) ? profile.Seconds : ReplayDurations.Default;
         DesktopAudio.IsChecked = profile.DesktopAudio;
         Microphone.IsChecked = profile.Microphone;
         GameOnlyAudio.IsChecked = profile.GameOnlyAudio;
         AutoGame.IsChecked = profile.AutoStart;
-        CaptureMethodChoice.SelectedIndex = (int)profile.Method;
+        CaptureMethodChoice.SelectedIndex = Enum.IsDefined(profile.Method) ? (int)profile.Method : 0;
         GameName.Text = profile.Label ?? "";
         _ = LoadAudioControlsAsync(profile.Audio);
         StatusMessage.Text = EnglishUi.Choose(_settings.English, $"Profil yüklendi · {process}", $"Profile loaded · {process}");

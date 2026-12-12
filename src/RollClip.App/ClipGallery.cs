@@ -14,6 +14,7 @@ public partial class MainWindow
     private IReadOnlyList<ClipRow> _galleryRows = [];
     private Guid? _gallerySelection;
     private int _galleryCount;
+    private bool _hasLocalClips;
     private bool _galleryMutating;
     private MediaElement? _galleryPreview;
     private CancellationTokenSource? _galleryPreviewDelay;
@@ -36,6 +37,7 @@ public partial class MainWindow
     {
         var clips = _store?.Snapshot() ?? [];
         _galleryCount = clips.Count;
+        _hasLocalClips = clips.Any(clip => clip.LocalRemovedAt is null);
         var oldGame = GalleryGame.SelectedIndex > 0 ? GalleryGame.SelectedItem as string : null;
         var games = clips.Select(clip => clip.Game).OfType<string>().Distinct(StringComparer.CurrentCultureIgnoreCase)
             .Order(StringComparer.CurrentCultureIgnoreCase).Prepend(T("Tüm oyunlar", "All games")).ToArray();
@@ -80,6 +82,14 @@ public partial class MainWindow
                 Library.ScrollIntoView(item);
         }
         finally { _refreshingLibrary = false; }
+        UpdateGameAvatars(clips);
+        var countText = rows.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        LibraryCountHost.Visibility = clips.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!string.Equals(LibraryCountBadge.Text, countText, StringComparison.Ordinal))
+        {
+            LibraryCountBadge.Text = countText;
+            MotionCraft.AnimateNumberPop(LibraryCountBadge);
+        }
         GalleryEmpty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         GalleryEmpty.Text = _galleryCount == 0 ? T("Henüz klip yok. Klip al veya bir MP4’ü buraya bırak.", "No clips yet. Capture one or drop an MP4 here.")
             : T("Bu filtrelerle eşleşen klip yok.", "No clips match these filters.");
@@ -236,8 +246,18 @@ public partial class MainWindow
     {
         if (_thumbnailRequests.Remove(image, out var previous))
             previous.Cancel();
+        image.BeginAnimation(UIElement.OpacityProperty, null);
         image.Source = null;
+        if (FindThumbnailSkeleton(image) is { } skeleton)
+        {
+            skeleton.BeginAnimation(UIElement.OpacityProperty, null);
+            skeleton.Opacity = 1;
+            skeleton.Visibility = Visibility.Visible;
+        }
     }
+
+    private static FrameworkElement? FindThumbnailSkeleton(Image image)
+        => image.Parent is Grid grid ? grid.Children.OfType<FrameworkElement>().FirstOrDefault(child => child.Name == "ThumbSkeleton") : null;
 
     private async void UpdateGalleryImage(Image image)
     {
@@ -252,8 +272,11 @@ public partial class MainWindow
             while (_captureBusy)
                 await Task.Delay(250, request.Token);
             var thumbnail = await VideoThumbnail.LoadAsync(row.Clip, Path.Combine(_root, "thumbnails"), request.Token);
-            if (!request.IsCancellationRequested)
+            if (!request.IsCancellationRequested && thumbnail is not null)
+            {
                 image.Source = thumbnail;
+                MotionCraft.RevealLoadedImage(image, FindThumbnailSkeleton(image));
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or InvalidOperationException or NotSupportedException)
@@ -269,8 +292,10 @@ public partial class MainWindow
     {
         if (SelectedClip is not { } clip) return;
         var copied = File.Exists(clip.FilePath) && await TryCopySavedClipAsync(clip.FilePath);
-        StatusMessage.Text = copied ? T("Orijinal MP4 panoda.", "Original MP4 copied.") :
-            T("Orijinal MP4 panoya kopyalanamadı.", "Could not copy the original MP4.");
+        if (copied)
+            ShowSuccessFeedback(T("Orijinal MP4 panoda.", "Original MP4 copied."), CopyOriginalButton);
+        else
+            ShowErrorFeedback(T("Orijinal MP4 panoya kopyalanamadı.", "Could not copy the original MP4."));
     }
 
     private async void PrepareDiscord_Click(object sender, RoutedEventArgs args)
@@ -283,14 +308,18 @@ public partial class MainWindow
     {
         if (SelectedClip is not { } clip || _store is not { } store || _galleryMutating)
             return;
+        var becomingFavorite = !clip.Favorite;
         _galleryMutating = true;
         RefreshButtons();
         try
         {
             await Task.Run(() => store.Change(clip.Id, current => current with { Favorite = !current.Favorite }));
             RefreshLibrary(clip.Id);
+            MotionCraft.AnimateIconSwap(FavoriteButton);
+            if (becomingFavorite)
+                MotionCraft.PlayLikeBurst(FavoriteButton, FxOverlayCanvas);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { StatusMessage.Text = error.Message; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { ShowErrorFeedback(error.Message); }
         finally { _galleryMutating = false; RefreshButtons(); }
     }
 
@@ -310,6 +339,7 @@ public partial class MainWindow
     private async void DeleteClip_Click(object sender, RoutedEventArgs args)
     {
         StopGalleryPreview();
+        StopQuickPreview();
         if (_editing || _galleryMutating || SelectedClip is not { } clip || _store is not { } store || _queue?.IsActive(clip.Id) == true)
             return;
         var message = T($"“{clip.Name}” yerel arşivden silinsin mi? {clip.Bytes / 1_000_000d:F1} MB",
@@ -343,38 +373,39 @@ public partial class MainWindow
 
     private void Preview_Click(object sender, RoutedEventArgs args)
     {
-        if (SelectedClip is not { LocalRemovedAt: null } clip || !File.Exists(clip.FilePath))
+        if (SelectedClip is not { LocalRemovedAt: null } clip || !File.Exists(clip.FilePath) ||
+            !Uri.TryCreate(clip.FilePath, UriKind.Absolute, out var sourceUri))
             return;
         StopGalleryPreview();
         QuickPreviewTitle.Text = clip.Name;
-        QuickPreviewPlayer.Source = new Uri(clip.FilePath);
+        QuickPreviewPlayer.Source = sourceUri;
         QuickPreviewPlayer.IsMuted = false;
-        QuickPreviewMuteButton.Content = T("Sesi kapat", "Mute");
-        QuickPreviewPlayButton.Content = T("Duraklat", "Pause");
+        _quickPreviewPlaying = true;
+        RefreshQuickPreviewLabels();
         QuickPreviewBar.Visibility = Visibility.Visible;
         QuickPreviewPlayer.Play();
-        _quickPreviewPlaying = true;
+    }
+
+    private void RefreshQuickPreviewLabels()
+    {
+        QuickPreviewPlayButton.Content = _quickPreviewPlaying ? T("Duraklat", "Pause") : T("Oynat", "Play");
+        QuickPreviewMuteButton.Content = QuickPreviewPlayer.IsMuted ? T("Sesi aç", "Unmute") : T("Sesi kapat", "Mute");
     }
 
     private void QuickPreviewPlay_Click(object sender, RoutedEventArgs args)
     {
         if (_quickPreviewPlaying)
-        {
             QuickPreviewPlayer.Pause();
-            QuickPreviewPlayButton.Content = T("Oynat", "Play");
-        }
         else
-        {
             QuickPreviewPlayer.Play();
-            QuickPreviewPlayButton.Content = T("Duraklat", "Pause");
-        }
         _quickPreviewPlaying = !_quickPreviewPlaying;
+        RefreshQuickPreviewLabels();
     }
 
     private void QuickPreviewMute_Click(object sender, RoutedEventArgs args)
     {
         QuickPreviewPlayer.IsMuted = !QuickPreviewPlayer.IsMuted;
-        QuickPreviewMuteButton.Content = QuickPreviewPlayer.IsMuted ? T("Sesi aç", "Unmute") : T("Sesi kapat", "Mute");
+        RefreshQuickPreviewLabels();
     }
 
     private void QuickPreview_Ended(object sender, RoutedEventArgs args)

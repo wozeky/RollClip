@@ -1,30 +1,49 @@
-# Windows kayıt motoru
+# Windows Capture Engine
 
-## Kaynak incelemesi
+## Design References
 
-- [Capcove kayıt oturumu](https://github.com/xacnio/capcove/blob/master/src-tauri/src/recording/capture_session.rs), Windows Graphics Capture ile pencere seçip kare akışını kodlayıcıya iletir. [Replay tamponu](https://github.com/xacnio/capcove/blob/master/src-tauri/src/recording/replay_buffer.rs), anahtar kareden başlayan parçaları tutar ve süre doldukça çıkarır.
-- [Snag FFmpeg kodu](https://github.com/focatdev/snag/blob/main/internal/ffmpeg/ffmpeg.go) donanım kodlayıcıları ve sürücü hatalarını ayrı ele alır. [WASAPI kodu](https://github.com/focatdev/snag/blob/main/internal/wasapi/process_windows.go) süreç bazlı ses yakalama örneğidir.
-- [Windows Graphics Capture](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture) pencereyi Windows üzerinden yakalar. [FFmpeg gfxcapture kaynağı](https://www.ffmpeg.org/doxygen/8.1/vsrc__gfxcapture_8c_source.html) pencere tanıtıcısı, kare hızı ve ölçekleme ayarlarını tanımlar. [FFmpeg segment muxer](https://github.com/FFmpeg/FFmpeg/blob/a35157abb9/libavformat/segment.c) kapanan parça için CSV satırını yazar ve akışı boşaltır.
+- [Capcove capture session](https://github.com/xacnio/capcove/blob/master/src-tauri/src/recording/capture_session.rs) captures a selected window via Windows Graphics Capture and pipes frames into the encoder; its [replay buffer](https://github.com/xacnio/capcove/blob/master/src-tauri/src/recording/replay_buffer.rs) retains keyframe-aligned segments and evicts expired ones.
+- [Snag FFmpeg integration](https://github.com/focatdev/snag/blob/main/internal/ffmpeg/ffmpeg.go) handles hardware encoder fallbacks and below-normal export priority; its [WASAPI capture](https://github.com/focatdev/snag/blob/main/internal/wasapi/process_windows.go) demonstrates process-scoped audio capture.
+- [Windows Graphics Capture](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture) captures application windows natively through Windows. [FFmpeg `gfxcapture`](https://www.ffmpeg.org/doxygen/8.1/vsrc__gfxcapture_8c_source.html) exposes window handle (`HWND`), frame rate, and scaling controls. [FFmpeg segment muxer](https://github.com/FFmpeg/FFmpeg/blob/a35157abb9/libavformat/segment.c) emits completed segment CSV entries and flushes each chunk.
+- [Segra](https://github.com/Segergren/Segra) separates recording quality presets and user hotkeys.
+- [WKI Clipper](https://github.com/WKImods/WKI-Clipper/tree/528f370) inspired the target-size export flow and raw COM process-loopback WASAPI capture. The low-level WASAPI COM interop is adapted from that MIT-licensed source; attribution and license text are shipped in `licenses/WKI-Clipper.txt`.
 
-- [Segra](https://github.com/Segergren/Segra) kayıt kalitesi ve kısayolu kullanıcı ayarlarına ayırır. [Snag dışa aktarma kodu](https://github.com/focatdev/snag/blob/main/internal/ffmpeg/ffmpeg.go) dönüştürme süreçlerini normalin altında öncelikle çalıştırır.
+RollClip's built-in clip editor, timeline bookmarks, and target-size re-encoding pipeline are implemented specifically for this repository.
 
-- [WKI Clipper](https://github.com/WKImods/WKI-Clipper/tree/528f370) 20 MB Discord dışa aktarma ve süreç bazlı WASAPI örneğidir. WASAPI’nin ham COM erişimi MIT lisanslı bu kaynaktan uyarlandı. Atıf ve lisans pakette `licenses/WKI-Clipper.txt` altında yer alır.
+## Capture & Audio Architecture
 
-RollClip’in klip düzenleyicisi ve boyuta göre yeniden kodlama akışı bu repo için uygulanmıştır.
+`WindowsCapture` enumerates visible, non-minimized desktop windows. When a user selects a window, the bundled FFmpeg binary receives its `HWND` through Windows Graphics Capture (`gfxcapture`), scaling while preserving aspect ratio.
 
-## Uygulama
+For the selected quality profile, RollClip attempts hardware H.264 encoders in order:
+1. **NVIDIA NVENC** (`h264_nvenc`)
+2. **AMD AMF** (`h264_amf`)
+3. **Intel Quick Sync** (`h264_qsv`)
 
-`WindowsCapture` görünür ve küçültülmemiş pencereleri listeler. Kullanıcı bir pencere seçince paketle gelen FFmpeg, bu pencerenin HWND değerini Windows Graphics Capture'a iletir. En-boy oranı korunarak ölçeklenir. Seçilen profil için önce H.264 NVENC, ardından AMD AMF ve Intel Quick Sync (QSV) denenir. Yüksek 1080p60/12 Mb/sn, Dengeli 1080p30/8 Mb/sn, Hafif 720p30/4 Mb/sn hedefler. Donanım kodlama açılmazsa yazılımsal Media Foundation 720p30 kullanır. WGC ile kayıt açılmazsa aynı HWND için GDI ve Media Foundation denenir. WGC aygıtı açılamazsa aynı hatayı verecek diğer WGC denemeleri atlanır. Ham video kuyruğu sekiz paketle sınırlıdır. GDI, bazı oyunlarda donanımla çizilen kareleri okuyamayabilir. Kullanılan yöntem ve kayıt biçimi durum satırında gösterilir. Oyun sürecine kod yüklenmez. Açık WGC/GDI seçimleri diğer pencere yöntemlerine geçmez. DXGI, FFmpeg `ddagrab` ile ilk ekran çıkışını kaydeder ve kullanıcı onayı gerektirir. SDR akışı H.264 olarak kalır.
+Profiles target:
+- **High:** `1080p60` at `12 Mbps`
+- **Balanced:** `1080p30` at `8 Mbps`
+- **Light:** `720p30` at `4 Mbps`
 
-`ReplayRecorder` yaklaşık bir saniyelik anahtar kareli MPEG-TS parçaları kullanır. Yalnızca FFmpeg'in tamamlandı diye bildirdiği parçalar kayda alınır. Zaman aralığının dışına düşen geçici parçalar silinir. Klip kısayolu, eldeki parçaları yeniden kodlamadan MP4 olarak birleştirir. Windows’ta bu birleştirme süreci normalin altında öncelikle çalıştırılmaya çalışılır. Dışa aktarma bitmeden yerel arşive veya yükleme kuyruğuna giriş açılmaz. Gecikme ve süre sapması, son parçanın kapanması ve anahtar kare konumuna bağlıdır.
+If no hardware encoder opens, RollClip falls back to software Media Foundation (`h264_mf`) at `720p30`. When automatic capture method selection is active and WGC fails to open, RollClip falls back to GDI + Media Foundation for the same `HWND` (skipping redundant WGC encoder attempts once WGC initialization fails). Raw video queues are bounded to 8 packets. Explicit WGC or GDI selections stay on that method instead of silently switching. Full-display **DXGI** (`ddagrab`) captures the primary display output and requires explicit user confirmation. SDR video remains H.264, and no code is injected into the game process.
 
-Sistem sesi ve isteğe bağlı mikrofon, NAudio üzerinden Windows WASAPI ile alınır ve yerel adlandırılmış kanallardan FFmpeg'e aktarılır. Sistem sesi tüm varsayılan çıkışı kapsar. Oyun sesi modu Windows WASAPI process loopback ile seçilen pencerenin işlem ağacını yakalar. Oyun veya sistem sesiyle mikrofon birlikte kaydedildiğinde MP4 iki AAC izi içerir. Paylaşım kopyasına mikrofon eklemek isteğe bağlıdır. Tek izli eski kayıtlarda tüm ses susturulabilir.
+`ReplayRecorder` writes roughly 1-second keyframe-aligned MPEG-TS segments. Only segments reported as closed by FFmpeg are indexed into the ring buffer, and segments outside the configured window are deleted once no save operation is pinning them. Triggering a clip hotkey (`F8` or a custom shortcut) pins the selected segments and muxes them directly into an MP4 without re-encoding (running at below-normal process priority on Windows). Clips are added to the library and optional upload queue only after muxing finishes and the output MP4 validates cleanly. Exact save latency and clip duration depend on segment closure and keyframe alignment.
 
-## Dağıtım ve doğrulama
+System audio and the optional microphone are captured via Windows WASAPI (`NAudio.Wasapi`) and streamed to FFmpeg over local named pipes. **Game audio** mode uses Windows 11 WASAPI *process loopback* to capture only the selected window's process tree, keeping voice chat and music out of clips. When both game/system audio and a microphone are enabled, the MP4 stores two independent AAC tracks so the editor and share exports can mute or mix the microphone cleanly.
 
-Inno Setup, doğrulanmış yayın klasöründen Türkçe/İngilizce kullanıcı yükleyicisini üretir. Windows CI sessiz kurulum ve kaldırmayı sınar. İmzalı dağıtım için güvenilen Authenticode kimliği ve zaman damgası gerekir. İmzalama yapılandırıldığında uygulama çalıştırılabilir dosyası paketlemeden önce imzalanır. `packaging/RollClip.iss` için `/DSignedBuild` ve `/Srollclip=<onaylı SignTool komutu>` kurulum ile kaldırma dosyasını imzalar. CI ön sürümleri imzasızdır.
+## Distribution & Verification
 
+Inno Setup (`packaging/RollClip.iss`) builds the per-user English/Turkish Windows installer from the verified self-contained publish directory and cleans up RollClip's startup Run-key entry on uninstall without touching user clips or settings. Windows CI exercises silent installation and uninstallation in an isolated temporary directory.
 
-ZIP, sabitlenmiş ve SHA-256 doğrulanmış [FFmpeg-Builds LGPL sürümünü](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-08-12-35) ayrı bir çalıştırılabilir dosya olarak içerir. İlgili kaynak ve derleme bağlantıları paket içindeki `ffmpeg/SOURCE.txt` dosyasındadır. NAudio lisansı `licenses/NAudio.txt` altındadır.
+When code-signing credentials (`SIGN_PFX_BASE64`, `SIGN_PFX_PASSWORD`) are configured on `main`, `RollClip.exe`, `RollClip-Setup-win-x64.exe`, and `unins000.exe` (via `/DSignedBuild` and `/Srollclip=...`) are Authenticode-signed with SHA-256 and DigiCert timestamping, then verified with `Get-AuthenticodeSignature`. Unsigned CI builds emit an explicit workflow warning.
 
-CI üç ayrı kontrol yapar. WPF pencere ve arşiv açılışı, sentetik sesli görüntüden art arda iki tampon klibi ve barındırılan Windows masaüstünde bir uygulama penceresinin yakalanması. NVENC, oyun sesinin senkronu ve gerçek oyun performansı için fiziksel donanım testi gerekir.
+Both the installer and portable ZIP bundle a pinned, SHA-256-verified LGPL FFmpeg executable extracted by [`tools/Install-CaptureEngine.ps1`](../tools/Install-CaptureEngine.ps1), alongside its corresponding-source pointers and all third-party notices:
+
+- `LICENSE` (GNU GPLv3)
+- `ffmpeg/LICENSE.txt` and `ffmpeg/SOURCE.txt` (FFmpeg LGPL license & source pointers)
+- `licenses/WKI-Clipper.txt`, `licenses/NAudio.txt`, `licenses/Manrope.txt`, `licenses/FluentSystemIcons.txt`
+
+Automated CI validates:
+- **Linux CI:** Solution cross-build, NuGet vulnerability audit, unit tests with ≥ 80% `RollClip.Core` line coverage, Python tool syntax, promo-video TypeScript check, and screenshot sync.
+- **Windows CI:** Solution build, NuGet audit, unit tests with ≥ 80% `RollClip.Core` line coverage, FFmpeg SHA-256 & encoder/filter checks (`gfxcapture`, `ddagrab`), synthetic replay/export/audio decode checks, performance benchmark artifact, native WPF UI & animated chrome smoke tests, hosted desktop window capture (`--capture-smoke`), complete distribution file verification, and silent installer/uninstaller checks.
+
+Hardware encoders (NVENC/AMF/QSV), physical microphone/headset switching, A/V synchronization in long sessions, and real in-game FPS impact require testing on physical Windows 11 hardware (tracked in [release-validation.md](release-validation.md)).

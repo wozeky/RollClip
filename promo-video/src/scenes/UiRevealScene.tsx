@@ -53,7 +53,7 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
 
   const orbitRotateX = interpolate(driftProgress, [0, 1], [5.4, 1.2]);
   const orbitRotateY = interpolate(driftProgress, [0, 1], [-5.5, 4.5]);
-  const smoothZoom = interpolate(driftProgress, [0, 1], [0.95, 1.07]);
+  const smoothZoom = interpolate(driftProgress, [0, 1], [0.95, isVertical ? 1.03 : 1.06]);
 
   // Tactile F8 press impulse at F8_TRIGGER_FRAME
   const isSaved = frame >= F8_TRIGGER_FRAME;
@@ -77,7 +77,7 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
     interpolate(exitProgress, [0, 1], [1, 0]);
 
   // Dual specular refraction sweeps synced with reveal + F8 clip capture
-  const primarySweep = interpolate(frame, [26, 112], [-0.35, 1.35], {
+  const primarySweep = interpolate(frame, [26, F8_TRIGGER_FRAME - 2], [-0.35, 1.35], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.quad),
@@ -88,8 +88,9 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
     easing: Easing.inOut(Easing.quad),
   });
   const activeSweep = frame < F8_TRIGGER_FRAME ? primarySweep : saveSweep;
-  const activeSweepOpacity = frame < F8_TRIGGER_FRAME ? 0.92 : 1;
-  const rimGlintX = interpolate(activeSweep, [-0.35, 1.35], [-15, 115]);
+  const sweepActive = activeSweep > -0.34 && activeSweep < 1.34;
+  const activeSweepOpacity = sweepActive ? (frame < F8_TRIGGER_FRAME ? 0.92 : 1) : 0;
+  const rimGlintX = interpolate(activeSweep, [-0.35, 1.35], [-24, 124]);
 
   const recPulse = 0.55 + 0.45 * Math.sin((frame / 22) * Math.PI);
 
@@ -100,7 +101,7 @@ export const UiRevealScene: React.FC<UiRevealSceneProps> = ({ isVertical }) => {
   });
   const hudY = interpolate(hudEnter, [0, 1], [24, 0]);
 
-  const windowWidth = isVertical ? 948 : 1000;
+  const windowWidth = isVertical ? 908 : 1000;
   const windowHeight = Math.round(windowWidth * 0.75);
 
   return (

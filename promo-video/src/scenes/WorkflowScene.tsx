@@ -79,8 +79,18 @@ export const WorkflowScene: React.FC<WorkflowSceneProps> = ({ isVertical }) => {
     easing: Easing.inOut(Easing.quad),
   });
 
-  const cardWidth = isVertical ? 948 : 1000;
+  const cardWidth = isVertical ? 908 : 920;
   const cardHeight = Math.round(cardWidth * 0.75);
+
+  const libraryHeaderOpacity = interpolate(swap, [0, 0.35], [1, 0], { extrapolateRight: 'clamp' });
+  const editorHeaderOpacity = interpolate(swap, [0.25, 0.75], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const headerOpacity = showEditor ? editorHeaderOpacity : libraryHeaderOpacity;
+  const headerShiftY = showEditor
+    ? interpolate(swap, [0.25, 0.75], [10, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+    : interpolate(swap, [0, 0.35], [0, -10], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
 
   const stepLabel = showEditor
     ? PROMO_COPY.workflow.editorStep
@@ -102,7 +112,7 @@ export const WorkflowScene: React.FC<WorkflowSceneProps> = ({ isVertical }) => {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: isVertical ? 36 : 24,
+          gap: isVertical ? 36 : 20,
           transform: `translate3d(0, ${exitY}px, 0)`,
         }}
       >
@@ -113,6 +123,8 @@ export const WorkflowScene: React.FC<WorkflowSceneProps> = ({ isVertical }) => {
             flexDirection: 'column',
             alignItems: 'center',
             gap: 10,
+            opacity: headerOpacity,
+            transform: `translate3d(0, ${headerShiftY}px, 0)`,
           }}
         >
           <div
@@ -150,7 +162,7 @@ export const WorkflowScene: React.FC<WorkflowSceneProps> = ({ isVertical }) => {
           <div
             style={{
               fontFamily: THEME.fontFamily,
-              fontSize: isVertical ? 48 : 42,
+              fontSize: isVertical ? 48 : 40,
               fontWeight: 700,
               letterSpacing: '-0.035em',
               color: THEME.textPrimary,
@@ -210,7 +222,7 @@ export const WorkflowScene: React.FC<WorkflowSceneProps> = ({ isVertical }) => {
                     style={{
                       width: '100%',
                       height: '100%',
-                      objectFit: 'cover',
+                      objectFit: 'contain',
                       display: 'block',
                     }}
                   />
@@ -258,7 +270,7 @@ export const WorkflowScene: React.FC<WorkflowSceneProps> = ({ isVertical }) => {
                     style={{
                       width: '100%',
                       height: '100%',
-                      objectFit: 'cover',
+                      objectFit: 'contain',
                       display: 'block',
                     }}
                   />

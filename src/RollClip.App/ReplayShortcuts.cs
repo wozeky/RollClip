@@ -60,14 +60,28 @@ public partial class MainWindow
 
     private void NewShortcut_Click(object sender, RoutedEventArgs args) => RefreshShortcutList(-1);
 
+    private void ResetShortcutCapture()
+    {
+        _capturingShortcut = false;
+        ShortcutCaptureButton.SetResourceReference(System.Windows.Controls.ContentControl.ContentProperty, "Str_PressKey");
+    }
+
     private void ShortcutCapture_Click(object sender, RoutedEventArgs args)
     {
-        _capturingShortcut = !_capturingShortcut;
-        ShortcutCaptureButton.Content = _capturingShortcut
-            ? T("Tuşa basın… (Esc iptal)", "Press key… (Esc cancels)")
-            : T("Tuşa bas…", "Press key…");
         if (_capturingShortcut)
-            ShortcutCaptureButton.Focus();
+        {
+            ResetShortcutCapture();
+            return;
+        }
+        _capturingShortcut = true;
+        ShortcutCaptureButton.Content = T("Tuşa basın… (Esc iptal)", "Press key… (Esc cancels)");
+        ShortcutCaptureButton.Focus();
+    }
+
+    private void ShortcutCapture_LostFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs args)
+    {
+        if (_capturingShortcut)
+            ResetShortcutCapture();
     }
 
     private void ShortcutCapture_KeyDown(object sender, System.Windows.Input.KeyEventArgs args)
@@ -78,8 +92,7 @@ public partial class MainWindow
         var key = args.Key == System.Windows.Input.Key.System ? args.SystemKey : args.Key;
         if (key == System.Windows.Input.Key.Escape)
         {
-            _capturingShortcut = false;
-            ShortcutCaptureButton.Content = T("Tuşa bas…", "Press key…");
+            ResetShortcutCapture();
             return;
         }
         if (key is System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl
@@ -87,14 +100,15 @@ public partial class MainWindow
             or System.Windows.Input.Key.LeftAlt or System.Windows.Input.Key.RightAlt)
             return;
         var vk = System.Windows.Input.KeyInterop.VirtualKeyFromKey(key);
-        if (vk is >= 0x75 and <= 0x7B or >= 'A' and <= 'Z')
+        var mods = System.Windows.Input.Keyboard.Modifiers;
+        var hasCtrlOrShift = mods.HasFlag(System.Windows.Input.ModifierKeys.Control) ||
+            mods.HasFlag(System.Windows.Input.ModifierKeys.Shift);
+        if (vk is >= 0x75 and <= 0x7B || (hasCtrlOrShift && vk is >= 'A' and <= 'Z'))
         {
-            var mods = System.Windows.Input.Keyboard.Modifiers;
             ShortcutCtrl.IsChecked = mods.HasFlag(System.Windows.Input.ModifierKeys.Control);
             ShortcutShift.IsChecked = mods.HasFlag(System.Windows.Input.ModifierKeys.Shift);
             ShortcutKey.SelectedItem = ShortcutKey.Items.OfType<KeyOption>().FirstOrDefault(item => item.Code == vk);
-            _capturingShortcut = false;
-            ShortcutCaptureButton.Content = T("Tuşa bas…", "Press key…");
+            ResetShortcutCapture();
             ShortcutStatus.Text = T("Tuş yakalandı. Kaydetmek için Ekle / uygula’ya basın.", "Key captured. Click Add / apply to keep it.");
         }
         else
@@ -109,7 +123,7 @@ public partial class MainWindow
             return;
         var item = new ReplayShortcut(key.Code, ShortcutCtrl.IsChecked == true, ShortcutShift.IsChecked == true, seconds);
         var index = ShortcutList.SelectedIndex;
-        var primary = ReplayKeyChoice.SelectedIndex is >= 0 and <= 5 ? 0x75 + ReplayKeyChoice.SelectedIndex : 0x77;
+        var primary = ReplayKeyChoice.SelectedIndex is >= 0 and <= 6 ? 0x75 + ReplayKeyChoice.SelectedIndex : 0x77;
         if ((!item.Ctrl && !item.Shift && (item.Key < 0x70 || item.Key == primary)) ||
             _shortcutDraft.Where((_, position) => position != index).Any(other => other.Key == item.Key && other.Modifiers == item.Modifiers))
         {

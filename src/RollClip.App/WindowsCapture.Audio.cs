@@ -18,6 +18,7 @@ internal sealed partial class WindowsCapture
         private readonly Func<IWaveIn>? _reopen;
         private readonly DataFlow? _defaultFlow;
         private readonly MMDeviceEnumerator? _endpoints;
+        private readonly bool _endpointsRegistered;
         private readonly string _label;
         private int _needsDevice;
         private readonly NamedPipeServerStream _pipe;
@@ -62,12 +63,19 @@ internal sealed partial class WindowsCapture
                 {
                     _endpoints = new MMDeviceEnumerator();
                     Marshal.ThrowExceptionForHR(_endpoints.RegisterEndpointNotificationCallback(this));
+                    _endpointsRegistered = true;
                 }
                 _pump = Task.Run(PumpAsync);
             }
             catch
             {
-                _endpoints?.Dispose();
+                if (_endpoints is not null)
+                {
+                    if (_endpointsRegistered)
+                        try { _endpoints.UnregisterEndpointNotificationCallback(this); }
+                        catch (Exception unregisterError) when (unregisterError is COMException or InvalidOperationException) { }
+                    _endpoints.Dispose();
+                }
                 _pipe?.Dispose();
                 _stop.Dispose();
                 capture.Dispose();
@@ -107,20 +115,31 @@ internal sealed partial class WindowsCapture
             try
             {
                 replacement = _reopen!();
-                replacement.WaveFormat = _buffer.WaveFormat;
-                _capture.DataAvailable -= OnData;
-                _capture.RecordingStopped -= OnRecordingStopped;
-                _capture.Dispose();
-                _buffer.ClearBuffer();
+                if (!replacement.WaveFormat.Equals(_buffer.WaveFormat))
+                    replacement.WaveFormat = _buffer.WaveFormat;
+                replacement.DataAvailable += OnData;
+                replacement.RecordingStopped += OnRecordingStopped;
+                replacement.StartRecording();
+
+                var previous = _capture;
                 _capture = replacement;
                 replacement = null;
-                _capture.DataAvailable += OnData;
-                _capture.RecordingStopped += OnRecordingStopped;
-                _capture.StartRecording();
+                previous.DataAvailable -= OnData;
+                previous.RecordingStopped -= OnRecordingStopped;
+                try { previous.Dispose(); }
+                catch (Exception disposeError) when (disposeError is COMException or InvalidOperationException)
+                { Trace.WriteLine(disposeError.Message); }
+
+                _buffer.ClearBuffer();
                 Volatile.Write(ref _status, _label + " ready");
             }
             catch (Exception error) when (error is COMException or InvalidOperationException or ArgumentException or NotSupportedException)
             {
+                if (replacement is not null)
+                {
+                    replacement.DataAvailable -= OnData;
+                    replacement.RecordingStopped -= OnRecordingStopped;
+                }
                 Volatile.Write(ref _status, _label + " waiting to reconnect");
                 Interlocked.Exchange(ref _needsDevice, 1);
                 Trace.WriteLine(error.Message);
@@ -145,6 +164,7 @@ internal sealed partial class WindowsCapture
                 var format = _buffer.WaveFormat;
                 var clock = Stopwatch.StartNew();
                 var samples = new byte[(format.SampleRate / 50 + 1) * format.BlockAlign];
+                var maxCatchupSamples = (long)format.SampleRate / 2; // Cap burst after OS sleep/stall to 500 ms
                 long written = 0;
                 long nextReconnect = 0;
                 using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(10));
@@ -156,7 +176,13 @@ internal sealed partial class WindowsCapture
                         Reconnect();
                         nextReconnect = clock.ElapsedMilliseconds + 3000;
                     }
-                    var pending = (long)(clock.Elapsed.TotalSeconds * format.SampleRate) - written;
+                    var target = (long)(clock.Elapsed.TotalSeconds * format.SampleRate);
+                    var pending = target - written;
+                    if (pending > maxCatchupSamples)
+                    {
+                        written = target - maxCatchupSamples;
+                        pending = maxCatchupSamples;
+                    }
                     while (pending > 0)
                     {
                         var count = (int)Math.Min(pending, samples.Length / format.BlockAlign);
@@ -187,12 +213,17 @@ internal sealed partial class WindowsCapture
             {
                 if (_endpoints is not null)
                 {
-                    _endpoints.UnregisterEndpointNotificationCallback(this);
+                    if (_endpointsRegistered)
+                        try { _endpoints.UnregisterEndpointNotificationCallback(this); }
+                        catch (Exception unregisterError) when (unregisterError is COMException or InvalidOperationException)
+                        { Trace.WriteLine(unregisterError.Message); }
                     _endpoints.Dispose();
                 }
                 _capture.DataAvailable -= OnData;
                 _capture.RecordingStopped -= OnRecordingStopped;
-                _capture.Dispose();
+                try { _capture.Dispose(); }
+                catch (Exception disposeError) when (disposeError is COMException or InvalidOperationException)
+                { Trace.WriteLine(disposeError.Message); }
                 _stop.Dispose();
             }
         }

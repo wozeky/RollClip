@@ -1,19 +1,23 @@
-# Performans ölçümü
+# Performance Benchmarks
+
+Run the synthetic benchmark suite against a local FFmpeg binary and a fresh output directory:
 
 ```powershell
-dotnet run -c Release --project tools/RollClip.Bench -- perf <ffmpeg-yolu> <yeni-boş-çıktı-klasörü>
+dotnet run -c Release --project tools/RollClip.Bench -- perf <ffmpeg-path> <new-empty-output-dir>
 ```
 
-Rapor performance.json dosyasına yazılır. Deney, 100 / 1.000 / 5.000 öğeli sentetik arşivlerde okuma, yükleme ve favori değişikliği ölçer. Kayıt deneyi yazılım H.264 ile 720p30 video ve iki farklı ses sinyali üretir. Beş kez tamponu kaydeder, ardından üç adet beş saniyelik paylaşım kopyası hazırlar. Windows CI raporu RollClip-performance artefaktındadır.
+Results are written to `performance.json`. The suite measures read, load, and favorite-toggle timings across synthetic libraries of **100 / 1,000 / 5,000** clips. The recording probe generates synthetic `720p30` H.264 video with two distinct audio tones, saves the rolling replay buffer five times, and exports three 5-second share clips. Windows CI publishes the output in the `RollClip-performance` workflow artifact.
 
-## Aynı makinede çekirdek karşılaştırması
+## Same-Machine Core Comparison
 
-Debian 13, .NET 10.0.15, 9 mantıksal işlemci. 8036490 ve sıralama önbelleğini ekleyen değişiklik aynı ölçüm koduyla, ısınma sonrası her boyutta 40 okuma yapılarak karşılaştırıldı. Ölçülen işlem aynı arşivin değişiklik olmadan yeniden okunmasıdır. Süreç genelindeki tahsis sayacı ölçüm aracının kendi maliyetini de içerir.
+Environment: Debian 13, .NET 10.0.15, 9 logical CPUs. Baseline commit `8036490` and the sorted-view caching change were measured with the same benchmark harness using 40 warm reads per library size (re-reading an unchanged library). The process-wide allocation counter also includes the benchmark harness itself.
 
-| Klip | Önceki p95 | Önbellekli p95 | Önceki bayt/okuma | Önbellekli bayt/okuma |
+| Clips | Previous p95 | Cached p95 | Previous bytes/read | Cached bytes/read |
 | ---: | ---: | ---: | ---: | ---: |
-| 100 | 0,0397 ms | 0,0002 ms | 3.966 | 62 |
-| 1.000 | 0,1415 ms | 0,0001 ms | 36.366 | 62 |
-| 5.000 | 1,1296 ms | 0,0006 ms | 180.366 | 62 |
+| 100 | 0.0397 ms | 0.0002 ms | 3,966 | 62 |
+| 1,000 | 0.1415 ms | 0.0001 ms | 36,366 | 62 |
+| 5,000 | 1.1296 ms | 0.0006 ms | 180,366 | 62 |
 
-Aynı iki sentetik koşuda FFmpeg'in yaklaşık 10 saniyelik örneklemesinde tek çekirdeğe göre CPU %62,87 ve %62,76, tepe çalışma kümesi 325,85 ve 323,17 MiB çıktı. Beş kaydın ortanca süresi 300 ve 253 ms, üç kesit dışa aktarımının ortancası 2.165 ve 2.237 ms idi. Tek çift koşudan kodlayıcı hızlanması çıkarılamaz. GPU kullanımı, oyun FPS’si ve frametime için aynı fiziksel bilgisayarda oyun açık/kapalı karşılaştırması gerekir.
+Across those two synthetic runs (~10-second FFmpeg sampling window), single-core normalized CPU usage measured **62.87%** and **62.76%**, with peak working set at **325.85 MiB** and **323.17 MiB**. Median replay save latency across five saves was **300 ms** and **253 ms**; median 5-second trimmed share export across three exports was **2,165 ms** and **2,237 ms**.
+
+Synthetic CPU numbers do not measure hardware encoder efficiency; GPU utilization, in-game FPS, and frametime impact must be measured on the same physical Windows 11 machine with capture armed vs. disarmed.

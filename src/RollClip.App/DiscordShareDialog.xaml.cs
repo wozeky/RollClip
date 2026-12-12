@@ -11,16 +11,17 @@ namespace RollClip.App;
 public partial class DiscordShareDialog : Window
 {
     private sealed record Channel(string Name, string Secret);
-    private readonly string _path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RollClip", "discord-channels.json");
+    private readonly string _path;
     private List<Channel> _channels = [];
     private readonly bool _english;
     internal Uri? Endpoint { get; private set; }
 
-    internal DiscordShareDialog(bool english)
+    internal DiscordShareDialog(bool english, string dataRoot)
     {
         InitializeComponent();
+        _path = Path.Combine(dataRoot, "discord-channels.json");
         SourceInitialized += (_, _) => WindowBackdrop.Apply(this, enableSystemBackdrop: false);
+        Loaded += (_, _) => MotionCraft.AnimateTextReveal(Heading);
         _english = english;
         EnglishUi.ApplyLanguage(_english);
 
@@ -54,11 +55,13 @@ public partial class DiscordShareDialog : Window
         if (name.Length == 0 || !DiscordWebhook.TryReadAddress(Address.Password, out var endpoint))
         {
             Status.Text = T("Kanal adını ve geçerli bir webhook adresini gir.", "Enter a channel name and a valid webhook URL.");
+            MotionCraft.ShakeError(name.Length == 0 ? ChannelName : Address);
             return;
         }
         if (_channels.Count >= 30 || _channels.Any(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
             Status.Text = T("Farklı bir kanal adı kullan veya bir kayıt kaldır.", "Use a different channel name or remove an existing entry.");
+            MotionCraft.ShakeError(ChannelName);
             return;
         }
         try

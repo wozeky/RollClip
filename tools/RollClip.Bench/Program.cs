@@ -42,23 +42,26 @@ if (args is ["export-smoke", var ffmpeg, var source, var output])
         mixMicrophone: true, mute: false, stop.Token, OperatingSystem.IsWindows() ? "h264_mf" : "libx264", progress: progress);
     if (!progress.SawEncoding || progress.Last != 1)
         throw new InvalidDataException("FFmpeg progress did not reach completion after publishing the MP4.");
-    if (Mp4.ReadDuration(source) is { } originalDuration)
-    {
-        var remux = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output))!, "full-muted.mp4");
-        await ClipExport.CreateAsync(ffmpeg, source, remux, 0, originalDuration.TotalSeconds, discord: false,
-            mixMicrophone: false, mute: true, stop.Token, encoder: "unused-for-stream-copy", copyWholeClip: true);
-    }
+    if (Mp4.ReadDuration(source) is not { } originalDuration)
+        throw new InvalidDataException("Source MP4 duration could not be read.");
+    var remux = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output))!, "full-muted.mp4");
+    await ClipExport.CreateAsync(ffmpeg, source, remux, 0, originalDuration.TotalSeconds, discord: false,
+        mixMicrophone: false, mute: true, stop.Token, encoder: "unused-for-stream-copy", copyWholeClip: true);
+    if (!File.Exists(remux) || Mp4.ReadDuration(remux) is null)
+        throw new InvalidDataException("Muted full-clip stream copy was not created cleanly.");
     if (new FileInfo(output).Length > ClipExport.DiscordBytes ||
         Mp4.ReadDuration(output) is not { TotalSeconds: >= 1.4 and <= 1.65 })
-        throw new InvalidDataException("Discord export did not meet the size or trim target.");
-    Console.WriteLine($"Discord MP4 validated: {new FileInfo(output).Length} bytes.");
+        throw new InvalidDataException("Share export did not meet the size or trim target.");
+    Console.WriteLine($"Share MP4 validated: {new FileInfo(output).Length} bytes.");
     return 0;
 }
 
 if (args is not [var path, var choice] || !File.Exists(path) || Mp4.ReadDuration(path) is null
     || !Enum.TryParse<Provider>(choice, true, out var provider) || !Enum.IsDefined(provider))
 {
-    Console.Error.WriteLine("Kullanım: RollClip.Bench <herkese açık test.mp4> <litterbox|gofile>");
+    Console.Error.WriteLine("Usage: RollClip.Bench <public-test.mp4> <litterbox|gofile|catbox>");
+    Console.Error.WriteLine("       RollClip.Bench <perf|replay-smoke> <ffmpeg-path> <output-dir>");
+    Console.Error.WriteLine("       RollClip.Bench export-smoke <ffmpeg-path> <source.mp4> <output.mp4>");
     return 2;
 }
 
@@ -77,7 +80,7 @@ try
     var clip = new Clip(Guid.NewGuid(), Path.GetFullPath(path), "Synthetic test", DateTimeOffset.UtcNow,
         new FileInfo(path).Length, Mp4.ReadDuration(path));
     store.Add(clip);
-    var queue = new UploadQueue(store, [new FreeUploadProvider(client, provider)], () => 0);
+    using var queue = new UploadQueue(store, [new FreeUploadProvider(client, provider)], () => 0);
     var completion = new TaskCompletionSource<Clip>(TaskCreationOptions.RunContinuationsAsynchronously);
     queue.Changed += updated =>
     {
@@ -95,28 +98,29 @@ try
     }
     var saved = new ClipStore(databasePath).Find(clip.Id);
     if (saved is not { State: UploadState.Uploaded, ShareUrl: { } shareUrl, Timing: { } timing })
-        throw new UploadException(saved?.Error ?? "Paylaşım bağlantısı arşivden okunamadı.");
+        throw new UploadException(saved?.Error ?? "Could not read share link from library.");
     var result = new UploadResult(new Uri(shareUrl), timing);
     double? playbackReadyMs = null;
     bool? matches = null;
-    if (provider == Provider.Litterbox)
+    if (provider is Provider.Litterbox or Provider.Catbox)
     {
+        using var probeStop = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         using var probe = new HttpRequestMessage(HttpMethod.Get, result.ShareUrl);
         probe.Headers.Range = new RangeHeaderValue(0, 1023);
-        using var response = await client.SendAsync(probe, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await client.SendAsync(probe, HttpCompletionOption.ResponseHeadersRead, probeStop.Token);
         if (response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "video/mp4")
         {
-            await using var range = await response.Content.ReadAsStreamAsync();
+            await using var range = await response.Content.ReadAsStreamAsync(probeStop.Token);
             var buffer = new byte[1024];
-            if (await range.ReadAsync(buffer) > 0)
+            if (await range.ReadAsync(buffer, probeStop.Token) > 0)
                 playbackReadyMs = watch.Elapsed.TotalMilliseconds;
         }
         if (playbackReadyMs.HasValue)
         {
             await using var original = File.OpenRead(path);
-            await using var downloaded = await client.GetStreamAsync(result.ShareUrl);
-            var originalHash = await SHA256.HashDataAsync(original);
-            var downloadedHash = await SHA256.HashDataAsync(downloaded);
+            await using var downloaded = await client.GetStreamAsync(result.ShareUrl, probeStop.Token);
+            var originalHash = await SHA256.HashDataAsync(original, probeStop.Token);
+            var downloadedHash = await SHA256.HashDataAsync(downloaded, probeStop.Token);
             matches = originalHash.AsSpan().SequenceEqual(downloadedHash);
         }
     }
@@ -141,7 +145,8 @@ catch (Exception error) when (error is HttpRequestException or UploadException o
 }
 finally
 {
-    dataDirectory.Delete(recursive: true);
+    try { dataDirectory.Delete(recursive: true); }
+    catch (Exception cleanupError) when (cleanupError is IOException or UnauthorizedAccessException) { }
 }
 
 sealed class ExportProbe : IProgress<double>
