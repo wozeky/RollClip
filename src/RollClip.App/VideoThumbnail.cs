@@ -64,9 +64,16 @@ internal static class VideoThumbnail
                 try { await process.WaitForExitAsync(timeout.Token); }
                 catch (OperationCanceledException)
                 {
-                    try { process.Kill(entireProcessTree: true); }
-                    catch (InvalidOperationException) { }
-                    await process.WaitForExitAsync();
+                    try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+                    catch (Exception killError) when (killError is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                    try
+                    {
+                        using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                        await process.WaitForExitAsync(exitTimeout.Token);
+                    }
+                    catch (Exception waitError) when (waitError is OperationCanceledException or InvalidOperationException) { }
+                    try { await stderr; }
+                    catch { }
                     if (token.IsCancellationRequested)
                         token.ThrowIfCancellationRequested();
                     Trace.WriteLine("Thumbnail decode timed out.");
@@ -82,7 +89,7 @@ internal static class VideoThumbnail
                 if (image is not null)
                 {
                     File.Move(temporary, output, overwrite: true);
-                    File.Delete(invalid);
+                    TryDelete(invalid);
                 }
                 else
                 {
@@ -90,13 +97,28 @@ internal static class VideoThumbnail
                     File.WriteAllText(invalid, "");
                 }
                 foreach (var old in Directory.EnumerateFiles(cache, prefix + "*"))
-                    if (old != output && old != invalid)
-                        File.Delete(old);
+                {
+                    if (old != output && old != invalid && (File.GetAttributes(old) & FileAttributes.ReparsePoint) == 0)
+                        TryDelete(old);
+                }
                 return image;
             }
-            finally { File.Delete(temporary); }
+            finally { TryDelete(temporary); }
         }
         finally { Decoder.Release(); }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Trace.WriteLine(error.Message);
+        }
     }
 
     private static bool RecentlyFailed(string marker) =>

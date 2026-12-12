@@ -192,7 +192,10 @@
  <sys:String x:Key="Str_Cancel">Cancel</sys:String>
  <sys:String x:Key="Str_ReplaceOriginal">Replace local original</sys:String>
  <sys:String x:Key="Str_ExportProgressAria">Export progress</sys:String>
- <sys:String x:Key="Str_EditorHint">Start and end are in seconds. The share copy fits the selected size limit.</sys:String>
+ <sys:String x:Key="Str_StepBackFrame">Step back 1 frame (Left arrow)</sys:String>
+ <sys:String x:Key="Str_StepForwardFrame">Step forward 1 frame (Right arrow)</sys:String>
+ <sys:String x:Key="Str_OriginalQuality">Original quality</sys:String>
+ <sys:String x:Key="Str_EditorHint">Start and end are in seconds (Space: play, ←/→: 1 frame, I/O: trim, B: bookmark).</sys:String>
 
  <!-- DiscordShareDialog -->
  <sys:String x:Key="Str_DiscordTitle">Send to channel</sys:String>

@@ -11,15 +11,15 @@ namespace RollClip.App;
 public partial class DiscordShareDialog : Window
 {
     private sealed record Channel(string Name, string Secret);
-    private readonly string _path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RollClip", "discord-channels.json");
+    private readonly string _path;
     private List<Channel> _channels = [];
     private readonly bool _english;
     internal Uri? Endpoint { get; private set; }
 
-    internal DiscordShareDialog(bool english)
+    internal DiscordShareDialog(bool english, string dataRoot)
     {
         InitializeComponent();
+        _path = Path.Combine(dataRoot, "discord-channels.json");
         SourceInitialized += (_, _) => WindowBackdrop.Apply(this, enableSystemBackdrop: false);
         _english = english;
         EnglishUi.ApplyLanguage(_english);

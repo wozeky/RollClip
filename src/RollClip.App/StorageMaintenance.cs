@@ -8,43 +8,87 @@ namespace RollClip.App;
 public partial class MainWindow
 {
     private DateTimeOffset _nextQuotaCheck;
+    private bool _storageBusy;
 
     private async void StorageUsage_Click(object sender, RoutedEventArgs args) => await RefreshStorageUsageAsync();
 
     private async Task RefreshStorageUsageAsync()
     {
-        if (_store is not { } store)
+        if (_store is not { } store || _storageBusy)
             return;
+        _storageBusy = true;
         try
         {
             var stats = await Task.Run(() =>
             {
                 var clips = store.Snapshot();
-                var local = clips.Select(clip => new FileInfo(clip.FilePath)).Where(file => file.Exists).ToArray();
+                long clipBytes = 0;
+                var localCount = 0;
+                foreach (var clip in clips)
+                {
+                    if (TryFileLength(clip.FilePath, out var length))
+                    {
+                        localCount++;
+                        clipBytes += length;
+                    }
+                }
                 var thumbnails = DirectoryBytes(Path.Combine(_root, "thumbnails"), "*", nested: false);
                 var replay = DirectoryBytes(Path.Combine(_root, "replay"), "*", nested: true);
                 var staging = DirectoryBytes(_clipsPath, "*.partial", nested: false);
                 var exports = DirectoryBytes(Path.Combine(_clipsPath, "Share"), "*.partial", nested: false)
                     + DirectoryBytes(Path.Combine(_clipsPath, "Paylaşım"), "*.partial", nested: false);
-                return (Count: local.Length, Bytes: local.Sum(file => file.Length), thumbnails, Temporary: replay + staging + exports);
+                return (Count: localCount, Bytes: clipBytes, thumbnails, Temporary: replay + staging + exports);
             }, _shutdown.Token);
+            var quota = _settings.QuotaBytes;
+            StorageTickBar.Progress = quota > 0
+                ? Math.Clamp(stats.Bytes / (double)quota, 0, 1)
+                : (stats.Bytes > 0 ? Math.Clamp(stats.Bytes / 10_000_000_000d, 0.04, 1) : 0);
             StorageStatus.Text = T($"{stats.Count} klip · {stats.Bytes / 1_000_000d:F1} MB · Küçük resim {stats.thumbnails / 1_000_000d:F1} MB · Geçici {stats.Temporary / 1_000_000d:F1} MB",
                 $"{stats.Count} clips · {stats.Bytes / 1_000_000d:F1} MB · Thumbnails {stats.thumbnails / 1_000_000d:F1} MB · Temporary {stats.Temporary / 1_000_000d:F1} MB");
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { StorageStatus.Text = error.Message; }
+        finally { _storageBusy = false; }
     }
 
-    private static long DirectoryBytes(string path, string pattern, bool nested) => Directory.Exists(path)
-        ? new DirectoryInfo(path).EnumerateFiles(pattern, new EnumerationOptions
+    private static bool TryFileLength(string path, out long length)
+    {
+        length = 0;
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists)
+                return false;
+            length = info.Length;
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static long DirectoryBytes(string path, string pattern, bool nested)
+    {
+        if (!Directory.Exists(path))
+            return 0;
+        long total = 0;
+        foreach (var file in new DirectoryInfo(path).EnumerateFiles(pattern, new EnumerationOptions
         {
             RecurseSubdirectories = nested, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint
-        }).Sum(file => file.Exists ? file.Length : 0)
-        : 0;
+        }))
+        {
+            try { total += file.Length; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+        return total;
+    }
 
     private async void ClearThumbnails_Click(object sender, RoutedEventArgs args)
     {
+        if (_storageBusy)
+            return;
         try
         {
             await Task.Run(() => VideoThumbnail.ClearAsync(Path.Combine(_root, "thumbnails"), _shutdown.Token), _shutdown.Token);
@@ -69,7 +113,10 @@ public partial class MainWindow
             {
                 var clips = store.Snapshot();
                 var files = clips.Where(clip => File.Exists(clip.FilePath)).ToArray();
-                var used = files.Sum(clip => new FileInfo(clip.FilePath).Length);
+                long used = 0;
+                foreach (var clip in files)
+                    if (TryFileLength(clip.FilePath, out var length))
+                        used += length;
                 var removed = 0;
                 long bytes = 0;
                 foreach (var clip in files.OrderBy(clip => clip.CreatedAt))

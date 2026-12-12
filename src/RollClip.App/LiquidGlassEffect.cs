@@ -40,9 +40,10 @@ public sealed class LiquidGlassEffect : ShaderEffect
 
     private static readonly Lock ShaderLock = new();
     private static PixelShader? _sharedShader;
-    private static bool _compileAttempted;
+    private static volatile bool _compileAttempted;
+    private static volatile bool _shaderReady;
 
-    internal static bool IsShaderReady { get; private set; }
+    internal static bool IsShaderReady => _shaderReady;
     internal static string? ShaderCompileError { get; private set; }
 
     private const string HlslSource = """
@@ -199,11 +200,10 @@ public sealed class LiquidGlassEffect : ShaderEffect
 
         lock (ShaderLock)
         {
-            if (IsShaderReady)
+            if (_shaderReady)
                 return true;
             if (_compileAttempted)
                 return false;
-            _compileAttempted = true;
 
             ID3DBlob? code = null;
             ID3DBlob? errors = null;
@@ -240,7 +240,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
                 shader.Freeze();
 
                 _sharedShader = shader;
-                IsShaderReady = true;
+                _shaderReady = true;
                 return true;
             }
             catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or COMException or InvalidOperationException)
@@ -250,6 +250,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
             }
             finally
             {
+                _compileAttempted = true;
                 if (errors is not null)
                     Marshal.ReleaseComObject(errors);
                 if (code is not null)

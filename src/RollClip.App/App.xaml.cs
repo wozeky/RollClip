@@ -39,9 +39,21 @@ public partial class App : Application
         base.OnStartup(args);
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs args)
+    {
+        (MainWindow as MainWindow)?.RequestExit();
+        base.OnSessionEnding(args);
+    }
+
     protected override void OnExit(ExitEventArgs args)
     {
-        _showWait?.Unregister(null);
+        if (_showWait is not null)
+        {
+            using var unregistered = new ManualResetEvent(false);
+            if (_showWait.Unregister(unregistered))
+                unregistered.WaitOne(TimeSpan.FromSeconds(1));
+            _showWait = null;
+        }
         _showEvent?.Dispose();
         UiSounds.Dispose();
         _instance?.Dispose();

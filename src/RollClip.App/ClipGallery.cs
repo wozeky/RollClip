@@ -14,6 +14,7 @@ public partial class MainWindow
     private IReadOnlyList<ClipRow> _galleryRows = [];
     private Guid? _gallerySelection;
     private int _galleryCount;
+    private bool _hasLocalClips;
     private bool _galleryMutating;
     private MediaElement? _galleryPreview;
     private CancellationTokenSource? _galleryPreviewDelay;
@@ -36,6 +37,7 @@ public partial class MainWindow
     {
         var clips = _store?.Snapshot() ?? [];
         _galleryCount = clips.Count;
+        _hasLocalClips = clips.Any(clip => clip.LocalRemovedAt is null);
         var oldGame = GalleryGame.SelectedIndex > 0 ? GalleryGame.SelectedItem as string : null;
         var games = clips.Select(clip => clip.Game).OfType<string>().Distinct(StringComparer.CurrentCultureIgnoreCase)
             .Order(StringComparer.CurrentCultureIgnoreCase).Prepend(T("Tüm oyunlar", "All games")).ToArray();
@@ -310,6 +312,7 @@ public partial class MainWindow
     private async void DeleteClip_Click(object sender, RoutedEventArgs args)
     {
         StopGalleryPreview();
+        StopQuickPreview();
         if (_editing || _galleryMutating || SelectedClip is not { } clip || _store is not { } store || _queue?.IsActive(clip.Id) == true)
             return;
         var message = T($"“{clip.Name}” yerel arşivden silinsin mi? {clip.Bytes / 1_000_000d:F1} MB",
@@ -343,38 +346,39 @@ public partial class MainWindow
 
     private void Preview_Click(object sender, RoutedEventArgs args)
     {
-        if (SelectedClip is not { LocalRemovedAt: null } clip || !File.Exists(clip.FilePath))
+        if (SelectedClip is not { LocalRemovedAt: null } clip || !File.Exists(clip.FilePath) ||
+            !Uri.TryCreate(clip.FilePath, UriKind.Absolute, out var sourceUri))
             return;
         StopGalleryPreview();
         QuickPreviewTitle.Text = clip.Name;
-        QuickPreviewPlayer.Source = new Uri(clip.FilePath);
+        QuickPreviewPlayer.Source = sourceUri;
         QuickPreviewPlayer.IsMuted = false;
-        QuickPreviewMuteButton.Content = T("Sesi kapat", "Mute");
-        QuickPreviewPlayButton.Content = T("Duraklat", "Pause");
+        _quickPreviewPlaying = true;
+        RefreshQuickPreviewLabels();
         QuickPreviewBar.Visibility = Visibility.Visible;
         QuickPreviewPlayer.Play();
-        _quickPreviewPlaying = true;
+    }
+
+    private void RefreshQuickPreviewLabels()
+    {
+        QuickPreviewPlayButton.Content = _quickPreviewPlaying ? T("Duraklat", "Pause") : T("Oynat", "Play");
+        QuickPreviewMuteButton.Content = QuickPreviewPlayer.IsMuted ? T("Sesi aç", "Unmute") : T("Sesi kapat", "Mute");
     }
 
     private void QuickPreviewPlay_Click(object sender, RoutedEventArgs args)
     {
         if (_quickPreviewPlaying)
-        {
             QuickPreviewPlayer.Pause();
-            QuickPreviewPlayButton.Content = T("Oynat", "Play");
-        }
         else
-        {
             QuickPreviewPlayer.Play();
-            QuickPreviewPlayButton.Content = T("Duraklat", "Pause");
-        }
         _quickPreviewPlaying = !_quickPreviewPlaying;
+        RefreshQuickPreviewLabels();
     }
 
     private void QuickPreviewMute_Click(object sender, RoutedEventArgs args)
     {
         QuickPreviewPlayer.IsMuted = !QuickPreviewPlayer.IsMuted;
-        QuickPreviewMuteButton.Content = QuickPreviewPlayer.IsMuted ? T("Sesi aç", "Unmute") : T("Sesi kapat", "Mute");
+        RefreshQuickPreviewLabels();
     }
 
     private void QuickPreview_Ended(object sender, RoutedEventArgs args)

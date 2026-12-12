@@ -135,15 +135,26 @@ internal sealed class ProcessLoopbackCapture(uint processId) : IWaveIn, IProcess
         catch (Exception error) { _activation.TrySetException(error); }
     }
 
+    private int _disposed;
+
     public void StopRecording()
     {
-        _stop.Cancel();
-        _worker?.GetAwaiter().GetResult();
+        if (Volatile.Read(ref _disposed) != 0)
+            return;
+        try { _stop.Cancel(); }
+        catch (ObjectDisposedException) { }
+        try { _worker?.GetAwaiter().GetResult(); }
+        catch (Exception) { }
     }
 
     public void Dispose()
     {
-        StopRecording();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        try { _stop.Cancel(); }
+        catch (ObjectDisposedException) { }
+        try { _worker?.GetAwaiter().GetResult(); }
+        catch (Exception) { }
         _stop.Dispose();
     }
 

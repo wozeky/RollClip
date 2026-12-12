@@ -577,7 +577,7 @@
           </Grid.ColumnDefinitions>
           <StackPanel>
            <TextBlock Text="{DynamicResource Str_LanguageLabel}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
-           <ComboBox x:Name="LanguageChoice" AutomationProperties.Name="{DynamicResource Str_LanguageLabel}">
+           <ComboBox x:Name="LanguageChoice" SelectionChanged="LanguageChoice_Changed" AutomationProperties.Name="{DynamicResource Str_LanguageLabel}">
             <ComboBoxItem Content="{DynamicResource Str_LanguageEn}"/>
             <ComboBoxItem Content="{DynamicResource Str_LanguageTr}"/>
            </ComboBox>
@@ -662,7 +662,7 @@
                      AutomationProperties.LiveSetting="Polite"/>
 
           <TextBlock Text="{DynamicResource Str_SectionStorage}" Style="{StaticResource SectionLabel}"/>
-          <local:TickBar Count="36" Progress="0.28" Height="10" HorizontalAlignment="Left" Width="220" Margin="0,0,0,8"/>
+          <local:TickBar x:Name="StorageTickBar" Count="36" Progress="0" Height="10" HorizontalAlignment="Left" Width="220" Margin="0,0,0,8"/>
           <TextBlock x:Name="StorageStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
           <WrapPanel>
            <Button local:UiSounds.Cue="StorageUsage1" Style="{StaticResource GlassButton}"
@@ -707,7 +707,7 @@
           </WrapPanel>
           <WrapPanel Margin="0,2,0,0">
            <Button x:Name="ShortcutCaptureButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_PressKey}"
-                   Click="ShortcutCapture_Click" PreviewKeyDown="ShortcutCapture_KeyDown" Margin="0,0,6,6"
+                   Click="ShortcutCapture_Click" PreviewKeyDown="ShortcutCapture_KeyDown" LostKeyboardFocus="ShortcutCapture_LostFocus" Margin="0,0,6,6"
                    ToolTip="{DynamicResource Str_PressKeyTip}"/>
            <Button local:UiSounds.Cue="NewShortcut1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_New}"
                    Click="NewShortcut_Click" Margin="0,0,6,6"/>

@@ -17,7 +17,6 @@ public partial class MainWindow
     private string? _pendingImportFolder;
     private DateTimeOffset? _pendingImportSince;
     private DateTimeOffset _nextAutoCapture;
-    private bool _displayedExpired;
     private readonly Dictionary<string, DateTimeOffset> _watchRetryAfter = new(StringComparer.OrdinalIgnoreCase);
 
     private void UpdateImportFolderLabel()
@@ -39,21 +38,38 @@ public partial class MainWindow
                 "Choose an external clip folder outside RollClip's library.");
             return;
         }
-        if (!string.Equals(dialog.FolderName, _settings.ImportFolder, StringComparison.OrdinalIgnoreCase))
+        var archive = string.IsNullOrWhiteSpace(ArchiveFolderBox.Text) ? _settings.ArchiveFolder : ArchiveFolderBox.Text;
+        if (archive is not null && (IsInside(dialog.FolderName, archive) || IsInside(archive, dialog.FolderName)))
         {
-            _pendingImportFolder = dialog.FolderName;
-            _pendingImportSince = DateTimeOffset.UtcNow;
+            StatusMessage.Text = T("İzlenen klasör yedekleme klasörüyle çakışamaz.",
+                "Watched folder cannot overlap the backup folder.");
+            return;
         }
-        if (!SaveSettings())
-            UpdateImportFolderLabel();
+        var since = string.Equals(dialog.FolderName, _settings.ImportFolder, StringComparison.OrdinalIgnoreCase)
+            ? _settings.ImportSince
+            : DateTimeOffset.UtcNow;
+        SaveImportFolder(dialog.FolderName, since);
     }
 
-    private void StopWatching_Click(object sender, RoutedEventArgs args)
+    private void StopWatching_Click(object sender, RoutedEventArgs args) => SaveImportFolder(null, null);
+
+    private void SaveImportFolder(string? folder, DateTimeOffset? since)
     {
-        _pendingImportFolder = null;
-        _pendingImportSince = null;
-        if (!SaveSettings())
+        try
+        {
+            var settings = _settings with { ImportFolder = folder, ImportSince = since };
+            AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
+            Volatile.Write(ref _settings, settings);
             UpdateImportFolderLabel();
+            StatusMessage.Text = folder is null
+                ? T("Klasör izleme kapatıldı.", "Folder watching turned off.")
+                : T("Klip klasörü izleniyor.", "Watching clip folder.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            UpdateImportFolderLabel();
+            StatusMessage.Text = T("Klasör izleme ayarı kaydedilemedi. ", "Could not save folder watch setting. ") + error.Message;
+        }
     }
 
     private static bool IsInside(string path, string folder)
@@ -66,7 +82,7 @@ public partial class MainWindow
     {
         if (_busy || _store is null)
             return;
-        var dialog = new OpenFileDialog { Filter = "MP4 video (*.mp4)|*.mp4", CheckFileExists = true, Multiselect = true };
+        var dialog = new OpenFileDialog { Filter = T("MP4 video (*.mp4)|*.mp4", "MP4 video (*.mp4)|*.mp4"), CheckFileExists = true, Multiselect = true };
         if (dialog.ShowDialog(this) == true)
             await ImportFilesAsync(dialog.FileNames);
     }
@@ -123,11 +139,11 @@ public partial class MainWindow
                     }
                     finally
                     {
-                        if (File.Exists(temporary))
-                            File.Delete(temporary);
+                        try { if (File.Exists(temporary)) File.Delete(temporary); }
+                        catch (Exception cleanupError) when (cleanupError is IOException or UnauthorizedAccessException) { }
                     }
                     await AddClipAsync(destination, Path.GetFileNameWithoutExtension(path), id,
-                        allowUpload: !watched, importKey: key);
+                        allowUpload: !watched, importKey: key, selectInLibrary: !watched);
                     imported++;
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -154,6 +170,8 @@ public partial class MainWindow
     private static string ImportIdentity(FileInfo file) =>
         FormattableString.Invariant($"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}");
 
+    private int _displayedExpiredCount;
+
     private async void BackgroundTick(object? sender, EventArgs args)
     {
         if (_backgroundRunning || _shutdown.IsCancellationRequested)
@@ -161,10 +179,11 @@ public partial class MainWindow
         _backgroundRunning = true;
         try
         {
-            var expired = SelectedClip?.LinkExpired(DateTimeOffset.UtcNow) == true;
-            if (_displayedExpired != expired)
+            var nowUtc = DateTimeOffset.UtcNow;
+            var expiredCount = _store?.Snapshot().Count(clip => clip.LinkExpired(nowUtc)) ?? 0;
+            if (_displayedExpiredCount != expiredCount)
             {
-                _displayedExpired = expired;
+                _displayedExpiredCount = expiredCount;
                 RefreshLibrary();
             }
             if (_capture is not null && !_captureBusy && WindowsCapture.ProcessId(_activeCaptureWindow) != _activeCapturePid)
@@ -265,7 +284,7 @@ public partial class MainWindow
         {
             ShowWindow();
             var shareDir = Path.Combine(_clipsPath, T("Paylaşım", "Share"));
-            var editor = new ClipEditor(clip, shareDir, _settings.English,
+            var editor = new ClipEditor(clip, shareDir, _root, _settings.English,
                 bookmarks => _store?.Change(clip.Id, current => current with { Bookmarks = bookmarks })) { Owner = this };
             if (prepareDiscord)
                 editor.PrepareDiscordOnOpen();

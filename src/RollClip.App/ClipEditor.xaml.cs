@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -17,8 +18,10 @@ namespace RollClip.App;
 
 public partial class ClipEditor : Window
 {
+    private const double FrameStepSeconds = 1.0 / 60.0;
     private readonly Clip _clip;
     private readonly string _folder;
+    private readonly string _dataRoot;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(125) };
     private CancellationTokenSource? _export;
     private double _duration;
@@ -26,6 +29,7 @@ public partial class ClipEditor : Window
     private bool _playing;
     private double? _previewEnd;
     private bool _mediaReady;
+    private bool _pendingInitialExport;
     private string? _discordPath;
     private Uri? _discordMessage;
     private static readonly Uri DiscordHome = new("https://discord.com/channels/@me");
@@ -38,19 +42,25 @@ public partial class ClipEditor : Window
     private double[] _bookmarks;
     private bool _refreshingBookmarks;
 
-    internal ClipEditor(Clip clip, string folder, bool english, Action<double[]> storeBookmarks)
+    internal ClipEditor(Clip clip, string folder, string dataRoot, bool english, Action<double[]> storeBookmarks)
     {
         InitializeComponent();
         _clip = clip;
         ReplaceOriginal.IsEnabled = clip.CanReplaceLocal;
         _folder = folder;
+        _dataRoot = dataRoot;
         _english = english;
         _storeBookmarks = storeBookmarks;
         _bookmarks = clip.Bookmarks ?? [];
         EnglishUi.ApplyLanguage(_english);
-        PositionText.Text = _english ? "0 s" : "0 sn";
+        PositionText.Text = FormatPosition(0);
         foreach (var preset in ClipExport.SizePresets)
             ExportSizeChoice.Items.Add(new ComboBoxItem { Content = preset.Label, Tag = preset.Bytes });
+        ExportSizeChoice.Items.Add(new ComboBoxItem
+        {
+            Content = EnglishUi.Choose(_english, "Orijinal kalite", "Original quality"),
+            Tag = 0L
+        });
         ExportSizeChoice.SelectedIndex = 0;
         _duration = clip.Duration?.TotalSeconds ?? 0;
         IncludeMic.Visibility = clip.SeparateMicrophone ? Visibility.Visible : Visibility.Collapsed;
@@ -58,8 +68,15 @@ public partial class ClipEditor : Window
         RefreshBookmarks();
         StartBox.Text = "0";
         EndBox.Text = Seconds(_duration);
-        Preview.Source = new Uri(clip.FilePath);
-        Preview.Play();
+        if (Uri.TryCreate(clip.FilePath, UriKind.Absolute, out var sourceUri))
+        {
+            Preview.Source = sourceUri;
+            Preview.Play();
+        }
+        else
+        {
+            Feedback.Text = EnglishUi.Choose(_english, "Video yolu açılamadı.", "Could not open video path.");
+        }
         _timer.Tick += (_, _) =>
         {
             if (!_mediaReady || Timeline.IsMouseCaptureWithin)
@@ -71,11 +88,14 @@ public partial class ClipEditor : Window
                 Preview.Position = TimeSpan.FromSeconds(end);
             }
             Timeline.Value = Preview.Position.TotalSeconds;
-            PositionText.Text = $"{Seconds(Timeline.Value)} {(_english ? "s" : "sn")}";
+            PositionText.Text = FormatPosition(Timeline.Value);
             _updating = false;
         };
         _timer.Start();
     }
+
+    private string TimeUnit => _english ? "s" : "sn";
+    private string FormatPosition(double seconds) => $"{Seconds(seconds)} {TimeUnit}";
 
     protected override void OnSourceInitialized(EventArgs args)
     {
@@ -89,6 +109,55 @@ public partial class ClipEditor : Window
     private void Maximize_Click(object sender, RoutedEventArgs args) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void Close_Click(object sender, RoutedEventArgs args) => Close();
+
+    private void Editor_KeyDown(object sender, KeyEventArgs args)
+    {
+        if (Keyboard.FocusedElement is TextBox)
+            return;
+        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        switch (args.Key)
+        {
+            case Key.Space when _mediaReady:
+                SetPlaying(!_playing);
+                args.Handled = true;
+                break;
+            case Key.Left when _mediaReady:
+                StepBy(shift ? -1.0 : -FrameStepSeconds);
+                args.Handled = true;
+                break;
+            case Key.Right when _mediaReady:
+                StepBy(shift ? 1.0 : FrameStepSeconds);
+                args.Handled = true;
+                break;
+            case Key.I:
+                StartBox.Text = Seconds(Timeline.Value);
+                args.Handled = true;
+                break;
+            case Key.O:
+                EndBox.Text = Seconds(Timeline.Value);
+                args.Handled = true;
+                break;
+            case Key.B:
+                AddBookmark_Click(this, new RoutedEventArgs());
+                args.Handled = true;
+                break;
+        }
+    }
+
+    private void StepBack_Click(object sender, RoutedEventArgs args) => StepBy(-FrameStepSeconds);
+    private void StepForward_Click(object sender, RoutedEventArgs args) => StepBy(FrameStepSeconds);
+
+    private void StepBy(double deltaSeconds)
+    {
+        if (!_mediaReady || _duration <= 0)
+            return;
+        if (_playing)
+            SetPlaying(false);
+        var next = Math.Clamp(Timeline.Value + deltaSeconds, 0, _duration);
+        Timeline.Value = next;
+        Preview.Position = TimeSpan.FromSeconds(next);
+        PositionText.Text = FormatPosition(next);
+    }
 
     private static IntPtr PlayCaptionSound(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -109,7 +178,7 @@ public partial class ClipEditor : Window
     }
 
     private static string Seconds(double value) => value.ToString("0.###", CultureInfo.CurrentCulture);
-    private void Preview_Opened(object sender, RoutedEventArgs args)
+    private async void Preview_Opened(object sender, RoutedEventArgs args)
     {
         _mediaReady = true;
         Preview.Pause();
@@ -120,13 +189,18 @@ public partial class ClipEditor : Window
             EndBox.Text = Seconds(_duration);
             DrawBookmarkRail();
         }
-        PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = true;
+        PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = StepBackButton.IsEnabled = StepForwardButton.IsEnabled = true;
+        if (_pendingInitialExport)
+        {
+            _pendingInitialExport = false;
+            await ExportAsync(discord: true);
+        }
     }
 
     private void Preview_Failed(object sender, ExceptionRoutedEventArgs args)
     {
         _mediaReady = false;
-        PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = false;
+        PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = StepBackButton.IsEnabled = StepForwardButton.IsEnabled = false;
         Feedback.Text = EnglishUi.Choose(_english, "Windows bu videonun önizlemesini açamadı. Saniyeleri girerek dışa aktarmayı deneyebilirsiniz.", "Windows could not preview this video. Enter the time range to try exporting.");
     }
 
@@ -146,6 +220,7 @@ public partial class ClipEditor : Window
         _previewEnd = end;
         SetPlaying(true);
     }
+
     private void SetPlaying(bool playing)
     {
         _playing = playing;
@@ -161,7 +236,10 @@ public partial class ClipEditor : Window
 
     private void Timeline_Changed(object sender, RoutedPropertyChangedEventArgs<double> args)
     {
-        if (!_updating && _mediaReady)
+        if (_updating)
+            return;
+        PositionText.Text = FormatPosition(args.NewValue);
+        if (_mediaReady)
             Preview.Position = TimeSpan.FromSeconds(args.NewValue);
     }
 
@@ -197,7 +275,7 @@ public partial class ClipEditor : Window
     private void RefreshBookmarks()
     {
         _refreshingBookmarks = true;
-        BookmarkChoice.ItemsSource = _bookmarks.Select(value => $"{Seconds(value)} s").ToArray();
+        BookmarkChoice.ItemsSource = _bookmarks.Select(FormatPosition).ToArray();
         _refreshingBookmarks = false;
         DrawBookmarkRail();
     }
@@ -224,7 +302,7 @@ public partial class ClipEditor : Window
         {
             var mark = new Button { Width = 3.5, Height = 7, Padding = new Thickness(0), Background = bookmarkBrush,
                 BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(0), MinHeight = 7,
-                ToolTip = $"{Seconds(time)} s", Focusable = false };
+                ToolTip = FormatPosition(time), Focusable = false };
             UiSounds.SetCue(mark, "editor/bookmark/" + time.ToString("R", CultureInfo.InvariantCulture));
             mark.Click += (_, _) => Timeline.Value = time;
             Canvas.SetLeft(mark, Math.Clamp(time / _duration, 0, 1) * Math.Max(0, BookmarkRail.ActualWidth - mark.Width));
@@ -253,7 +331,7 @@ public partial class ClipEditor : Window
     {
         if (_export is not null || !TryReadRange(out _, out _))
             return;
-        var dialog = new DiscordShareDialog(_english) { Owner = this };
+        var dialog = new DiscordShareDialog(_english, _dataRoot) { Owner = this };
         if (dialog.ShowDialog() == true)
             await ExportAsync(discord: true, webhook: dialog.Endpoint, openDiscord: dialog.Endpoint is null);
     }
@@ -297,7 +375,30 @@ public partial class ClipEditor : Window
     private async void PrepareInitialExport(object? sender, EventArgs args)
     {
         ContentRendered -= PrepareInitialExport;
+        if (_duration <= 0)
+        {
+            _pendingInitialExport = true;
+            return;
+        }
         await ExportAsync(discord: true);
+    }
+
+    private static async Task<bool> TrySetClipboardFileAsync(string path)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                Clipboard.SetFileDropList(new StringCollection { path });
+                return true;
+            }
+            catch (ExternalException)
+            {
+                if (attempt < 2)
+                    await Task.Delay(50);
+            }
+        }
+        return false;
     }
 
     private async Task ExportAsync(bool discord, Uri? webhook = null, bool openDiscord = false)
@@ -322,11 +423,14 @@ public partial class ClipEditor : Window
         try
         {
             var source = new FileInfo(_clip.FilePath);
-            var limit = (ExportSizeChoice.SelectedItem as ComboBoxItem)?.Tag as long? ?? ClipExport.DiscordBytes;
+            var selectedPreset = (ExportSizeChoice.SelectedItem as ComboBoxItem)?.Tag as long? ?? ClipExport.DiscordBytes;
+            var originalQuality = selectedPreset == 0 && webhook is null;
+            var limit = originalQuality ? ClipExport.DiscordBytes : selectedPreset;
             if (webhook is not null)
                 limit = Math.Min(limit, ClipExport.DiscordBytes);
+            var sizeConstrained = discord && !originalQuality;
             var copy = discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
-                !_clip.SeparateMicrophone && Mute.IsChecked != true && source.Length <= limit;
+                !_clip.SeparateMicrophone && Mute.IsChecked != true && (originalQuality || source.Length <= limit);
             var filePrefix = discord
                 ? EnglishUi.Choose(_english, "Paylaşım", "Share")
                 : EnglishUi.Choose(_english, "Kırpılmış klip", "Trimmed clip");
@@ -344,8 +448,8 @@ public partial class ClipEditor : Window
                         ExportProgress.Value = fraction * 100;
                 });
                 await ClipExport.CreateAsync(ffmpeg, _clip.FilePath, destination, start, Math.Min(end, _duration),
-                    discord, _clip.SeparateMicrophone && IncludeMic.IsChecked == true, Mute.IsChecked == true, cancellation.Token, maxBytes: limit,
-                    progress: progress, copyWholeClip: true);
+                    sizeConstrained, _clip.SeparateMicrophone && IncludeMic.IsChecked == true, Mute.IsChecked == true, cancellation.Token,
+                    maxBytes: limit, progress: progress, copyWholeClip: true);
             }
             if (discord)
             {
@@ -364,9 +468,11 @@ public partial class ClipEditor : Window
                 }
                 else
                 {
-                    Clipboard.SetFileDropList(new StringCollection { destination });
-                    Feedback.Text = EnglishUi.Choose(_english, "Dosya panoda. Ctrl+V ile ekleyebilirsiniz.", "File copied. Press Ctrl+V to attach it.");
-                    if (openDiscord)
+                    var copied = await TrySetClipboardFileAsync(destination);
+                    Feedback.Text = copied
+                        ? EnglishUi.Choose(_english, "Dosya panoda. Ctrl+V ile ekleyebilirsiniz.", "File copied. Press Ctrl+V to attach it.")
+                        : EnglishUi.Choose(_english, "Dosya hazır ancak panoya kopyalanamadı.", "File is ready, but could not be copied to the clipboard.");
+                    if (copied && openDiscord)
                         OpenDiscord(DiscordHome);
                 }
             }
