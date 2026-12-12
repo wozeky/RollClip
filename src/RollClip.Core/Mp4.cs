@@ -28,8 +28,10 @@ public static class Mp4
                 stream.ReadExactly(extendedSize);
                 length = BinaryPrimitives.ReadUInt64BigEndian(extendedSize);
             }
-            if (length == 0)
+            else if (length == 0)
+            {
                 length = (ulong)(end - start);
+            }
             if (length < (ulong)(stream.Position - start) || length > (ulong)(end - start))
                 return null;
 
@@ -64,7 +66,9 @@ public static class Mp4
             : BinaryPrimitives.ReadUInt64BigEndian(fields[4..]);
         var unknown = version == 0 ? uint.MaxValue : ulong.MaxValue;
         var seconds = scale == 0 ? 0 : (double)ticks / scale;
-        return ticks != unknown && seconds > 0 && seconds < TimeSpan.MaxValue.TotalSeconds
-            ? TimeSpan.FromSeconds(seconds) : null;
+        if (ticks == unknown || seconds <= 0 || seconds >= TimeSpan.MaxValue.TotalSeconds)
+            return null;
+        var duration = TimeSpan.FromSeconds(seconds);
+        return duration > TimeSpan.Zero ? duration : null;
     }
 }

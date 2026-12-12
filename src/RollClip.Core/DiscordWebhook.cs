@@ -15,42 +15,62 @@ public static partial class DiscordWebhook
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddressPattern();
 
-    public static bool TryReadAddress(string input, out Uri? endpoint)
+    public static bool TryReadAddress(string? input, out Uri? endpoint)
     {
         endpoint = null;
+        if (string.IsNullOrWhiteSpace(input))
+            return false;
         var address = input.Trim();
         return AddressPattern().IsMatch(address) && Uri.TryCreate(address.TrimEnd('/'), UriKind.Absolute, out endpoint);
     }
 
     public static async Task<Uri> SendAsync(HttpClient client, Uri endpoint, Stream video, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(video);
         if (!TryReadAddress(endpoint.OriginalString, out var address))
-            throw new IOException("Invalid Discord webhook.");
+            throw new IOException("Invalid webhook URL.");
+        if (!video.CanSeek)
+            throw new IOException("Video stream must be seekable.");
+        video.Position = 0;
         if (video.Length is <= 0 or > MaxBytes)
-            throw new IOException("The Discord attachment must be between 1 byte and 20 MiB.");
+            throw new IOException("Attachment must be between 1 byte and 20 MiB.");
 
         using var metadata = await client.GetAsync(address, cancellationToken);
         EnsureSuccess(metadata);
-        using var metadataBody = await metadata.Content.ReadAsStreamAsync(cancellationToken);
-        using var webhook = await JsonDocument.ParseAsync(metadataBody, cancellationToken: cancellationToken);
+        using var webhook = await ParseJsonAsync(metadata.Content, cancellationToken);
         if (webhook.RootElement.ValueKind != JsonValueKind.Object ||
             !TryReadId(webhook.RootElement, "guild_id", out var guild))
-            throw new IOException("Discord did not confirm the server for this webhook.");
+            throw new IOException("Webhook service did not confirm the target server.");
 
         using var form = new MultipartFormDataContent();
-        var file = new StreamContent(video);
+        using var payloadStream = new NonClosingStream(video);
+        var file = new StreamContent(payloadStream);
         file.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
         form.Add(file, "files[0]", "rollclip.mp4");
         form.Add(new StringContent("""{"allowed_mentions":{"parse":[]}}""", Encoding.UTF8, "application/json"), "payload_json");
         using var response = await client.PostAsync(new UriBuilder(address!) { Query = "wait=true" }.Uri, form, cancellationToken);
         EnsureSuccess(response);
-        using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var result = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
+        using var result = await ParseJsonAsync(response.Content, cancellationToken);
         var root = result.RootElement;
         if (root.ValueKind != JsonValueKind.Object ||
             !TryReadId(root, "channel_id", out var channel) || !TryReadId(root, "id", out var message))
-            throw new IOException("Discord did not confirm a message link. Check the channel before retrying.");
+            throw new IOException("Webhook service did not confirm a message link. Check the channel before retrying.");
         return new Uri($"https://discord.com/channels/{guild}/{channel}/{message}");
+    }
+
+    private static async Task<JsonDocument> ParseJsonAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var body = await content.ReadAsStreamAsync(cancellationToken);
+            return await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
+        }
+        catch (JsonException)
+        {
+            throw new IOException("Webhook service returned an unreadable response.");
+        }
     }
 
     private static void EnsureSuccess(HttpResponseMessage response)
@@ -58,11 +78,11 @@ public static partial class DiscordWebhook
         if (!response.IsSuccessStatusCode)
             throw new IOException(response.StatusCode switch
             {
-                HttpStatusCode.NotFound or HttpStatusCode.Unauthorized => "Discord webhook was deleted or is invalid.",
-                HttpStatusCode.Forbidden => "Discord denied access to this channel.",
-                HttpStatusCode.RequestEntityTooLarge => "Discord rejected the attachment size.",
-                HttpStatusCode.TooManyRequests => "Discord rate limit reached. Try again shortly.",
-                _ => $"Discord rejected the upload (HTTP {(int)response.StatusCode})."
+                HttpStatusCode.NotFound or HttpStatusCode.Unauthorized => "Webhook was deleted or is invalid.",
+                HttpStatusCode.Forbidden => "Access denied to this channel.",
+                HttpStatusCode.RequestEntityTooLarge => "Attachment size was rejected.",
+                HttpStatusCode.TooManyRequests => "Rate limit reached. Try again shortly.",
+                _ => $"Webhook rejected the upload (HTTP {(int)response.StatusCode})."
             });
     }
 
@@ -71,5 +91,21 @@ public static partial class DiscordWebhook
         id = 0;
         return root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             && ulong.TryParse(value.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out id) && id != 0;
+    }
+
+    private sealed class NonClosingStream(Stream inner) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+        public override void Flush() => inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => inner.ReadAsync(buffer, offset, count, cancellationToken);
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

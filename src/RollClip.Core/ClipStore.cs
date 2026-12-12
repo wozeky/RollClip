@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace RollClip.Core;
@@ -5,6 +6,9 @@ namespace RollClip.Core;
 // The desktop process holds a single-instance mutex. The lock coordinates its UI and upload worker.
 public sealed class ClipStore
 {
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     private readonly string _path;
     private readonly object _gate = new();
     private Dictionary<Guid, Clip> _clips;
@@ -13,18 +17,30 @@ public sealed class ClipStore
     public ClipStore(string path)
     {
         _path = Path.GetFullPath(path);
-        _clips = File.Exists(_path)
-            ? (JsonSerializer.Deserialize<Clip[]>(File.ReadAllBytes(_path))
-                ?? throw new InvalidDataException("Could not read clip library.")).ToDictionary(clip => clip.Id)
-            : [];
+        _clips = LoadClips(_path);
         if (_clips.Values.Any(clip => clip.State == UploadState.Uploading))
         {
             // The previous request might have reached the server before the process exited.
             var recovered = _clips.Values.Select(clip => clip.State == UploadState.Uploading
-                ? clip with { State = UploadState.Failed, Error = "Upload interrupted. You can retry." }
+                ? clip with { State = UploadState.Failed, NextAttempt = null, Error = "Upload interrupted. You can retry." }
                 : clip).ToDictionary(clip => clip.Id);
             Save(recovered);
         }
+    }
+
+    private static Dictionary<Guid, Clip> LoadClips(string path)
+    {
+        if (!File.Exists(path))
+            return [];
+        var raw = JsonSerializer.Deserialize<Clip?[]>(File.ReadAllBytes(path))
+            ?? throw new InvalidDataException("Could not read clip library.");
+        var loaded = new Dictionary<Guid, Clip>();
+        foreach (var clip in raw)
+        {
+            if (clip is not null)
+                loaded[clip.Id] = clip;
+        }
+        return loaded;
     }
 
     public IReadOnlyList<Clip> Snapshot()
@@ -52,7 +68,7 @@ public sealed class ClipStore
     public int RecoverLocalClips(string directory, CancellationToken cancellationToken = default, DateTime? sessionStartedUtc = null)
     {
         directory = Path.GetFullPath(directory);
-        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        if (!Directory.Exists(directory) || IsSymbolicLink(directory))
             return 0;
         var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint };
         if (sessionStartedUtc is { } cutoff)
@@ -70,7 +86,7 @@ public sealed class ClipStore
                         File.Move(staged, final);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                { System.Diagnostics.Trace.WriteLine(error.Message); }
+                { Trace.WriteLine(error.Message); }
             }
         }
         var knownIds = Snapshot().Select(clip => clip.Id).ToHashSet();
@@ -87,7 +103,8 @@ public sealed class ClipStore
                 if (Mp4.ReadDuration(path) is { } duration)
                 {
                     var info = new FileInfo(path);
-                    var title = suffixStart == 0 ? "Recovered clip" : name[..(suffixStart - 1)];
+                    var rawTitle = suffixStart <= 1 ? "" : name[..(suffixStart - 1)].Trim();
+                    var title = rawTitle.Length == 0 ? "Recovered clip" : rawTitle;
                     recovered.Add(new Clip(id, path, title, info.LastWriteTimeUtc, info.Length, duration));
                 }
             }
@@ -102,7 +119,10 @@ public sealed class ClipStore
             cancellationToken.ThrowIfCancellationRequested();
             var updated = new Dictionary<Guid, Clip>(_clips);
             foreach (var clip in recovered)
-                updated.TryAdd(clip.Id, clip);
+            {
+                if (File.Exists(clip.FilePath))
+                    updated.TryAdd(clip.Id, clip);
+            }
             var added = updated.Count - _clips.Count;
             if (added > 0)
                 Save(updated);
@@ -123,27 +143,65 @@ public sealed class ClipStore
 
     public Clip? ReplaceLocal(Guid id, string prepared, string managedFolder, double[] bookmarks, string? archiveFolder)
     {
+        var preparedPath = Path.GetFullPath(prepared);
+        var bookmarksCopy = bookmarks.Length == 0 ? Array.Empty<double>() : bookmarks.ToArray();
         lock (_gate)
         {
             if (!_clips.TryGetValue(id, out var clip) || !clip.CanReplaceLocal ||
                 !IsManagedFile(clip, managedFolder) || !File.Exists(clip.FilePath) ||
-                (File.GetAttributes(clip.FilePath) & FileAttributes.ReparsePoint) != 0 ||
-                Mp4.ReadDuration(prepared) is not { } duration)
+                !File.Exists(preparedPath) ||
+                string.Equals(preparedPath, Path.GetFullPath(clip.FilePath), PathComparison) ||
+                IsSymbolicLink(clip.FilePath) || IsSymbolicLink(preparedPath) ||
+                Mp4.ReadDuration(preparedPath) is not { } duration)
                 return null;
-            var updated = clip with { Bytes = new FileInfo(prepared).Length, Duration = duration,
-                Bookmarks = bookmarks, SeparateMicrophone = false, PendingArchiveFolder = archiveFolder };
+            var updated = clip with
+            {
+                Bytes = new FileInfo(preparedPath).Length,
+                Duration = duration,
+                Bookmarks = bookmarksCopy,
+                SeparateMicrophone = false,
+                PendingArchiveFolder = archiveFolder
+            };
             var previous = clip.FilePath + "." + Guid.NewGuid().ToString("N") + ".original";
-            File.Replace(prepared, clip.FilePath, previous);
+            ReplaceFileSafe(preparedPath, clip.FilePath, previous);
             try { Save(new Dictionary<Guid, Clip>(_clips) { [id] = updated }); }
             catch
             {
-                File.Move(previous, clip.FilePath, overwrite: true);
+                try { File.Move(previous, clip.FilePath, overwrite: true); }
+                catch (Exception rollbackError) { Trace.WriteLine(rollbackError.Message); }
                 throw;
             }
             try { File.Delete(previous); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            { System.Diagnostics.Trace.WriteLine(error.Message); }
+            { Trace.WriteLine(error.Message); }
             return updated;
+        }
+    }
+
+    private static void ReplaceFileSafe(string source, string destination, string backup)
+    {
+        try
+        {
+            File.Replace(source, destination, backup);
+        }
+        catch (IOException)
+        {
+            // Cross-volume fallback: stage a local copy next to destination, then replace atomically.
+            var staged = destination + "." + Guid.NewGuid().ToString("N") + ".staged";
+            try
+            {
+                File.Copy(source, staged, overwrite: true);
+                File.Replace(staged, destination, backup);
+                try { File.Delete(source); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                { Trace.WriteLine(error.Message); }
+            }
+            catch
+            {
+                try { if (File.Exists(staged)) File.Delete(staged); }
+                catch (Exception cleanupError) { Trace.WriteLine(cleanupError.Message); }
+                throw;
+            }
         }
     }
 
@@ -151,11 +209,12 @@ public sealed class ClipStore
     {
         var path = Path.GetFullPath(clip.FilePath);
         var parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(managedFolder));
-        return string.Equals(Path.GetDirectoryName(path), parent, StringComparison.OrdinalIgnoreCase) &&
+        return string.Equals(Path.GetDirectoryName(path), parent, PathComparison) &&
             string.Equals(Path.GetExtension(path), ".mp4", StringComparison.OrdinalIgnoreCase) &&
-            (File.GetAttributes(parent) & FileAttributes.ReparsePoint) == 0 &&
+            Directory.Exists(parent) &&
+            !HasSymbolicLinkAncestor(parent) &&
             !_clips.Values.Any(other => other.Id != clip.Id &&
-                string.Equals(Path.GetFullPath(other.FilePath), path, StringComparison.OrdinalIgnoreCase));
+                string.Equals(Path.GetFullPath(other.FilePath), path, PathComparison));
     }
 
     public bool DeleteLocal(Guid id, string managedFolder, out string? deferredDelete, Func<Clip, bool>? allow = null, bool keepHistory = false)
@@ -166,6 +225,8 @@ public sealed class ClipStore
             if (!_clips.TryGetValue(id, out var clip) || clip.State is UploadState.Queued or UploadState.Uploading ||
                 (allow is not null && !allow(clip)))
                 return false;
+            if (keepHistory && clip.LocalRemovedAt is not null)
+                return false;
             var path = Path.GetFullPath(clip.FilePath);
             if (!IsManagedFile(clip, managedFolder))
                 return false;
@@ -173,9 +234,16 @@ public sealed class ClipStore
             var moved = File.Exists(path);
             if (moved)
             {
-                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                if (IsSymbolicLink(path))
                     return false;
-                File.Move(path, staged);
+                try
+                {
+                    File.Move(path, staged);
+                }
+                catch (FileNotFoundException)
+                {
+                    moved = false;
+                }
             }
             try
             {
@@ -189,7 +257,10 @@ public sealed class ClipStore
             catch
             {
                 if (moved)
-                    File.Move(staged, path);
+                {
+                    try { File.Move(staged, path); }
+                    catch (Exception rollbackError) { Trace.WriteLine(rollbackError.Message); }
+                }
                 throw;
             }
             if (moved)
@@ -199,6 +270,29 @@ public sealed class ClipStore
             }
             return true;
         }
+    }
+
+    internal static bool IsSymbolicLink(string path)
+    {
+        try
+        {
+            FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            return info.LinkTarget is not null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    internal static bool HasSymbolicLinkAncestor(string path)
+    {
+        for (string? component = Path.GetFullPath(path); component is not null; component = Path.GetDirectoryName(component))
+        {
+            if (IsSymbolicLink(component))
+                return true;
+        }
+        return false;
     }
 
     private void Save(Dictionary<Guid, Clip> updated)
@@ -217,7 +311,8 @@ public static class AtomicJson
     public static void Write<T>(string path, T value)
     {
         path = Path.GetFullPath(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
+            Directory.CreateDirectory(directory);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -230,8 +325,15 @@ public static class AtomicJson
         }
         finally
         {
-            if (File.Exists(temporary))
-                File.Delete(temporary);
+            try
+            {
+                if (File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine(error.Message);
+            }
         }
     }
 }

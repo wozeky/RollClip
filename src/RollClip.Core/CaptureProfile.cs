@@ -22,7 +22,10 @@ public static class CaptureTargets
     {
         if (string.IsNullOrWhiteSpace(processName))
             return false;
-        var name = processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? processName[..^4] : processName;
-        return Excluded.Contains(name) || name.EndsWith("_BE", StringComparison.OrdinalIgnoreCase);
+        var trimmed = processName.Trim();
+        var sep = trimmed.LastIndexOfAny(['\\', '/']);
+        var file = sep >= 0 ? trimmed[(sep + 1)..] : trimmed;
+        var name = file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? file[..^4] : file;
+        return name.Length > 0 && (Excluded.Contains(name) || name.EndsWith("_BE", StringComparison.OrdinalIgnoreCase));
     }
 }
