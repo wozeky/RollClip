@@ -24,7 +24,13 @@ Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
 OutputBaseFilename=RollClip-Setup-win-x64
+SetupIconFile=..\src\RollClip.App\Assets\RollClip.ico
+LicenseFile=..\LICENSE
+UninstallDisplayName=RollClip
 UninstallDisplayIcon={app}\RollClip.exe
+VersionInfoVersion={#ReleaseVersion}
+VersionInfoProductName=RollClip
+VersionInfoDescription=RollClip Windows Setup
 AppMutex=Local\ClipBridge.Desktop
 CloseApplications=yes
 #ifdef SignedBuild
@@ -48,3 +54,13 @@ Name: "{autodesktop}\RollClip"; Filename: "{app}\RollClip.exe"; WorkingDir: "{ap
 
 [Run]
 Filename: "{app}\RollClip.exe"; Description: "{cm:LaunchProgram,RollClip}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'RollClip');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'ClipBridge');
+  end;
+end;

@@ -1,10 +1,10 @@
 ---
-name: İyileştirme iste
-about: Bir oyun veya paylaşım akışındaki eksikliği açıklayın
+name: Feature Request
+about: Suggest an improvement to capture, editing, or sharing workflows
 title: ''
 labels: ''
 assignees: ''
 ---
-## Hangi işlem zor?
+## What workflow is missing or difficult?
 
-## Hangi sonuç işinizi kolaylaştırır?
+## What outcome would make this better?
