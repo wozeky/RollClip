@@ -66,7 +66,6 @@ export const THEME = {
   surfaceElevated: 'rgba(19, 20, 27, 0.88)',
   glassBorder: 'rgba(255, 255, 255, 0.08)',
   glassBorderActive: 'rgba(255, 255, 255, 0.18)',
-  glassTopHighlight: 'rgba(255, 255, 255, 0.16)',
   textPrimary: '#FFFFFF',
   textSecondary: 'rgba(255, 255, 255, 0.62)',
   textMuted: 'rgba(255, 255, 255, 0.38)',

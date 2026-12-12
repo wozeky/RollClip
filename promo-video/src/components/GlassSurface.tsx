@@ -23,7 +23,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   style,
 }) => {
   const sweepPercent = sweepProgress * 100;
-  const showSweep = sweepProgress > -0.5 && sweepProgress < 1.5 && sweepOpacity > 0.001;
+  const showSweep = sweepProgress > -0.34 && sweepProgress < 1.34 && sweepOpacity > 0.001;
 
   return (
     <div

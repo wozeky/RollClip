@@ -46,27 +46,35 @@ def optics(pixels, overlay=False):
     regions = [(178,245,845,420,36)] if overlay else [
         (178,362,402,55,28),(178,433,402,174,38),
         (620,305,196,196,36),(827,305,196,196,36),(632,518,382,82,40)]
-    for x,y,ww,hh,r in regions:
-        x,y,ww,hh,r = [round(n * w/1200) for n in (x,y,ww,hh,r)]
-        insetx,insety = max(1,round(ww*.012)),max(1,round(hh*.012))
-        lens = original.crop((x+insetx,y+insety,x+ww-insetx,y+hh-insety))
-        lens = lens.resize((ww,hh),Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(3))
-        mask = Image.new('L',(ww,hh))
-        ImageDraw.Draw(mask).rounded_rectangle((0,0,ww-1,hh-1),r,fill=184)
-        image.paste(lens,(x,y),mask)
+    for rx, ry, ww, hh, r in regions:
+        px, py, ww, hh, r = [round(n * w / 1200) for n in (rx, ry, ww, hh, r)]
+        insetx, insety = max(1, round(ww * .012)), max(1, round(hh * .012))
+        lens = original.crop((px + insetx, py + insety, px + ww - insetx, py + hh - insety))
+        lens = lens.resize((ww, hh), Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(3))
+        mask = Image.new('L', (ww, hh))
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, ww - 1, hh - 1), r, fill=184)
+        image.paste(lens, (px, py), mask)
     return image
 
-out.mkdir(parents=True,exist_ok=True)
-for overlay in (False, True):
-    suffix = 'Overlay' if overlay else ''
-    optics(frame(0),overlay).save(out/f'ChromePoster{suffix}.png')
-    if '--poster' not in sys.argv:
-        p = subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24',
-            '-s',f'{w}x{h}','-r','30','-i','-','-an','-c:v','libx264','-preset','medium','-crf','19',
-            '-vf','scale=in_range=full:out_range=full:out_color_matrix=bt709','-color_range','pc',
-            '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-pix_fmt','yuv420p',
-            '-movflags','+faststart',str(out/f'ChromeLoop{suffix}.mp4')],stdin=subprocess.PIPE)
-        for i in range(300):
-            p.stdin.write(optics(frame(i/30),overlay).tobytes())
-        p.stdin.close()
-        if p.wait(): raise RuntimeError('ffmpeg failed')
+
+def main():
+    out.mkdir(parents=True, exist_ok=True)
+    for overlay in (False, True):
+        suffix = 'Overlay' if overlay else ''
+        optics(frame(0), overlay).save(out / f'ChromePoster{suffix}.png')
+        if '--poster' not in sys.argv:
+            p = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+                '-s', f'{w}x{h}', '-r', '30', '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19',
+                '-vf', 'scale=in_range=full:out_range=full:out_color_matrix=bt709', '-color_range', 'pc',
+                '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-pix_fmt', 'yuv420p',
+                '-movflags', '+faststart', str(out / f'ChromeLoop{suffix}.mp4')], stdin=subprocess.PIPE)
+            assert p.stdin is not None
+            for i in range(300):
+                p.stdin.write(optics(frame(i / 30), overlay).tobytes())
+            p.stdin.close()
+            if p.wait():
+                raise RuntimeError('ffmpeg failed')
+
+
+if __name__ == '__main__':
+    main()

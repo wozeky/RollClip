@@ -65,6 +65,8 @@ internal static class PerformanceProbe
             for (var i = 0; i < 40; i++)
             {
                 await Task.Delay(250, stop.Token);
+                if (recorder.Completion.IsFaulted)
+                    await recorder.Completion;
                 peak = Math.Max(peak, recorder.SampleProcessUsage().WorkingSetBytes);
                 readings++;
             }
@@ -87,15 +89,19 @@ internal static class PerformanceProbe
             }
         }
         // Export after capture stops: these are isolated operation timings, not concurrent game load.
+        var firstSavedPath = Path.Combine(directory, "perf-save-0.mp4");
+        var firstSavedSeconds = Mp4.ReadDuration(firstSavedPath)?.TotalSeconds ?? 5.25;
+        var exportEnd = Math.Min(5.25, firstSavedSeconds - 0.05);
+        var expectedExport = exportEnd - 0.25;
         for (var i = 0; i < 3; i++)
         {
             var output = Path.Combine(directory, $"perf-export-{i}.mp4");
             var start = Stopwatch.GetTimestamp();
-            await ClipExport.CreateAsync(ffmpeg, Path.Combine(directory, "perf-save-0.mp4"), output,
-                0.25, 5.25, discord: true, mixMicrophone: true, mute: false, stop.Token, encoder: encoder);
+            await ClipExport.CreateAsync(ffmpeg, firstSavedPath, output,
+                0.25, exportEnd, discord: true, mixMicrophone: true, mute: false, stop.Token, encoder: encoder);
             var elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             var duration = Mp4.ReadDuration(output)?.TotalSeconds;
-            if (duration is null or < 4.5 or > 5.5 || new FileInfo(output).Length > ClipExport.DiscordBytes)
+            if (duration is null || Math.Abs(duration.Value - expectedExport) > 0.5 || new FileInfo(output).Length > ClipExport.DiscordBytes)
                 throw new InvalidDataException("Invalid exported duration/size.");
             exports.Add(new { elapsedMs = elapsed, seconds = duration, bytes = new FileInfo(output).Length });
         }

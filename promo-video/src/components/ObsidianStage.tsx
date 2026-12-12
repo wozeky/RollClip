@@ -60,7 +60,7 @@ export const ObsidianStage: React.FC<ObsidianStageProps> = ({ isVertical }) => {
         }}
       />
 
-      {/* Architectural hairline frame with four subtle corner ticks */}
+      {/* Architectural hairline frame */}
       <div
         style={{
           position: 'absolute',
