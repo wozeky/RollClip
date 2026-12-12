@@ -422,7 +422,7 @@ jobs:
             Copy-Item -LiteralPath './release/screenshots/rollclip-window.editor.png' -Destination 'RollClip-Editor.png' -ErrorAction Stop
             $releaseAssets.Add('RollClip-Editor.png')
           }
-          $title = if ($isPreview) { "RollClip $tag · Windows 11 x64 Preview" } else { "RollClip $tag · Windows 11 x64" }
+          $title = if ($isPreview) { "RollClip $tag · Windows 11 x64 Preview" } else { "RollClip Final" }
           $ghArgs = @('release', 'create', $tag) + $releaseAssets + @('--target', $env:GITHUB_SHA, '--title', $title, '--notes-file', $notesFile)
           if ($isPreview) { $ghArgs += '--prerelease' }
           & gh @ghArgs
