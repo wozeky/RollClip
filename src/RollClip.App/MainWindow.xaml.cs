@@ -81,26 +81,30 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => UpdateInterfaceMotion();
         StateChanged += (_, _) => UpdateInterfaceMotion();
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
-        if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke", var marker])
+        if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo", var marker])
         {
             _smokeMarker = marker;
             var smokeCapture = Environment.GetCommandLineArgs()[1] == "--capture-smoke";
             _root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(marker))!, "rollclip-smoke-" + Guid.NewGuid().ToString("N"));
             _clipsPath = Path.Combine(_root, "videos");
-            ContentRendered += smokeCapture ? OnSmokeCaptureRendered : _materialSmoke ? OnMaterialSmokeRendered : OnSmokeRendered;
+            ContentRendered += smokeCapture ? OnSmokeCaptureRendered
+                : _materialSmoke ? OnMaterialSmokeRendered
+                : _motionDemo ? OnMotionDemoRendered
+                : OnSmokeRendered;
         }
         _bufferTimer.Tick += (_, _) => RefreshCaptureStatus();
         SourceInitialized += (_, _) => ApplyWindowCorners();
         Loaded += OnLoaded;
     }
 
+    private readonly bool _motionDemo = Environment.GetCommandLineArgs().Contains("--motion-demo");
     private string _materialView = "home";
     private TimeSpan _materialPosition;
     private bool _movieReady;
     private bool _movieFailed;
     private bool _moviePlaying;
-    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke) && !_captureBusy && !_armed
-        && (_materialSmoke || (IsVisible && IsActive && WindowState != WindowState.Minimized
+    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke || _motionDemo) && !_captureBusy && !_armed
+        && (_materialSmoke || _motionDemo || (IsVisible && IsActive && WindowState != WindowState.Minimized
         && SystemParameters.ClientAreaAnimation && RenderCapability.Tier != 0));
 
     private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs args) =>

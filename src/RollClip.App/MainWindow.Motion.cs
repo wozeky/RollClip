@@ -23,7 +23,7 @@ public partial class MainWindow
     private string? _lastToastKind;
 
     private void SyncMotionCraft()
-        => MotionCraft.SmoothTransitionsEnabled = _settings.SmoothTransitions && _smokeMarker is null;
+        => MotionCraft.SmoothTransitionsEnabled = _settings.SmoothTransitions && (_smokeMarker is null || _motionDemo);
 
     // #17 Toast open/close + #7 Success check + #10 Error state shake
     private void ToastHost_VisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
