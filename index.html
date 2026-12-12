@@ -6,6 +6,7 @@
   <meta name="description" content="Fast, lightweight, open-source (GNU GPLv3) instant replay and game clipping app built natively for Windows 11 — 1080p60 GPU capture, per-game WASAPI audio isolation, and built-in clip editor.">
   <meta name="theme-color" content="#050507">
   <title>RollClip · Native Windows 11 Instant Replay &amp; Game Clipper</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="canonical" href="https://wozeky.github.io/RollClip/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
@@ -14,11 +15,39 @@
   <meta property="og:description" content="No bloat. No accounts. No paywalls. Native .NET 10 GPU instant replay with per-game WASAPI audio isolation, separate mic track, and built-in editor.">
   <meta property="og:url" content="https://wozeky.github.io/RollClip/">
   <meta property="og:image" content="https://wozeky.github.io/RollClip/screenshots/home.png">
+  <meta property="og:image:width" content="1000">
+  <meta property="og:image:height" content="750">
   <meta property="og:image:alt" content="RollClip Windows 11 instant replay home screen">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RollClip · Native 1080p60 Instant Replay for Windows 11">
+  <meta name="twitter:description" content="No bloat. No accounts. No paywalls. Native .NET 10 GPU instant replay with per-game WASAPI audio isolation, separate mic track, and built-in editor.">
+  <meta name="twitter:image" content="https://wozeky.github.io/RollClip/screenshots/home.png">
+  <meta name="twitter:image:alt" content="RollClip Windows 11 instant replay home screen">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "RollClip",
+    "operatingSystem": "Windows 11",
+    "applicationCategory": "MultimediaApplication",
+    "softwareVersion": "0.5.0",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
+    "url": "https://wozeky.github.io/RollClip/",
+    "downloadUrl": "https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe",
+    "screenshot": "https://wozeky.github.io/RollClip/screenshots/home.png",
+    "description": "Fast, lightweight, open-source (GNU GPLv3) instant replay and game clipping app built natively for Windows 11 with 1080p60 GPU capture, per-game WASAPI audio isolation, and a built-in clip editor.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
+  <a class="skip-link" href="#top">Skip to main content</a>
+
   <div class="stage-bg" aria-hidden="true">
     <div class="ribbon ribbon-top"></div>
     <div class="ribbon ribbon-bottom"></div>
@@ -37,7 +66,7 @@
         <a href="#quickstart">Quick Start</a>
         <a href="#faq">FAQ</a>
       </div>
-      <a class="nav-github glass-pill" href="https://github.com/wozeky/RollClip">GitHub ↗</a>
+      <a class="nav-github glass-pill" href="https://github.com/wozeky/RollClip" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
@@ -47,9 +76,9 @@
         <p class="eyebrow">
           <span class="live-dot" aria-hidden="true"></span>
           <span>WINDOWS 11 x64</span>
-          <span class="sep">·</span>
+          <span class="sep" aria-hidden="true">·</span>
           <span>v0.5.0</span>
-          <span class="sep">·</span>
+          <span class="sep" aria-hidden="true">·</span>
           <span>GNU GPLv3</span>
         </p>
         <h1>Capture the moment.<br><em>Own every clip.</em></h1>
@@ -60,14 +89,14 @@
         </p>
         <div class="actions">
           <a class="btn-primary" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe">
-            Download Installer (.exe) ↓
+            Download Installer (.exe) <span aria-hidden="true">↓</span>
           </a>
           <a class="btn-glass" href="https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip">
             Portable ZIP
           </a>
         </div>
         <p class="hero-meta">
-          <a href="https://github.com/wozeky/RollClip/releases/tag/v0.5.0">v0.5.0 release notes &amp; SHA-256 checksums ↗</a>
+          <a href="https://github.com/wozeky/RollClip/releases/tag/v0.5.0" target="_blank" rel="noopener noreferrer">v0.5.0 release notes &amp; SHA-256 checksums <span aria-hidden="true">↗</span></a>
         </p>
       </div>
 
@@ -236,7 +265,8 @@
           <summary>What license is RollClip released under?</summary>
           <p>
             RollClip is free and open-source software licensed under the <strong>GNU General Public License v3.0 (GNU GPLv3)</strong>.
-            The bundled FFmpeg binary is distributed separately under LGPL terms; third-party notices live in <code>docs/licenses/</code>.
+            The bundled FFmpeg binary is distributed separately under LGPL terms; third-party notices live in
+            <a class="inline-link" href="https://github.com/wozeky/RollClip/tree/main/docs/licenses" target="_blank" rel="noopener noreferrer"><code>docs/licenses/</code></a>.
           </p>
         </details>
       </div>
@@ -246,14 +276,14 @@
   <footer class="site-footer">
     <div class="footer-shell">
       <p class="footer-copy">
-        © 2026 RollClip · <a href="https://github.com/wozeky/RollClip/blob/main/LICENSE">GNU General Public License v3.0 (GPLv3)</a>
+        © 2026 RollClip <span aria-hidden="true">·</span> <a href="https://github.com/wozeky/RollClip/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GNU General Public License v3.0 (GPLv3)</a>
       </p>
       <div class="footer-links">
-        <a href="https://github.com/wozeky/RollClip">GitHub ↗</a>
-        <a href="https://github.com/wozeky/RollClip/releases">Releases ↗</a>
-        <a href="https://github.com/wozeky/RollClip/issues">Report Issue ↗</a>
-        <a href="https://github.com/wozeky/RollClip/blob/main/SECURITY.md">Security ↗</a>
-        <a href="https://github.com/wozeky/RollClip/blob/main/LICENSE">License ↗</a>
+        <a href="https://github.com/wozeky/RollClip" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/wozeky/RollClip/releases" target="_blank" rel="noopener noreferrer">Releases <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/wozeky/RollClip/issues" target="_blank" rel="noopener noreferrer">Report Issue <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/wozeky/RollClip/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/wozeky/RollClip/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </footer>
