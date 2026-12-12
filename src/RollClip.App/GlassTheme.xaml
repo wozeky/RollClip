@@ -1049,6 +1049,8 @@
       <Trigger Property="IsChecked" Value="True">
        <Setter TargetName="CheckBoxFrame" Property="Background" Value="#FFFFFF"/>
        <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#FFFFFF"/>
+       <Setter TargetName="CheckMark" Property="Opacity" Value="1"/>
+       <Setter TargetName="CheckMark" Property="StrokeDashOffset" Value="0"/>
        <Trigger.EnterActions>
         <BeginStoryboard>
          <Storyboard>
