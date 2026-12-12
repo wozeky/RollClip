@@ -1,34 +1,34 @@
-# v0.5.0 sürüm doğrulaması
+# Release Validation Checklist
 
-29 Kasım 2026 · Windows 11 x64 ön sürümü.
+Last published release baseline: **v0.5.0** (November 29, 2026 · Windows 11 x64 preview).
 
-## Tamamlanan otomatik kontroller
+## Completed Automated Checks (v0.5.0 Baseline)
 
-Kaynak: [main Windows CI ve yayın çalıştırması #46305317469](https://github.com/wozeky/RollClip/actions/runs/46305317469).
+Source: [main Windows CI & release run #46305317469](https://github.com/wozeky/RollClip/actions/runs/46305317469).
 
-- [x] Release derlemesi ve 48 birim testi.
-- [x] NuGet doğrudan/geçişli bağımlılık taraması (çalıştırma anındaki bilinen açıklar).
-- [x] Sentetik replay, MP4 video/ses çözme ve boyut sınırlı dışa aktarma.
-- [x] Barındırılan Windows üzerinde WPF, pano, animasyon ve yerel pencere yakalama.
-- [x] Kurulum/kaldırma, ZIP/EXE paketleme ve SHA-256 dosyalarının oluşturulması.
-- [x] [v0.5.0 ön sürüm varlıkları](https://github.com/wozeky/RollClip/releases/tag/v0.5.0) listelendi.
-- [x] [Ürün sitesi](https://wozeky.github.io/RollClip/) ve sürüm bağlantıları erişilebilir.
+- [x] Release build and unit tests (48 tests in v0.5.0; expanded to 98 tests with ≥ 80% `RollClip.Core` coverage on `main`).
+- [x] Direct and transitive NuGet dependency vulnerability audit (known advisories at run time).
+- [x] Synthetic rolling replay buffer, MP4 video/audio decoding, and size-limited share export.
+- [x] Hosted Windows WPF rendering, clipboard copy, animated chrome lifecycle, and native window capture (`--capture-smoke`).
+- [x] Silent installer/uninstaller smoke test, ZIP/EXE packaging, and SHA-256 checksum generation.
+- [x] [v0.5.0 release assets](https://github.com/wozeky/RollClip/releases/tag/v0.5.0) published and verified.
+- [x] [Product website](https://wozeky.github.io/RollClip/) and release download links verified reachable.
 
-İmzalama adımları sertifika bulunmadığında başarılı biçimde çıkabilir. Bu çalıştırmanın loglarında sertifika girdisi boştu ve imza başarı çıktısı yoktu. Bu nedenle yayın Authenticode imzalı olarak tanıtılmamalıdır. SHA-256 bütünlük doğrulaması dijital imza yerine geçmez.
+> **Code Signing Note:** Signing steps emit a warning and skip cleanly when `SIGN_PFX_BASE64` is not configured. Because v0.5.0 ran without a configured certificate, v0.5.0 must **not** be advertised as Authenticode-signed. SHA-256 checksums verify file integrity against the GitHub release asset, not publisher identity.
 
-## Fiziksel Windows testleri (bekliyor)
+## Physical Windows 11 Hardware Tests (Pending)
 
-Her testte Windows derlemesi, GPU/sürücü, oyun, kayıt profili ve sonuç kaydedilmeli. Gerçek donanımda uygulanmadan maddeleri tamamlandı olarak işaretlemeyin.
+Record the Windows build, GPU/driver version, game title, capture profile, and observed result for each item. **Never mark an item complete without running it on physical Windows 11 hardware.**
 
-- [ ] F8 ile arka arkaya iki klip: iki oynatılabilir MP4 ve doğru pano davranışı.
-- [ ] Orijinal MP4 pano modunda dosyanın baytları değişmemeli; 19 MB kopya ayrı kalmalı ve 19.000.000 baytı aşmamalı.
-- [ ] Alt+Tab, pencere/tam ekran geçişi ve çözünürlük değişimi: siyah görüntü, kilitlenme veya sessiz klip olmamalı; tampon yeniden dolarsa açıkça bildirilmesi kontrol edilmeli.
-- [ ] Kulaklık ve mikrofon çıkarma/takma: doğru aygıt veya aynı ses türü yeniden bağlanmalı; oyun sesi kendiliğinden sistem sesine dönüşmemeli.
-- [ ] NVIDIA NVENC, AMD AMF, Intel QSV ve yazılım yedeği: kullanılan kodlayıcı, görüntü ve ses doğrulanmalı.
-- [ ] İkincil monitör: pencere yakalama doğru hedefte kalmalı; DXGI tam ekran seçeneği açık kullanıcı onayı gerektirmeli.
-- [ ] Uzun oturum: A/V kayması, kaynak tüketimi, geçici dosyalar ve kapanış davranışı incelenmeli.
-- [ ] Valorant/Vanguard: normal istemci ile kayıt testi; anti-cheat atlatma veya değiştirme yapılmamalı.
-- [ ] Farklı DPI ve Windows 11 kurulumlarında arayüz, güncelleme bildirimi ve kaldırma doğrulanmalı.
-- [ ] Geçerli kod imzalama sertifikası mevcut olduğunda EXE ve yükleyicinin Authenticode imzası doğrulanmalı.
+- [ ] Back-to-back `F8` replay saves: produce two playable MP4 files with expected clipboard behavior.
+- [ ] Original MP4 clipboard mode preserves exact file bytes; 19 MB share export stays separate and ≤ 19,000,000 bytes.
+- [ ] `Alt+Tab`, windowed/fullscreen toggles, and resolution changes: no black frames, deadlocks, or silent clips; buffer refill notifications display clearly.
+- [ ] Unplugging and reconnecting headsets and microphones: reconnects the expected device or matching audio mode without silently falling back from game audio to full system audio.
+- [ ] Hardware encoders (NVIDIA NVENC, AMD AMF, Intel QSV) and software fallback: verify active encoder reporting, visual quality, and audio output.
+- [ ] Multi-monitor setups: window capture stays locked to the selected target window; DXGI full-display capture requires explicit user confirmation.
+- [ ] Extended gameplay session: inspect A/V drift, CPU/RAM stability, temporary segment cleanup, and clean exit/tray shutdown behavior.
+- [ ] Anti-cheat compatibility (e.g., Valorant / Vanguard): test normal stock client capture with zero anti-cheat hooking or bypass behavior.
+- [ ] Multiple DPI scales and clean Windows 11 installs: verify UI layout, update notifications, startup toggle, and clean uninstallation (including Run-key removal).
+- [ ] Authenticode verification when a valid code-signing certificate is configured: verify `Get-AuthenticodeSignature` reports `Valid` for `RollClip.exe`, `RollClip-Setup-win-x64.exe`, and `unins000.exe`.
 
-Performans motoru sırf daha fazla optimizasyon yapmak için değiştirilmemelidir. Ölçüm sonuçları [performans raporunda](performance.md) tutulur. Oyun içi performans ölçümleri sentetik arşiv sonuçlarıyla karıştırılmamalıdır.
+Performance changes must be backed by repeatable measurements in [performance.md](performance.md); do not conflate synthetic archive benchmarks with real in-game FPS or frametime telemetry.
