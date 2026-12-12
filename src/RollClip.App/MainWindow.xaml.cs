@@ -216,8 +216,6 @@ public partial class MainWindow : Window
         HomeNav.Style = (Style)FindResource(target == HomePanel ? "ActiveNavButton" : "NavButton");
         LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "ActiveNavButton" : "NavButton");
         SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "ActiveNavButton" : "NavButton");
-        RailIndexText.Text = target == LibraryPanel ? "02" : target == SettingsPanel ? "03" : "01";
-        RailActiveBar.VerticalAlignment = target == LibraryPanel ? VerticalAlignment.Center : target == SettingsPanel ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         if (target == HomePanel)
             CenterReplayLength();
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
@@ -231,6 +229,10 @@ public partial class MainWindow : Window
             { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
         target.BeginAnimation(OpacityProperty, fade);
         ((TranslateTransform)target.RenderTransform).BeginAnimation(TranslateTransform.YProperty, slide);
+
+        // #13 Text reveal for active view heading
+        var heading = target == SettingsPanel ? SettingsHeading : target == LibraryPanel ? LibraryHeading : HomeHeroTitle;
+        MotionCraft.AnimateTextReveal(heading);
     }
 
     private string MaterialPath => Path.Combine(AppContext.BaseDirectory, "Assets",
@@ -264,7 +266,10 @@ public partial class MainWindow : Window
     }
 
     private void ReplayLength_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs args)
-        => CenterReplayLength();
+    {
+        CenterReplayLength();
+        MotionCraft.AnimateNumberPop(DurationReadout);
+    }
 
     private void ReplayLength_SizeChanged(object sender, SizeChangedEventArgs args)
         => UpdateDurationPill();
@@ -427,6 +432,7 @@ public partial class MainWindow : Window
             SpeedLimit.Text = _settings.SpeedLimit.ToString(CultureInfo.InvariantCulture);
             RefreshClipActionControls();
             SmoothTransitions.IsChecked = _settings.SmoothTransitions;
+            SyncMotionCraft();
             AutoCopy.IsChecked = _settings.AutoCopy;
             AutoFallback.IsChecked = _settings.AutoFallback;
             StorageLimit.Text = (_settings.QuotaBytes / 1_000_000_000d).ToString("0.###", CultureInfo.CurrentCulture);
@@ -595,7 +601,7 @@ public partial class MainWindow : Window
         if (CaptureTarget.SelectedItem is not WindowsCapture.CaptureWindow target)
         {
             _diagnostics.CaptureFailed(new CaptureException("Select an open, non-minimized window."));
-            StatusMessage.Text = T("Oyun yakalama bölümünden bir pencere seçin.", "Select a game window to capture first.");
+            ShowErrorFeedback(T("Oyun yakalama bölümünden bir pencere seçin.", "Select a game window to capture first."), CaptureTarget);
             CaptureTarget.Focus();
             return;
         }
@@ -636,6 +642,7 @@ public partial class MainWindow : Window
             _activeGameLabel = string.IsNullOrWhiteSpace(profile.Label) ? WindowsCapture.ProcessName(target.Handle) : profile.Label;
             _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat);
             SetReplayArmed(true);
+            MotionCraft.SwapText(CaptureStatus, $"{capture.Source} · {capture.Encoder}");
             StatusMessage.Text = T(
                 $"Kayıt hazır · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · hedef {profile.Seconds} sn. " +
                 (_hotkeyRegistered ? $"Klip için {ReplayKeyLabel}." : "Klip al düğmesini kullanın."),
@@ -682,7 +689,7 @@ public partial class MainWindow : Window
                     StatusMessage.Text = T("Klip isteği sıraya alındı.", "Clip request queued.");
                 }
                 else
-                    StatusMessage.Text = T("Klip sırası dolu.", "Clip queue is full.");
+                    ShowErrorFeedback(T("Klip sırası dolu.", "Clip queue is full."));
             }
             return;
         }
@@ -711,9 +718,14 @@ public partial class MainWindow : Window
             if (copyToClipboard)
             {
                 var copied = await TryCopySavedClipAsync(saved.FilePath);
-                StatusMessage.Text = copied
-                    ? T("MP4 panoda. Sohbette Ctrl+V ile ekleyin.", "MP4 copied. Press Ctrl+V in any chat to attach it.")
-                    : T("Klip kaydedildi ancak dosya panoya kopyalanamadı.", "Clip saved, but the file could not be copied to the clipboard.");
+                if (copied)
+                    ShowSuccessFeedback(T("MP4 panoda. Sohbette Ctrl+V ile ekleyin.", "MP4 copied. Press Ctrl+V in any chat to attach it."), SaveReplayButton);
+                else
+                    ShowErrorFeedback(T("Klip kaydedildi ancak dosya panoya kopyalanamadı.", "Clip saved, but the file could not be copied to the clipboard."));
+            }
+            else if (!test)
+            {
+                ShowSuccessFeedback(T("Klip kaydedildi.", "Clip saved."), SaveReplayButton);
             }
             if (test)
                 testClip = saved;
@@ -1075,13 +1087,13 @@ public partial class MainWindow : Window
         if (!int.TryParse(SpeedLimit.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) ||
             limit is < 0 or > 100000)
         {
-            StatusMessage.Text = T("Hız sınırı için 0–100000 arasında bir sayı girin.", "Enter a rate limit between 0 and 100000.");
+            ShowErrorFeedback(T("Hız sınırı için 0–100000 arasında bir sayı girin.", "Enter a rate limit between 0 and 100000."), SpeedLimit);
             return false;
         }
         if (!double.TryParse(StorageLimit.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var storageGb)
             || !double.IsFinite(storageGb) || storageGb is < 0 or > 100000)
         {
-            StatusMessage.Text = T("Depolama sınırı geçersiz. 0 sınırsızdır.", "Invalid storage limit. 0 is unlimited.");
+            ShowErrorFeedback(T("Depolama sınırı geçersiz. 0 sınırsızdır.", "Invalid storage limit. 0 is unlimited."), StorageLimit);
             return false;
         }
         var archiveFolder = string.IsNullOrWhiteSpace(ArchiveFolderBox.Text) ? null : ArchiveFolderBox.Text.Trim();
@@ -1089,12 +1101,12 @@ public partial class MainWindow : Window
         {
             if (IsInside(archiveFolder, _clipsPath) || IsInside(_clipsPath, archiveFolder))
             {
-                StatusMessage.Text = T("Yedek klasörü RollClip klip klasörüyle çakışamaz.", "Backup folder cannot overlap RollClip's clip folder.");
+                ShowErrorFeedback(T("Yedek klasörü RollClip klip klasörüyle çakışamaz.", "Backup folder cannot overlap RollClip's clip folder."), ArchiveFolderBox);
                 return false;
             }
             if (_pendingImportFolder is { } importFolder && (IsInside(archiveFolder, importFolder) || IsInside(importFolder, archiveFolder)))
             {
-                StatusMessage.Text = T("Yedek klasörü izlenen klasörle çakışamaz.", "Backup folder cannot overlap the watched folder.");
+                ShowErrorFeedback(T("Yedek klasörü izlenen klasörle çakışamaz.", "Backup folder cannot overlap the watched folder."), ArchiveFolderBox);
                 return false;
             }
         }
@@ -1102,8 +1114,8 @@ public partial class MainWindow : Window
         var primaryVk = 0x70 + primaryKey - 1;
         if (_shortcutDraft.Any(item => !item.Ctrl && !item.Shift && item.Key == primaryVk))
         {
-            StatusMessage.Text = T($"Ana kısayol (F{primaryKey}) bir ek kısayol ile çakışıyor.",
-                $"Primary hotkey (F{primaryKey}) conflicts with an extra shortcut.");
+            ShowErrorFeedback(T($"Ana kısayol (F{primaryKey}) bir ek kısayol ile çakışıyor.",
+                $"Primary hotkey (F{primaryKey}) conflicts with an extra shortcut."), ReplayKeyChoice);
             return false;
         }
         if (AutoCleanup.IsChecked == true && !_settings.AutoCleanup &&
@@ -1138,6 +1150,7 @@ public partial class MainWindow : Window
                 ArchiveStatus.Text = "";
             var languageChanged = _settings.English != settings.English;
             Volatile.Write(ref _settings, settings);
+            SyncMotionCraft();
             UiSounds.Enabled = settings.InterfaceSounds;
             if (languageChanged)
             {
@@ -1153,18 +1166,18 @@ public partial class MainWindow : Window
             UpdateInterfaceMotion();
             if (_smokeMarker is null)
                 SaveStartupPreference(StartWithWindows.IsChecked == true);
-            StatusMessage.Text = _armed
-                ? T("Ayarlar kaydedildi ve kısayollar anlık güncellendi.", "Settings saved and hotkeys updated.")
-                : T("Ayarlar kaydedildi.", "Settings saved.");
-            if (languageChanged)
-                StatusMessage.Text = EnglishUi.Choose(settings.English, "Dil Türkçe olarak güncellendi.",
-                    "Language updated to English.");
+            var message = languageChanged
+                ? EnglishUi.Choose(settings.English, "Dil Türkçe olarak güncellendi.", "Language updated to English.")
+                : _armed
+                    ? T("Ayarlar kaydedildi ve kısayollar anlık güncellendi.", "Settings saved and hotkeys updated.")
+                    : T("Ayarlar kaydedildi.", "Settings saved.");
+            ShowSuccessFeedback(message);
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException
             or FormatException)
         {
-            StatusMessage.Text = T("Ayarlar kaydedilirken hata oluştu. ", "Could not save settings. ") + error.Message;
+            ShowErrorFeedback(T("Ayarlar kaydedilirken hata oluştu. ", "Could not save settings. ") + error.Message);
             return false;
         }
     }

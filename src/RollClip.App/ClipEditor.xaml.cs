@@ -232,6 +232,7 @@ public partial class ClipEditor : Window
             Preview.Pause();
         }
         PlayButton.Content = playing ? EnglishUi.Choose(_english, "Duraklat", "Pause") : EnglishUi.Choose(_english, "Oynat", "Play");
+        MotionCraft.AnimateIconSwap(PlayButton);
     }
 
     private void Timeline_Changed(object sender, RoutedPropertyChangedEventArgs<double> args)
@@ -364,6 +365,8 @@ public partial class ClipEditor : Window
             !double.IsFinite(start) || !double.IsFinite(end) || start < 0 || end > _duration + 0.001 || end - start < 0.25)
         {
             Feedback.Text = EnglishUi.Choose(_english, "Klip içinde en az 0,25 saniyelik geçerli bir aralık seçin.", "Select at least 0.25 seconds within the clip.");
+            MotionCraft.ShakeError(StartBox);
+            MotionCraft.ShakeError(EndBox);
             return false;
         }
 
@@ -465,6 +468,7 @@ public partial class ClipEditor : Window
                     _discordMessage = await DiscordWebhook.SendAsync(DiscordClient, webhook, video, cancellation.Token);
                     OpenDiscordMessage.Visibility = Visibility.Visible;
                     Feedback.Text = EnglishUi.Choose(_english, "Klip kanala gönderildi.", "Clip sent to the channel.");
+                    MotionCraft.LaunchConfetti(SendDiscordButton, EditorFxCanvas);
                 }
                 else
                 {

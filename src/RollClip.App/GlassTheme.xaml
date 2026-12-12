@@ -164,7 +164,10 @@
     <ControlTemplate TargetType="Button">
      <Grid x:Name="ButtonRoot" RenderTransformOrigin="0.5,0.5">
       <Grid.RenderTransform>
-       <ScaleTransform x:Name="ButtonScale" ScaleX="1" ScaleY="1"/>
+       <TransformGroup>
+        <ScaleTransform x:Name="ButtonScale" ScaleX="1" ScaleY="1"/>
+        <TranslateTransform x:Name="ButtonLift" Y="0"/>
+       </TransformGroup>
       </Grid.RenderTransform>
       <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="17" Padding="{TemplateBinding Padding}">
@@ -172,16 +175,26 @@
       </Border>
       <Border x:Name="Bevel" CornerRadius="16" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
       <Border x:Name="BottomCaustic" CornerRadius="16" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
-      <Border x:Name="Hover" CornerRadius="17" Background="#1EFFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="Hover" CornerRadius="17" Background="#22FFFFFF" BorderBrush="#48FFFFFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="18" Margin="-1" BorderThickness="1.5" BorderBrush="{StaticResource AccentBrush}" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
        <Trigger.EnterActions>
-        <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/></Storyboard></BeginStoryboard>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
+          <DoubleAnimation Storyboard.TargetName="ButtonLift" Storyboard.TargetProperty="Y" To="-1.2" Duration="0:0:0.16"/>
+         </Storyboard>
+        </BeginStoryboard>
        </Trigger.EnterActions>
        <Trigger.ExitActions>
-        <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/></Storyboard></BeginStoryboard>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="ButtonLift" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.18"/>
+         </Storyboard>
+        </BeginStoryboard>
        </Trigger.ExitActions>
       </Trigger>
       <Trigger Property="IsPressed" Value="True">
@@ -231,7 +244,10 @@
     <ControlTemplate TargetType="Button">
      <Grid x:Name="ButtonRoot" RenderTransformOrigin="0.5,0.5">
       <Grid.RenderTransform>
-       <ScaleTransform x:Name="ButtonScale" ScaleX="1" ScaleY="1"/>
+       <TransformGroup>
+        <ScaleTransform x:Name="ButtonScale" ScaleX="1" ScaleY="1"/>
+        <TranslateTransform x:Name="ButtonLift" Y="0"/>
+       </TransformGroup>
       </Grid.RenderTransform>
       <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="19" Padding="{TemplateBinding Padding}">
@@ -240,14 +256,43 @@
          <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
         </Style>
        </Border.Resources>
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock x:Name="LearnArrow" Text="&#x2192;" FontSize="12.5" FontWeight="Bold" Margin="0,0,0,0" Width="0" Opacity="0"
+                   Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" IsHitTestVisible="False">
+         <TextBlock.RenderTransform>
+          <TranslateTransform x:Name="ArrowSlide" X="-4"/>
+         </TextBlock.RenderTransform>
+        </TextBlock>
+       </StackPanel>
       </Border>
-      <Border x:Name="Hover" CornerRadius="19" Background="#14000000" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="Hover" CornerRadius="19" Background="#12000000" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="21" Margin="-2" BorderThickness="1.5" BorderBrush="#99FFFFFF" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+       <Trigger.EnterActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
+          <DoubleAnimation Storyboard.TargetName="ButtonLift" Storyboard.TargetProperty="Y" To="-1.4" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="LearnArrow" Storyboard.TargetProperty="Width" To="14" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="LearnArrow" Storyboard.TargetProperty="Opacity" To="0.9" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="ArrowSlide" Storyboard.TargetProperty="X" To="4" Duration="0:0:0.18"/>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.EnterActions>
+       <Trigger.ExitActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="ButtonLift" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="LearnArrow" Storyboard.TargetProperty="Width" To="0" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="LearnArrow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14"/>
+          <DoubleAnimation Storyboard.TargetName="ArrowSlide" Storyboard.TargetProperty="X" To="-4" Duration="0:0:0.16"/>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.ExitActions>
       </Trigger>
       <Trigger Property="IsPressed" Value="True">
        <Trigger.EnterActions>
@@ -795,10 +840,29 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Grid x:Name="CardRoot" RenderTransformOrigin="0.5,0.5">
+     <Grid x:Name="CardRoot" RenderTransformOrigin="0.5,0.5" Margin="2,4,2,2">
       <Grid.RenderTransform>
        <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1"/>
       </Grid.RenderTransform>
+      <!-- #9 Card stack hover: subtle stacked obsidian plates fanning behind the active card -->
+      <Border x:Name="StackBack" CornerRadius="16" Background="#52121622" BorderBrush="#26FFFFFF" BorderThickness="1"
+              Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+       <Border.RenderTransform>
+        <TransformGroup>
+         <RotateTransform x:Name="StackBackRot" Angle="0"/>
+         <TranslateTransform x:Name="StackBackY" Y="0"/>
+        </TransformGroup>
+       </Border.RenderTransform>
+      </Border>
+      <Border x:Name="StackMid" CornerRadius="16" Background="#680E111B" BorderBrush="#34DCEEFF" BorderThickness="1"
+              Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+       <Border.RenderTransform>
+        <TransformGroup>
+         <RotateTransform x:Name="StackMidRot" Angle="0"/>
+         <TranslateTransform x:Name="StackMidY" Y="0"/>
+        </TransformGroup>
+       </Border.RenderTransform>
+      </Border>
       <Border x:Name="CardFace" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" ClipToBounds="True">
        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
@@ -810,10 +874,30 @@
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
        <Trigger.EnterActions>
-        <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/></Storyboard></BeginStoryboard>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="StackBack" Storyboard.TargetProperty="Opacity" To="0.78" Duration="0:0:0.2"/>
+          <DoubleAnimation Storyboard.TargetName="StackBackRot" Storyboard.TargetProperty="Angle" To="-1.3" Duration="0:0:0.22"/>
+          <DoubleAnimation Storyboard.TargetName="StackBackY" Storyboard.TargetProperty="Y" To="-5" Duration="0:0:0.22"/>
+          <DoubleAnimation Storyboard.TargetName="StackMid" Storyboard.TargetProperty="Opacity" To="0.88" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="StackMidRot" Storyboard.TargetProperty="Angle" To="0.9" Duration="0:0:0.2"/>
+          <DoubleAnimation Storyboard.TargetName="StackMidY" Storyboard.TargetProperty="Y" To="-2.5" Duration="0:0:0.2"/>
+         </Storyboard>
+        </BeginStoryboard>
        </Trigger.EnterActions>
        <Trigger.ExitActions>
-        <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/></Storyboard></BeginStoryboard>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="StackBack" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/>
+          <DoubleAnimation Storyboard.TargetName="StackBackRot" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.2"/>
+          <DoubleAnimation Storyboard.TargetName="StackBackY" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.2"/>
+          <DoubleAnimation Storyboard.TargetName="StackMid" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="StackMidRot" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="StackMidY" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.18"/>
+         </Storyboard>
+        </BeginStoryboard>
        </Trigger.ExitActions>
       </Trigger>
       <Trigger Property="IsPressed" Value="True">
@@ -932,7 +1016,138 @@
   </Setter>
  </Style>
 
- <!-- Recessed Optical TextBox with Built-In Watermark (via Tag) -->
+ <!-- #20 Animated Self-Drawing CheckBox (check draws itself via StrokeDashOffset) -->
+ <Style x:Key="AnimatedCheckBox" TargetType="CheckBox">
+  <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
+  <Setter Property="FontSize" Value="13"/>
+  <Setter Property="Margin" Value="0,5"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="CheckBox">
+     <Grid Background="Transparent">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="Auto"/>
+       <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <Border x:Name="CheckBoxFrame" Width="20" Height="20" CornerRadius="6" Margin="0,0,10,0"
+              Background="{StaticResource SwitchOffBrush}" BorderBrush="{StaticResource SwitchRimBrush}"
+              BorderThickness="1.2" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+       <Border.RenderTransform>
+        <ScaleTransform x:Name="BoxScale" ScaleX="1" ScaleY="1"/>
+       </Border.RenderTransform>
+       <Canvas Width="18" Height="18" IsHitTestVisible="False">
+        <Path x:Name="CheckMark" Data="M 4.2,9.4 L 7.6,12.8 L 14.2,5.6"
+              Stroke="#07080B" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              StrokeLineJoin="Round" StrokeDashArray="24 24" StrokeDashOffset="24" Opacity="0"/>
+       </Canvas>
+      </Border>
+      <ContentPresenter Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsChecked" Value="True">
+       <Setter TargetName="CheckBoxFrame" Property="Background" Value="#FFFFFF"/>
+       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#FFFFFF"/>
+       <Trigger.EnterActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+          <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="StrokeDashOffset" From="24" To="0" Duration="0:0:0.26">
+           <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BoxScale" Storyboard.TargetProperty="ScaleX">
+           <EasingDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+           <EasingDoubleKeyFrame KeyTime="0:0:0.07" Value="0.88"/>
+           <EasingDoubleKeyFrame KeyTime="0:0:0.18" Value="1.08"/>
+           <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="1"/>
+          </DoubleAnimationUsingKeyFrames>
+          <DoubleAnimationUsingKeyFrames Storyboard.TargetName="BoxScale" Storyboard.TargetProperty="ScaleY">
+           <EasingDoubleKeyFrame KeyTime="0:0:0" Value="1"/>
+           <EasingDoubleKeyFrame KeyTime="0:0:0.07" Value="0.88"/>
+           <EasingDoubleKeyFrame KeyTime="0:0:0.18" Value="1.08"/>
+           <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="1"/>
+          </DoubleAnimationUsingKeyFrames>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.EnterActions>
+       <Trigger.ExitActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="StrokeDashOffset" To="24" Duration="0:0:0.14"/>
+          <DoubleAnimation Storyboard.TargetName="CheckMark" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14"/>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.ExitActions>
+      </Trigger>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#99FFFFFF"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#FFFFFF"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+       <Setter Property="Opacity" Value="0.55"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
+ <!-- #8 Avatar Group Hover Badge -->
+ <Style x:Key="AvatarBadgeButton" TargetType="Button">
+  <Setter Property="Width" Value="30"/>
+  <Setter Property="Height" Value="30"/>
+  <Setter Property="Foreground" Value="#F5F5F7"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontSize" Value="10"/>
+  <Setter Property="FontWeight" Value="SemiBold"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border x:Name="AvatarRing" Width="30" Height="30" CornerRadius="15"
+             Background="{TemplateBinding Background}" BorderBrush="#66FFFFFF" BorderThickness="1.2"
+             RenderTransformOrigin="0.5,0.5">
+      <Border.RenderTransform>
+       <TransformGroup>
+        <ScaleTransform x:Name="AvatarScale" ScaleX="1" ScaleY="1"/>
+        <TranslateTransform x:Name="AvatarLift" Y="0"/>
+       </TransformGroup>
+      </Border.RenderTransform>
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Setter Property="Panel.ZIndex" Value="10"/>
+       <Setter TargetName="AvatarRing" Property="BorderBrush" Value="#FFFFFF"/>
+       <Trigger.EnterActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="AvatarScale" Storyboard.TargetProperty="ScaleX" To="1.15" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="AvatarScale" Storyboard.TargetProperty="ScaleY" To="1.15" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="AvatarLift" Storyboard.TargetProperty="Y" To="-3.5" Duration="0:0:0.16"/>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.EnterActions>
+       <Trigger.ExitActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="AvatarScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="AvatarScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="AvatarLift" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.18"/>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.ExitActions>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
+ <!-- Recessed Optical TextBox with Built-In Watermark (via Tag) and #11 Dissolve Clear Button -->
  <Style TargetType="TextBox">
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
@@ -951,15 +1166,55 @@
      <Border x:Name="BoxBorder" CornerRadius="11" Background="{TemplateBinding Background}"
              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
       <Grid>
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+       </Grid.ColumnDefinitions>
        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
        <TextBlock x:Name="Watermark" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
                   Foreground="{StaticResource MutedBrush}" Margin="{TemplateBinding Padding}"
                   VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
+       <Button x:Name="PART_ClearButton" Grid.Column="1" Width="20" Height="20" Margin="0,0,7,0"
+               Focusable="False" Cursor="Hand" Visibility="Collapsed"
+               local:MotionCraft.ClearTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+               ToolTip="Clear" AutomationProperties.Name="Clear text">
+        <Button.Template>
+         <ControlTemplate TargetType="Button">
+          <Border x:Name="ClearBg" CornerRadius="10" Background="#22FFFFFF">
+           <TextBlock Text="&#xD7;" FontSize="12" Foreground="#D4D4D8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True">
+            <Setter TargetName="ClearBg" Property="Background" Value="#44FFFFFF"/>
+           </Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Button.Template>
+       </Button>
       </Grid>
      </Border>
      <ControlTemplate.Triggers>
       <Trigger Property="Text" Value="">
        <Setter TargetName="Watermark" Property="Visibility" Value="Visible"/>
+      </Trigger>
+      <MultiTrigger>
+       <MultiTrigger.Conditions>
+        <Condition Property="IsReadOnly" Value="False"/>
+        <Condition Property="IsEnabled" Value="True"/>
+        <Condition Property="IsKeyboardFocused" Value="True"/>
+       </MultiTrigger.Conditions>
+       <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Visible"/>
+      </MultiTrigger>
+      <MultiTrigger>
+       <MultiTrigger.Conditions>
+        <Condition Property="IsReadOnly" Value="False"/>
+        <Condition Property="IsEnabled" Value="True"/>
+        <Condition Property="IsMouseOver" Value="True"/>
+       </MultiTrigger.Conditions>
+       <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Visible"/>
+      </MultiTrigger>
+      <Trigger Property="Text" Value="">
+       <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Collapsed"/>
       </Trigger>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#66FFFFFF"/>
@@ -1012,7 +1267,7 @@
   </Setter>
  </Style>
 
- <!-- ComboBox (DropDownToggle + DropDownChevron preserved for UI verification) -->
+ <!-- ComboBox (DropDownToggle + DropDownChevron preserved for UI verification; #16 Dropdown Menu Morph) -->
  <Style TargetType="ComboBox">
   <Setter Property="OverridesDefaultStyle" Value="True"/>
   <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -1038,7 +1293,11 @@
                  BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
           <ContentControl x:Name="DropDownChevron" Style="{StaticResource FluentMeasuredIcon}" Content="&#x2304;"
                           Tag="{StaticResource FluentChevronDown}" Foreground="{StaticResource SecondaryTextBrush}"
-                          HorizontalAlignment="Right" Margin="0,0,12,2" VerticalAlignment="Center"/>
+                          HorizontalAlignment="Right" Margin="0,0,12,2" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+           <ContentControl.RenderTransform>
+            <RotateTransform x:Name="ChevronRotate" Angle="0"/>
+           </ContentControl.RenderTransform>
+          </ContentControl>
          </Border>
          <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True">
@@ -1049,6 +1308,20 @@
           <Trigger Property="IsChecked" Value="True">
            <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#CCFFFFFF"/>
            <Setter TargetName="DropDownChevron" Property="Foreground" Value="#FFFFFF"/>
+           <Trigger.EnterActions>
+            <BeginStoryboard>
+             <Storyboard>
+              <DoubleAnimation Storyboard.TargetName="ChevronRotate" Storyboard.TargetProperty="Angle" To="180" Duration="0:0:0.18"/>
+             </Storyboard>
+            </BeginStoryboard>
+           </Trigger.EnterActions>
+           <Trigger.ExitActions>
+            <BeginStoryboard>
+             <Storyboard>
+              <DoubleAnimation Storyboard.TargetName="ChevronRotate" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.16"/>
+             </Storyboard>
+            </BeginStoryboard>
+           </Trigger.ExitActions>
           </Trigger>
          </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -1061,8 +1334,8 @@
                  Foreground="{StaticResource MutedBrush}" Margin="12,6,30,6" VerticalAlignment="Center"
                  IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
       <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
-             AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-       <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+             AllowsTransparency="True" Focusable="False" PopupAnimation="None" local:MotionCraft.MorphDropDown="True">
+       <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,4,0,0"
                Background="#F7090A0E" CornerRadius="12" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" Padding="5">
         <ScrollViewer MaxHeight="260"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
        </Border>

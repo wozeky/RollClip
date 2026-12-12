@@ -178,9 +178,9 @@
      <!-- Subrow 3: Hairline Trim Boundaries & Compact Audio/Replace Switches -->
      <DockPanel Margin="0,8,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-       <CheckBox x:Name="Mute" Content="{DynamicResource Str_Mute}" FontSize="12" Margin="0,0,12,0"/>
-       <CheckBox x:Name="IncludeMic" Content="{DynamicResource Str_IncludeMic}" IsChecked="True" FontSize="12" Margin="0,0,12,0"/>
-       <CheckBox x:Name="ReplaceOriginal" Content="{DynamicResource Str_ReplaceOriginal}" FontSize="12" Margin="0"/>
+       <CheckBox x:Name="Mute" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_Mute}" FontSize="12" Margin="0,0,12,0"/>
+       <CheckBox x:Name="IncludeMic" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_IncludeMic}" IsChecked="True" FontSize="12" Margin="0,0,12,0"/>
+       <CheckBox x:Name="ReplaceOriginal" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_ReplaceOriginal}" FontSize="12" Margin="0"/>
       </StackPanel>
 
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -214,5 +214,6 @@
     </StackPanel>
    </local:ChromeGlass>
   </Grid>
+  <Canvas x:Name="EditorFxCanvas" Panel.ZIndex="30" IsHitTestVisible="False"/>
  </Grid>
 </Window>
