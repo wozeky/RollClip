@@ -4,6 +4,9 @@
   "private": true,
   "description": "Programmatic Remotion promo video compositions for RollClip",
   "scripts": {
+    "glass:preview": "bash glass/build.sh preview",
+    "glass:review": "remotion studio src/review.tsx --public-dir=glass/output",
+    "glass:master": "bash glass/build.sh master",
     "dev": "remotion studio",
     "typecheck": "tsc --noEmit",
     "render:vertical": "remotion render RollClipVertical out/rollclip-vertical.mp4 --codec=h264",

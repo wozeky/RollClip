@@ -127,7 +127,7 @@ export const PROMO_COPY = {
     items: [
       {
         id: 'gpu',
-        title: 'Zero-Lag GPU Recording',
+        title: 'Hardware Encoding',
         subtitle: 'NVENC, AMF & QSV · Zero OBS, zero Electron',
       },
       {
