@@ -19,6 +19,7 @@ ui = {
 for k, i in ui.items():
     pack(k, i)
 for k, (src, crop) in dict(
+    opening=("home", (0, 57, 1000, 750)),
     level=("settings", (262, 90, 606, 163)),
     hotkey=("settings", (262, 158, 606, 232)),
     gamelevel=("archive", (263, 163, 940, 203)),
@@ -42,7 +43,7 @@ import json, re
 pack("cap", Image.open("assets/keycap.webp"))
 texts = json.loads(open("copy.json").read())
 expected = set(
-    "brand release tag line last saved one fps hardware coding game sound librarytitle cut nvidia os title seconds capture trimtitle sharetitle".split()
+    "brand release tag line last saved one fps hardware coding game sound librarytitle cut nvidia seconds capture trimtitle sharetitle".split()
 )
 if set(texts) != expected:
     raise ValueError("Keep the original copy.json keys")

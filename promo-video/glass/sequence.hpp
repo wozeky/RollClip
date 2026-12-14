@@ -32,8 +32,8 @@ void Film::sequence() {
   if (frame < 24) {
     float u = frame / 24, p = E(.82f * u);
     world(-.12f + .29f * u, -.245f, .33f - .27f * u, .07f, 1.8f, 2.01f);
-    plate("home",
-          {.46f - .45f * p, .94f - .087f * p, 3.58f - 1.495f * p,
+    plate("opening",
+          {.46f - .45f * p, .99f - .075f * p, 3.58f - 1.495f * p,
            -.56f + .43f * u, .095f, .151f - .065f * u},
           .19f, .035f, 1, .49f);
     plate("nav",
