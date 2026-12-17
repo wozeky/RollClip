@@ -7,8 +7,8 @@ inline V studio(V n, V eye, float spin) {
                .4f * G((v - .81f) * 5);
   float strip = 1.34f * G((u + .62f) * 31) + 1.02f * G((v - .53f) * 38) +
                 1.5f * G((v + .84f) * 36);
-  return V{23, 8, 12} + V{251, 236, 255} * soft + wh * strip +
-         peach * (.43f * G((u + .27f) * 13));
+  return V{12, 8, 28} + V{251, 236, 255} * soft + wh * strip +
+         V{167, 226, 255} * (.43f * G((u + .27f) * 13));
 }
 inline V refractAt(const Img &src, float i, float j, float dx, float dy) {
   float x = i + dx, y = j + dy;
@@ -25,6 +25,7 @@ void Film::plate(string name, Panel p, float rad, float bev, float alpha,
     return;
   auto &tx = db.at(name);
   bool logo = name == "icon", key = name == "dock", text = rad <= 0;
+  bool mixer = name == "mixer";
   bool play = name == "race", ed = name == "editor", lib = name == "library",
        ctrl = name == "trim";
   float w = p.w, h = w * (play ? .535f : tx.ratio());
@@ -99,15 +100,15 @@ void Film::plate(string name, Panel p, float rad, float bev, float alpha,
                       .063f * sq(1 - v));
       V col;
       if (logo || name == "tile") {
-        col = bg * V{.965f, .916f, .94f} + sheen + V{17, 10, 16};
+        col = bg * V{.64f, .66f, .81f} + sheen + V{12, 8, 26};
         col += wh * (.115f * G((sw - .63f) * 5.5f) +
                      .18f * G((d / bev - 1.01f) * 3));
         if (logo) {
           float size = .797f * (.83f + .17f * anim);
-          V icon = tx.get((.5f + (u - .5f) / size) * 255,
-                          (.5f + (v - .5f) / size) * 255, &a);
+          V icon = tx.get((.5f + (u - .5f) / size) * (tx.w - 1),
+                          (.5f + (v - .5f) / size) * (tx.h - 1), &a);
           col = mix(col, icon + sheen * .77f + wh * (.18f * G((sw - .32f) * 9)),
-                    a * anim);
+                    a * ss(2.f * anim - u));
         }
       } else {
         V sample = play ? race.get(u * (race.w - 1), v * (race.h - 1))
@@ -136,15 +137,26 @@ void Film::plate(string name, Panel p, float rad, float bev, float alpha,
           if (z > 10 && z < 48 && e >= 18 && e < 635) {
             float q = e - 18 - 615 * anim;
             if (q < 0)
-              sample += V{45, 72, 24};
+              sample += V{18, 62, 78};
             if (abs(q) < 2)
               sample = wh;
           }
         }
+        if (mixer && xx > 276 && xx < 776) {
+          // The game channel pulses while the muted mic stays at the floor.
+          int bar = int((xx - 276) / 20);
+          float h = 30 + 16 * sin(16 * t + bar * .54f) +
+                    12 * cos(8 * t - bar * 1.17f);
+          float dx = xx - (286 + 20 * bar);
+          if (rd(dx, yy - 94, 6, h, 6) > 0)
+            sample = mix(V{101, 245, 246}, V{201, 131, 255}, bar / 24.f);
+          if (rd(dx, yy - 260, 6, 6, 6) > 0)
+            sample = V{152, 144, 187};
+        }
         if (key) {
           float dist = hypotf((xx - 123.5f) * .99f, yy - 49);
           if (dist < 40)
-            sample = mix(sample, sample * V{.67f, 1.2f, .29f}, anim);
+            sample = mix(sample, sample * V{.29f, 1.15f, .94f}, anim);
         }
         float grey = max(sample.x, max(sample.y, sample.z));
         float opacity = glass * (1 - S(28, 112, grey));
@@ -163,7 +175,7 @@ void Film::plate(string name, Panel p, float rad, float bev, float alpha,
         float F = .14f + .61f * edge * edge;
         col = mix(col, bg, .87f * ss(edge * 4));
         col =
-            mix(col, env, F) + V{220, 160, 152} * (.28f * G((edge - .23f) * 6));
+            mix(col, env, F) + V{160, 184, 244} * (.28f * G((edge - .23f) * 6));
         col +=
             wh * (.68f * G((edge - .88f) * 10) + .28f * G((edge - .09f) * 9));
       }
@@ -253,7 +265,7 @@ void Film::chrome(string name, Panel p, float thick, float alpha) {
       V face = through * V{.87f, .84f, .92f} + V{7, 4, 8} +
                wh * (.13f * stripe + .48f * line);
       if (name == "seconds") {
-        face = mix(V{255, 246, 223}, V{230, 144, 90},
+        face = mix(V{232, 255, 255}, V{79, 225, 237},
                    sat(2.6f * y + .4f + .4f * x));
         face += wh * (.32f * stripe + .05f * normal.x);
       }
@@ -267,7 +279,7 @@ void Film::chrome(string name, Panel p, float thick, float alpha) {
           side = side * ((193 + 69 * (1 - 1 / (1 + .014f * (L - 193)))) / L);
       }
       if (name == "seconds")
-        side = side * V{.63f, .49f, .33f};
+        side = side * V{.32f, .57f, .68f};
       V col = mix(face, side, sat(.03f + wall * 1.35f + sq(fres) * .8f));
       col += wh * (.53f * G((d - 1.5f) * .19f) + .23f * G((d - bevel) * .35f));
       out.at(i, j) = mix(out.at(i, j), col, alpha * sat(1.57f - step));

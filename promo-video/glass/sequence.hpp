@@ -6,12 +6,13 @@ void Film::sequence() {
   auto game = [&](float u) { race = Track(clamp(W, 720, 1350), u).draw(); };
   auto dock = [&](float size, float key = 0.f, float y = 1.436f) {
     float x = sin(t * 3.07f);
-    plate("dock",
+    bool saveShot = frame >= 205 && frame < 265;
+    plate(saveShot ? "dock" : "tools",
           {.044f * x, y + .019f * drift, size, .47f * x, .096f * drift,
            -.071f * x},
-          .145f, .013f, 1, .235f, key);
+          saveShot ? .145f : .048f, .010f, 1, saveShot ? .235f : .48f, key);
   };
-  auto signature = [&](float u, bool finish) {
+  auto signature = [&](float u, bool finish, float alpha = 1.f) {
     float fly = E(3.86f * u), yaw = .25f * sway + (1 - fly) * 1.2f;
     float size = (finish ? .522f : .613f) * (.19f + .81f * pop(u * 3.73f));
     float centre = .582f + .021f * drift;
@@ -20,26 +21,33 @@ void Film::sequence() {
     plate("icon",
           {-.165f * (1 - fly) + .018f * sway, centre + .115f * (1 - fly), size,
            yaw, -.25f + .33f * fly, -.37f * (1 - fly) + .068f * sway},
-          .262f * size, .067f * size, 1, 0, k);
+          .262f * size, .067f * size, alpha, 0, k);
     float b = pop((u - (finish ? .075f : .305f)) * 5);
     float c = pop((u - (finish ? .209f : .625f)) * 5);
     type(finish ? "release" : "brand",
          {0, 1.064f + .075f * (1 - b), (finish ? .748f : .592f) * b,
-          .155f * drift, 0, -.017f * drift});
-    type(finish ? "tag" : "line", {0, 1.245f + .051f * (1 - c),
-                                   (finish ? .842f : .695f) * c, .06f * drift});
+          .155f * drift, 0, -.017f * drift},
+         alpha);
+    type(finish ? "tag" : "line",
+         {0, 1.245f + .051f * (1 - c), (finish ? .842f : .695f) * c,
+          .06f * drift},
+         alpha);
   };
-  if (frame < 24) {
-    float u = frame / 24, p = E(.82f * u);
-    world(-.12f + .29f * u, -.245f, .33f - .27f * u, .07f, 1.8f, 2.01f);
-    plate("opening",
-          {.46f - .45f * p, .99f - .075f * p, 3.58f - 1.495f * p,
-           -.56f + .43f * u, .095f, .151f - .065f * u},
-          .19f, .035f, 1, .49f);
-    plate("nav",
-          {.33f - .28f * p, .153f + .048f * u, 1.28f - .517f * p,
-           -.43f + .21f * u, .07f, .1f},
-          .063f, .01f, 1, .39f);
+  // Continue the incoming launcher across the loop seam at frame 660.
+  if (frame < 24 || frame >= 653) {
+    float u = (frame >= 653 ? frame - 660 : frame) / 24;
+    float p = E(.63f * (u + .29f));
+    float enter = S(-.29f, -.01f, u);
+    world(mix(.015f, -.12f + .29f * u, enter), mix(.1f, -.245f, enter),
+          mix(-.331f, .33f - .27f * u, enter), mix(.349f, .07f, enter),
+          mix(1.055f, 1.8f, enter), mix(.99f, 2.01f, enter));
+    if (frame >= 653)
+      signature(1, true, 1 - S(0, .48f, enter));
+    plate("launcher",
+          {.19f - .11f * p + .09f * u,
+           .87f + .77f * (1 - p) + 1.9f * (1 - enter), 1.94f - 1.02f * p,
+           -.52f + .29f * u, .095f, .151f - .065f * u},
+          .092f, .014f, 1, .54f);
   } else if (frame < 44) {
     float u = (frame - 24) / 20, p = E(.84f * u);
     world(.37f * u, -.54f, .387f, .021f, 1.77f, 1.19f);
@@ -52,21 +60,23 @@ void Film::sequence() {
           {-.22f * (1 - p), 1.14f, .898f + .89f * (1 - p), .59f - .87f * u,
            -.2f, .092f - .16f * u},
           .081f, .011f, 1, .43f);
-    dock(.64f);
+    dock(.91f);
   } else if (frame < 64) {
     float u = (frame - 44) / 20;
     world(.42f * u, .045f, -.35f, .28f, 1.32f, 3.1f);
     for (int i = 0; i < 3; i++) {
-      float p = E(u * .94f + .15f - .115f * i);
-      float x = (i % 2 ? 1 : -1);
-      plate(array<string, 3>{"level", "hotkey", "audio"}[i],
-            {x * (.038f + .493f * (1 - p)), .36f + i * .409f + .069f * drift,
-             1.35f - .528f * p, .72f - .59f * u, .19f * x, -.134f + .12f * u},
-            .041f, .011f, 1, .24f);
+      float p = E(u * .92f + .19f - .09f * i);
+      float side = i == 1 ? 1 : -1;
+      plate(array<string, 3>{"replay", "hotkeytile", "mixer"}[i],
+            {side * ((i < 2 ? .238f : 0.f) + .55f * (1 - p)),
+             (i < 2 ? .525f : .888f) + .038f * drift,
+             (i < 2 ? .444f : .925f) + .24f * (1 - p), .45f - .59f * u,
+             .086f * side, -.134f + .12f * u},
+            .055f, .009f, 1, .39f);
     }
-    plate("controls",
-          {.15f - .15f * u, 1.48f, .94f, .63f - .44f * u, .091f, -.04f}, .044f,
-          .009f, 1, .32f);
+    plate("trim", {.15f - .15f * u, 1.18f, .92f, .63f - .44f * u, .091f, -.04f},
+          .044f, .009f, 1, .32f, u);
+    dock(.85f);
   } else if (frame < 83) {
     float u = (frame - 64) / 19;
     world(.71f * u, -.13f, -.33f, .14f, 1.23f, -.48f);
@@ -98,10 +108,7 @@ void Film::sequence() {
           {.123f - .208f * p, .739f, 1.957f - 1.069f * p, .631f - .96f * u,
            .072f, .133f - .186f * u},
           .098f, .021f, 1, .32f);
-    plate("level",
-          {.13f - .16f * p, 1.34f, .756f, .54f - .92f * u, .06f,
-           .066f - .12f * u},
-          .051f, .01f, 1, .36f);
+    dock(.81f);
   } else if (frame < 205) {
     float u = (frame - 185) / 20;
     world(.2f * u, -.53f, .31f, .13f, 1.95f, 2.34f, 1 - S(.54f, .75f, u));
@@ -135,25 +142,38 @@ void Film::sequence() {
                    .032f * sway});
     type("last", {0, 1.122f, .368f * pop((t - 8.242f) * 4), .126f * sway});
     dock(.693f - .119f * push, lit, 1.432f);
+  } else if (frame < 298) {
+    float u = (frame - 265) / 33;
+    float focus = .31f + 1.51f * S(.01f, 1.07f, u);
+    world(-.19f + .23f * u, .02f, .517f - .16f * u, .694f, 1.17f, 1.631f);
+    type("librarytitle", {0, .241f, .57f * pop(4 * u), .19f * sway});
+    // Paint the nearest cover last to preserve occlusion on the turn.
+    int centre = round(focus);
+    for (int offset : {1, 2, 0}) {
+      int i = (centre + offset) % 3;
+      float x = i - focus;
+      float w = .57f - .115f * min(1.f, abs(x));
+      plate(array<string, 3>{"card0", "card1", "card2"}[i],
+            {.457f * x, .822f + .057f * abs(x), w, -.63f * x, .054f,
+             .037f * x + .038f * drift},
+            .041f, .007f, 1, .02f);
+    }
+    dock(.85f);
   } else if (frame < 326) {
-    float u = (frame - 265) / 61, p = ease(8.84f, 9.68f, t),
-          pick = ease(10.13f, 10.944f, t);
-    world(-.19f + .42f * u, .02f, .517f - .16f * u, .531f, 1.17f, 1.631f);
+    float u = (frame - 265) / 61, p = ease(9.93f, 10.32f, t),
+          pick = ease(10.46f, 10.944f, t);
+    world(-.19f + .42f * u, .02f, .517f - .16f * u, .694f, 1.17f, 1.631f);
     game(2.36f);
     // Orbit around the card selected in the library.
-    float y = .806f + .021f * sway;
+    float y = .842f + .021f * sway;
     plate("library",
           {-.414f * (1 - p) + .576f * pick, y,
            1.99f - 1.083f * p + 1.289f * pick, -.64f + .88f * p - .49f * pick,
            -.06f, .112f - .197f * u},
           .062f, .013f, 1, .225f);
     type("librarytitle",
-         {-.056f, .231f, .59f * pop((t - 9.16f) * 3.47f) * (1 - pick),
-          .311f * sway});
-    plate("controls",
-          {.016f * sway, 1.397f, .837f + .086f * drift, .414f * sway, .09f,
-           .026f * sway},
-          .051f, .008f, 1, .27f);
+         {0, .209f, .57f * S(.81f, 1.f, p) * (1 - pick), .19f * sway});
+    dock(.85f);
   } else if (frame < 366) {
     float u = (frame - 326) / 40, blue = S(11.48f, 11.545f, t);
     world(-.27f + .43f * u, .014f, -.45f + .26f * u, .44f, 1.11f, 2.04f, 0,
@@ -175,8 +195,8 @@ void Film::sequence() {
     bubbles(t);
     if (frame < 406) {
       float a = (frame - 366) / 40;
-      plate("level",
-            {0, .529f, .693f * pop(a * 3.1f), ang, .12f, -.051f * sway}, .042f,
+      plate("qualitytile",
+            {0, .455f, .421f * pop(a * 3.1f), ang, .12f, -.051f * sway}, .042f,
             .008f, 1, .237f);
       type("fps",
            {-.496f * (1 - E(a * 2.35f)), .915f + .045f * drift,
@@ -190,22 +210,20 @@ void Film::sequence() {
       type("nvidia",
            {0, 1.094f, .577f * pop(4 * a - 1.26f), ang, 0, .032f * drift});
     }
-    dock(.643f);
+    dock(.84f);
   } else if (frame < 487) {
     float u = (frame - 446) / 41;
     world(.06f + .4f * u, .055f, .35f - .236f * u, .426f, 1.23f, 1.1f);
     float twist = .59f - .943f * u;
-    for (int i = 0; i < 2; i++) {
-      float p = E(2 * u - .13f * i);
-      plate(i ? "miclevel" : "gamelevel",
-            {.41f * (1 - p), .457f + .131f * i + .04f * drift,
-             2.07f - 1.16f * p, twist, .065f, .083f - .144f * u},
-            .028f, .006f, 1, .21f);
-    }
+    float p = E(2.4f * u);
+    plate("mixer",
+          {.35f * (1 - p), .485f + .035f * drift, 1.54f - .69f * p, twist,
+           .065f, .083f - .144f * u},
+          .062f, .011f, 1, .37f);
     type("game", {0, .873f, .63f * pop(u * 4), twist, 0, -.037f * sway});
     type("sound",
          {0, 1.059f, .812f * pop(u * 4 - .47f), twist, 0, -.037f * sway});
-    dock(.665f);
+    dock(.82f);
   } else if (frame < 607) {
     float u = (frame - 487) / 120;
     float dark = S(17.165f, 17.235f, t) * (1 - S(17.51f, 17.58f, t));
@@ -245,10 +263,10 @@ void Film::sequence() {
               i == 3 ? 0 : .005f * (1 - p + join));
       }
     }
-    dock(.633f - .117f * u);
+    dock(.824f - .117f * u);
   } else {
-    float u = (frame - 607) / 53;
-    world(-.26f + .275f * u, .1f, -.291f + .16f * u, .441f, 1.055f, .99f);
+    float u = (frame - 607) / 46;
+    world(-.26f + .275f * u, .1f, -.421f + .09f * u, .349f, 1.055f, .99f);
     bubbles(t);
     signature(u, true);
   }
