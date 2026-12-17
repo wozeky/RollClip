@@ -1,6 +1,13 @@
+import json
+import os
+import re
+import struct
+
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-import numpy as np, os, struct
 from scipy.ndimage import distance_transform_edt
+
+from artwork import textures
 
 os.makedirs("cache", exist_ok=True)
 
@@ -14,31 +21,21 @@ def pack(name, i):
 
 ui = {
     n: Image.open("../../docs/screenshots/" + n + ".png")
-    for n in ("home", "library", "editor", "archive", "settings")
+    for n in ("home", "library", "editor", "settings")
 }
 for k, i in ui.items():
     pack(k, i)
 for k, (src, crop) in dict(
-    opening=("home", (0, 57, 1000, 750)),
-    level=("settings", (262, 90, 606, 163)),
-    hotkey=("settings", (262, 158, 606, 232)),
-    gamelevel=("archive", (263, 163, 940, 203)),
-    miclevel=("archive", (263, 199, 940, 239)),
-    share=("archive", (260, 235, 941, 272)),
     dock=("home", (368, 344, 615, 442)),
     length=("home", (245, 481, 738, 553)),
-    nav=("home", (383, 7, 615, 49)),
-    audio=("archive", (259, 160, 942, 276)),
     trim=("editor", (16, 464, 844, 645)),
     hero=("home", (218, 243, 765, 560)),
-    profile=("home", (212, 569, 772, 607)),
     controls=("library", (233, 662, 747, 720)),
-    quality=("settings", (262, 91, 606, 232)),
 ).items():
     pack(k, ui[src].crop(crop))
-i = Image.open("../../src/RollClip.App/Assets/RollClip.ico").convert("RGBA")
-pack("icon", i)
-import json, re
+
+for name, image in textures().items():
+    pack(name, image)
 
 pack("cap", Image.open("assets/keycap.webp"))
 texts = json.loads(open("copy.json").read())

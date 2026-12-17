@@ -1,7 +1,7 @@
 """48 kHz stereo stem generator. Time arguments in seconds, pitches in MIDI notes."""
 
 import numpy as np
-from scipy.signal import butter, sosfilt, fftconvolve
+from scipy.signal import resample_poly, butter, sosfilt, fftconvolve
 from scipy.io import wavfile
 
 S = 48000
@@ -118,7 +118,6 @@ for pos in [
     2.91,
     3.24,
     3.7,
-    7.765,
     7.86,
     9.52,
     10.22,
@@ -130,12 +129,11 @@ for pos in [
     19.22,
     19.47,
 ]:
-    click(pos, 0.32 if pos == 7.765 else 0.095, 1 if pos < 7.8 else 0.7)
+    click(pos, 0.095, 1 if pos < 7.8 else 0.7)
 for pos, n in [
     (3.29, 78),
     (4.13, 71),
     (6.83, 83),
-    (8.164, 78),
     (8.275, 83),
     (11.53, 71),
     (17.57, 83),
@@ -292,7 +290,29 @@ for j, note in enumerate([78, 80, 85, 88, 83, 81, 80, 76]):
         pluck(
             start + beat * j / 2, note, 0.068 if j % 2 == 0 else 0.046, 0.56 * (-1) ** j
         )
-for at in [0.8, 1.47, 3.18, 4.13, 5.5, 8.16, 10.87, 13.53, 17.57, 20.23]:
+
+
+# Kenney Interface Sounds 1.0 (CC0). Align to the audible attack, trimming
+# leading silence before placing the sample on the edit timeline.
+def cue(name, volume, *hits):
+    rate, data = wavfile.read(f"assets/kenney/{name}.wav")
+    data = data.astype(float)
+    if data.ndim == 2:
+        data = data.mean(axis=1)
+    data = resample_poly(data, S, rate)
+    data /= np.max(np.abs(data))
+    data = data[np.argmax(np.abs(data) > 0.04) :]
+    for pos, pan in hits:
+        put(fx, pos, data * volume, pan)
+
+
+cue("open_001", 0.19, (0.8, -0.17), (5.5, 0.24), (18.9, -0.25))
+cue("glass_003", 0.20, (3.06, 0.18), (11.5, -0.28), (20.36, 0.12))
+cue("switch_002", 0.43, (7.78, 0))
+cue("confirmation_001", 0.27, (8.16, 0))
+cue("scroll_002", 0.18, (8.86, -0.31), (9.25, 0.31), (10.87, 0.09))
+for at in [1.47, 4.13, 13.53, 17.57]:
     click(at, 0.119, 1.25)
 bell(20.66, 85, 0.058, song)
-write("music", song * 1.07 + fx * 1.22 + space * 0.86)
+duck = np.interp(t, [7.62, 7.75, 8.31, 8.55], [1, 0.50, 0.50, 1])
+write("music", song * 1.07 * duck[:, None] + fx * 1.22 + space * 0.86)
