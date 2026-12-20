@@ -35,6 +35,53 @@ public sealed class ClipArchiveTests
     }
 
     [Fact]
+    public async Task BackupRejectsLinkedYearBeforeCreatingOrAcceptingFiles()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var archive = root.CreateSubdirectory("archive");
+            var other = root.CreateSubdirectory("other");
+            try { Directory.CreateSymbolicLink(Path.Combine(archive.FullName, "2026"), other.FullName); }
+            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows()) { return; }
+            catch (IOException error) when (OperatingSystem.IsWindows() && error.HResult == unchecked((int)0x80070522)) { return; }
+
+            var source = Path.Combine(root.FullName, "clip.mp4");
+            File.WriteAllBytes(source, [1]);
+            var clip = new Clip(Guid.NewGuid(), source, "Game", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), 1, null);
+            await Assert.ThrowsAsync<IOException>(() => ClipArchive.CopyAsync(archive.FullName, clip, CancellationToken.None));
+            Assert.Empty(other.GetFileSystemInfos());
+
+            // A matching file reached through the same link must not count as a backup.
+            var month = other.CreateSubdirectory("01");
+            File.Copy(source, Path.Combine(month.FullName, $"2026-01-01_00-00-00Z_Game_{clip.Id:N}.mp4"));
+            await Assert.ThrowsAsync<IOException>(() => ClipArchive.CopyAsync(archive.FullName, clip, CancellationToken.None));
+            Assert.False(await ClipArchive.VerifyAsync(archive.FullName, clip, CancellationToken.None));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task HistoryCannotBeBackedUpOrVerifiedUsingAReplacementFile()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var archive = root.CreateSubdirectory("archive").FullName;
+            var source = Path.Combine(root.FullName, "clip.mp4");
+            File.WriteAllBytes(source, [1]);
+            var clip = new Clip(Guid.NewGuid(), source, "Game", DateTimeOffset.UtcNow, 1, null);
+            var history = clip with { LocalRemovedAt = DateTimeOffset.UtcNow };
+            await Assert.ThrowsAsync<FileNotFoundException>(() => ClipArchive.CopyAsync(archive, history, CancellationToken.None));
+            Assert.Empty(Directory.GetFileSystemEntries(archive));
+
+            Assert.True(await ClipArchive.CopyAsync(archive, clip, CancellationToken.None));
+            Assert.False(await ClipArchive.VerifyAsync(archive, history, CancellationToken.None));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
     public async Task MissingArchiveFolderDoesNotCreateNewDestination()
     {
         var root = Directory.CreateTempSubdirectory();

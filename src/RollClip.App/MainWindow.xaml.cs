@@ -848,6 +848,10 @@ public partial class MainWindow : Window
                 => "İlk kayıt parçasının tamamlanmasını bekleyin.",
             "No new frames from the window. Restore the window."
                 => "Pencereden yeni görüntü gelmiyor. Pencereyi geri açın.",
+            "The replay was incomplete or unreadable and was not saved."
+                => "Klip eksik olduğu veya okunamadığı için kaydedilmedi.",
+            var message when message.StartsWith("Could not save MP4.", StringComparison.Ordinal)
+                => "MP4 kaydedilemedi." + message["Could not save MP4.".Length..],
             "Windows video stream stopped."
                 => "Windows görüntü akışı durdu.",
             "Unsupported Windows audio device PCM format."
@@ -1015,20 +1019,19 @@ public partial class MainWindow : Window
                     var existing = 0;
                     var failed = 0;
                     string? reason = null;
-                    foreach (var clip in clips)
+                    foreach (var candidate in clips)
                     {
+                        if (_store?.Find(candidate.Id) is not { LocalRemovedAt: null } clip)
+                            continue;
                         if (Volatile.Read(ref _settings).ArchiveFolder != folder)
                             break;
                         try
                         {
                             var wasCopied = await ClipArchive.CopyAsync(folder, clip, token);
                             _store?.Change(clip.Id, current =>
-                                !wasCopied && current.BackupFolder == folder && current.BackupCopiedAt is not null &&
-                                current.PendingArchiveFolder != folder ? null : current with
                             {
-                                BackupCopiedAt = DateTimeOffset.UtcNow,
-                                BackupFolder = folder,
-                                PendingArchiveFolder = current.PendingArchiveFolder == folder ? null : current.PendingArchiveFolder
+                                var verified = current.WithVerifiedBackup(folder, DateTimeOffset.UtcNow, wasCopied);
+                                return verified == current ? null : verified;
                             });
                             if (wasCopied)
                                 copied++;
@@ -1052,7 +1055,7 @@ public partial class MainWindow : Window
                 RefreshLibrary();
                 if (_settings.ArchiveFolder != folder)
                     return;
-                ArchiveStatus.Text = clips.Count == 0
+                ArchiveStatus.Text = copied + existing + failed == 0
                     ? T("Yedeklenecek klip yok.", "No clips to back up.")
                     : T($"{copied} kopyalandı · {existing} doğrulandı · {failed} başarısız. {reason}",
                         $"{copied} copied · {existing} verified · {failed} failed. {reason}").TrimEnd();
@@ -1269,6 +1272,8 @@ public partial class MainWindow : Window
 
     private void RebindArmedHotkeys()
     {
+        // The new primary may still be registered as an extra from the previous settings.
+        RegisterExtraShortcuts(false);
         if (_windowSource is not null && _hotkeyRegistered)
         {
             UnregisterHotKey(_windowSource.Handle, ReplayHotkey);

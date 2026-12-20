@@ -11,7 +11,7 @@
 
 **RollClip** is a fast, lightweight, open-source (**GNU GPLv3**) instant replay and game clipping app built natively for **Windows 11 x64** in **.NET 10 / WPF**. No accounts, no Electron RAM bloat, no OBS setup, and no paywalls — capture `1080p60` hardware-encoded gameplay with isolated per-game audio, hit **`F8`** to save the last 15–180 seconds locally, trim frame-by-frame, and share anywhere.
 
-**[Live Website](https://wozeky.github.io/RollClip/)** · **[Download v0.5.0](https://github.com/wozeky/RollClip/releases/tag/v0.5.0)** · **[Changelog](CHANGELOG.md)** · **[Capture Architecture](docs/recording.md)** · **[Performance](docs/performance.md)** · **[Security](SECURITY.md)**
+**[Live Website](https://wozeky.github.io/RollClip/)** · **[Download v1.1.0](https://github.com/wozeky/RollClip/releases/tag/v1.1.0)** · **[Changelog](CHANGELOG.md)** · **[Capture Architecture](docs/recording.md)** · **[Performance](docs/performance.md)** · **[Security](SECURITY.md)**
 
 ---
 
@@ -48,8 +48,8 @@
 
 ### 1. Download
 
-- **[Windows Installer (`RollClip-Setup-win-x64.exe`)](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-Setup-win-x64.exe)** — Per-user setup, Start Menu shortcut, English/Turkish installer.
-- **[Portable ZIP (`RollClip-win-x64.zip`)](https://github.com/wozeky/RollClip/releases/download/v0.5.0/RollClip-win-x64.zip)** — Extract the archive and launch `RollClip.exe`.
+- **[Windows Installer (`RollClip-Setup-win-x64.exe`)](https://github.com/wozeky/RollClip/releases/download/v1.1.0/RollClip-Setup-win-x64.exe)** — Per-user setup, Start Menu shortcut, English/Turkish installer.
+- **[Portable ZIP (`RollClip-win-x64.zip`)](https://github.com/wozeky/RollClip/releases/download/v1.1.0/RollClip-win-x64.zip)** — Extract the archive and launch `RollClip.exe`.
 
 Verify download integrity against the `.sha256` checksum on the release page:
 
@@ -63,6 +63,14 @@ Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256
 2. Pick your replay buffer duration (`15–180 s`) and toggle **Record** on.
 3. Press **`F8`** right after a clutch play — the `1080p60` MP4 is saved immediately to `Videos\RollClip`.
 4. Open **Library** or the **Clip Editor** to trim, bookmark, mute/mix mic audio, and copy or share directly.
+
+### Export a frame or a looping GIF
+
+Open a clip in the editor. Choose a preview speed from **0.25× to 2×** to find the moment you want. Preview speed has no effect on exported files.
+
+- Pause and press **PNG** to save a frame at the source resolution. Use the left and right arrows to step through the video. For variable frame rates the editor uses an estimated frame interval.
+- Set the selection with **I** and **O**, then press **GIF**. Select 0.25–15 seconds. The silent animation loops at 12 fps and fits within 640 × 640 pixels.
+- Both actions save a new file under **Share** (**Paylaşım** in Turkish) in the clips folder and copy the file to the clipboard. Use **Open last export** to inspect the result.
 
 > **Language:** RollClip launches in **English** by default. Switch between **English** and **Türkçe** anytime under **Settings → Appearance & Startup → Language · Dil**.
 >

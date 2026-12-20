@@ -77,7 +77,7 @@
    <!-- Uninterrupted Cinema Video Viewport -->
    <Border Background="#030305" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" CornerRadius="18" ClipToBounds="True">
     <Grid>
-     <MediaElement x:Name="Preview" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
+     <MediaElement x:Name="Preview" ScrubbingEnabled="True" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
       Volume="{Binding ElementName=PreviewVolume, Path=Value}" MediaOpened="Preview_Opened" MediaFailed="Preview_Failed" MediaEnded="Preview_Ended"/>
      <Border CornerRadius="17" Margin="1" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
     </Grid>
@@ -90,6 +90,7 @@
      <Grid>
       <Grid.ColumnDefinitions>
        <ColumnDefinition Width="*"/>
+       <ColumnDefinition Width="Auto"/>
        <ColumnDefinition Width="Auto"/>
        <ColumnDefinition Width="Auto"/>
        <ColumnDefinition Width="Auto"/>
@@ -108,14 +109,31 @@
                       FontSize="14" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
       <Slider x:Name="PreviewVolume" Grid.Column="3" Width="64" Minimum="0" Maximum="1" Value="0.7"
               AutomationProperties.Name="{DynamicResource Str_PreviewVolume}" ToolTip="{DynamicResource Str_PreviewVolume}"/>
+      <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+       <ComboBox x:Name="PreviewSpeed" Width="88" MinHeight="32" SelectedIndex="2"
+                 ToolTip="{DynamicResource Str_PreviewSpeed}" AutomationProperties.Name="{DynamicResource Str_PreviewSpeed}"
+                 SelectionChanged="PreviewSpeed_Changed">
+        <ComboBoxItem Content="0.25×" Tag="0.25"/>
+        <ComboBoxItem Content="0.5×" Tag="0.5"/>
+        <ComboBoxItem Content="1×" Tag="1"/>
+        <ComboBoxItem Content="1.5×" Tag="1.5"/>
+        <ComboBoxItem Content="2×" Tag="2"/>
+       </ComboBox>
+       <Button x:Name="FrameButton" Style="{StaticResource GlassButton}" Content="PNG" Click="Frame_Click"
+               ToolTip="{DynamicResource Str_SaveFrame}" AutomationProperties.Name="{DynamicResource Str_SaveFrame}"
+               IsEnabled="False" Padding="10,4" Margin="10,0,0,0" MinHeight="32"/>
+       <Button x:Name="GifButton" Style="{StaticResource GlassButton}" Content="GIF" Click="Gif_Click"
+               ToolTip="{DynamicResource Str_SaveGif}" AutomationProperties.Name="{DynamicResource Str_SaveGif}"
+               Padding="10,4" Margin="5,0,0,0" MinHeight="32"/>
+      </StackPanel>
      </Grid>
 
      <Separator Margin="0,7,0,8"/>
 
      <!-- Subrow 2: 3-Button Liquid Metaball Playback Cluster + Export Size & Primary Send Pill -->
-     <DockPanel>
+     <WrapPanel>
       <!-- Left: Smooth C1 Metaball 3-Cluster -->
-      <Canvas DockPanel.Dock="Left" Width="156" Height="56" Margin="0,0,12,0">
+      <Canvas Width="156" Height="56" Margin="0,0,12,0">
        <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
              Canvas.Top="-2" Stroke="#55000000" StrokeThickness="2.8" IsHitTestVisible="False"/>
        <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
@@ -148,8 +166,15 @@
                Content="{DynamicResource Str_AddBookmark}" Tag="{StaticResource FluentBookmark}" Click="AddBookmark_Click"/>
       </Canvas>
 
+      <!-- Center: Bookmark Jump + Quick Remove -->
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+       <ComboBox x:Name="BookmarkChoice" Width="96" MinHeight="32" SelectionChanged="Bookmark_Changed"
+                 AutomationProperties.Name="{DynamicResource Str_JumpBookmark}" Margin="0,0,5,0"/>
+       <Button local:UiSounds.Cue="RemoveBookmark1" Style="{StaticResource DangerCircleButton}" Width="32" Height="32" MinHeight="32"
+               Content="{DynamicResource Str_Remove}" Tag="{StaticResource FluentTrash}" Click="RemoveBookmark_Click"/>
+      </StackPanel>
       <!-- Right: Target Preset + Solid White Channel Pill + Circular Export Actions -->
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
        <ComboBox x:Name="ExportSizeChoice" Width="142" MinHeight="34" Margin="0,0,8,0"
                  AutomationProperties.Name="{DynamicResource Str_FileSizeTarget}"/>
        <Button x:Name="SendDiscordButton" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_SendToDiscord}"
@@ -166,23 +191,10 @@
                Tag="{StaticResource FluentDismiss}" Click="Cancel_Click" IsEnabled="False"/>
       </StackPanel>
 
-      <!-- Center: Bookmark Jump + Quick Remove -->
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-       <ComboBox x:Name="BookmarkChoice" Width="96" MinHeight="32" SelectionChanged="Bookmark_Changed"
-                 AutomationProperties.Name="{DynamicResource Str_JumpBookmark}" Margin="0,0,5,0"/>
-       <Button local:UiSounds.Cue="RemoveBookmark1" Style="{StaticResource DangerCircleButton}" Width="32" Height="32" MinHeight="32"
-               Content="{DynamicResource Str_Remove}" Tag="{StaticResource FluentTrash}" Click="RemoveBookmark_Click"/>
-      </StackPanel>
-     </DockPanel>
+     </WrapPanel>
 
      <!-- Subrow 3: Hairline Trim Boundaries & Compact Audio/Replace Switches -->
-     <DockPanel Margin="0,8,0,0">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-       <CheckBox x:Name="Mute" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_Mute}" FontSize="12" Margin="0,0,12,0"/>
-       <CheckBox x:Name="IncludeMic" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_IncludeMic}" IsChecked="True" FontSize="12" Margin="0,0,12,0"/>
-       <CheckBox x:Name="ReplaceOriginal" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_ReplaceOriginal}" FontSize="12" Margin="0"/>
-      </StackPanel>
-
+     <WrapPanel Margin="0,8,0,0">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
        <TextBlock Text="{DynamicResource Str_TrimRange}" FontFamily="{StaticResource MonoFont}" FontSize="10"
                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="2,0,8,0"/>
@@ -202,7 +214,12 @@
        <Button local:UiSounds.Cue="SetEnd1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_SetEndHere}"
                Click="SetEnd_Click" MinHeight="28" Padding="10,4" FontSize="11.5"/>
       </StackPanel>
-     </DockPanel>
+      <StackPanel Margin="10,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
+       <CheckBox x:Name="Mute" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_Mute}" FontSize="12" Margin="0,0,12,0"/>
+       <CheckBox x:Name="IncludeMic" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_IncludeMic}" IsChecked="True" FontSize="12" Margin="0,0,12,0"/>
+       <CheckBox x:Name="ReplaceOriginal" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_ReplaceOriginal}" FontSize="12" Margin="0"/>
+      </StackPanel>
+     </WrapPanel>
 
      <!-- Subrow 4: Subtle Export Progress & Editorial Hint/Feedback -->
      <StackPanel Margin="0,7,0,0">

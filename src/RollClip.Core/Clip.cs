@@ -30,6 +30,13 @@ public sealed record Clip(
         State is UploadState.Local or UploadState.Failed or UploadState.Cancelled &&
         ShareUrl is null && BackupCopiedAt is null && PendingArchiveFolder is null;
 
+    public Clip WithVerifiedBackup(string folder, DateTimeOffset now, bool copied = false) => this with
+    {
+        BackupFolder = folder,
+        BackupCopiedAt = copied || BackupFolder != folder ? now : BackupCopiedAt ?? now,
+        PendingArchiveFolder = null
+    };
+
     public bool LinkExpired(DateTimeOffset now) => LinkExpiresAt is { } expires && expires <= now;
 }
 

@@ -274,7 +274,7 @@ public partial class MainWindow
     {
         if (_editing || _galleryMutating)
             return;
-        if (!File.Exists(clip.FilePath))
+        if (clip.LocalRemovedAt is not null || !File.Exists(clip.FilePath))
         {
             StatusMessage.Text = T("Yerel video bulunamadı.", "Local video file not found.");
             return;

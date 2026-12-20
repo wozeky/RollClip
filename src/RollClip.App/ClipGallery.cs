@@ -150,7 +150,7 @@ public partial class MainWindow
             sender is not Button { DataContext: ClipRow row, Content: Grid card } button ||
             card.Children.OfType<Border>().FirstOrDefault()?.Child is not Grid surface ||
             surface.Children.OfType<MediaElement>().FirstOrDefault() is not { } preview ||
-            !File.Exists(row.Clip.FilePath))
+            row.Clip.LocalRemovedAt is not null || !File.Exists(row.Clip.FilePath))
             return;
 
         using var delay = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
@@ -262,7 +262,8 @@ public partial class MainWindow
     private async void UpdateGalleryImage(Image image)
     {
         CancelGalleryImage(image);
-        if (!image.IsLoaded || !image.IsVisible || image.DataContext is not ClipRow row || _shutdown.IsCancellationRequested)
+        if (!image.IsLoaded || !image.IsVisible || image.DataContext is not ClipRow row ||
+            row.Clip.LocalRemovedAt is not null || _shutdown.IsCancellationRequested)
             return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         _thumbnailRequests[image] = request;
@@ -342,8 +343,11 @@ public partial class MainWindow
         StopQuickPreview();
         if (_editing || _galleryMutating || SelectedClip is not { } clip || _store is not { } store || _queue?.IsActive(clip.Id) == true)
             return;
-        var message = T($"“{clip.Name}” yerel arşivden silinsin mi? {clip.Bytes / 1_000_000d:F1} MB",
-            $"Delete “{clip.Name}” from the local library? {clip.Bytes / 1_000_000d:F1} MB");
+        var message = clip.LocalRemovedAt is not null
+            ? T($"“{clip.Name}” geçmişten kaldırılsın mı? Yedek korunacak.",
+                $"Remove “{clip.Name}” from history? The backup will be kept.")
+            : T($"“{clip.Name}” yerel arşivden silinsin mi? {clip.Bytes / 1_000_000d:F1} MB",
+                $"Delete “{clip.Name}” from the local library? {clip.Bytes / 1_000_000d:F1} MB");
         if (MessageBox.Show(this, message, "RollClip", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
         if (!_archiveGate.Wait(0))

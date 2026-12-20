@@ -11,16 +11,18 @@ public static class ClipArchive
     public static async Task<bool> CopyAsync(string archiveFolder, Clip clip, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (clip.LocalRemovedAt is not null)
+            throw new FileNotFoundException("The local clip has been removed.");
         if (!Directory.Exists(archiveFolder))
             throw new DirectoryNotFoundException("Backup folder is not accessible.");
-        if (ClipStore.HasSymbolicLinkAncestor(archiveFolder))
-            throw new IOException("Backup folder cannot use symbolic links.");
 
         var destination = Destination(archiveFolder, clip);
         var directory = Path.GetDirectoryName(destination)!;
+        if (ClipStore.HasSymbolicLinkAncestor(directory))
+            throw new IOException("Backup folder cannot use symbolic links.");
         if (string.Equals(Path.GetFullPath(clip.FilePath), Path.GetFullPath(destination), PathComparison))
             return false;
-        if (ClipStore.IsSymbolicLink(clip.FilePath))
+        if (ClipStore.HasSymbolicLinkAncestor(clip.FilePath))
             throw new IOException("Cannot back up a symbolic link.");
 
         await using var source = new FileStream(clip.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -81,13 +83,15 @@ public static class ClipArchive
 
     public static async Task<bool> VerifyAsync(string archiveFolder, Clip clip, CancellationToken token)
     {
+        if (clip.LocalRemovedAt is not null)
+            return false;
         var path = Destination(archiveFolder, clip);
         if (!File.Exists(path) || !File.Exists(clip.FilePath) ||
             string.Equals(Path.GetFullPath(path), Path.GetFullPath(clip.FilePath), PathComparison))
             return false;
         // Reject symbolic links / junctions (which could resolve to the local file),
         // while allowing OneDrive / Google Drive cloud-placeholder reparse points.
-        if (ClipStore.HasSymbolicLinkAncestor(path) || ClipStore.IsSymbolicLink(clip.FilePath))
+        if (ClipStore.HasSymbolicLinkAncestor(path) || ClipStore.HasSymbolicLinkAncestor(clip.FilePath))
             return false;
         await using var source = new FileStream(clip.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);

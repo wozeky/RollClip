@@ -188,7 +188,10 @@
  <sys:String x:Key="Str_SendToDiscord">Send to channel</sys:String>
  <sys:String x:Key="Str_OpenMessage">Open message</sys:String>
  <sys:String x:Key="Str_SaveTrimmedCopy">Save trimmed copy</sys:String>
- <sys:String x:Key="Str_OpenShareCopy">Open share copy</sys:String>
+ <sys:String x:Key="Str_PreviewSpeed">Preview speed</sys:String>
+ <sys:String x:Key="Str_SaveFrame">Save the current frame as PNG and copy the file to the clipboard</sys:String>
+ <sys:String x:Key="Str_SaveGif">Save selection as GIF and copy the file to the clipboard (up to 15 s)</sys:String>
+ <sys:String x:Key="Str_OpenShareCopy">Open last export</sys:String>
  <sys:String x:Key="Str_Cancel">Cancel</sys:String>
  <sys:String x:Key="Str_ReplaceOriginal">Replace local original</sys:String>
  <sys:String x:Key="Str_ExportProgressAria">Export progress</sys:String>
