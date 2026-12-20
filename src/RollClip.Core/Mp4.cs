@@ -10,6 +10,13 @@ public static class Mp4
         return ReadBoxes(stream, stream.Length, inMovie: false);
     }
 
+    internal static bool MatchesDuration(TimeSpan? duration, double seconds)
+    {
+        // Allow small timestamp differences from frame boundaries and audio padding.
+        var tolerance = Math.Clamp(seconds * 0.25, 0.15, 0.5);
+        return duration is { } actual && Math.Abs(actual.TotalSeconds - seconds) <= tolerance;
+    }
+
     private static TimeSpan? ReadBoxes(Stream stream, long end, bool inMovie)
     {
         TimeSpan? duration = null;

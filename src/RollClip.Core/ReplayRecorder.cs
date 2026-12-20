@@ -164,7 +164,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
             temporaryClaimed = true;
 
             using var mux = Launch(_ffmpeg, _directory,
-                ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "concat", "-safe", "1",
+                ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-xerror", "-f", "concat", "-safe", "1",
                 "-i", Path.GetFileName(manifestPath), "-map", "0:v:0", "-map", "0:a?", "-c", "copy",
                 "-movflags", "+faststart", "-f", "mp4", temporary], stdout: false);
             if (OperatingSystem.IsWindows())
@@ -183,8 +183,10 @@ public sealed class ReplayRecorder : IAsyncDisposable
             }
             var errorText = await errors;
             cancellationToken.ThrowIfCancellationRequested();
-            if (mux.ExitCode != 0 || Mp4.ReadDuration(temporary) is null)
+            if (mux.ExitCode != 0)
                 throw new CaptureException("Could not save MP4. " + errorText);
+            if (!IsComplete(selected, Mp4.ReadDuration(temporary)))
+                throw new CaptureException("The replay was incomplete or unreadable and was not saved.");
             File.Move(temporary, outputPath);
             temporaryClaimed = false;
             return destination;
@@ -230,6 +232,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 TryDeleteFile(Path.Combine(_directory, file));
         }
     }
+
+    internal static bool IsComplete(IEnumerable<Segment> selected, TimeSpan? duration) =>
+        Mp4.MatchesDuration(duration, selected.Sum(part => part.End - part.Start));
 
     internal static IEnumerable<Segment> SelectSegments(IEnumerable<Segment> segments, int bufferSeconds, int? requestedSeconds)
     {

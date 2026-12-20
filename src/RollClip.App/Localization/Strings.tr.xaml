@@ -188,7 +188,10 @@
  <sys:String x:Key="Str_SendToDiscord">Kanala gönder</sys:String>
  <sys:String x:Key="Str_OpenMessage">Mesajı aç</sys:String>
  <sys:String x:Key="Str_SaveTrimmedCopy">Kırpılmış kopyayı kaydet</sys:String>
- <sys:String x:Key="Str_OpenShareCopy">Paylaşım kopyasını aç</sys:String>
+ <sys:String x:Key="Str_PreviewSpeed">Önizleme hızı</sys:String>
+ <sys:String x:Key="Str_SaveFrame">Geçerli kareyi PNG olarak kaydet ve dosyayı panoya kopyala</sys:String>
+ <sys:String x:Key="Str_SaveGif">Seçimi GIF olarak kaydet ve dosyayı panoya kopyala (en fazla 15 sn)</sys:String>
+ <sys:String x:Key="Str_OpenShareCopy">Son dışa aktarılan dosyayı aç</sys:String>
  <sys:String x:Key="Str_Cancel">İptal</sys:String>
  <sys:String x:Key="Str_ReplaceOriginal">Yerel orijinalin yerine kaydet</sys:String>
  <sys:String x:Key="Str_ExportProgressAria">Dışa aktarma ilerlemesi</sys:String>

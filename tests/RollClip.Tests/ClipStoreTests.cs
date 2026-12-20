@@ -129,6 +129,32 @@ public sealed class ClipStoreTests
         Assert.NotNull(retained.LocalRemovedAt);
         Assert.Equal(clip.ShareUrl, retained.ShareUrl);
         Assert.False(File.Exists(local));
+
+        byte[] replacement = [4, 5, 6];
+        File.WriteAllBytes(local, replacement);
+        Assert.True(store.DeleteLocal(clip.Id, root.Path, out var deferred));
+        Assert.Null(deferred);
+        Assert.Empty(new ClipStore(index).Snapshot());
+        Assert.Equal(replacement, File.ReadAllBytes(local));
+    }
+
+    [Fact]
+    public void RecoveryDoesNotRenamePartialFilesUnderLinkedParent()
+    {
+        using var root = new TemporaryDirectory();
+        var real = Directory.CreateDirectory(Path.Combine(root.Path, "real"));
+        var clips = real.CreateSubdirectory("clips");
+        var link = Path.Combine(root.Path, "link");
+        try { Directory.CreateSymbolicLink(link, real.FullName); }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows()) { return; }
+        catch (IOException error) when (OperatingSystem.IsWindows() && error.HResult == unchecked((int)0x80070522)) { return; }
+
+        var staged = Path.Combine(clips.FullName, $"{Guid.NewGuid():N}.mp4.partial");
+        File.WriteAllBytes(staged, BuildMp4(2));
+        var store = new ClipStore(Path.Combine(root.Path, "library.json"));
+        Assert.Equal(0, store.RecoverLocalClips(Path.Combine(link, "clips"), sessionStartedUtc: DateTime.UtcNow.AddMinutes(1)));
+        Assert.True(File.Exists(staged));
+        Assert.Empty(store.Snapshot());
     }
 
     [Fact]

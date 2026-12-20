@@ -18,7 +18,8 @@ namespace RollClip.App;
 
 public partial class ClipEditor : Window
 {
-    private const double FrameStepSeconds = 1.0 / 60.0;
+    private Mp4FrameTiming _timing = new(1.0 / 60, null);
+    private static readonly string Ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
     private readonly Clip _clip;
     private readonly string _folder;
     private readonly string _dataRoot;
@@ -30,7 +31,7 @@ public partial class ClipEditor : Window
     private double? _previewEnd;
     private bool _mediaReady;
     private bool _pendingInitialExport;
-    private string? _discordPath;
+    private string? _lastExportPath;
     private Uri? _discordMessage;
     private static readonly Uri DiscordHome = new("https://discord.com/channels/@me");
     private static readonly HttpClient DiscordClient = new(new HttpClientHandler { AllowAutoRedirect = false })
@@ -112,7 +113,8 @@ public partial class ClipEditor : Window
 
     private void Editor_KeyDown(object sender, KeyEventArgs args)
     {
-        if (Keyboard.FocusedElement is TextBox)
+        if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem ||
+            (args.Key == Key.Space && Keyboard.FocusedElement is Button or CheckBox))
             return;
         var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         switch (args.Key)
@@ -122,11 +124,11 @@ public partial class ClipEditor : Window
                 args.Handled = true;
                 break;
             case Key.Left when _mediaReady:
-                StepBy(shift ? -1.0 : -FrameStepSeconds);
+                StepBy(shift ? -1.0 : -_timing.FrameSeconds);
                 args.Handled = true;
                 break;
             case Key.Right when _mediaReady:
-                StepBy(shift ? 1.0 : FrameStepSeconds);
+                StepBy(shift ? 1.0 : _timing.FrameSeconds);
                 args.Handled = true;
                 break;
             case Key.I:
@@ -144,8 +146,14 @@ public partial class ClipEditor : Window
         }
     }
 
-    private void StepBack_Click(object sender, RoutedEventArgs args) => StepBy(-FrameStepSeconds);
-    private void StepForward_Click(object sender, RoutedEventArgs args) => StepBy(FrameStepSeconds);
+    private void PreviewSpeed_Changed(object sender, SelectionChangedEventArgs args)
+    {
+        if (sender is ComboBox { SelectedItem: ComboBoxItem { Tag: string rate } })
+            Preview.SpeedRatio = double.Parse(rate, CultureInfo.InvariantCulture);
+    }
+
+    private void StepBack_Click(object sender, RoutedEventArgs args) => StepBy(-_timing.FrameSeconds);
+    private void StepForward_Click(object sender, RoutedEventArgs args) => StepBy(_timing.FrameSeconds);
 
     private void StepBy(double deltaSeconds)
     {
@@ -189,7 +197,13 @@ public partial class ClipEditor : Window
             EndBox.Text = Seconds(_duration);
             DrawBookmarkRail();
         }
-        PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = StepBackButton.IsEnabled = StepForwardButton.IsEnabled = true;
+        PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = true;
+        var step = await Task.Run(() => Mp4FrameTiming.Read(_clip.FilePath));
+        if (!_mediaReady)
+            return;
+        _timing = step ?? _timing;
+        FrameButton.IsEnabled = _export is null;
+        StepBackButton.IsEnabled = StepForwardButton.IsEnabled = true;
         if (_pendingInitialExport)
         {
             _pendingInitialExport = false;
@@ -200,7 +214,7 @@ public partial class ClipEditor : Window
     private void Preview_Failed(object sender, ExceptionRoutedEventArgs args)
     {
         _mediaReady = false;
-        PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = StepBackButton.IsEnabled = StepForwardButton.IsEnabled = false;
+        FrameButton.IsEnabled = PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = StepBackButton.IsEnabled = StepForwardButton.IsEnabled = false;
         Feedback.Text = EnglishUi.Choose(_english, "Windows bu videonun önizlemesini açamadı. Saniyeleri girerek dışa aktarmayı deneyebilirsiniz.", "Windows could not preview this video. Enter the time range to try exporting.");
     }
 
@@ -315,12 +329,12 @@ public partial class ClipEditor : Window
     private void SetEnd_Click(object sender, RoutedEventArgs args) => EndBox.Text = Seconds(Timeline.Value);
     private void OpenCopy_Click(object sender, RoutedEventArgs args)
     {
-        if (_discordPath is null)
+        if (_lastExportPath is null)
             return;
-        try { Process.Start(new ProcessStartInfo(_discordPath) { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(_lastExportPath) { UseShellExecute = true }); }
         catch (Exception error) when (error is IOException or Win32Exception)
         {
-            Feedback.Text = EnglishUi.Choose(_english, "Paylaşım kopyası açılamadı. ", "Could not open share copy. ") + error.Message;
+            Feedback.Text = EnglishUi.Choose(_english, "Dosya açılamadı. ", "Could not open file. ") + error.Message;
         }
     }
 
@@ -359,10 +373,7 @@ public partial class ClipEditor : Window
 
     private bool TryReadRange(out double start, out double end)
     {
-        end = 0;
-        if (!double.TryParse(StartBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out start) ||
-            !double.TryParse(EndBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out end) ||
-            !double.IsFinite(start) || !double.IsFinite(end) || start < 0 || end > _duration + 0.001 || end - start < 0.25)
+        if (!ClipRange.TryRead(StartBox.Text, EndBox.Text, _duration, out start, out end))
         {
             Feedback.Text = EnglishUi.Choose(_english, "Klip içinde en az 0,25 saniyelik geçerli bir aralık seçin.", "Select at least 0.25 seconds within the clip.");
             MotionCraft.ShakeError(StartBox);
@@ -404,6 +415,78 @@ public partial class ClipEditor : Window
         return false;
     }
 
+    private void SetExportState(CancellationTokenSource? cancellation)
+    {
+        _export = cancellation;
+        var idle = cancellation is null;
+        FrameButton.IsEnabled = idle && _mediaReady;
+        GifButton.IsEnabled = SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = idle;
+        CancelButton.IsEnabled = !idle;
+        if (idle)
+            ExportProgress.Visibility = Visibility.Collapsed;
+        else if (_mediaReady)
+            SetPlaying(false);
+    }
+
+    private IProgress<double> StartProgress(CancellationTokenSource cancellation)
+    {
+        ExportProgress.Value = 0;
+        ExportProgress.Visibility = Visibility.Visible;
+        return new Progress<double>(fraction =>
+        {
+            if (_export == cancellation)
+                ExportProgress.Value = fraction * 100;
+        });
+    }
+
+    private async void Frame_Click(object sender, RoutedEventArgs args) => await SaveImageAsync(gif: false);
+    private async void Gif_Click(object sender, RoutedEventArgs args) => await SaveImageAsync(gif: true);
+
+    private async Task SaveImageAsync(bool gif)
+    {
+        if (_export is not null || (!gif && !_mediaReady))
+            return;
+
+        var start = gif ? 0 : _timing.FrameStart(Preview.Position.TotalSeconds);
+        var end = 0d;
+        if (gif && !TryReadRange(out start, out end))
+            return;
+        if (gif && end - start > ImageExport.MaxGifSeconds)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, $"GIF için en fazla {ImageExport.MaxGifSeconds} saniye seçin.",
+                $"Select up to {ImageExport.MaxGifSeconds} seconds for a GIF.");
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        SetExportState(cancellation);
+        var format = gif ? "GIF" : "PNG";
+        try
+        {
+            var destination = Path.Combine(_folder, $"RollClip-{Guid.NewGuid():N}.{format.ToLowerInvariant()}");
+            Feedback.Text = EnglishUi.Choose(_english, $"{format} hazırlanıyor…", $"Preparing {format}…");
+            if (gif)
+                await ImageExport.SaveGifAsync(Ffmpeg, _clip.FilePath, destination, start, end, cancellation.Token, StartProgress(cancellation));
+            else
+                await ImageExport.SaveFrameAsync(Ffmpeg, _clip.FilePath, destination, start, cancellation.Token);
+
+            _lastExportPath = destination;
+            OpenCopyButton.IsEnabled = true;
+            Feedback.Text = await TrySetClipboardFileAsync(destination)
+                ? EnglishUi.Choose(_english, $"{format} kaydedildi ve panoya kopyalandı.", $"{format} saved and copied to the clipboard.")
+                : EnglishUi.Choose(_english, $"{format} kaydedildi ancak panoya kopyalanamadı.", $"{format} saved but could not be copied.");
+        }
+        catch (OperationCanceledException)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, "Dışa aktarma iptal edildi.", "Export cancelled.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ExternalException or ArgumentException)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, $"{format} kaydedilemedi. ", $"Could not save {format}. ") + error.Message;
+        }
+        finally { SetExportState(null); }
+    }
+
     private async Task ExportAsync(bool discord, Uri? webhook = null, bool openDiscord = false)
     {
         if (_export is not null)
@@ -417,23 +500,16 @@ public partial class ClipEditor : Window
             return;
 
         using var cancellation = new CancellationTokenSource();
-        _export = cancellation;
-        SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = false;
-        CancelButton.IsEnabled = true;
-        if (_mediaReady)
-            SetPlaying(false);
+        SetExportState(cancellation);
         var id = Guid.NewGuid();
         try
         {
             var source = new FileInfo(_clip.FilePath);
             var selectedPreset = (ExportSizeChoice.SelectedItem as ComboBoxItem)?.Tag as long? ?? ClipExport.DiscordBytes;
-            var originalQuality = selectedPreset == 0 && webhook is null;
-            var limit = originalQuality ? ClipExport.DiscordBytes : selectedPreset;
-            if (webhook is not null)
-                limit = Math.Min(limit, ClipExport.DiscordBytes);
-            var sizeConstrained = discord && !originalQuality;
+            var limit = ClipExport.ShareLimit(selectedPreset, webhook is not null);
+            var sizeConstrained = discord && limit.HasValue;
             var copy = discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
-                !_clip.SeparateMicrophone && Mute.IsChecked != true && (originalQuality || source.Length <= limit);
+                !_clip.SeparateMicrophone && Mute.IsChecked != true && (limit is null || source.Length <= limit.Value);
             var filePrefix = discord
                 ? EnglishUi.Choose(_english, "Paylaşım", "Share")
                 : EnglishUi.Choose(_english, "Kırpılmış klip", "Trimmed clip");
@@ -442,21 +518,14 @@ public partial class ClipEditor : Window
             {
                 Feedback.Text = EnglishUi.Choose(_english, "Video hazırlanıyor…", "Preparing video…");
                 Directory.CreateDirectory(_folder);
-                var ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
-                ExportProgress.Value = 0;
-                ExportProgress.Visibility = Visibility.Visible;
-                var progress = new Progress<double>(fraction =>
-                {
-                    if (_export == cancellation)
-                        ExportProgress.Value = fraction * 100;
-                });
-                await ClipExport.CreateAsync(ffmpeg, _clip.FilePath, destination, start, Math.Min(end, _duration),
+                var progress = StartProgress(cancellation);
+                await ClipExport.CreateAsync(Ffmpeg, _clip.FilePath, destination, start, end,
                     sizeConstrained, _clip.SeparateMicrophone && IncludeMic.IsChecked == true, Mute.IsChecked == true, cancellation.Token,
                     maxBytes: limit, progress: progress, copyWholeClip: true);
             }
             if (discord)
             {
-                _discordPath = destination;
+                _lastExportPath = destination;
                 OpenCopyButton.IsEnabled = true;
                 if (webhook is not null)
                 {
@@ -504,10 +573,7 @@ public partial class ClipEditor : Window
         }
         finally
         {
-            _export = null;
-            SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = true;
-            CancelButton.IsEnabled = false;
-            ExportProgress.Visibility = Visibility.Collapsed;
+            SetExportState(null);
         }
         if (SavedPath is not null)
             DialogResult = true;
@@ -525,6 +591,7 @@ public partial class ClipEditor : Window
 
     protected override void OnClosed(EventArgs args)
     {
+        _mediaReady = false;
         _timer.Stop();
         Preview.Close();
         base.OnClosed(args);

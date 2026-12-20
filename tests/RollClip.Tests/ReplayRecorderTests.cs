@@ -67,6 +67,23 @@ public sealed class ReplayRecorderTests
     }
 
     [Fact]
+    public void ReplayDurationMustMatchSelectedSegmentsEvenBeforeBufferIsFull()
+    {
+        var segments = Enumerable.Range(10, 3)
+            .Select(i => new ReplayRecorder.Segment($"part{i:D8}.ts", i, i + 1))
+            .ToArray();
+
+        var available = ReplayRecorder.SelectSegments(segments, 30, null);
+        Assert.True(ReplayRecorder.IsComplete(available, TimeSpan.FromSeconds(3.02)));
+        Assert.False(ReplayRecorder.IsComplete(available, TimeSpan.FromSeconds(1.02)));
+        Assert.False(ReplayRecorder.IsComplete(available, null));
+
+        var shortcut = ReplayRecorder.SelectSegments(segments, 30, 1);
+        Assert.True(ReplayRecorder.IsComplete(shortcut, TimeSpan.FromSeconds(1.02)));
+        Assert.False(ReplayRecorder.IsComplete(shortcut, TimeSpan.FromSeconds(3.02)));
+    }
+
+    [Fact]
     public async Task ReadErrorsCapturesBoundedTailLines()
     {
         var info = new ProcessStartInfo("dotnet", "--invalid-flag-for-stderr-test")

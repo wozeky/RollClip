@@ -11,6 +11,10 @@ public static class ClipExport
         Array.AsReadOnly(new[] { ("19 MB", DiscordBytes), ("10 MB", 10_000_000L),
             ("50 MB", 50_000_000L), ("100 MB", 100_000_000L), ("500 MB", 500_000_000L) });
 
+    // Zero denotes original quality. Webhook attachments still need a size budget.
+    public static long? ShareLimit(long preset, bool webhook) =>
+        webhook ? (preset == 0 ? DiscordBytes : Math.Min(preset, DiscordBytes)) : (preset == 0 ? null : preset);
+
     private const int AudioRate = 96_000;
     private const int MinimumVideoRate = 550_000;
     private const int OriginalQualityRate = 12_000_000;
@@ -116,12 +120,11 @@ public static class ClipExport
 
     internal static void VerifyDuration(string file, double seconds)
     {
-        var tolerance = Math.Min(0.5, Math.Max(0.15, seconds * 0.25));
-        if (Mp4.ReadDuration(file) is not { } duration || Math.Abs(duration.TotalSeconds - seconds) > tolerance)
+        if (!Mp4.MatchesDuration(Mp4.ReadDuration(file), seconds))
             throw new IOException("Exported MP4 is incomplete or unreadable.");
     }
 
-    private static async Task RunAsync(string ffmpeg, IEnumerable<string> arguments, double seconds,
+    internal static async Task RunAsync(string ffmpeg, IEnumerable<string> arguments, double seconds,
         IProgress<double>? progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

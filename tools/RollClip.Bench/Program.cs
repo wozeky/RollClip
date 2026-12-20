@@ -53,6 +53,20 @@ if (args is ["export-smoke", var ffmpeg, var source, var output])
         Mp4.ReadDuration(output) is not { TotalSeconds: >= 1.4 and <= 1.65 })
         throw new InvalidDataException("Share export did not meet the size or trim target.");
     Console.WriteLine($"Share MP4 validated: {new FileInfo(output).Length} bytes.");
+
+    var frame = Path.ChangeExtension(output, ".png");
+    var animation = Path.ChangeExtension(output, ".gif");
+    var gifProgress = new ExportProbe();
+    var timing = Mp4FrameTiming.Read(source) ?? throw new InvalidDataException("Missing video timing.");
+    await ImageExport.SaveFrameAsync(ffmpeg, source, frame, timing.FrameStart(originalDuration.TotalSeconds), stop.Token);
+    await ImageExport.SaveGifAsync(ffmpeg, source, animation, 0.25, 1.75, stop.Token, gifProgress);
+    byte[] pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+    var gif = File.ReadAllBytes(animation);
+    if (!File.ReadAllBytes(frame).AsSpan().StartsWith(pngSignature) ||
+        !gif.AsSpan().StartsWith("GIF89a"u8) || gif.AsSpan().IndexOf("NETSCAPE2.0"u8) < 0 ||
+        !gifProgress.SawEncoding || gifProgress.Last != 1)
+        throw new InvalidDataException("Frame or looping GIF export failed.");
+    Console.WriteLine("PNG frame and looping GIF validated.");
     return 0;
 }
 

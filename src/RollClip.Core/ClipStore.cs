@@ -68,7 +68,7 @@ public sealed class ClipStore
     public int RecoverLocalClips(string directory, CancellationToken cancellationToken = default, DateTime? sessionStartedUtc = null)
     {
         directory = Path.GetFullPath(directory);
-        if (!Directory.Exists(directory) || IsSymbolicLink(directory))
+        if (!Directory.Exists(directory) || HasSymbolicLinkAncestor(directory))
             return 0;
         var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint };
         if (sessionStartedUtc is { } cutoff)
@@ -225,8 +225,16 @@ public sealed class ClipStore
             if (!_clips.TryGetValue(id, out var clip) || clip.State is UploadState.Queued or UploadState.Uploading ||
                 (allow is not null && !allow(clip)))
                 return false;
-            if (keepHistory && clip.LocalRemovedAt is not null)
-                return false;
+            if (clip.LocalRemovedAt is not null)
+            {
+                if (keepHistory)
+                    return false;
+                // History no longer owns the path, even if a file exists there again.
+                var remaining = new Dictionary<Guid, Clip>(_clips);
+                remaining.Remove(id);
+                Save(remaining);
+                return true;
+            }
             var path = Path.GetFullPath(clip.FilePath);
             if (!IsManagedFile(clip, managedFolder))
                 return false;

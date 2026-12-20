@@ -26,7 +26,7 @@ public partial class MainWindow
                 var localCount = 0;
                 foreach (var clip in clips)
                 {
-                    if (TryFileLength(clip.FilePath, out var length))
+                    if (clip.LocalRemovedAt is null && TryFileLength(clip.FilePath, out var length))
                     {
                         localCount++;
                         clipBytes += length;
@@ -112,7 +112,7 @@ public partial class MainWindow
             var (removed, bytes) = await Task.Run(async () =>
             {
                 var clips = store.Snapshot();
-                var files = clips.Where(clip => File.Exists(clip.FilePath)).ToArray();
+                var files = clips.Where(clip => clip.LocalRemovedAt is null && File.Exists(clip.FilePath)).ToArray();
                 long used = 0;
                 foreach (var clip in files)
                     if (TryFileLength(clip.FilePath, out var length))
