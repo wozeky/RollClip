@@ -53,6 +53,7 @@ public sealed class SpringSolver
 
     public int ActiveCount => _channels.Count;
     public bool IsSubscribed => _subscribed;
+    internal bool ManualClock { get; set; }
 
     public void Animate(
         object owner,
@@ -264,6 +265,9 @@ public sealed class SpringSolver
 
     private void OnRendering(object? sender, EventArgs args)
     {
+        if (ManualClock)
+            return;
+
         if (_channels.Count == 0)
         {
             UnsubscribeIfIdle();
@@ -287,6 +291,29 @@ public sealed class SpringSolver
         var dt = Math.Clamp(Stopwatch.GetElapsedTime(_lastFrameTimestamp, now).TotalSeconds, 1.0 / 240.0, SpringPhysics.MaxDeltaSeconds);
         _lastFrameTimestamp = now;
 
+        StepChannels(dt);
+    }
+
+    internal void StepManual(double dtSeconds)
+    {
+        if (_channels.Count == 0)
+        {
+            UnsubscribeIfIdle();
+            return;
+        }
+
+        if (!MotionCraft.CanAnimate)
+        {
+            CancelAll(snapToTarget: true);
+            return;
+        }
+
+        var dt = Math.Clamp(dtSeconds, 1.0 / 240.0, SpringPhysics.MaxDeltaSeconds);
+        StepChannels(dt);
+    }
+
+    private void StepChannels(double dt)
+    {
         _frameBuffer.Clear();
         _frameBuffer.AddRange(_channels.Values);
 

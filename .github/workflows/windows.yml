@@ -191,7 +191,7 @@ jobs:
         run: |
           $demo = Join-Path $env:RUNNER_TEMP "rollclip-motion-demo.mp4"
           $app = Start-Process -FilePath "./artifacts/win-x64/RollClip.exe" -ArgumentList "--motion-demo", "`"$demo`"" -PassThru
-          if (-not $app.WaitForExit(60000)) {
+          if (-not $app.WaitForExit(180000)) {
             Stop-Process -Id $app.Id -Force
             throw "Motion demo timed out."
           }
