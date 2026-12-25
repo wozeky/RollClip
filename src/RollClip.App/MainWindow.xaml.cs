@@ -77,27 +77,44 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (_captureSmoke)
+        {
+            AllowsTransparency = false;
+            Background = new SolidColorBrush(Color.FromRgb(5, 5, 7));
+        }
         Activated += (_, _) => UpdateInterfaceMotion();
-        Deactivated += (_, _) => StopInterfaceMotion();
+        Deactivated += (_, _) =>
+        {
+            StopInterfaceMotion();
+            SyncDesktopGlass();
+        };
         IsVisibleChanged += (_, _) => UpdateInterfaceMotion();
-        StateChanged += (_, _) => UpdateInterfaceMotion();
+        StateChanged += (_, _) =>
+        {
+            UpdateWindowCornerClip();
+            UpdateInterfaceMotion();
+        };
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
         if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo", var marker])
         {
             _smokeMarker = marker;
-            var smokeCapture = Environment.GetCommandLineArgs()[1] == "--capture-smoke";
             _root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(marker))!, "rollclip-smoke-" + Guid.NewGuid().ToString("N"));
             _clipsPath = Path.Combine(_root, "videos");
-            ContentRendered += smokeCapture ? OnSmokeCaptureRendered
+            ContentRendered += _captureSmoke ? OnSmokeCaptureRendered
                 : _materialSmoke ? OnMaterialSmokeRendered
                 : _motionDemo ? OnMotionDemoRendered
                 : OnSmokeRendered;
         }
         _bufferTimer.Tick += (_, _) => RefreshCaptureStatus();
-        SourceInitialized += (_, _) => ApplyWindowCorners();
+        SourceInitialized += (_, _) =>
+        {
+            ApplyWindowCorners();
+            InitializeDesktopGlass();
+        };
         Loaded += OnLoaded;
     }
 
+    private readonly bool _captureSmoke = Environment.GetCommandLineArgs().Contains("--capture-smoke");
     private readonly bool _motionDemo = Environment.GetCommandLineArgs().Contains("--motion-demo");
     private string _materialView = "home";
     private TimeSpan _materialPosition;
@@ -118,6 +135,8 @@ public partial class MainWindow : Window
 
     private void UpdateInterfaceMotion()
     {
+        SyncDesktopGlass();
+
         if (_armed || (!_materialSmoke && !_settings.Motion))
         {
             StopInterfaceMotion();
@@ -128,26 +147,28 @@ public partial class MainWindow : Window
             }
             return;
         }
-        if (_movieFailed || !CanAnimateInterface)
+        if (!CanAnimateInterface)
         {
             StopInterfaceMotion();
             return;
         }
-        if (ChromeMovie.Source is null && !_materialSmoke && File.Exists(MaterialPath))
-        {
-            ChromeMovie.Source = new Uri(MaterialPath);
-            ChromeMovie.Visibility = Visibility.Visible;
-            ChromeMovie.Pause();
-        }
-        if (!_movieReady || _moviePlaying)
-            return;
 
-        ChromeMovie.Play();
-        _moviePlaying = true;
-        var pulse = new DoubleAnimation(.55, .85, TimeSpan.FromSeconds(2.4))
-            { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(pulse, 30);
-        HomeGlow.BeginAnimation(OpacityProperty, pulse);
+        if (_materialSmoke)
+        {
+            if (_movieFailed || !_movieReady || _moviePlaying)
+                return;
+
+            ChromeMovie.Play();
+            _moviePlaying = true;
+        }
+
+        if (!HomeGlow.HasAnimatedProperties)
+        {
+            var pulse = new DoubleAnimation(.55, .85, TimeSpan.FromSeconds(2.4))
+                { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(pulse, 30);
+            HomeGlow.BeginAnimation(OpacityProperty, pulse);
+        }
     }
 
     private void CloseChromeMovie()
@@ -167,6 +188,11 @@ public partial class MainWindow : Window
 
     private void Chrome_Opened(object sender, RoutedEventArgs args)
     {
+        if (!_materialSmoke)
+        {
+            CloseChromeMovie();
+            return;
+        }
         _movieReady = true;
         if (_materialPosition > TimeSpan.Zero)
         {
@@ -178,7 +204,7 @@ public partial class MainWindow : Window
 
     private void Chrome_Ended(object sender, RoutedEventArgs args)
     {
-        if (_movieFailed || !CanAnimateInterface || _armed || (!_materialSmoke && !_settings.Motion))
+        if (!_materialSmoke || _movieFailed || !CanAnimateInterface || _armed)
         {
             _moviePlaying = false;
             return;
@@ -193,7 +219,6 @@ public partial class MainWindow : Window
         _movieFailed = true;
         _moviePlaying = false;
         CloseChromeMovie();
-        // The same material's poster remains visible. Recording never depends on the UI decoder.
     }
 
     private void ClearPanelAnimations()
@@ -263,17 +288,10 @@ public partial class MainWindow : Window
     {
         if (_materialView == view) return;
         _materialView = view;
+        if (!_materialSmoke)
+            return;
         var poster = view == "home" ? "ChromePoster.png" : "ChromePosterOverlay.png";
         ChromePoster.Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/{poster}"));
-        if (_smokeMarker is not null || _movieFailed)
-            return;
-        if (ChromeMovie.Source is not null)
-        {
-            _materialPosition = ChromeMovie.Position;
-            StopInterfaceMotion();
-            CloseChromeMovie();
-        }
-        UpdateInterfaceMotion();
     }
 
     private void ReplayLength_MouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs args)
@@ -443,7 +461,7 @@ public partial class MainWindow : Window
         GlassStyleChoice.SelectedIndex is >= 0 and <= 3 ? (GlassStyleProfile)GlassStyleChoice.SelectedIndex : GlassStyleProfile.Default;
 
     private void SyncGlassStyle()
-        => ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency);
+        => SyncDesktopGlass();
 
     private void GlassStyleChoice_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs args)
     {
@@ -1532,7 +1550,7 @@ public partial class MainWindow : Window
     }
 
     private void ApplyWindowCorners() =>
-        WindowBackdrop.Apply(this, enableSystemBackdrop: _smokeMarker is null);
+        WindowBackdrop.Apply(this, enableSystemBackdrop: false);
 
     private void CreateTrayIcon()
     {
@@ -1611,6 +1629,7 @@ public partial class MainWindow : Window
         SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
         MotionCraft.Springs.CancelAll();
         StopInterfaceMotion();
+        ShutdownDesktopGlass();
         StopGalleryPreview();
         StopQuickPreview();
         ChromeMovie.Close();

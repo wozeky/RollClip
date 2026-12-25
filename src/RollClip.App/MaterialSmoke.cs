@@ -15,10 +15,13 @@ public partial class MainWindow
         ContentRendered -= OnMaterialSmokeRendered;
         try
         {
+            ChromeScene.Visibility = Visibility.Visible;
+            FallbackBackdropLayer.Visibility = Visibility.Collapsed;
             var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             ChromeMovie.MediaOpened += (_, _) => ready.TrySetResult();
             ChromeMovie.MediaFailed += (_, error) => ready.TrySetException(error.ErrorException);
             ChromeMovie.Source = new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "ChromeLoop.mp4"));
+            ChromeMovie.Visibility = Visibility.Visible;
             ChromeMovie.Pause();
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(15));
             if (!ChromeMovie.HasVideo || !ChromeMovie.NaturalDuration.HasTimeSpan

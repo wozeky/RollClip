@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -14,6 +14,7 @@
     <Version>1.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="XamlTemplates.FX.Wpf" Version="1.0.0-preview.5" />
     <Resource Include="Assets/RollClip.ico" />
     <Resource Include="Assets/ChromePoster*.png" />
     <Resource Include="Assets/Fonts/Manrope-SemiBold.ttf" />
@@ -31,9 +32,7 @@
   </ItemGroup>
   <Target Name="IncludeRuntimeNotices" AfterTargets="ComputeFilesToPublish" Condition="'$(SelfContained)' == 'true'">
     <ItemGroup>
-      <_RuntimeNotice Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES*"
-                      Condition="'%(ResolvedRuntimePack.PackageDirectory)' != '' And
-                                 '%(ResolvedRuntimePack.NuGetPackageId)' != 'Microsoft.AspNetCore.App.Runtime.$(RuntimeIdentifier)'">
+      <_RuntimeNotice Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES*" Condition="'%(ResolvedRuntimePack.PackageDirectory)' != '' And&#xA;                                 '%(ResolvedRuntimePack.NuGetPackageId)' != 'Microsoft.AspNetCore.App.Runtime.$(RuntimeIdentifier)'">
         <PackName>%(ResolvedRuntimePack.Identity)</PackName>
       </_RuntimeNotice>
       <ResolvedFileToPublish Include="@(_RuntimeNotice)">

@@ -2,91 +2,180 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:local="clr-namespace:RollClip.App"
+ xmlns:fx="clr-namespace:XamlTemplates.FX.Wpf;assembly=XamlTemplates.FX.Wpf"
  AllowDrop="True" DragOver="Import_DragOver" Drop="Import_Drop"
  Title="{DynamicResource Str_AppName}" Icon="pack://application:,,,/Assets/RollClip.ico"
  Width="1120" Height="760" MinWidth="900" MinHeight="660"
- WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
- Background="#050507" Foreground="{StaticResource TextBrush}"
+ WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" ResizeMode="CanResize"
+ Background="Transparent" Foreground="{StaticResource TextBrush}"
  FontFamily="{StaticResource BodyFont}" FontSize="13"
  UseLayoutRounding="True" SnapsToDevicePixels="True"
- TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
+ TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType"
+ fx:Glass.IsEnabled="False"
+ fx:Glass.CornerRadius="18"
+ fx:Glass.AllowRemoteDesktopFallback="True"
+ fx:Glass.AllowUnsupportedGpuFallback="True">
  <WindowChrome.WindowChrome>
   <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
 
- <Grid x:Name="RootSurface" Background="#F4050507">
+ <fx:Glass.FallbackBrush>
+  <LinearGradientBrush StartPoint="0,0" EndPoint="0.85,1">
+   <GradientStop Color="#F2070910" Offset="0"/>
+   <GradientStop Color="#F60B0E18" Offset="0.52"/>
+   <GradientStop Color="#F205060A" Offset="1"/>
+  </LinearGradientBrush>
+ </fx:Glass.FallbackBrush>
+
+ <fx:Glass.Effect>
+  <fx:LiquidGlassEffect x:Name="WindowLiquidGlassEffect"
+                        RefractionStrength="1.28"
+                        LensDisplacement="72"
+                        RefractionWidth="0.28"
+                        BlurRadius="0.22"
+                        ChromaticAberration="1.30"
+                        Brightness="0.68"
+                        EdgeHighlight="0.24"
+                        Saturation="1.12"
+                        TintColor="#0B101C"
+                        TintStrength="0.26"/>
+ </fx:Glass.Effect>
+
+ <Grid x:Name="RootSurface" Background="Transparent" SizeChanged="RootSurface_SizeChanged">
   <Grid x:Name="BackdropStage" IsHitTestVisible="False">
-   <!-- Live animated chrome movie substrate (preserved for MaterialSmoke) -->
-   <Grid x:Name="ChromeScene" IsHitTestVisible="False">
+   <!-- Legacy chrome movie substrate (collapsed in normal mode; enabled exclusively by MaterialSmoke) -->
+   <Grid x:Name="ChromeScene" Visibility="Collapsed" IsHitTestVisible="False">
     <Image x:Name="ChromePoster" Source="Assets/ChromePoster.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
     <MediaElement x:Name="ChromeMovie" LoadedBehavior="Manual" UnloadedBehavior="Close" IsMuted="True" Volume="0"
      Stretch="UniformToFill" MediaOpened="Chrome_Opened" MediaEnded="Chrome_Ended" MediaFailed="Chrome_Failed"/>
     <Border Background="#22050507"/>
    </Grid>
 
-   <!-- Cached sculptural obsidian folds & curved optical light ribbons for LiquidGlassEffect refraction -->
-   <Grid x:Name="BackdropCanvas" IsHitTestVisible="False">
-    <Grid.CacheMode>
-     <BitmapCache EnableClearType="False" RenderAtScale="1"/>
-    </Grid.CacheMode>
-    <Viewbox Stretch="UniformToFill">
-     <Canvas Width="1200" Height="840">
-      <!-- Sculptural folded black-glass planes with crisp refractive ridge lines -->
-      <Path Data="M -120,210 C 260,50 660,310 1320,120 L 1320,900 L -120,900 Z" Stroke="#22FFFFFF" StrokeThickness="1.1">
-       <Path.Fill>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-         <GradientStop Color="#44161A26" Offset="0"/>
-         <GradientStop Color="#8807080B" Offset="0.55"/>
-         <GradientStop Color="#B0050507" Offset="1"/>
-        </LinearGradientBrush>
-       </Path.Fill>
-      </Path>
-      <Path Data="M -80,580 C 320,410 760,720 1280,470 L 1280,920 L -80,920 Z" Stroke="#20DCEEFF" StrokeThickness="1.1">
-       <Path.Fill>
-        <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
-         <GradientStop Color="#38141824" Offset="0"/>
-         <GradientStop Color="#96050608" Offset="1"/>
-        </LinearGradientBrush>
-       </Path.Fill>
-      </Path>
-      <Path Data="M -60,-60 L 520,-60 C 420,240 690,520 960,860 L -60,860 Z" Stroke="#14FFFFFF" StrokeThickness="1">
-       <Path.Fill>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,0.8">
-         <GradientStop Color="#2C1A1C24" Offset="0"/>
-         <GradientStop Color="#00050507" Offset="1"/>
-        </LinearGradientBrush>
-       </Path.Fill>
-      </Path>
-      <Path Data="M -80,150 C 290,45 780,220 1280,70" Stroke="#1EFFFFFF" StrokeThickness="1"/>
-      <Path Data="M -80,695 C 330,520 790,670 1280,535" Stroke="#1CE2F2FF" StrokeThickness="1"/>
+   <!-- Sculptural obsidian fallback layer (shown in Lite/ReduceTransparency/smoke or when GPU/WARP falls back; collapsed when live FX glass is active) -->
+   <Grid x:Name="FallbackBackdropLayer" Background="#F4050507" IsHitTestVisible="False">
+    <Grid x:Name="BackdropCanvas" IsHitTestVisible="False">
+     <Grid.CacheMode>
+      <BitmapCache EnableClearType="False" RenderAtScale="1"/>
+     </Grid.CacheMode>
+     <Viewbox Stretch="UniformToFill">
+      <Canvas Width="1200" Height="840">
+       <!-- Sculptural folded black-glass planes with crisp refractive ridge lines -->
+       <Path Data="M -120,210 C 260,50 660,310 1320,120 L 1320,900 L -120,900 Z" Stroke="#22FFFFFF" StrokeThickness="1.1">
+        <Path.Fill>
+         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+          <GradientStop Color="#44161A26" Offset="0"/>
+          <GradientStop Color="#8807080B" Offset="0.55"/>
+          <GradientStop Color="#B0050507" Offset="1"/>
+         </LinearGradientBrush>
+        </Path.Fill>
+       </Path>
+       <Path Data="M -80,580 C 320,410 760,720 1280,470 L 1280,920 L -80,920 Z" Stroke="#20DCEEFF" StrokeThickness="1.1">
+        <Path.Fill>
+         <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
+          <GradientStop Color="#38141824" Offset="0"/>
+          <GradientStop Color="#96050608" Offset="1"/>
+         </LinearGradientBrush>
+        </Path.Fill>
+       </Path>
+       <Path Data="M -60,-60 L 520,-60 C 420,240 690,520 960,860 L -60,860 Z" Stroke="#14FFFFFF" StrokeThickness="1">
+        <Path.Fill>
+         <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,0.8">
+          <GradientStop Color="#2C1A1C24" Offset="0"/>
+          <GradientStop Color="#00050507" Offset="1"/>
+         </LinearGradientBrush>
+        </Path.Fill>
+       </Path>
+       <Path Data="M -80,150 C 290,45 780,220 1280,70" Stroke="#1EFFFFFF" StrokeThickness="1"/>
+       <Path Data="M -80,695 C 330,520 790,670 1280,535" Stroke="#1CE2F2FF" StrokeThickness="1"/>
 
-      <!-- Blurred atmospheric optical ribbons framing the center headline while illuminating glass bezels -->
-      <Canvas Width="1200" Height="840" Opacity="0.88">
-       <Canvas.Effect>
-        <BlurEffect Radius="20" RenderingBias="Performance"/>
-       </Canvas.Effect>
-       <!-- Upper optical band (passes behind Top Nav & Source Selector pill) -->
-       <Path Data="M -60,185 C 260,12 740,210 1280,28" Stroke="#7E72C8FF" StrokeThickness="42" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -45,205 C 275,32 755,230 1280,48" Stroke="#4C9684FA" StrokeThickness="24" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#7CFFFFFF" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <!-- Lower optical band (passes behind Duration pill, Telemetry bar & Library action capsule) -->
-       <Path Data="M -80,690 C 310,490 780,680 1280,465" Stroke="#7872C8FF" StrokeThickness="44" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -60,710 C 330,510 800,700 1280,485" Stroke="#4A9684FA" StrokeThickness="22" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#74FFFFFF" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <!-- Blurred atmospheric optical ribbons framing the center headline while illuminating glass bezels -->
+       <Canvas Width="1200" Height="840" Opacity="0.88">
+        <Canvas.Effect>
+         <BlurEffect Radius="20" RenderingBias="Performance"/>
+        </Canvas.Effect>
+        <!-- Upper optical band (passes behind Top Nav & Source Selector pill) -->
+        <Path Data="M -60,185 C 260,12 740,210 1280,28" Stroke="#7E72C8FF" StrokeThickness="42" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -45,205 C 275,32 755,230 1280,48" Stroke="#4C9684FA" StrokeThickness="24" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#7CFFFFFF" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <!-- Lower optical band (passes behind Duration pill, Telemetry bar & Library action capsule) -->
+        <Path Data="M -80,690 C 310,490 780,680 1280,465" Stroke="#7872C8FF" StrokeThickness="44" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -60,710 C 330,510 800,700 1280,485" Stroke="#4A9684FA" StrokeThickness="22" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#74FFFFFF" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       </Canvas>
+       <!-- Crisp refractive caustic filaments so curved glass bevels visibly bend and magnify light -->
+       <Canvas Width="1200" Height="840" Opacity="0.72">
+        <Canvas.Effect>
+         <BlurEffect Radius="3" RenderingBias="Performance"/>
+        </Canvas.Effect>
+        <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#88E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -60,222 C 270,56 750,248 1280,72" Stroke="#48B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#84E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -70,664 C 315,468 785,650 1280,438" Stroke="#44B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       </Canvas>
       </Canvas>
-      <!-- Crisp refractive caustic filaments so curved glass bevels visibly bend and magnify light -->
-      <Canvas Width="1200" Height="840" Opacity="0.72">
-       <Canvas.Effect>
-        <BlurEffect Radius="3" RenderingBias="Performance"/>
-       </Canvas.Effect>
-       <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#88E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -60,222 C 270,56 750,248 1280,72" Stroke="#48B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#84E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -70,664 C 315,468 785,650 1280,438" Stroke="#44B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      </Canvas>
-     </Canvas>
-    </Viewbox>
+     </Viewbox>
+    </Grid>
    </Grid>
+
+   <!-- Balanced smoked obsidian tint veil ensuring text legibility over bright wallpapers & live windows -->
+   <Border x:Name="GlassTintVeil" Opacity="0.44" IsHitTestVisible="False">
+    <Border.Background>
+     <LinearGradientBrush StartPoint="0.15,0" EndPoint="0.85,1">
+      <GradientStop Color="#EA080B13" Offset="0"/>
+      <GradientStop Color="#D80B0F1A" Offset="0.46"/>
+      <GradientStop Color="#EC05070C" Offset="1"/>
+     </LinearGradientBrush>
+    </Border.Background>
+   </Border>
+
+   <!-- Tactile studio optical nano-pattern (crisp micro-dots + etched 45-degree optical hairlines) -->
+   <Border x:Name="GlassPatternOverlay" Opacity="0.56" IsHitTestVisible="False">
+    <Border.Background>
+     <DrawingBrush TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute" Stretch="None">
+      <DrawingBrush.Drawing>
+       <DrawingGroup>
+        <GeometryDrawing Brush="#1AE4F2FF">
+         <GeometryDrawing.Geometry>
+          <EllipseGeometry Center="12,12" RadiusX="0.72" RadiusY="0.72"/>
+         </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#0EFFFFFF">
+         <GeometryDrawing.Geometry>
+          <EllipseGeometry Center="0,0" RadiusX="0.55" RadiusY="0.55"/>
+         </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing>
+         <GeometryDrawing.Pen>
+          <Pen Brush="#0CD2ECFF" Thickness="0.55"/>
+         </GeometryDrawing.Pen>
+         <GeometryDrawing.Geometry>
+          <LineGeometry StartPoint="0,24" EndPoint="24,0"/>
+         </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing>
+         <GeometryDrawing.Pen>
+          <Pen Brush="#06FFFFFF" Thickness="0.45"/>
+         </GeometryDrawing.Pen>
+         <GeometryDrawing.Geometry>
+          <LineGeometry StartPoint="0,0" EndPoint="24,24"/>
+         </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+       </DrawingGroup>
+      </DrawingBrush.Drawing>
+     </DrawingBrush>
+    </Border.Background>
+   </Border>
+
+   <!-- Subtle top-edge optical specular sheen across the glass slab -->
+   <Border x:Name="GlassTopSheen" Height="150" VerticalAlignment="Top" IsHitTestVisible="False">
+    <Border.Background>
+     <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+      <GradientStop Color="#16DCF0FF" Offset="0"/>
+      <GradientStop Color="#06FFFFFF" Offset="0.42"/>
+      <GradientStop Color="#00FFFFFF" Offset="1"/>
+     </LinearGradientBrush>
+    </Border.Background>
+   </Border>
 
    <!-- Cool silver-ice optical pulse glow (automatically paused when recording/inactive) -->
    <Ellipse x:Name="HomeGlow" Width="460" Height="260" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" Opacity="0.55" IsHitTestVisible="False">
@@ -1107,5 +1196,37 @@
 
   <!-- #4 Confetti Burst & #18 Like Burst Particle Overlay -->
   <Canvas x:Name="FxOverlayCanvas" Panel.ZIndex="30" IsHitTestVisible="False"/>
+
+  <!-- Precision beveled specular glass perimeter rim -->
+  <Border x:Name="WindowGlassFrame" Panel.ZIndex="40" CornerRadius="18" BorderThickness="1.25" IsHitTestVisible="False">
+   <Border.BorderBrush>
+    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+     <GradientStop Color="#96FFFFFF" Offset="0"/>
+     <GradientStop Color="#26FFFFFF" Offset="0.28"/>
+     <GradientStop Color="#10FFFFFF" Offset="0.64"/>
+     <GradientStop Color="#66D0ECFF" Offset="1"/>
+    </LinearGradientBrush>
+   </Border.BorderBrush>
+   <Grid>
+    <Border x:Name="WindowGlassTopLip" CornerRadius="17" Margin="0.5" BorderThickness="0,1,0,0" IsHitTestVisible="False">
+     <Border.BorderBrush>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+       <GradientStop Color="#00FFFFFF" Offset="0"/>
+       <GradientStop Color="#74FFFFFF" Offset="0.5"/>
+       <GradientStop Color="#00FFFFFF" Offset="1"/>
+      </LinearGradientBrush>
+     </Border.BorderBrush>
+    </Border>
+    <Border x:Name="WindowGlassBottomLip" CornerRadius="17" Margin="0.5" BorderThickness="0,0,0,1" IsHitTestVisible="False">
+     <Border.BorderBrush>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+       <GradientStop Color="#00C8E8FF" Offset="0"/>
+       <GradientStop Color="#44C8E8FF" Offset="0.5"/>
+       <GradientStop Color="#00C8E8FF" Offset="1"/>
+      </LinearGradientBrush>
+     </Border.BorderBrush>
+    </Border>
+   </Grid>
+  </Border>
  </Grid>
 </Window>

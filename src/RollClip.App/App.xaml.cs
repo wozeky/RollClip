@@ -11,6 +11,16 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs args)
     {
+        if (args.Args is ["--motion-backdrop", var parentPidText, var hwndFile]
+            && int.TryParse(parentPidText, out var parentPid))
+        {
+            base.OnStartup(args);
+            var backdrop = new MotionBackdropWindow(parentPid, hwndFile);
+            MainWindow = backdrop;
+            backdrop.Show();
+            return;
+        }
+
         if (args.Args is ["--capture-smoke", _])
             System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         if (args.Args is not ["--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo", _])
@@ -37,6 +47,9 @@ public partial class App : Application
             UiSounds.Register();
         }
         base.OnStartup(args);
+        var main = new MainWindow();
+        MainWindow = main;
+        main.Show();
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs args)

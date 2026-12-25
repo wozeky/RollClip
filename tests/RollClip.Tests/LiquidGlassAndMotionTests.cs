@@ -77,6 +77,70 @@ public sealed class LiquidGlassAndMotionTests
     }
 
     [Fact]
+    public void DesktopGlassProfile_DifferentiatesAllModesAndPreservesLegibility()
+    {
+        var def = DesktopGlassProfile.Resolve(GlassStyleProfile.Default, reduceTransparency: false);
+        var frosted = DesktopGlassProfile.Resolve(GlassStyleProfile.Frosted, reduceTransparency: false);
+        var crystal = DesktopGlassProfile.Resolve(GlassStyleProfile.Crystal, reduceTransparency: false);
+        var lite = DesktopGlassProfile.Resolve(GlassStyleProfile.Lite, reduceTransparency: false);
+
+        Assert.True(def.EnableLiveDesktopGlass);
+        Assert.True(frosted.EnableLiveDesktopGlass);
+        Assert.True(crystal.EnableLiveDesktopGlass);
+        Assert.False(lite.EnableLiveDesktopGlass);
+        Assert.False(lite.ReducedTransparency);
+
+        // Frosted diffuses heavily with stronger veil and micro-pattern; Crystal clarifies with deep prism.
+        Assert.True(frosted.BlurRadius > def.BlurRadius);
+        Assert.True(frosted.VeilOpacity > def.VeilOpacity);
+        Assert.True(frosted.PatternOpacity > def.PatternOpacity);
+        Assert.True(frosted.TintStrength > def.TintStrength);
+        Assert.True(frosted.ChromaticAberration < def.ChromaticAberration);
+
+        Assert.True(crystal.BlurRadius < def.BlurRadius);
+        Assert.True(crystal.RefractionStrength > def.RefractionStrength);
+        Assert.True(crystal.LensDisplacement > def.LensDisplacement);
+        Assert.True(crystal.RefractionWidth > def.RefractionWidth);
+        Assert.True(crystal.ChromaticAberration > def.ChromaticAberration);
+        Assert.True(crystal.EdgeHighlight > def.EdgeHighlight);
+        Assert.True(crystal.VeilOpacity < def.VeilOpacity);
+        Assert.InRange(crystal.VeilOpacity, 0.20, 0.40);
+        Assert.InRange(def.VeilOpacity, 0.35, 0.60);
+        Assert.InRange(lite.VeilOpacity, 0.75, 0.95);
+    }
+
+    [Fact]
+    public void DesktopGlassProfile_ReduceTransparencyOverridesEveryPresetWithSolidSurface()
+    {
+        foreach (var profile in Enum.GetValues<GlassStyleProfile>())
+        {
+            var reduced = DesktopGlassProfile.Resolve(profile, reduceTransparency: true);
+            Assert.False(reduced.EnableLiveDesktopGlass);
+            Assert.True(reduced.ReducedTransparency);
+            Assert.Equal(0.0, reduced.RefractionStrength);
+            Assert.Equal(0.0, reduced.BlurRadius);
+            Assert.Equal(0.0, reduced.ChromaticAberration);
+            Assert.Equal(1.0, reduced.VeilOpacity);
+            Assert.Equal(1.0, reduced.FallbackLayerOpacity);
+        }
+    }
+
+    [Fact]
+    public void DesktopGlassProfile_CaptureCadenceThrottlesWhenRecordingInactiveOrLowMotion()
+    {
+        Assert.Equal((60u, false), DesktopGlassProfile.ResolveCaptureCadence(
+            motionEnabled: true, isArmed: false, isWindowActive: true, isMotionDemo: false));
+        Assert.Equal((60u, false), DesktopGlassProfile.ResolveCaptureCadence(
+            motionEnabled: false, isArmed: true, isWindowActive: false, isMotionDemo: true));
+        Assert.Equal((15u, true), DesktopGlassProfile.ResolveCaptureCadence(
+            motionEnabled: true, isArmed: true, isWindowActive: true, isMotionDemo: false));
+        Assert.Equal((15u, true), DesktopGlassProfile.ResolveCaptureCadence(
+            motionEnabled: true, isArmed: false, isWindowActive: false, isMotionDemo: false));
+        Assert.Equal((20u, true), DesktopGlassProfile.ResolveCaptureCadence(
+            motionEnabled: false, isArmed: false, isWindowActive: true, isMotionDemo: false));
+    }
+
+    [Fact]
     public void SpringPhysics_PreservesVelocityOnInterruptionAndSettlesAtRestThreshold()
     {
         const double dt = 1.0 / 60.0;

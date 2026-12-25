@@ -1,10 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using RollClip.Core;
 
 namespace RollClip.App;
@@ -14,142 +12,154 @@ public partial class MainWindow
     private async void OnMotionDemoRendered(object? sender, EventArgs args)
     {
         ContentRendered -= OnMotionDemoRendered;
-        const int width = 1000;
-        const int height = 750;
-        const int fps = 30;
-        const double frameDt = 1.0 / fps;
-        const int stride = width * 4;
+        const double width = 1000;
+        const double height = 750;
+
+        Process? backdropProcess = null;
+        string? hwndFile = null;
 
         try
         {
-            var outputMp4 = Path.GetFullPath(_smokeMarker!);
-            Directory.CreateDirectory(Path.GetDirectoryName(outputMp4)!);
-            var ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
-            if (!File.Exists(ffmpeg))
-                throw new FileNotFoundException("FFmpeg executable not found for motion demo.", ffmpeg);
+            var markerPath = Path.GetFullPath(_smokeMarker!);
+            var markerDirectory = Path.GetDirectoryName(markerPath)!;
+            Directory.CreateDirectory(markerDirectory);
+            Directory.CreateDirectory(_root);
 
             Width = width;
             Height = height;
-            Activate();
+            WindowState = WindowState.Normal;
+            var workArea = SystemParameters.WorkArea;
+            var centerLeft = Math.Max(workArea.Left + 24, workArea.Left + (workArea.Width - width) * 0.5);
+            var centerTop = Math.Max(workArea.Top + 20, workArea.Top + (workArea.Height - height) * 0.5);
+            Left = centerLeft;
+            Top = centerTop;
+
             SyncMotionCraft();
             ShowPanel("home");
             UpdateLayout();
 
-            var info = new ProcessStartInfo(ffmpeg)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardError = true
-            };
-            foreach (var arg in new[]
-            {
-                "-y", "-f", "rawvideo", "-pix_fmt", "bgra",
-                "-s", $"{width}x{height}", "-r", $"{fps}",
-                "-i", "pipe:0",
-                "-c:v", "h264_mf", "-b:v", "8000k",
-                "-pix_fmt", "nv12", "-movflags", "+faststart",
-                outputMp4
-            })
-                info.ArgumentList.Add(arg);
+            // Launch a separate-process animated backdrop so XamlTemplates.FX.Wpf can bind a foreign
+            // top-level HWND via CaptureSourceWindow and keep the glass window visible to external gdigrab.
+            hwndFile = Path.Combine(_root, "motion-backdrop.hwnd");
+            var (process, backdropHwnd) = await StartMotionBackdropProcessAsync(hwndFile);
+            backdropProcess = process;
 
-            using var process = Process.Start(info) ?? throw new InvalidOperationException("Failed to start FFmpeg.");
-            var stderrTask = process.StandardError.ReadToEndAsync();
-            var stream = process.StandardInput.BaseStream;
-            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-            var pixels = new byte[stride * height];
-            var framesWritten = 0;
-
-            async Task RecordFramesAsync(int durationMs)
+            Topmost = true;
+            Activate();
+            if (backdropHwnd != 0)
             {
-                var count = Math.Max(1, (int)Math.Round(durationMs / (1000.0 / fps)));
-                for (var i = 0; i < count; i++)
+                await Task.Delay(320);
+                AttachMotionBackdropSource(backdropHwnd);
+                await Task.Delay(650);
+                Trace.WriteLine("Motion demo attached backdrop HWND " + backdropHwnd + " · " + FormatDesktopGlassDiagnostics());
+            }
+            else
+            {
+                Trace.WriteLine("Motion demo running with fallback backdrop · " + FormatDesktopGlassDiagnostics());
+            }
+
+            async Task GlideToAsync(double offsetX, double offsetY, int durationMs)
+            {
+                var maxX = Math.Max(0, (workArea.Width - width) * 0.45);
+                var maxY = Math.Max(0, (workArea.Height - height) * 0.42);
+                var targetLeft = centerLeft + Math.Clamp(offsetX, -maxX, maxX);
+                var targetTop = centerTop + Math.Clamp(offsetY, -maxY, maxY);
+                var startLeft = Left;
+                var startTop = Top;
+
+                var sw = Stopwatch.StartNew();
+                while (true)
                 {
-                    // Advance spring physics by an exact 1/30s per rendered frame for silky-smooth unique 30fps output.
-                    MotionCraft.Springs.StepManual(frameDt);
-                    RootSurface.UpdateLayout();
-                    bitmap.Render(RootSurface);
-                    bitmap.CopyPixels(pixels, stride, 0);
-                    await stream.WriteAsync(pixels);
-                    framesWritten++;
-                    if ((i & 3) == 3)
-                        await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.Background);
+                    var progress = Math.Clamp(sw.Elapsed.TotalMilliseconds / Math.Max(1, durationMs), 0.0, 1.0);
+                    // Smooth cubic ease-in-out so the live refraction glides organically across the backdrop.
+                    var eased = progress < 0.5
+                        ? 4.0 * progress * progress * progress
+                        : 1.0 - Math.Pow(-2.0 * progress + 2.0, 3.0) / 2.0;
+
+                    Left = startLeft + (targetLeft - startLeft) * eased;
+                    Top = startTop + (targetTop - startTop) * eased;
+
+                    if (progress >= 1.0)
+                        break;
+                    await Task.Delay(16);
                 }
             }
 
-            MotionCraft.Springs.ManualClock = true;
-            try
+            // 1. Home: live desktop refraction glide + DurationFillPill Morph/Fold + Glass Toast open/close
+            await Task.Delay(650);
+            await GlideToAsync(+78, -32, 900);
+            await GlideToAsync(-74, +34, 1100);
+            await GlideToAsync(0, 0, 800);
+
+            ReplayLength.SelectedIndex = 4; // 180s (Morph expand)
+            await Task.Delay(620);
+            ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
+            await Task.Delay(520);
+            ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
+            await Task.Delay(720);
+            DismissToast();
+            await Task.Delay(420);
+
+            // 2. Library: Sliding ActiveNavThumb + Asymmetric Gooey+ (Unfold open & Fold close)
+            var fixtureFolder = Path.Combine(markerDirectory, "rollclip-replay");
+            var firstReplay = Path.Combine(fixtureFolder, "replay-0.mp4");
+            var secondReplay = Path.Combine(fixtureFolder, "replay-1.mp4");
+            if (File.Exists(firstReplay) && File.Exists(secondReplay) && _store is not null)
             {
-                // 1. Home: DurationFillPill Morph expand -> Fold shrink + Glass Toast open/close
-                await RecordFramesAsync(300);
-                ReplayLength.SelectedIndex = 4; // 180s (Morph expand)
-                await RecordFramesAsync(550);
-                ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
-                await RecordFramesAsync(450);
-                ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
-                await RecordFramesAsync(550);
-                DismissToast();
-                await RecordFramesAsync(300);
-
-                // 2. Library: Sliding ActiveNavThumb + Asymmetric Gooey+ (Unfold open & Fold close)
-                var fixtureFolder = Path.Combine(Path.GetDirectoryName(outputMp4)!, "rollclip-replay");
-                var firstReplay = Path.Combine(fixtureFolder, "replay-0.mp4");
-                var secondReplay = Path.Combine(fixtureFolder, "replay-1.mp4");
-                if (File.Exists(firstReplay) && File.Exists(secondReplay) && _store is not null)
-                {
-                    _store.Add(new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
-                        new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true));
-                    _store.Add(new Clip(Guid.NewGuid(), secondReplay, "Ace round", DateTimeOffset.UtcNow.AddMinutes(-2),
-                        new FileInfo(secondReplay).Length, Mp4.ReadDuration(secondReplay), Game: "Counter-Strike 2"));
-                    RefreshLibrary();
-                }
-
-                ShowPanel("library");
-                await RecordFramesAsync(550);
-                GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
-                await RecordFramesAsync(500);
-                GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
-                await RecordFramesAsync(400);
-
-                // 3. Settings: Sliding ActiveNavThumb + GlassStyleProfile (Frosted/Crystal/Lite) + ReduceTransparency + Morph Dropdown
-                ShowPanel("settings");
-                await RecordFramesAsync(500);
-                SettingsAppearanceSection.BringIntoView();
-                await RecordFramesAsync(250);
-                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Frosted;
-                await RecordFramesAsync(450);
-                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Crystal;
-                await RecordFramesAsync(500);
-                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Lite;
-                await RecordFramesAsync(400);
-                ReduceTransparency.IsChecked = true;
-                ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
-                await RecordFramesAsync(400);
-                ReduceTransparency.IsChecked = false;
-                ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
-                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Default;
-                await RecordFramesAsync(350);
-                LanguageChoice.IsDropDownOpen = true;
-                await RecordFramesAsync(400);
-                LanguageChoice.IsDropDownOpen = false;
-                await RecordFramesAsync(250);
-
-                // 4. Return to Home (sliding thumb back) & finish
-                ShowPanel("home");
-                await RecordFramesAsync(450);
-            }
-            finally
-            {
-                MotionCraft.Springs.ManualClock = false;
+                _store.Add(new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
+                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true));
+                _store.Add(new Clip(Guid.NewGuid(), secondReplay, "Ace round", DateTimeOffset.UtcNow.AddMinutes(-2),
+                    new FileInfo(secondReplay).Length, Mp4.ReadDuration(secondReplay), Game: "Counter-Strike 2"));
+                RefreshLibrary();
             }
 
-            process.StandardInput.Close();
-            await process.WaitForExitAsync();
-            var stderr = await stderrTask;
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"FFmpeg exited with {process.ExitCode}: {stderr}");
+            ShowPanel("library");
+            await Task.Delay(680);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
+            await Task.Delay(620);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
+            await Task.Delay(480);
 
-            Trace.WriteLine($"Motion demo rendered {framesWritten} unique frames at {fps} fps.");
+            // 3. Settings: Sliding ActiveNavThumb + GlassStyleProfile (Frosted/Crystal/Lite) + ReduceTransparency + Morph Dropdown
+            ShowPanel("settings");
+            await Task.Delay(620);
+            SettingsAppearanceSection.BringIntoView();
+            await Task.Delay(320);
+
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Frosted;
+            await Task.Delay(650);
+            await GlideToAsync(+48, -14, 650);
+
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Crystal;
+            await Task.Delay(450);
+            await GlideToAsync(-52, +22, 850);
+            await GlideToAsync(0, 0, 620);
+
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Lite;
+            await Task.Delay(800);
+
+            ReduceTransparency.IsChecked = true;
+            ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
+            await Task.Delay(800);
+
+            ReduceTransparency.IsChecked = false;
+            ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Default;
+            await Task.Delay(750);
+
+            LanguageChoice.IsDropDownOpen = true;
+            await Task.Delay(520);
+            LanguageChoice.IsDropDownOpen = false;
+            await Task.Delay(340);
+
+            // 4. Return to Home (sliding thumb back) + gentle settling glide
+            ShowPanel("home");
+            await Task.Delay(450);
+            await GlideToAsync(+40, -16, 600);
+            await GlideToAsync(0, 0, 600);
+            await Task.Delay(500);
+
+            Trace.WriteLine("Motion demo completed cleanly · " + FormatDesktopGlassDiagnostics());
             Application.Current.Shutdown(0);
         }
         catch (Exception error)
@@ -157,5 +167,114 @@ public partial class MainWindow
             Trace.WriteLine("Motion demo failed: " + error);
             Application.Current.Shutdown(1);
         }
+        finally
+        {
+            Topmost = false;
+            DetachMotionBackdropSource();
+            StopMotionBackdropProcess(backdropProcess, hwndFile);
+        }
     }
+
+    private static async Task<(Process? Process, nint Hwnd)> StartMotionBackdropProcessAsync(string hwndFile)
+    {
+        var executable = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(executable) || !File.Exists(executable))
+            return (null, 0);
+
+        try
+        {
+            if (File.Exists(hwndFile))
+                File.Delete(hwndFile);
+
+            var startInfo = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = false
+            };
+            startInfo.ArgumentList.Add("--motion-backdrop");
+            startInfo.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add(hwndFile);
+
+            var process = Process.Start(startInfo);
+            if (process is null)
+                return (null, 0);
+
+            var deadline = Stopwatch.StartNew();
+            while (deadline.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                if (process.HasExited)
+                    return (process, 0);
+
+                if (File.Exists(hwndFile))
+                {
+                    try
+                    {
+                        var text = (await File.ReadAllTextAsync(hwndFile)).Trim();
+                        if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var raw)
+                            && raw != 0
+                            && IsBackdropWindowValid((nint)raw))
+                        {
+                            return (process, (nint)raw);
+                        }
+                    }
+                    catch (IOException)
+                    {
+                        // Retry briefly if file move is still settling.
+                    }
+                }
+
+                await Task.Delay(50);
+            }
+
+            return (process, 0);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Trace.WriteLine("Motion backdrop launch failed: " + error.Message);
+            return (null, 0);
+        }
+    }
+
+    private static void StopMotionBackdropProcess(Process? process, string? hwndFile)
+    {
+        if (process is not null)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.CloseMainWindow();
+                    if (!process.WaitForExit(1500))
+                    {
+                        process.Kill(entireProcessTree: true);
+                        process.WaitForExit(2000);
+                    }
+                }
+            }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                Trace.WriteLine("Motion backdrop cleanup notice: " + error.Message);
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+
+        if (!string.IsNullOrEmpty(hwndFile))
+        {
+            try
+            {
+                if (File.Exists(hwndFile))
+                    File.Delete(hwndFile);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine("Motion backdrop hwnd cleanup notice: " + error.Message);
+            }
+        }
+    }
+
+    [DllImport("user32.dll", EntryPoint = "IsWindow")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsBackdropWindowValid(nint hwnd);
 }

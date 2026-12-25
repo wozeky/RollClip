@@ -66,13 +66,17 @@ public sealed class ChromeGlass : ContentControl
 
     public static GlassStyleProfile ActiveStyleProfile { get; private set; } = GlassStyleProfile.Default;
     public static bool ReduceTransparency { get; private set; }
+    public static bool LiveDesktopGlassActive { get; private set; }
     public static GlassProfileMetrics ActiveMetrics => GlassProfileMetrics.Resolve(ActiveStyleProfile, ReduceTransparency);
 
-    public static void ApplyGlobalStyle(GlassStyleProfile profile, bool reduceTransparency)
+    public static void ApplyGlobalStyle(GlassStyleProfile profile, bool reduceTransparency, bool liveDesktopGlassActive = false)
     {
-        var changed = ActiveStyleProfile != profile || ReduceTransparency != reduceTransparency;
+        var changed = ActiveStyleProfile != profile
+            || ReduceTransparency != reduceTransparency
+            || LiveDesktopGlassActive != liveDesktopGlassActive;
         ActiveStyleProfile = profile;
         ReduceTransparency = reduceTransparency;
+        LiveDesktopGlassActive = liveDesktopGlassActive;
         if (!changed)
             return;
 
@@ -408,8 +412,11 @@ public sealed class ChromeGlass : ContentControl
         var corner = new CornerRadius(Radius);
         var innerCorner = new CornerRadius(Math.Max(0, Radius - 1.5));
 
-        // 0. True optical refraction: clipped backdrop blur + lens shader (disabled in Lite & ReduceTransparency)
-        if (metrics.EnableOpticalPipeline && BackdropTarget is { } target)
+        // 0. Local optical refraction: clipped backdrop blur + lens shader.
+        // Skipped when live window-level desktop glass is active (so panels float translucently over
+        // real GPU-refracted desktop pixels instead of painting an opaque dark VisualBrush box)
+        // and disabled in Lite & ReduceTransparency modes.
+        if (metrics.EnableOpticalPipeline && !LiveDesktopGlassActive && BackdropTarget is { } target)
         {
             _backdropBrush = new VisualBrush(target)
             {
