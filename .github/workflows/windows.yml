@@ -98,7 +98,7 @@ jobs:
         run: |
           $ffmpeg = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin/ffmpeg.exe).Path
           dotnet run --project tools/RollClip.Bench -c Release --no-build -- perf $ffmpeg (Join-Path $env:RUNNER_TEMP "rollclip-performance")
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: RollClip-performance
           path: ${{ runner.temp }}/rollclip-performance/performance.json
@@ -137,7 +137,7 @@ jobs:
           }
       - name: Upload native WPF views and material probe
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: RollClip-WPF-screenshot
           path: |
@@ -179,7 +179,7 @@ jobs:
           }
       - name: Upload UI review screenshots
         if: ${{ !cancelled() && steps.wpf_smoke.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-screenshots
           path: ${{ runner.temp }}/ui-screenshots/*.png
@@ -235,7 +235,7 @@ jobs:
           (Get-Item -LiteralPath $demo).Length
       - name: Upload live WPF animation demo
         if: ${{ !cancelled() && steps.wpf_smoke.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: RollClip-Motion-Demo
           path: |
@@ -381,13 +381,13 @@ jobs:
           if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $install 'RollClip.exe'))) {
             throw "Silent uninstaller smoke failed."
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: RollClip-Setup-win-x64
           path: artifacts/installer/RollClip-Setup-win-x64.exe
           if-no-files-found: error
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: RollClip-win-x64
           path: artifacts/win-x64/
