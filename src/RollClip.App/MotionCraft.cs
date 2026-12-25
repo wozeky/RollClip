@@ -458,6 +458,15 @@ public static partial class MotionCraft
 
         checkPath.StrokeDashArray = [24, 24];
         checkPath.StrokeDashOffset = 24;
+        if (Springs.ManualClock)
+        {
+            Springs.Animate(checkPath, "CheckDraw", 24.0, 0.0, GlassMotion.Unfold, v => checkPath.StrokeDashOffset = v);
+            var g = EnsureTransformGroup(checkPath);
+            var sc = (ScaleTransform)g.Children[0];
+            Springs.Animate(checkPath, "CheckPop", 0.75, 1.0, GlassMotion.Pop, v => sc.ScaleX = sc.ScaleY = v);
+            return;
+        }
+
         var draw = new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(320))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },

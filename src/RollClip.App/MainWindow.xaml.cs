@@ -232,6 +232,16 @@ public partial class MainWindow : Window
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
             return;
 
+        if (MotionCraft.Springs.ManualClock)
+        {
+            // Offline motion-demo: drive the panel reveal on the manual spring clock (true 1x timing).
+            var tr = (TranslateTransform)target.RenderTransform;
+            MotionCraft.Springs.AnimateOpacity(target, "PanelFade", 0.55, 1.0, GlassMotion.SettleOpacity, v => target.Opacity = v);
+            MotionCraft.Springs.Animate(target, "PanelSlide", 8.0, 0.0, GlassMotion.Unfold, v => tr.Y = v);
+            MotionCraft.AnimateTextReveal(target == SettingsPanel ? SettingsHeading : target == LibraryPanel ? LibraryHeading : HomeHeroTitle);
+            return;
+        }
+
         var duration = TimeSpan.FromMilliseconds(240);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var fade = new DoubleAnimation(0.55, 1.0, duration)
