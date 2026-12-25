@@ -372,12 +372,12 @@ public sealed class ChromeGlass : ContentControl
 
         var metrics = ActiveMetrics;
         var bevelWidth = Variant == GlassVariant.Surface
-            ? Math.Clamp(Math.Min(w, h) * 0.14, 18, 34)
-            : Math.Clamp(Math.Min(w, h) * 0.42, 12, 28);
-        var refractionFactor = Variant == GlassVariant.Elevated ? 0.72 : Variant == GlassVariant.Recessed ? 0.42 : 0.56;
-        var baseDispersionPx = Variant == GlassVariant.Elevated ? 4.4 : Variant == GlassVariant.Recessed ? 2.0 : 3.2;
-        var baseRimIntensity = Variant == GlassVariant.Elevated ? 1.22 : Variant == GlassVariant.Recessed ? 0.62 : 0.96;
-        var depthScale = Variant == GlassVariant.Elevated ? 1.15 : Variant == GlassVariant.Recessed ? 0.70 : 1.0;
+            ? Math.Clamp(Math.Min(w, h) * 0.20, 24, 48)
+            : Math.Clamp(Math.Min(w, h) * 0.48, 16, 36);
+        var refractionFactor = Variant == GlassVariant.Elevated ? 1.12 : Variant == GlassVariant.Recessed ? 0.68 : 0.88;
+        var baseDispersionPx = Variant == GlassVariant.Elevated ? 8.5 : Variant == GlassVariant.Recessed ? 3.8 : 6.2;
+        var baseRimIntensity = Variant == GlassVariant.Elevated ? 1.48 : Variant == GlassVariant.Recessed ? 0.84 : 1.18;
+        var depthScale = Variant == GlassVariant.Elevated ? 1.25 : Variant == GlassVariant.Recessed ? 0.78 : 1.05;
 
         _glassEffect.UpdateGeometry(
             w,
@@ -429,7 +429,7 @@ public sealed class ChromeGlass : ContentControl
             {
                 var blur = new BlurEffect
                 {
-                    Radius = Math.Clamp(effectiveBlur, 2, 32),
+                    Radius = Math.Clamp(effectiveBlur, 1.5, 32),
                     RenderingBias = RenderingBias.Performance
                 };
                 blur.Freeze();
@@ -441,7 +441,7 @@ public sealed class ChromeGlass : ContentControl
             {
                 ClipToBounds = true,
                 Background = BackdropFallbackBrush,
-                Opacity = Variant == GlassVariant.Recessed ? 0.88 : 0.98,
+                Opacity = Variant == GlassVariant.Recessed ? 0.92 : 1.0,
                 Effect = _glassEffect
             };
             lensHost.Children.Add(backdropBorder);
@@ -471,17 +471,17 @@ public sealed class ChromeGlass : ContentControl
         {
             CornerRadius = corner,
             BorderBrush = BuildRimBrush(Variant, metrics),
-            BorderThickness = new Thickness(1.25),
+            BorderThickness = new Thickness(1.35),
             Margin = new Thickness(0.5)
         });
 
-        // 4a. Inner 1px top specular light lip
+        // 4a. Inner 1.25px top specular light lip
         var highlight = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 0)
         };
-        var topPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x40 : Variant == GlassVariant.Elevated ? (byte)0xB0 : (byte)0x80);
+        var topPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x5C : Variant == GlassVariant.Elevated ? (byte)0xD8 : (byte)0xA4);
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0));
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(topPeak, 255, 255, 255), 0.5));
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
@@ -491,7 +491,7 @@ public sealed class ChromeGlass : ContentControl
         {
             CornerRadius = innerCorner,
             BorderBrush = highlight,
-            BorderThickness = new Thickness(0, 1, 0, 0),
+            BorderThickness = new Thickness(0, 1.25, 0, 0),
             Margin = new Thickness(1.5)
         });
 
@@ -501,9 +501,9 @@ public sealed class ChromeGlass : ContentControl
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 0)
         };
-        var botPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x20 : Variant == GlassVariant.Elevated ? (byte)0x58 : (byte)0x38);
+        var botPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x34 : Variant == GlassVariant.Elevated ? (byte)0x84 : (byte)0x56);
         bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 216, 238, 255), 0));
-        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(botPeak, 220, 238, 255), 0.5));
+        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(botPeak, 224, 242, 255), 0.5));
         bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 216, 238, 255), 1));
         bottomCaustic.Freeze();
 
@@ -516,8 +516,8 @@ public sealed class ChromeGlass : ContentControl
         });
 
         // 5. Pointer-tracking radial PressGlow layer (visible only during hover/press, critically damped fade-out)
-        var glowPeak = metrics.SolidSurface ? (byte)0x1E : (byte)0x28;
-        var glowMid = metrics.SolidSurface ? (byte)0x0A : (byte)0x10;
+        var glowPeak = metrics.SolidSurface ? (byte)0x26 : (byte)0x3E;
+        var glowMid = metrics.SolidSurface ? (byte)0x0E : (byte)0x18;
         _pressGlowBrush = new RadialGradientBrush
         {
             MappingMode = BrushMappingMode.RelativeToBoundingBox,

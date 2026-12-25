@@ -11,6 +11,8 @@ public enum GlassStyleProfile
 /// <summary>
 /// Resolved optical and surface multipliers propagated from the central glass style and
 /// accessibility settings to every <c>ChromeGlass</c> surface.
+/// Tuned to Artefact's crystal-clear liquid glass look: crisp low blur, strong circular lens
+/// refraction, luminous vibrancy, and clear visual separation across presets.
 /// </summary>
 public readonly record struct GlassProfileMetrics(
     double BlurMultiplier,
@@ -40,21 +42,21 @@ public readonly record struct GlassProfileMetrics(
         return profile switch
         {
             GlassStyleProfile.Frosted => new GlassProfileMetrics(
-                BlurMultiplier: 2.0,
+                BlurMultiplier: 2.4,
                 RefractionMultiplier: 0.65,
-                DispersionMultiplier: 0.55,
-                DepthEffect: 0.22,
-                RimMultiplier: 0.90,
-                BodyDimMultiplier: 1.28,
+                DispersionMultiplier: 0.45,
+                DepthEffect: 0.25,
+                RimMultiplier: 0.92,
+                BodyDimMultiplier: 1.22,
                 EnableOpticalPipeline: true,
                 SolidSurface: false),
             GlassStyleProfile.Crystal => new GlassProfileMetrics(
-                BlurMultiplier: 0.35,
-                RefractionMultiplier: 1.45,
-                DispersionMultiplier: 1.55,
-                DepthEffect: 0.55,
-                RimMultiplier: 1.25,
-                BodyDimMultiplier: 0.72,
+                BlurMultiplier: 0.22,
+                RefractionMultiplier: 1.95,
+                DispersionMultiplier: 1.90,
+                DepthEffect: 0.80,
+                RimMultiplier: 1.40,
+                BodyDimMultiplier: 0.36,
                 EnableOpticalPipeline: true,
                 SolidSurface: false),
             GlassStyleProfile.Lite => new GlassProfileMetrics(
@@ -67,12 +69,12 @@ public readonly record struct GlassProfileMetrics(
                 EnableOpticalPipeline: false,
                 SolidSurface: false),
             _ => new GlassProfileMetrics(
-                BlurMultiplier: 1.0,
-                RefractionMultiplier: 1.0,
-                DispersionMultiplier: 1.0,
-                DepthEffect: 0.32,
-                RimMultiplier: 1.0,
-                BodyDimMultiplier: 1.0,
+                BlurMultiplier: 0.48,
+                RefractionMultiplier: 1.45,
+                DispersionMultiplier: 1.35,
+                DepthEffect: 0.55,
+                RimMultiplier: 1.22,
+                BodyDimMultiplier: 0.54,
                 EnableOpticalPipeline: true,
                 SolidSurface: false)
         };

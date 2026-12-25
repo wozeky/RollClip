@@ -60,6 +60,8 @@ public partial class MainWindow
             var pumpTask = Task.Run(async () =>
             {
                 var stream = process.StandardInput.BaseStream;
+                var clockStart = Stopwatch.GetTimestamp();
+                var framesWritten = 0L;
                 while (!recordingCts.IsCancellationRequested)
                 {
                     await Dispatcher.InvokeAsync(() =>
@@ -68,8 +70,18 @@ public partial class MainWindow
                         bitmap.Render(RootSurface);
                         bitmap.CopyPixels(pixels, stride, 0);
                     });
-                    await stream.WriteAsync(pixels, recordingCts.Token);
-                    await Task.Delay(1000 / fps, recordingCts.Token);
+
+                    var elapsedSeconds = Stopwatch.GetElapsedTime(clockStart).TotalSeconds;
+                    var targetFrames = Math.Max(framesWritten + 1, (long)Math.Round(elapsedSeconds * fps));
+                    var repeat = (int)Math.Clamp(targetFrames - framesWritten, 1, 15);
+                    for (var i = 0; i < repeat; i++)
+                        await stream.WriteAsync(pixels, recordingCts.Token);
+                    framesWritten += repeat;
+
+                    var nextFrameSeconds = (framesWritten + 1) / (double)fps;
+                    var sleepMs = (int)Math.Round((nextFrameSeconds - Stopwatch.GetElapsedTime(clockStart).TotalSeconds) * 1000.0);
+                    if (sleepMs > 2)
+                        await Task.Delay(sleepMs, recordingCts.Token);
                 }
             });
 

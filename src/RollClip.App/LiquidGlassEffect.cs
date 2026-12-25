@@ -53,7 +53,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
     internal static string? ShaderCompileError { get; private set; }
 
     // Full ps_3_0 optical lens shader: Artefact circleMap bevel, center-to-edge DepthEffect curvature,
-    // corner-weighted 7-tap spectral chromatic dispersion, and sharp angular Fresnel specular falloff.
+    // vibrancy boost, corner+rim weighted 7-tap spectral chromatic dispersion, and sharp angular Fresnel reflections.
     private const string HlslSource = """
         sampler2D input : register(s0);
         float2 PanelSize    : register(c0);
@@ -92,10 +92,12 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float2 grad = rawGrad * rsqrt(dot(rawGrad, rawGrad) + 0.0001);
 
             float2 dirInv = grad * (bevel * InvPanelSize);
-            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - (uv - 0.5) * (0.026 + DepthEffect * 0.036));
+            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - (uv - 0.5) * (0.045 + DepthEffect * 0.055));
 
             float cornerWeight = (p.x * p.y) / max(halfSize.x * halfSize.y, 1.0);
-            float2 dispUv = dirInv * (OpticsParams.y * cornerWeight);
+            float dispSign = (cornerWeight >= 0.0) ? 1.0 : -1.0;
+            float dispMag = abs(cornerWeight) * 0.72 + fresnel * 0.42;
+            float2 dispUv = dirInv * (OpticsParams.y * dispSign * dispMag);
 
             float4 cR = tex2D(input, saturate(baseUv + dispUv));
             float4 cO = tex2D(input, saturate(baseUv + dispUv * 0.6667));
@@ -111,13 +113,18 @@ public sealed class LiquidGlassEffect : ShaderEffect
             col.b = (cC.b + cB.b + cV.b) / 3.0;
             float alpha = (cR.a + cO.a + cY.a + cG.a + cC.a + cB.a + cV.a) / 7.0;
 
+            // Artefact vibrancy boost: enrich refracted light and chromatic separation inside the lens.
+            float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+            col = lerp(float3(luma, luma, luma), col, 1.48);
+
             float ndl = dot(nDir, float2(-0.56, -0.83));
             float topSpec = saturate(ndl);
             float botSpec = saturate(-ndl);
-            float spec = (topSpec * topSpec * topSpec) + (botSpec * botSpec * botSpec) * 0.72;
-            float rimLight = (fresnel * 0.22 + spec * sharpFresnel * 1.24) * RimIntensity;
+            float spec = (topSpec * topSpec * topSpec) + (botSpec * botSpec * botSpec) * 0.78;
+            float rimLight = (fresnel * 0.34 + spec * sharpFresnel * 1.65) * RimIntensity;
+            float internalLift = 1.24 + bevel * 0.62;
 
-            col = col * (1.14 + bevel * 0.42) + float3(0.92, 0.97, 1.0) * rimLight;
+            col = col * internalLift + float3(0.93, 0.98, 1.0) * rimLight;
             return float4(saturate(col) * alpha, alpha);
         }
         """;
@@ -152,8 +159,9 @@ public sealed class LiquidGlassEffect : ShaderEffect
 
             float2 grad = nDir + rel * DepthEffect;
             float2 dirInv = grad * (bevel * InvPanelSize);
-            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - rel * 0.02);
-            float2 dispUv = dirInv * (OpticsParams.y * (rel.x * rel.y));
+            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - rel * 0.045);
+            float dispFactor = rel.x * rel.y * 0.75 + fresnel * 0.45;
+            float2 dispUv = dirInv * (OpticsParams.y * dispFactor);
 
             float4 cG = tex2D(input, baseUv);
             float  cR = tex2D(input, saturate(baseUv + dispUv)).r;
@@ -163,10 +171,10 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float ndl = dot(nDir, float2(-0.56, -0.83));
             float topSpec = saturate(ndl);
             float botSpec = saturate(-ndl);
-            float spec = topSpec * topSpec * topSpec + botSpec * botSpec * 0.55;
-            float rimLight = fresnel * (0.22 + spec * bevel * 1.2) * RimIntensity;
+            float spec = topSpec * topSpec * topSpec + botSpec * botSpec * 0.65;
+            float rimLight = fresnel * (0.34 + spec * bevel * 1.55) * RimIntensity;
 
-            col = col * (1.14 + bevel * 0.42) + float3(0.92, 0.97, 1.0) * rimLight;
+            col = col * (1.26 + bevel * 0.62) + float3(0.93, 0.98, 1.0) * rimLight;
             return float4(saturate(col) * cG.a, cG.a);
         }
         """;
