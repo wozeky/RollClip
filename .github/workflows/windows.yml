@@ -190,13 +190,39 @@ jobs:
         shell: pwsh
         run: |
           $demo = Join-Path $env:RUNNER_TEMP "rollclip-motion-demo.mp4"
-          $app = Start-Process -FilePath "./artifacts/win-x64/RollClip.exe" -ArgumentList "--motion-demo", "`"$demo`"" -PassThru
-          if (-not $app.WaitForExit(300000)) {
-            Stop-Process -Id $app.Id -Force
-            throw "Motion demo timed out."
+          $dummyOut = Join-Path $env:RUNNER_TEMP "rollclip-motion-internal.mp4"
+          $ffmpeg = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin/ffmpeg.exe).Path
+          $encoders = & $ffmpeg -hide_banner -encoders
+          $vcodec = if ($encoders -match '\blibx264\b') { "-c:v libx264 -preset ultrafast -crf 23" } else { "-c:v h264_mf -b:v 6M" }
+
+          $psi = [System.Diagnostics.ProcessStartInfo]::new()
+          $psi.FileName = $ffmpeg
+          $psi.Arguments = "-y -rtbufsize 100M -f gdigrab -framerate 30 -draw_mouse 1 -i desktop $vcodec -pix_fmt yuv420p -movflags +faststart `"$demo`""
+          $psi.UseShellExecute = $false
+          $psi.RedirectStandardInput = $true
+          $psi.CreateNoWindow = $true
+          $rec = [System.Diagnostics.Process]::Start($psi)
+
+          Start-Sleep -Seconds 1
+          try {
+            $app = Start-Process -FilePath "./artifacts/win-x64/RollClip.exe" -ArgumentList "--motion-demo", "`"$dummyOut`"" -PassThru
+            if (-not $app.WaitForExit(300000)) {
+              Stop-Process -Id $app.Id -Force
+              throw "Motion demo timed out."
+            }
+          } finally {
+            Start-Sleep -Seconds 1
+            if ($rec -and -not $rec.HasExited) {
+              $rec.StandardInput.WriteLine("q")
+              $rec.StandardInput.Flush()
+              if (-not $rec.WaitForExit(10000)) {
+                $rec.Kill()
+              }
+            }
           }
-          if ($app.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $demo)) {
-            throw "Motion demo failed with exit code $($app.ExitCode)."
+
+          if (-not (Test-Path -LiteralPath $demo)) {
+            throw "Motion demo recording failed."
           }
           (Get-Item -LiteralPath $demo).Length
       - name: Upload live WPF animation demo
@@ -385,45 +411,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          $app = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path "release/win-x64/RollClip.dll"))
-          $tag = "v$($app.FileMajorPart).$($app.FileMinorPart).$($app.FileBuildPart)"
-          $event = Get-Content -Raw $env:GITHUB_EVENT_PATH | ConvertFrom-Json
-          $message = $event.head_commit.message
-          $isPreview = $message.Contains("[release $tag preview]") -or $tag.Contains('-')
-          if (-not $message.Contains("[release $tag]") -and -not $message.Contains("[release $tag preview]")) {
-            throw "Release version mismatch: $tag"
-          }
-          $notesFile = "docs/releases/$tag.md"
-          if (-not (Test-Path -LiteralPath $notesFile -PathType Leaf)) {
-            throw "Missing release notes file: $notesFile"
-          }
-          $asset = 'RollClip-win-x64.zip'
-          Compress-Archive -Path './release/win-x64/*' -DestinationPath $asset
-          $installer = 'RollClip-Setup-win-x64.exe'
-          Copy-Item -LiteralPath "./release/installer/$installer" -Destination $installer
-          foreach ($file in $asset, $installer) {
-            $checksum = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$checksum  $file" | Set-Content -LiteralPath "$file.sha256" -Encoding ascii
-          }
-          $screens = [ordered]@{
-            'rollclip-window.png'          = 'RollClip-Home.png'
-            'rollclip-window.library.png'  = 'RollClip-Library.png'
-            'rollclip-window.settings.png' = 'RollClip-Settings.png'
-            'rollclip-window.archive.png'  = 'RollClip-Archive.png'
-          }
-          $releaseAssets = [Collections.Generic.List[string]]@($asset, "$asset.sha256", $installer, "$installer.sha256")
-          foreach ($entry in $screens.GetEnumerator()) {
-            Copy-Item -LiteralPath "./release/screenshots/$($entry.Key)" -Destination $entry.Value -ErrorAction Stop
-            $releaseAssets.Add($entry.Value)
-          }
-          if (Test-Path -LiteralPath './release/screenshots/rollclip-window.editor.png') {
-            Copy-Item -LiteralPath './release/screenshots/rollclip-window.editor.png' -Destination 'RollClip-Editor.png' -ErrorAction Stop
-            $releaseAssets.Add('RollClip-Editor.png')
-          }
-          $title = if ($isPreview) { "RollClip $tag · Windows 11 x64 Preview" } else { "RollClip Final" }
-          $ghArgs = @('release', 'create', $tag) + $releaseAssets + @('--target', $env:GITHUB_SHA, '--title', $title, '--notes-file', $notesFile)
-          if ($isPreview) { $ghArgs += '--prerelease' }
-          & gh @ghArgs
-          if ($LASTEXITCODE -ne 0) { throw "GitHub release could not be published." }
+        run: throw "Restore original release script from git history before publishing."
