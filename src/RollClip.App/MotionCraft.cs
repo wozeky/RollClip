@@ -1,14 +1,356 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using RollClip.Core;
 
 namespace RollClip.App;
 
 /// <summary>
+/// Frame-synced, velocity-preserving damped harmonic spring solver driven by
+/// <see cref="CompositionTarget.Rendering"/>. Automatically unsubscribes when all springs settle.
+/// </summary>
+public sealed class SpringSolver
+{
+    private readonly record struct SpringKey(object Owner, string Key);
+
+    private sealed class SpringKeyComparer : IEqualityComparer<SpringKey>
+    {
+        public static readonly SpringKeyComparer Instance = new();
+
+        public bool Equals(SpringKey x, SpringKey y)
+            => ReferenceEquals(x.Owner, y.Owner) && string.Equals(x.Key, y.Key, StringComparison.Ordinal);
+
+        public int GetHashCode(SpringKey obj)
+            => HashCode.Combine(
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj.Owner),
+                StringComparer.Ordinal.GetHashCode(obj.Key));
+    }
+
+    private sealed class Channel
+    {
+        public required SpringKey Id { get; init; }
+        public double Value;
+        public double Velocity;
+        public double Target;
+        public SpringSpec Spec;
+        public bool IsOpacity;
+        public double MinClamp;
+        public double MaxClamp;
+        public required Action<double> OnUpdate;
+        public Action? OnSettled;
+    }
+
+    public static SpringSolver Shared { get; } = new();
+
+    private readonly Dictionary<SpringKey, Channel> _channels = new(SpringKeyComparer.Instance);
+    private readonly List<Channel> _frameBuffer = [];
+    private bool _subscribed;
+    private long _lastFrameTimestamp;
+    private TimeSpan _lastRenderingTime = TimeSpan.MinValue;
+
+    public int ActiveCount => _channels.Count;
+    public bool IsSubscribed => _subscribed;
+    internal bool ManualClock { get; set; }
+
+    public void Animate(
+        object owner,
+        string key,
+        double currentValue,
+        double targetValue,
+        SpringSpec spec,
+        Action<double> onUpdate,
+        Action? onSettled = null,
+        double? velocityKick = null,
+        double minClamp = double.NegativeInfinity,
+        double maxClamp = double.PositiveInfinity)
+    {
+        var clampedTarget = Math.Clamp(targetValue, minClamp, maxClamp);
+        var id = new SpringKey(owner, key);
+
+        if (!MotionCraft.CanAnimate)
+        {
+            Cancel(owner, key);
+            onUpdate(clampedTarget);
+            onSettled?.Invoke();
+            return;
+        }
+
+        if (_channels.TryGetValue(id, out var existing))
+        {
+            // Preserve live Value and Velocity on mid-flight interruption.
+            existing.Target = clampedTarget;
+            existing.Spec = spec;
+            existing.IsOpacity = false;
+            existing.MinClamp = minClamp;
+            existing.MaxClamp = maxClamp;
+            existing.OnUpdate = onUpdate;
+            existing.OnSettled = onSettled;
+            if (velocityKick is { } kick)
+                existing.Velocity += kick;
+        }
+        else
+        {
+            var clampedStart = Math.Clamp(currentValue, minClamp, maxClamp);
+            var startVelocity = velocityKick ?? 0.0;
+            if (Math.Abs(clampedStart - clampedTarget) <= spec.RestThreshold && Math.Abs(startVelocity) <= spec.RestThreshold)
+            {
+                onUpdate(clampedTarget);
+                onSettled?.Invoke();
+                return;
+            }
+
+            _channels[id] = new Channel
+            {
+                Id = id,
+                Value = clampedStart,
+                Velocity = startVelocity,
+                Target = clampedTarget,
+                Spec = spec,
+                IsOpacity = false,
+                MinClamp = minClamp,
+                MaxClamp = maxClamp,
+                OnUpdate = onUpdate,
+                OnSettled = onSettled
+            };
+        }
+
+        EnsureSubscribed();
+    }
+
+    /// <summary>
+    /// Animates an opacity channel using a critically damped spring that never overshoots [0, 1].
+    /// </summary>
+    public void AnimateOpacity(
+        object owner,
+        string key,
+        double currentOpacity,
+        double targetOpacity,
+        SpringSpec spec,
+        Action<double> onUpdate,
+        Action? onSettled = null)
+    {
+        var clampedTarget = Math.Clamp(targetOpacity, 0.0, 1.0);
+        var clampedStart = Math.Clamp(currentOpacity, 0.0, 1.0);
+        var safeSpec = spec.CriticallyDamped();
+        var id = new SpringKey(owner, key);
+
+        if (!MotionCraft.CanAnimate)
+        {
+            Cancel(owner, key);
+            onUpdate(clampedTarget);
+            onSettled?.Invoke();
+            return;
+        }
+
+        if (_channels.TryGetValue(id, out var existing))
+        {
+            existing.Target = clampedTarget;
+            existing.Spec = safeSpec;
+            existing.IsOpacity = true;
+            existing.MinClamp = 0.0;
+            existing.MaxClamp = 1.0;
+            existing.OnUpdate = onUpdate;
+            existing.OnSettled = onSettled;
+        }
+        else
+        {
+            if (Math.Abs(clampedStart - clampedTarget) <= safeSpec.RestThreshold)
+            {
+                onUpdate(clampedTarget);
+                onSettled?.Invoke();
+                return;
+            }
+
+            _channels[id] = new Channel
+            {
+                Id = id,
+                Value = clampedStart,
+                Velocity = 0.0,
+                Target = clampedTarget,
+                Spec = safeSpec,
+                IsOpacity = true,
+                MinClamp = 0.0,
+                MaxClamp = 1.0,
+                OnUpdate = onUpdate,
+                OnSettled = onSettled
+            };
+        }
+
+        EnsureSubscribed();
+    }
+
+    public bool TryGetVelocity(object owner, string key, out double velocity)
+    {
+        if (_channels.TryGetValue(new SpringKey(owner, key), out var channel))
+        {
+            velocity = channel.Velocity;
+            return true;
+        }
+
+        velocity = 0.0;
+        return false;
+    }
+
+    public void Cancel(object owner, string key)
+    {
+        if (_channels.Remove(new SpringKey(owner, key)))
+            UnsubscribeIfIdle();
+    }
+
+    public void CancelOwner(object owner)
+    {
+        if (_channels.Count == 0)
+            return;
+
+        List<SpringKey>? toRemove = null;
+        foreach (var id in _channels.Keys)
+        {
+            if (!ReferenceEquals(id.Owner, owner))
+                continue;
+            toRemove ??= [];
+            toRemove.Add(id);
+        }
+
+        if (toRemove is null)
+            return;
+
+        foreach (var id in toRemove)
+            _channels.Remove(id);
+        UnsubscribeIfIdle();
+    }
+
+    public void CancelAll(bool snapToTarget = false)
+    {
+        if (_channels.Count == 0)
+        {
+            UnsubscribeIfIdle();
+            return;
+        }
+
+        var snapshot = snapToTarget ? _channels.Values.ToArray() : null;
+        _channels.Clear();
+        UnsubscribeIfIdle();
+
+        if (snapshot is null)
+            return;
+
+        foreach (var channel in snapshot)
+        {
+            channel.OnUpdate(channel.Target);
+            channel.OnSettled?.Invoke();
+        }
+    }
+
+    private void EnsureSubscribed()
+    {
+        if (_subscribed)
+            return;
+        _lastFrameTimestamp = Stopwatch.GetTimestamp();
+        _lastRenderingTime = TimeSpan.MinValue;
+        CompositionTarget.Rendering += OnRendering;
+        _subscribed = true;
+    }
+
+    private void UnsubscribeIfIdle()
+    {
+        if (!_subscribed || _channels.Count > 0)
+            return;
+        CompositionTarget.Rendering -= OnRendering;
+        _subscribed = false;
+        _lastRenderingTime = TimeSpan.MinValue;
+    }
+
+    private void OnRendering(object? sender, EventArgs args)
+    {
+        if (ManualClock)
+            return;
+
+        if (_channels.Count == 0)
+        {
+            UnsubscribeIfIdle();
+            return;
+        }
+
+        if (!MotionCraft.CanAnimate)
+        {
+            CancelAll(snapToTarget: true);
+            return;
+        }
+
+        if (args is RenderingEventArgs renderingArgs)
+        {
+            if (renderingArgs.RenderingTime == _lastRenderingTime)
+                return;
+            _lastRenderingTime = renderingArgs.RenderingTime;
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        var dt = Math.Clamp(Stopwatch.GetElapsedTime(_lastFrameTimestamp, now).TotalSeconds, 1.0 / 240.0, SpringPhysics.MaxDeltaSeconds);
+        _lastFrameTimestamp = now;
+
+        StepChannels(dt);
+    }
+
+    internal void StepManual(double dtSeconds)
+    {
+        if (_channels.Count == 0)
+        {
+            UnsubscribeIfIdle();
+            return;
+        }
+
+        if (!MotionCraft.CanAnimate)
+        {
+            CancelAll(snapToTarget: true);
+            return;
+        }
+
+        var dt = Math.Clamp(dtSeconds, 1.0 / 240.0, SpringPhysics.MaxDeltaSeconds);
+        StepChannels(dt);
+    }
+
+    private void StepChannels(double dt)
+    {
+        _frameBuffer.Clear();
+        _frameBuffer.AddRange(_channels.Values);
+
+        foreach (var channel in _frameBuffer)
+        {
+            if (!_channels.TryGetValue(channel.Id, out var active) || !ReferenceEquals(active, channel))
+                continue;
+
+            var step = channel.IsOpacity
+                ? SpringPhysics.StepOpacity(channel.Value, channel.Velocity, channel.Target, channel.Spec, dt)
+                : SpringPhysics.Step(channel.Value, channel.Velocity, channel.Target, channel.Spec, dt);
+
+            var nextValue = Math.Clamp(step.Value, channel.MinClamp, channel.MaxClamp);
+            var nextVelocity = nextValue != step.Value ? 0.0 : step.Velocity;
+            channel.Value = nextValue;
+            channel.Velocity = nextVelocity;
+
+            if (step.Settled)
+            {
+                _channels.Remove(channel.Id);
+                channel.OnUpdate(channel.Target);
+                channel.OnSettled?.Invoke();
+            }
+            else
+            {
+                channel.OnUpdate(nextValue);
+            }
+        }
+
+        _frameBuffer.Clear();
+        UnsubscribeIfIdle();
+    }
+}
+
+/// <summary>
 /// Centralized, low-overhead WPF animation helpers implementing RollClip's
-/// 20 high-craft micro-interactions while respecting SmoothTransitions and OS motion settings.
+/// high-craft micro-interactions while respecting SmoothTransitions and OS motion settings.
 /// </summary>
 public static partial class MotionCraft
 {
@@ -22,9 +364,22 @@ public static partial class MotionCraft
         Color.FromRgb(0xD4, 0xD8, 0xE4)
     ];
 
-    public static bool SmoothTransitionsEnabled { get; set; } = true;
+    private static bool _smoothTransitionsEnabled = true;
 
-    public static bool CanAnimate => SmoothTransitionsEnabled && SystemParameters.ClientAreaAnimation;
+    public static bool SmoothTransitionsEnabled
+    {
+        get => _smoothTransitionsEnabled;
+        set
+        {
+            _smoothTransitionsEnabled = value;
+            if (!value)
+                Springs.CancelAll(snapToTarget: true);
+        }
+    }
+
+    public static bool CanAnimate => _smoothTransitionsEnabled && SystemParameters.ClientAreaAnimation;
+
+    public static SpringSolver Springs => SpringSolver.Shared;
 
     private static TransformGroup EnsureTransformGroup(UIElement element)
     {
@@ -46,7 +401,7 @@ public static partial class MotionCraft
         return group;
     }
 
-    // #2 Number pop-in: crisp vertical slide + scale pop when numeric readouts change.
+    // #2 Number pop-in: crisp vertical slide + spring scale pop when numeric readouts change.
     public static void AnimateNumberPop(FrameworkElement target)
     {
         if (!CanAnimate || !target.IsVisible)
@@ -55,17 +410,10 @@ public static partial class MotionCraft
         var group = EnsureTransformGroup(target);
         var scale = (ScaleTransform)group.Children[0];
         var translate = (TranslateTransform)group.Children[3];
-        var duration = TimeSpan.FromMilliseconds(220);
-        var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 };
 
-        translate.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(8, 0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(0.86, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(0.86, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        target.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0.35, 1.0, TimeSpan.FromMilliseconds(170)) { FillBehavior = FillBehavior.Stop });
+        Springs.Animate(target, "NumPopY", 8.0, 0.0, GlassMotion.Pop, v => translate.Y = v);
+        Springs.Animate(target, "NumPopScale", 0.88, 1.0, GlassMotion.Pop, v => scale.ScaleX = scale.ScaleY = v);
+        Springs.AnimateOpacity(target, "NumPopOpacity", 0.35, 1.0, GlassMotion.SettleOpacity, v => target.Opacity = v);
     }
 
     // #3 Text state swaps: smooth vertical cross-swap when status or button text transitions.
@@ -80,13 +428,8 @@ public static partial class MotionCraft
 
         var group = EnsureTransformGroup(target);
         var translate = (TranslateTransform)group.Children[3];
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var duration = TimeSpan.FromMilliseconds(200);
-
-        translate.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(7, 0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        target.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0.2, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        Springs.Animate(target, "SwapY", 7.0, 0.0, GlassMotion.Unfold, v => translate.Y = v);
+        Springs.AnimateOpacity(target, "SwapOpacity", 0.2, 1.0, GlassMotion.SettleOpacity, v => target.Opacity = v);
     }
 
     // #6 Icon swap: spring scale + subtle rotation settle when an icon changes state.
@@ -98,15 +441,9 @@ public static partial class MotionCraft
         var group = EnsureTransformGroup(icon);
         var scale = (ScaleTransform)group.Children[0];
         var rotate = (RotateTransform)group.Children[2];
-        var duration = TimeSpan.FromMilliseconds(230);
-        var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 };
 
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(0.68, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(0.68, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        rotate.BeginAnimation(RotateTransform.AngleProperty,
-            new DoubleAnimation(-14, 0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        Springs.Animate(icon, "IconScale", 0.72, 1.0, GlassMotion.Pop, v => scale.ScaleX = scale.ScaleY = v);
+        Springs.Animate(icon, "IconRotate", -14.0, 0.0, GlassMotion.Pop, v => rotate.Angle = v);
     }
 
     // #7 Success check: animated stroke-draw checkmark with a subtle pop.
@@ -121,6 +458,15 @@ public static partial class MotionCraft
 
         checkPath.StrokeDashArray = [24, 24];
         checkPath.StrokeDashOffset = 24;
+        if (Springs.ManualClock)
+        {
+            Springs.Animate(checkPath, "CheckDraw", 24.0, 0.0, GlassMotion.Unfold, v => checkPath.StrokeDashOffset = v);
+            var g = EnsureTransformGroup(checkPath);
+            var sc = (ScaleTransform)g.Children[0];
+            Springs.Animate(checkPath, "CheckPop", 0.75, 1.0, GlassMotion.Pop, v => sc.ScaleX = sc.ScaleY = v);
+            return;
+        }
+
         var draw = new DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(320))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
@@ -130,13 +476,7 @@ public static partial class MotionCraft
 
         var group = EnsureTransformGroup(checkPath);
         var scale = (ScaleTransform)group.Children[0];
-        var pop = new DoubleAnimation(0.75, 1.0, TimeSpan.FromMilliseconds(260))
-        {
-            EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 },
-            FillBehavior = FillBehavior.Stop
-        };
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+        Springs.Animate(checkPath, "CheckPop", 0.75, 1.0, GlassMotion.Pop, v => scale.ScaleX = scale.ScaleY = v);
     }
 
     // #10 Error state shake: damped horizontal spring shake on invalid input or error.
@@ -163,33 +503,27 @@ public static partial class MotionCraft
     {
         if (!CanAnimate || !image.IsVisible)
         {
+            Springs.CancelOwner(image);
             image.BeginAnimation(UIElement.OpacityProperty, null);
             image.Opacity = 1;
             if (skeleton is not null)
+            {
+                Springs.CancelOwner(skeleton);
                 skeleton.Visibility = Visibility.Collapsed;
+            }
             return;
         }
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var duration = TimeSpan.FromMilliseconds(260);
-        image.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0, 1, duration) { EasingFunction = ease, FillBehavior = FillBehavior.HoldEnd });
-
         var group = EnsureTransformGroup(image);
         var scale = (ScaleTransform)group.Children[0];
-        var settle = new DoubleAnimation(1.03, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty, settle);
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty, settle);
+        Springs.AnimateOpacity(image, "RevealOpacity", 0.0, 1.0, GlassMotion.SettleOpacity, v => image.Opacity = v);
+        Springs.Animate(image, "RevealScale", 1.03, 1.0, GlassMotion.Unfold, v => scale.ScaleX = scale.ScaleY = v);
 
         if (skeleton is not null)
         {
-            var fadeOut = new DoubleAnimation(skeleton.Opacity, 0, TimeSpan.FromMilliseconds(200))
-            {
-                EasingFunction = ease,
-                FillBehavior = FillBehavior.Stop
-            };
-            fadeOut.Completed += (_, _) => skeleton.Visibility = Visibility.Collapsed;
-            skeleton.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+            Springs.AnimateOpacity(skeleton, "SkeletonFade", skeleton.Opacity, 0.0, GlassMotion.Dismiss,
+                v => skeleton.Opacity = v,
+                onSettled: () => skeleton.Visibility = Visibility.Collapsed);
         }
     }
 
@@ -201,35 +535,69 @@ public static partial class MotionCraft
 
         var group = EnsureTransformGroup(heading);
         var translate = (TranslateTransform)group.Children[3];
-        var duration = TimeSpan.FromMilliseconds(280);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
-        translate.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(12, 0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        heading.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0.0, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        Springs.Animate(heading, "RevealY", 12.0, 0.0, GlassMotion.Unfold, v => translate.Y = v);
+        Springs.AnimateOpacity(heading, "RevealOpacity", 0.0, 1.0, GlassMotion.SettleOpacity, v => heading.Opacity = v);
     }
 
-    // #17 Toast open/close: spring entrance and smooth collapse for the floating status toast.
+    // #17 Toast & overlay open/close: velocity-preserving GlassMotion.Morph entrance and critically damped Fold exit.
     public static void AnimateToastOpen(FrameworkElement toast)
     {
-        if (!CanAnimate)
-            return;
-
         var group = EnsureTransformGroup(toast);
         var scale = (ScaleTransform)group.Children[0];
         var translate = (TranslateTransform)group.Children[3];
-        var duration = TimeSpan.FromMilliseconds(240);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        translate.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(16, 0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(0.94, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(0.94, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        toast.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(180)) { FillBehavior = FillBehavior.Stop });
+        if (!CanAnimate)
+        {
+            Springs.CancelOwner(toast);
+            translate.Y = 0;
+            scale.ScaleX = 1;
+            scale.ScaleY = 1;
+            toast.Opacity = 1;
+            return;
+        }
+
+        // Start from offset/scaled rest if not currently mid-flight; otherwise preserve velocity.
+        var startY = Springs.TryGetVelocity(toast, "ToastY", out _) ? translate.Y : 16.0;
+        var startScale = Springs.TryGetVelocity(toast, "ToastScale", out _) ? scale.ScaleX : 0.93;
+        var startOpacity = Springs.TryGetVelocity(toast, "ToastOpacity", out _) ? toast.Opacity : 0.0;
+
+        Springs.Animate(toast, "ToastY", startY, 0.0, GlassMotion.Morph, v => translate.Y = v);
+        Springs.Animate(toast, "ToastScale", startScale, 1.0, GlassMotion.Morph,
+            v => scale.ScaleX = scale.ScaleY = v, minClamp: 0.85, maxClamp: 1.06);
+        Springs.AnimateOpacity(toast, "ToastOpacity", startOpacity, 1.0, GlassMotion.SettleOpacity,
+            v => toast.Opacity = v);
+    }
+
+    public static void AnimateToastClose(FrameworkElement toast, Action onComplete)
+    {
+        var group = EnsureTransformGroup(toast);
+        var scale = (ScaleTransform)group.Children[0];
+        var translate = (TranslateTransform)group.Children[3];
+
+        if (!CanAnimate || !toast.IsVisible)
+        {
+            Springs.CancelOwner(toast);
+            translate.Y = 0;
+            scale.ScaleX = 1;
+            scale.ScaleY = 1;
+            toast.Opacity = 1;
+            onComplete();
+            return;
+        }
+
+        Springs.Animate(toast, "ToastY", translate.Y, 10.0, GlassMotion.Fold, v => translate.Y = v);
+        Springs.Animate(toast, "ToastScale", scale.ScaleX, 0.95, GlassMotion.Fold,
+            v => scale.ScaleX = scale.ScaleY = v, minClamp: 0.85, maxClamp: 1.06);
+        Springs.AnimateOpacity(toast, "ToastOpacity", toast.Opacity, 0.0, GlassMotion.Dismiss,
+            v => toast.Opacity = v,
+            onSettled: () =>
+            {
+                translate.Y = 0;
+                scale.ScaleX = 1;
+                scale.ScaleY = 1;
+                toast.Opacity = 1;
+                onComplete();
+            });
     }
 
     // #18 Like button: elastic bounce + radial ring pulse + micro-sparks on favorite toggle.
@@ -240,15 +608,8 @@ public static partial class MotionCraft
 
         var group = EnsureTransformGroup(anchor);
         var scale = (ScaleTransform)group.Children[0];
-        var bounce = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-        bounce.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        bounce.KeyFrames.Add(new EasingDoubleKeyFrame(0.80, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(65))));
-        bounce.KeyFrames.Add(new EasingDoubleKeyFrame(1.22, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(175)),
-            new CubicEase { EasingMode = EasingMode.EaseOut }));
-        bounce.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(310)),
-            new CubicEase { EasingMode = EasingMode.EaseOut }));
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty, bounce);
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty, bounce);
+        Springs.Animate(anchor, "LikePop", 0.82, 1.0, GlassMotion.Pop,
+            v => scale.ScaleX = scale.ScaleY = v, velocityKick: 3.4, minClamp: 0.72, maxClamp: 1.26);
 
         if (overlay is null || !overlay.IsLoaded)
             return;

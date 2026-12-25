@@ -113,6 +113,12 @@
  <sys:String x:Key="Str_InterfaceSounds">Interface sounds</sys:String>
  <sys:String x:Key="Str_MotionHint">Paused automatically during capture and in the background.</sys:String>
  <sys:String x:Key="Str_SmoothTransitions">Smooth page transitions</sys:String>
+ <sys:String x:Key="Str_ReduceTransparency">Reduce transparency (solid surfaces)</sys:String>
+ <sys:String x:Key="Str_GlassStyleLabel">Glass material</sys:String>
+ <sys:String x:Key="Str_GlassStyleDefault">Default · Balanced lens</sys:String>
+ <sys:String x:Key="Str_GlassStyleFrosted">Frosted · Soft diffusion</sys:String>
+ <sys:String x:Key="Str_GlassStyleCrystal">Crystal · Deep prism</sys:String>
+ <sys:String x:Key="Str_GlassStyleLite">Lite · No shader or blur</sys:String>
  <sys:String x:Key="Str_ArchiveExpander">Backup &amp; storage</sys:String>
  <sys:String x:Key="Str_ArchiveOff">Automatic backup off</sys:String>
  <sys:String x:Key="Str_ArchiveHint">Choose a Drive-synced folder; new clips are copied here too.</sys:String>

@@ -60,19 +60,29 @@
       <Path Data="M -80,150 C 290,45 780,220 1280,70" Stroke="#1EFFFFFF" StrokeThickness="1"/>
       <Path Data="M -80,695 C 330,520 790,670 1280,535" Stroke="#1CE2F2FF" StrokeThickness="1"/>
 
-      <!-- Blurred dual-band optical ribbons framing the center headline while illuminating glass bezels -->
-      <Canvas Width="1200" Height="840" Opacity="0.68">
+      <!-- Blurred atmospheric optical ribbons framing the center headline while illuminating glass bezels -->
+      <Canvas Width="1200" Height="840" Opacity="0.88">
        <Canvas.Effect>
-        <BlurEffect Radius="26" RenderingBias="Performance"/>
+        <BlurEffect Radius="20" RenderingBias="Performance"/>
        </Canvas.Effect>
        <!-- Upper optical band (passes behind Top Nav & Source Selector pill) -->
-       <Path Data="M -60,210 C 260,25 740,215 1280,40" Stroke="#566EC2FF" StrokeThickness="38" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -45,230 C 275,45 755,235 1280,60" Stroke="#368878F0" StrokeThickness="22" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -60,218 C 260,33 740,223 1280,48" Stroke="#4CFFFFFF" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -60,185 C 260,12 740,210 1280,28" Stroke="#7E72C8FF" StrokeThickness="42" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -45,205 C 275,32 755,230 1280,48" Stroke="#4C9684FA" StrokeThickness="24" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#7CFFFFFF" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
        <!-- Lower optical band (passes behind Duration pill, Telemetry bar & Library action capsule) -->
-       <Path Data="M -80,715 C 310,510 780,690 1280,485" Stroke="#526EC2FF" StrokeThickness="40" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -60,735 C 330,530 800,710 1280,505" Stroke="#348878F0" StrokeThickness="20" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       <Path Data="M -80,722 C 310,517 780,697 1280,492" Stroke="#48FFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -80,690 C 310,490 780,680 1280,465" Stroke="#7872C8FF" StrokeThickness="44" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -60,710 C 330,510 800,700 1280,485" Stroke="#4A9684FA" StrokeThickness="22" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#74FFFFFF" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      </Canvas>
+      <!-- Crisp refractive caustic filaments so curved glass bevels visibly bend and magnify light -->
+      <Canvas Width="1200" Height="840" Opacity="0.72">
+       <Canvas.Effect>
+        <BlurEffect Radius="3" RenderingBias="Performance"/>
+       </Canvas.Effect>
+       <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#88E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -60,222 C 270,56 750,248 1280,72" Stroke="#48B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#84E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+       <Path Data="M -70,664 C 315,468 785,650 1280,438" Stroke="#44B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
       </Canvas>
      </Canvas>
     </Viewbox>
@@ -112,18 +122,43 @@
     </Ellipse>
    </StackPanel>
 
-   <!-- Floating Top Glass Capsule Navigation -->
-   <local:ChromeGlass Variant="Elevated" Radius="20" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+   <!-- Floating Top Glass Capsule Navigation with Sliding Frosted Thumb -->
+   <local:ChromeGlass x:Name="TopNavGlass" Variant="Elevated" Radius="20" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
                       HorizontalAlignment="Center" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4">
-     <Button x:Name="HomeNav" local:UiSounds.Cue="Home2" Style="{StaticResource ActiveNavButton}" Click="Home_Click"
-             Content="{DynamicResource Str_Home}" AutomationProperties.Name="{DynamicResource Str_Home}"/>
-     <Button x:Name="LibraryNav" local:UiSounds.Cue="Library2" Style="{StaticResource NavButton}" Click="Library_Click"
-             Margin="4,0" Content="{DynamicResource Str_NavArchive}" ToolTip="{DynamicResource Str_ClipLibrary}"
-             AutomationProperties.Name="{DynamicResource Str_ClipLibrary}"/>
-     <Button x:Name="SettingsNav" Style="{StaticResource NavButton}" Click="Settings_Click"
-             Content="{DynamicResource Str_Settings}" AutomationProperties.Name="{DynamicResource Str_Settings}"/>
-    </StackPanel>
+    <Grid x:Name="TopNavTrack" Margin="4" SizeChanged="TopNavTrack_SizeChanged"
+          PreviewMouseLeftButtonDown="TopNavTrack_MouseDown" PreviewMouseMove="TopNavTrack_MouseMove"
+          PreviewMouseLeftButtonUp="TopNavTrack_MouseUp" LostMouseCapture="TopNavTrack_LostCapture">
+     <Border x:Name="ActiveNavThumb" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+             CornerRadius="15" BorderThickness="1.2" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"
+             RenderTransformOrigin="0.5,0.5">
+      <Border.RenderTransform>
+       <TransformGroup>
+        <ScaleTransform x:Name="ActiveNavThumbScale" ScaleX="1" ScaleY="1"/>
+        <TranslateTransform x:Name="ActiveNavThumbTranslate" X="0" Y="0"/>
+       </TransformGroup>
+      </Border.RenderTransform>
+      <Border.Background>
+       <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#5CFFFFFF" Offset="0"/>
+        <GradientStop Color="#2AD8EEFF" Offset="0.48"/>
+        <GradientStop Color="#36B8DCFF" Offset="1"/>
+       </LinearGradientBrush>
+      </Border.Background>
+      <Grid>
+       <Border CornerRadius="14" Margin="1" BorderThickness="0,1.25,0,0" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"/>
+       <Border CornerRadius="14" Margin="1" BorderThickness="0,0,0,1" BorderBrush="#78DCEEFF" IsHitTestVisible="False"/>
+      </Grid>
+     </Border>
+     <StackPanel x:Name="TopNavButtons" Orientation="Horizontal" VerticalAlignment="Center">
+      <Button x:Name="HomeNav" local:UiSounds.Cue="Home2" Style="{StaticResource ActiveNavButton}" Click="Home_Click"
+              Content="{DynamicResource Str_Home}" AutomationProperties.Name="{DynamicResource Str_Home}"/>
+      <Button x:Name="LibraryNav" local:UiSounds.Cue="Library2" Style="{StaticResource NavButton}" Click="Library_Click"
+              Margin="4,0" Content="{DynamicResource Str_NavArchive}" ToolTip="{DynamicResource Str_ClipLibrary}"
+              AutomationProperties.Name="{DynamicResource Str_ClipLibrary}"/>
+      <Button x:Name="SettingsNav" Style="{StaticResource NavButton}" Click="Settings_Click"
+              Content="{DynamicResource Str_Settings}" AutomationProperties.Name="{DynamicResource Str_Settings}"/>
+     </StackPanel>
+    </Grid>
    </local:ChromeGlass>
 
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -156,9 +191,9 @@
     </Grid>
 
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="664">
-     <!-- Floating Glass Capture Source Selector Pill (#1 3D Tilt) -->
+     <!-- Floating Glass Capture Source Selector Pill (#1 3D Tilt + LiquidPress) -->
      <local:ChromeGlass Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
-                        HorizontalAlignment="Stretch" local:MotionCraft.EnableTilt="True">
+                        HorizontalAlignment="Stretch" local:MotionCraft.EnableTilt="True" local:MotionCraft.LiquidPress="True">
       <Grid Margin="8,7">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
@@ -282,10 +317,10 @@
       </Grid>
      </StackPanel>
 
-     <!-- Dotted Glass Pill Duration Selector (#1 3D Tilt + #2 Number Pop-In) -->
+     <!-- Dotted Glass Pill Duration Selector (#1 3D Tilt + LiquidPress + #2 Number Pop-In) -->
      <StackPanel HorizontalAlignment="Center" Margin="0,20,0,0">
       <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
-                         Width="492" Height="50" local:MotionCraft.EnableTilt="True">
+                         Width="492" Height="50" local:MotionCraft.EnableTilt="True" local:MotionCraft.LiquidPress="True">
        <Grid>
         <!-- Sliding Inner Frosted Fill + Vertical White Needle -->
         <Border x:Name="DurationFillPill" HorizontalAlignment="Left" Width="260" Margin="2" CornerRadius="23"
@@ -296,7 +331,12 @@
            <GradientStop Color="#3CE8F4FF" Offset="1"/>
           </LinearGradientBrush>
          </Border.Background>
-         <Border Width="2" Height="18" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+         <Border x:Name="DurationNeedle" Width="2" Height="18" CornerRadius="1" Background="#FFFFFF"
+                 HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" RenderTransformOrigin="0.5,0.5">
+          <Border.RenderTransform>
+           <ScaleTransform x:Name="DurationNeedleScale" ScaleX="1" ScaleY="1"/>
+          </Border.RenderTransform>
+         </Border>
         </Border>
 
         <Grid>
@@ -551,12 +591,20 @@
             <ComboBoxItem Content="{DynamicResource Str_LanguageEn}"/>
             <ComboBoxItem Content="{DynamicResource Str_LanguageTr}"/>
            </ComboBox>
+           <TextBlock Text="{DynamicResource Str_GlassStyleLabel}" Style="{StaticResource Caption}" Margin="0,12,0,5"/>
+           <ComboBox x:Name="GlassStyleChoice" SelectionChanged="GlassStyleChoice_Changed" AutomationProperties.Name="{DynamicResource Str_GlassStyleLabel}">
+            <ComboBoxItem Content="{DynamicResource Str_GlassStyleDefault}"/>
+            <ComboBoxItem Content="{DynamicResource Str_GlassStyleFrosted}"/>
+            <ComboBoxItem Content="{DynamicResource Str_GlassStyleCrystal}"/>
+            <ComboBoxItem Content="{DynamicResource Str_GlassStyleLite}"/>
+           </ComboBox>
           </StackPanel>
           <StackPanel Grid.Column="2">
            <CheckBox x:Name="StartWithWindows" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_StartWithWindows}"/>
            <CheckBox x:Name="MotionEnabled" Content="{DynamicResource Str_MotionEnabled}" Click="Motion_Click"/>
            <CheckBox x:Name="InterfaceSounds" Content="{DynamicResource Str_InterfaceSounds}" Click="InterfaceSounds_Click"/>
-           <CheckBox x:Name="SmoothTransitions" Content="{DynamicResource Str_SmoothTransitions}"/>
+           <CheckBox x:Name="SmoothTransitions" Content="{DynamicResource Str_SmoothTransitions}" Click="SmoothTransitions_Click"/>
+           <CheckBox x:Name="ReduceTransparency" Content="{DynamicResource Str_ReduceTransparency}" Click="ReduceTransparency_Click"/>
           </StackPanel>
          </Grid>
          <TextBlock Text="{DynamicResource Str_MotionHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -926,11 +974,11 @@
      </ListBox.ItemTemplate>
     </ListBox>
 
-    <!-- Monochrome Picture-in-Picture Quick Monitor -->
-    <Border x:Name="QuickPreviewBar" Grid.Row="2" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-            Width="336" Height="224" Margin="0,0,10,10" Background="#F40A0B0E" BorderBrush="{StaticResource GlassRim}"
-            BorderThickness="1" CornerRadius="16" Padding="10">
-     <Grid>
+    <!-- Monochrome Picture-in-Picture Quick Monitor (Liquid Glass Surface) -->
+    <local:ChromeGlass x:Name="QuickPreviewBar" Grid.Row="2" Variant="Elevated" Radius="16" BlurRadius="10"
+                       BackdropTarget="{Binding ElementName=BackdropStage}" Visibility="Collapsed"
+                       VerticalAlignment="Bottom" HorizontalAlignment="Right" Width="336" Height="224" Margin="0,0,10,10">
+     <Grid Margin="10">
       <Grid.RowDefinitions>
        <RowDefinition Height="Auto"/>
        <RowDefinition Height="*"/>
@@ -954,7 +1002,7 @@
                FontSize="11.5" Content="{DynamicResource Str_Mute}" Click="QuickPreviewMute_Click"/>
       </StackPanel>
      </Grid>
-    </Border>
+    </local:ChromeGlass>
 
     <TextBlock x:Name="GalleryEmpty" Grid.Row="2" Text="{DynamicResource Str_GalleryEmptyDefault}"
                Foreground="{StaticResource SecondaryTextBrush}" FontSize="14"
@@ -1013,12 +1061,13 @@
    </Grid>
   </Grid>
 
-  <!-- #17 Floating Toast Open/Close + #7 Success Check (Zero Layout Shift) -->
-  <Border x:Name="ToastHost" Panel.ZIndex="20" MaxWidth="680" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-          Margin="0,0,0,18" Padding="14,8" CornerRadius="18" Background="#F20B0D14" BorderBrush="#38FFFFFF" BorderThickness="1"
-          IsVisibleChanged="ToastHost_VisibilityChanged">
-   <Border.Style>
-    <Style TargetType="Border">
+  <!-- #17 Floating Toast Open/Close + #7 Success Check (Liquid Glass Surface, Zero Layout Shift) -->
+  <local:ChromeGlass x:Name="ToastHost" Variant="Elevated" Radius="18" BlurRadius="10"
+                     BackdropTarget="{Binding ElementName=BackdropStage}" Panel.ZIndex="20" MaxWidth="680"
+                     HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
+                     IsVisibleChanged="ToastHost_VisibilityChanged">
+   <local:ChromeGlass.Style>
+    <Style TargetType="local:ChromeGlass">
      <Setter Property="Visibility" Value="Visible"/>
      <Style.Triggers>
       <MultiDataTrigger>
@@ -1030,8 +1079,8 @@
       </MultiDataTrigger>
      </Style.Triggers>
     </Style>
-   </Border.Style>
-   <StackPanel>
+   </local:ChromeGlass.Style>
+   <StackPanel Margin="14,8">
     <ProgressBar x:Name="UploadProgress" Height="3.5" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,6"/>
     <Grid>
      <Grid.ColumnDefinitions>
@@ -1054,7 +1103,7 @@
      </Button>
     </Grid>
    </StackPanel>
-  </Border>
+  </local:ChromeGlass>
 
   <!-- #4 Confetti Burst & #18 Like Burst Particle Overlay -->
   <Canvas x:Name="FxOverlayCanvas" Panel.ZIndex="30" IsHitTestVisible="False"/>

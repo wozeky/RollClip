@@ -1,21 +1,128 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using RollClip.Core;
 
 namespace RollClip.App;
 
 public static partial class MotionCraft
 {
-    // #1 3D tilt: subtle pointer-reactive 2.5D perspective tilt + lift on glass cards & capsules.
+    private const double PressKickVelocity = 1.8;
+    private const double ReleaseWobbleKickVelocity = 7.8;
+
+    private sealed class InteractiveSurfaceState
+    {
+        public double TiltSkewX;
+        public double TiltSkewY;
+        public double TiltOffsetX;
+        public double TiltOffsetY;
+        public double TiltScale;
+
+        public double PressProgress;
+        public double DragOffsetX;
+        public double DragOffsetY;
+        public double Wobble;
+
+        public bool IsPressed;
+        public long DownTimestamp;
+        public Point PressStart;
+        public DispatcherTimer? ReleaseTimer;
+    }
+
+    private static readonly DependencyProperty SurfaceStateProperty =
+        DependencyProperty.RegisterAttached("SurfaceState", typeof(InteractiveSurfaceState), typeof(MotionCraft),
+            new PropertyMetadata(null));
+
+    private static InteractiveSurfaceState GetOrCreateState(FrameworkElement element)
+    {
+        if (element.GetValue(SurfaceStateProperty) is InteractiveSurfaceState existing)
+            return existing;
+
+        var created = new InteractiveSurfaceState();
+        element.SetValue(SurfaceStateProperty, created);
+        return created;
+    }
+
+    private static void ApplyCompositeTransform(FrameworkElement element, InteractiveSurfaceState state)
+    {
+        var group = EnsureTransformGroup(element);
+        var scale = (ScaleTransform)group.Children[0];
+        var skew = (SkewTransform)group.Children[1];
+        var translate = (TranslateTransform)group.Children[3];
+
+        var result = SpringPhysics.ComputeLiquidTransform(
+            element.ActualWidth,
+            element.ActualHeight,
+            state.PressProgress,
+            state.DragOffsetX,
+            state.DragOffsetY,
+            state.Wobble,
+            state.TiltSkewX,
+            state.TiltSkewY,
+            state.TiltOffsetX,
+            state.TiltOffsetY,
+            state.TiltScale);
+
+        scale.ScaleX = result.ScaleX;
+        scale.ScaleY = result.ScaleY;
+        skew.AngleX = result.SkewX;
+        skew.AngleY = result.SkewY;
+        translate.X = result.TranslateX;
+        translate.Y = result.TranslateY;
+    }
+
+    private static void ResetSurfaceImmediate(FrameworkElement element)
+    {
+        Springs.CancelOwner(element);
+        if (element.GetValue(SurfaceStateProperty) is InteractiveSurfaceState state)
+        {
+            state.ReleaseTimer?.Stop();
+            state.IsPressed = false;
+            state.TiltSkewX = 0;
+            state.TiltSkewY = 0;
+            state.TiltOffsetX = 0;
+            state.TiltOffsetY = 0;
+            state.TiltScale = 0;
+            state.PressProgress = 0;
+            state.DragOffsetX = 0;
+            state.DragOffsetY = 0;
+            state.Wobble = 0;
+        }
+
+        if (element.RenderTransform is TransformGroup group && group.Children.Count >= 4)
+        {
+            var scale = (ScaleTransform)group.Children[0];
+            var skew = (SkewTransform)group.Children[1];
+            var translate = (TranslateTransform)group.Children[3];
+            scale.ScaleX = 1;
+            scale.ScaleY = 1;
+            skew.AngleX = 0;
+            skew.AngleY = 0;
+            translate.X = 0;
+            translate.Y = 0;
+        }
+    }
+
+    // #1 3D tilt: spring-driven pointer-reactive 2.5D perspective tilt + lift on glass cards, pills & buttons.
     public static readonly DependencyProperty EnableTiltProperty =
         DependencyProperty.RegisterAttached("EnableTilt", typeof(bool), typeof(MotionCraft),
             new PropertyMetadata(false, OnEnableTiltChanged));
 
     public static bool GetEnableTilt(DependencyObject element) => (bool)element.GetValue(EnableTiltProperty);
     public static void SetEnableTilt(DependencyObject element, bool value) => element.SetValue(EnableTiltProperty, value);
+
+    // Tactile LiquidPress: soft swell on press, >= 90ms visible hold, tanh-damped drag stretch, opposite-phase release wobble.
+    public static readonly DependencyProperty LiquidPressProperty =
+        DependencyProperty.RegisterAttached("LiquidPress", typeof(bool), typeof(MotionCraft),
+            new PropertyMetadata(false, OnLiquidPressChanged));
+
+    public static bool GetLiquidPress(DependencyObject element) => (bool)element.GetValue(LiquidPressProperty);
+    public static void SetLiquidPress(DependencyObject element, bool value) => element.SetValue(LiquidPressProperty, value);
 
     // #11 Input clear with dissolve: attached behavior on TextBox clear button.
     public static readonly DependencyProperty ClearTargetProperty =
@@ -33,7 +140,7 @@ public static partial class MotionCraft
     public static bool GetOrganicShimmer(DependencyObject element) => (bool)element.GetValue(OrganicShimmerProperty);
     public static void SetOrganicShimmer(DependencyObject element, bool value) => element.SetValue(OrganicShimmerProperty, value);
 
-    // #16 Dropdown menu morph: smooth spring scale + slide expansion when ComboBox popup opens.
+    // #16 Dropdown menu morph: spring GlassMotion.Morph scale + slide expansion when ComboBox popup opens.
     public static readonly DependencyProperty MorphDropDownProperty =
         DependencyProperty.RegisterAttached("MorphDropDown", typeof(bool), typeof(MotionCraft),
             new PropertyMetadata(false, OnMorphDropDownChanged));
@@ -56,77 +163,233 @@ public static partial class MotionCraft
 
         element.MouseMove -= Tilt_MouseMove;
         element.MouseLeave -= Tilt_MouseLeave;
-        element.Unloaded -= Tilt_Unloaded;
+        element.Unloaded -= Surface_Unloaded;
+        element.IsEnabledChanged -= Surface_IsEnabledChanged;
+
         if ((bool)e.NewValue)
         {
             element.MouseMove += Tilt_MouseMove;
             element.MouseLeave += Tilt_MouseLeave;
-            element.Unloaded += Tilt_Unloaded;
+            element.Unloaded += Surface_Unloaded;
+            element.IsEnabledChanged += Surface_IsEnabledChanged;
+        }
+        else if (!GetLiquidPress(element))
+        {
+            ResetSurfaceImmediate(element);
+        }
+    }
+
+    private static void OnLiquidPressChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement element)
+            return;
+
+        element.PreviewMouseLeftButtonDown -= LiquidPress_MouseDown;
+        element.PreviewMouseMove -= LiquidPress_MouseMove;
+        element.PreviewMouseLeftButtonUp -= LiquidPress_MouseUp;
+        element.MouseLeave -= LiquidPress_MouseLeave;
+        element.LostMouseCapture -= LiquidPress_LostCapture;
+        element.Unloaded -= Surface_Unloaded;
+        element.IsEnabledChanged -= Surface_IsEnabledChanged;
+
+        if ((bool)e.NewValue)
+        {
+            element.PreviewMouseLeftButtonDown += LiquidPress_MouseDown;
+            element.PreviewMouseMove += LiquidPress_MouseMove;
+            element.PreviewMouseLeftButtonUp += LiquidPress_MouseUp;
+            element.MouseLeave += LiquidPress_MouseLeave;
+            element.LostMouseCapture += LiquidPress_LostCapture;
+            element.Unloaded += Surface_Unloaded;
+            element.IsEnabledChanged += Surface_IsEnabledChanged;
+        }
+        else if (!GetEnableTilt(element))
+        {
+            ResetSurfaceImmediate(element);
         }
     }
 
     private static void Tilt_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!CanAnimate || sender is not FrameworkElement element || element.ActualWidth <= 4 || element.ActualHeight <= 4)
+        if (!CanAnimate || sender is not FrameworkElement element || !element.IsEnabled ||
+            element.ActualWidth <= 4 || element.ActualHeight <= 4)
             return;
 
         var pos = e.GetPosition(element);
         var nx = Math.Clamp((pos.X / element.ActualWidth) * 2.0 - 1.0, -1.0, 1.0);
         var ny = Math.Clamp((pos.Y / element.ActualHeight) * 2.0 - 1.0, -1.0, 1.0);
+        var compactFactor = Math.Clamp(Math.Min(element.ActualWidth, element.ActualHeight) / 48.0, 0.55, 1.0);
 
-        var group = EnsureTransformGroup(element);
-        var scale = (ScaleTransform)group.Children[0];
-        var skew = (SkewTransform)group.Children[1];
-        var translate = (TranslateTransform)group.Children[3];
-
-        var duration = TimeSpan.FromMilliseconds(110);
-        skew.BeginAnimation(SkewTransform.AngleXProperty, new DoubleAnimation(ny * -1.4, duration));
-        skew.BeginAnimation(SkewTransform.AngleYProperty, new DoubleAnimation(nx * 1.4, duration));
-        translate.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(nx * 2.2, duration));
-        translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(ny * 1.8 - 1.5, duration));
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.008, duration));
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.008, duration));
+        var state = GetOrCreateState(element);
+        Springs.Animate(element, "TiltSkewX", state.TiltSkewX, ny * -1.35 * compactFactor, GlassMotion.TiltFollow,
+            v => { state.TiltSkewX = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltSkewY", state.TiltSkewY, nx * 1.35 * compactFactor, GlassMotion.TiltFollow,
+            v => { state.TiltSkewY = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltX", state.TiltOffsetX, nx * 2.0 * compactFactor, GlassMotion.TiltFollow,
+            v => { state.TiltOffsetX = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltY", state.TiltOffsetY, (ny * 1.6 - 1.3) * compactFactor, GlassMotion.TiltFollow,
+            v => { state.TiltOffsetY = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltScale", state.TiltScale, 0.008, GlassMotion.TiltFollow,
+            v => { state.TiltScale = v; ApplyCompositeTransform(element, state); });
     }
 
     private static void Tilt_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (sender is FrameworkElement element)
-            ResetTilt(element, animate: CanAnimate);
-    }
-
-    private static void Tilt_Unloaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement element)
-            ResetTilt(element, animate: false);
-    }
-
-    private static void ResetTilt(FrameworkElement element, bool animate)
-    {
-        if (element.RenderTransform is not TransformGroup group || group.Children.Count < 4)
+        if (sender is not FrameworkElement element)
             return;
 
-        var scale = (ScaleTransform)group.Children[0];
-        var skew = (SkewTransform)group.Children[1];
-        var translate = (TranslateTransform)group.Children[3];
-        if (!animate)
+        if (!CanAnimate)
         {
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            skew.BeginAnimation(SkewTransform.AngleXProperty, null);
-            skew.BeginAnimation(SkewTransform.AngleYProperty, null);
-            translate.BeginAnimation(TranslateTransform.XProperty, null);
-            translate.BeginAnimation(TranslateTransform.YProperty, null);
+            ResetSurfaceImmediate(element);
             return;
         }
 
-        var duration = TimeSpan.FromMilliseconds(220);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        skew.BeginAnimation(SkewTransform.AngleXProperty, new DoubleAnimation(0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        skew.BeginAnimation(SkewTransform.AngleYProperty, new DoubleAnimation(0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        translate.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        translate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        if (element.GetValue(SurfaceStateProperty) is not InteractiveSurfaceState state)
+            return;
+
+        Springs.Animate(element, "TiltSkewX", state.TiltSkewX, 0.0, GlassMotion.TiltReturn,
+            v => { state.TiltSkewX = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltSkewY", state.TiltSkewY, 0.0, GlassMotion.TiltReturn,
+            v => { state.TiltSkewY = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltX", state.TiltOffsetX, 0.0, GlassMotion.TiltReturn,
+            v => { state.TiltOffsetX = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltY", state.TiltOffsetY, 0.0, GlassMotion.TiltReturn,
+            v => { state.TiltOffsetY = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "TiltScale", state.TiltScale, 0.0, GlassMotion.TiltReturn,
+            v => { state.TiltScale = v; ApplyCompositeTransform(element, state); });
+    }
+
+    private static void LiquidPress_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!CanAnimate || sender is not FrameworkElement element || !element.IsEnabled ||
+            element.ActualWidth <= 4 || element.ActualHeight <= 4)
+            return;
+
+        var state = GetOrCreateState(element);
+        state.ReleaseTimer?.Stop();
+        state.IsPressed = true;
+        state.DownTimestamp = Stopwatch.GetTimestamp();
+        state.PressStart = e.GetPosition(element);
+
+        Springs.Animate(element, "PressProgress", state.PressProgress, 1.0, GlassMotion.PressIn,
+            v => { state.PressProgress = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "PressWobble", state.Wobble, 0.0, GlassMotion.Wobble,
+            v => { state.Wobble = v; ApplyCompositeTransform(element, state); },
+            velocityKick: -PressKickVelocity);
+        Springs.Animate(element, "DragX", state.DragOffsetX, 0.0, GlassMotion.PressIn,
+            v => { state.DragOffsetX = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "DragY", state.DragOffsetY, 0.0, GlassMotion.PressIn,
+            v => { state.DragOffsetY = v; ApplyCompositeTransform(element, state); });
+    }
+
+    private static void LiquidPress_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!CanAnimate || sender is not FrameworkElement element ||
+            element.GetValue(SurfaceStateProperty) is not InteractiveSurfaceState { IsPressed: true } state)
+            return;
+
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            ScheduleLiquidRelease(element, state);
+            return;
+        }
+
+        var pos = e.GetPosition(element);
+        var dx = pos.X - state.PressStart.X;
+        var dy = pos.Y - state.PressStart.Y;
+
+        Springs.Animate(element, "DragX", state.DragOffsetX, dx, GlassMotion.PressIn,
+            v => { state.DragOffsetX = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "DragY", state.DragOffsetY, dy, GlassMotion.PressIn,
+            v => { state.DragOffsetY = v; ApplyCompositeTransform(element, state); });
+    }
+
+    private static void LiquidPress_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement element &&
+            element.GetValue(SurfaceStateProperty) is InteractiveSurfaceState { IsPressed: true } state)
+            ScheduleLiquidRelease(element, state);
+    }
+
+    private static void LiquidPress_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement element &&
+            element.GetValue(SurfaceStateProperty) is InteractiveSurfaceState { IsPressed: true } state &&
+            !element.IsMouseCaptured)
+            ScheduleLiquidRelease(element, state);
+    }
+
+    private static void LiquidPress_LostCapture(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement element &&
+            element.GetValue(SurfaceStateProperty) is InteractiveSurfaceState { IsPressed: true } state)
+            ScheduleLiquidRelease(element, state);
+    }
+
+    private static void ScheduleLiquidRelease(FrameworkElement element, InteractiveSurfaceState state)
+    {
+        if (!state.IsPressed)
+            return;
+        state.IsPressed = false;
+
+        if (!CanAnimate)
+        {
+            ResetSurfaceImmediate(element);
+            return;
+        }
+
+        var heldMs = Stopwatch.GetElapsedTime(state.DownTimestamp).TotalMilliseconds;
+        var remainingMs = GlassMotion.MinPressMillis - heldMs;
+        if (remainingMs > 4.0)
+        {
+            state.ReleaseTimer ??= new DispatcherTimer(DispatcherPriority.Render);
+            state.ReleaseTimer.Stop();
+            state.ReleaseTimer.Interval = TimeSpan.FromMilliseconds(remainingMs);
+            EventHandler? onTick = null;
+            onTick = (_, _) =>
+            {
+                state.ReleaseTimer.Tick -= onTick;
+                state.ReleaseTimer.Stop();
+                if (!state.IsPressed)
+                    ExecuteLiquidRelease(element, state);
+            };
+            state.ReleaseTimer.Tick += onTick;
+            state.ReleaseTimer.Start();
+            return;
+        }
+
+        ExecuteLiquidRelease(element, state);
+    }
+
+    private static void ExecuteLiquidRelease(FrameworkElement element, InteractiveSurfaceState state)
+    {
+        if (!CanAnimate)
+        {
+            ResetSurfaceImmediate(element);
+            return;
+        }
+
+        var kickStrength = ReleaseWobbleKickVelocity * Math.Clamp(state.PressProgress, 0.35, 1.15);
+        Springs.Animate(element, "PressWobble", state.Wobble, 0.0, GlassMotion.Wobble,
+            v => { state.Wobble = v; ApplyCompositeTransform(element, state); },
+            velocityKick: kickStrength);
+        Springs.Animate(element, "PressProgress", state.PressProgress, 0.0, GlassMotion.PressOut,
+            v => { state.PressProgress = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "DragX", state.DragOffsetX, 0.0, GlassMotion.PressOut,
+            v => { state.DragOffsetX = v; ApplyCompositeTransform(element, state); });
+        Springs.Animate(element, "DragY", state.DragOffsetY, 0.0, GlassMotion.PressOut,
+            v => { state.DragOffsetY = v; ApplyCompositeTransform(element, state); });
+    }
+
+    private static void Surface_Unloaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement element)
+            ResetSurfaceImmediate(element);
+    }
+
+    private static void Surface_IsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is FrameworkElement { IsEnabled: false } element)
+            ResetSurfaceImmediate(element);
     }
 
     private static void OnClearTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -156,22 +419,16 @@ public static partial class MotionCraft
 
         var group = EnsureTransformGroup(host);
         var translate = (TranslateTransform)group.Children[3];
-        var duration = TimeSpan.FromMilliseconds(140);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-
-        var dissolve = new DoubleAnimation(1.0, 0.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
-        dissolve.Completed += (_, _) =>
-        {
-            box.Clear();
-            host.BeginAnimation(UIElement.OpacityProperty, null);
-            translate.BeginAnimation(TranslateTransform.XProperty, null);
-            host.Opacity = 1;
-            translate.X = 0;
-            box.Focus();
-        };
-        host.BeginAnimation(UIElement.OpacityProperty, dissolve);
-        translate.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(0, 12, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        Springs.Animate(host, "ClearX", 0.0, 12.0, GlassMotion.Fold, v => translate.X = v);
+        Springs.AnimateOpacity(host, "ClearOpacity", 1.0, 0.0, GlassMotion.Dismiss,
+            v => host.Opacity = v,
+            onSettled: () =>
+            {
+                box.Clear();
+                host.Opacity = 1;
+                translate.X = 0;
+                box.Focus();
+            });
     }
 
     private static void OnOrganicShimmerChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -230,28 +487,59 @@ public static partial class MotionCraft
             return;
 
         popup.Opened -= Popup_Opened;
+        popup.Closed -= Popup_Closed;
         if ((bool)e.NewValue)
+        {
             popup.Opened += Popup_Opened;
+            popup.Closed += Popup_Closed;
+        }
     }
 
     private static void Popup_Opened(object? sender, EventArgs e)
     {
-        if (!CanAnimate || sender is not Popup { Child: FrameworkElement child })
+        if (sender is not Popup { Child: FrameworkElement child })
             return;
 
         var group = EnsureTransformGroup(child);
         child.RenderTransformOrigin = new Point(0.5, 0.0);
         var scale = (ScaleTransform)group.Children[0];
         var translate = (TranslateTransform)group.Children[3];
-        var duration = TimeSpan.FromMilliseconds(190);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-        scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(0.90, 1.0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        translate.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(-6, 0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        child.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        if (!CanAnimate)
+        {
+            Springs.CancelOwner(child);
+            scale.ScaleX = 1.0;
+            scale.ScaleY = 1.0;
+            translate.Y = 0.0;
+            child.Opacity = 1.0;
+            return;
+        }
+
+        Springs.Animate(child, "DropScaleX", 0.96, 1.0, GlassMotion.Morph,
+            v => scale.ScaleX = v, minClamp: 0.90, maxClamp: 1.04);
+        Springs.Animate(child, "DropScaleY", 0.90, 1.0, GlassMotion.Morph,
+            v => scale.ScaleY = v, minClamp: 0.85, maxClamp: 1.05);
+        Springs.Animate(child, "DropY", -6.0, 0.0, GlassMotion.Morph,
+            v => translate.Y = v);
+        Springs.AnimateOpacity(child, "DropOpacity", 0.0, 1.0, GlassMotion.SettleOpacity,
+            v => child.Opacity = v);
+    }
+
+    private static void Popup_Closed(object? sender, EventArgs e)
+    {
+        if (sender is not Popup { Child: FrameworkElement child })
+            return;
+
+        Springs.CancelOwner(child);
+        if (child.RenderTransform is TransformGroup group && group.Children.Count >= 4)
+        {
+            var scale = (ScaleTransform)group.Children[0];
+            var translate = (TranslateTransform)group.Children[3];
+            scale.ScaleX = 1.0;
+            scale.ScaleY = 1.0;
+            translate.Y = 0.0;
+        }
+        child.Opacity = 1.0;
     }
 
     private static void OnShimmerTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

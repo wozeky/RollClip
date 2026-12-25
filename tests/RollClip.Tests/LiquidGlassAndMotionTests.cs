@@ -1,0 +1,216 @@
+using RollClip.Core;
+
+namespace RollClip.Tests;
+
+public sealed class LiquidGlassAndMotionTests
+{
+    [Fact]
+    public void CircleMap_FollowsCircularLensProfileAndStaysBounded()
+    {
+        Assert.Equal(0.0, OpticalLensMath.CircleMap(0.0), precision: 6);
+        Assert.Equal(0.0, OpticalLensMath.CircleMap(-0.5), precision: 6);
+        Assert.True(OpticalLensMath.CircleMap(1.0) > 0.985 && OpticalLensMath.CircleMap(1.0) <= 1.0);
+        Assert.Equal(OpticalLensMath.CircleMap(1.0), OpticalLensMath.CircleMap(1.5), precision: 6);
+
+        var prev = -1.0;
+        for (var i = 0; i <= 20; i++)
+        {
+            var x = i / 20.0;
+            var y = OpticalLensMath.CircleMap(x);
+            Assert.True(y >= prev, $"CircleMap must be monotonic at x={x}");
+            prev = y;
+        }
+    }
+
+    [Fact]
+    public void CornerDispersionWeight_ZeroOnAxesAndPeaksAtCorners()
+    {
+        Assert.Equal(0.0, OpticalLensMath.CornerDispersionWeight(0, 20, 100, 40), precision: 6);
+        Assert.Equal(0.0, OpticalLensMath.CornerDispersionWeight(50, 0, 100, 40), precision: 6);
+        Assert.Equal(1.0, OpticalLensMath.CornerDispersionWeight(100, 40, 100, 40), precision: 6);
+        Assert.Equal(-1.0, OpticalLensMath.CornerDispersionWeight(-100, 40, 100, 40), precision: 6);
+        Assert.Equal(1.0, OpticalLensMath.CornerDispersionWeight(-100, -40, 100, 40), precision: 6);
+    }
+
+    [Fact]
+    public void GlassProfileMetrics_LiteAndReduceTransparencyDisableShaderAndBlur()
+    {
+        var lite = GlassProfileMetrics.Resolve(GlassStyleProfile.Lite, reduceTransparency: false);
+        Assert.False(lite.EnableOpticalPipeline);
+        Assert.Equal(0.0, lite.BlurMultiplier);
+        Assert.Equal(0.0, lite.RefractionMultiplier);
+        Assert.Equal(0.0, lite.DispersionMultiplier);
+        Assert.Equal(0.0, lite.DepthEffect);
+        Assert.False(lite.SolidSurface);
+
+        foreach (var profile in Enum.GetValues<GlassStyleProfile>())
+        {
+            var reduced = GlassProfileMetrics.Resolve(profile, reduceTransparency: true);
+            Assert.False(reduced.EnableOpticalPipeline);
+            Assert.True(reduced.SolidSurface);
+            Assert.Equal(0.0, reduced.BlurMultiplier);
+            Assert.Equal(0.0, reduced.RefractionMultiplier);
+            Assert.Equal(0.0, reduced.DispersionMultiplier);
+            Assert.Equal(0.0, reduced.DepthEffect);
+            Assert.Equal((byte)0xFA, reduced.ScaleAlpha(0x6C, 0xFA));
+        }
+    }
+
+    [Fact]
+    public void GlassProfileMetrics_PresetsDifferentiateBlurRefractionAndDispersion()
+    {
+        var def = GlassProfileMetrics.Resolve(GlassStyleProfile.Default, false);
+        var frosted = GlassProfileMetrics.Resolve(GlassStyleProfile.Frosted, false);
+        var crystal = GlassProfileMetrics.Resolve(GlassStyleProfile.Crystal, false);
+
+        Assert.True(def.EnableOpticalPipeline);
+        Assert.True(frosted.EnableOpticalPipeline);
+        Assert.True(crystal.EnableOpticalPipeline);
+
+        Assert.True(frosted.BlurMultiplier > def.BlurMultiplier);
+        Assert.True(frosted.BodyDimMultiplier > def.BodyDimMultiplier);
+        Assert.True(crystal.BlurMultiplier < def.BlurMultiplier);
+        Assert.True(crystal.RefractionMultiplier > def.RefractionMultiplier);
+        Assert.True(crystal.DispersionMultiplier > def.DispersionMultiplier);
+        Assert.True(crystal.DepthEffect > def.DepthEffect);
+        Assert.True(crystal.RimMultiplier > def.RimMultiplier);
+    }
+
+    [Fact]
+    public void SpringPhysics_PreservesVelocityOnInterruptionAndSettlesAtRestThreshold()
+    {
+        const double dt = 1.0 / 60.0;
+        var value = 0.0;
+        var velocity = 0.0;
+
+        // Drive toward 1.0 for 5 frames to build positive momentum.
+        for (var i = 0; i < 5; i++)
+        {
+            var step = SpringPhysics.Step(value, velocity, 1.0, GlassMotion.Morph, dt);
+            value = step.Value;
+            velocity = step.Velocity;
+            Assert.False(step.Settled);
+        }
+
+        Assert.True(velocity > 1.0, "Spring should have built positive velocity before interruption.");
+
+        // Interrupt mid-flight and retarget back to 0.0 preserving live velocity.
+        var interruptedStep = SpringPhysics.Step(value, velocity, 0.0, GlassMotion.Morph, dt);
+        Assert.True(interruptedStep.Value > value - 0.05, "Velocity-preserving retarget should not snap discontinuously.");
+
+        value = interruptedStep.Value;
+        velocity = interruptedStep.Velocity;
+        var settled = false;
+        for (var i = 0; i < 240; i++)
+        {
+            var step = SpringPhysics.Step(value, velocity, 0.0, GlassMotion.Morph, dt);
+            value = step.Value;
+            velocity = step.Velocity;
+            if (step.Settled)
+            {
+                settled = true;
+                break;
+            }
+        }
+
+        Assert.True(settled, "Spring must converge within rest threshold 0.0005.");
+        Assert.Equal(0.0, value);
+        Assert.Equal(0.0, velocity);
+    }
+
+    [Fact]
+    public void SpringPhysics_AsymmetricPresets_BounceOnEntranceAndZeroOvershootOnExit()
+    {
+        const double dt = 1.0 / 120.0;
+        Assert.True(GlassMotion.Unfold.DampingRatio < 1.0);
+        Assert.True(GlassMotion.Morph.DampingRatio < 1.0);
+        Assert.True(GlassMotion.Pop.DampingRatio < 1.0);
+        Assert.Equal(1.0, GlassMotion.Fold.DampingRatio);
+        Assert.Equal(1.0, GlassMotion.Dismiss.DampingRatio);
+        Assert.True(GlassMotion.Fold.Stiffness > GlassMotion.Unfold.Stiffness);
+
+        // Entrance with Morph overshoots target 1.0 slightly.
+        var value = 0.0;
+        var velocity = 0.0;
+        var maxSeen = 0.0;
+        for (var i = 0; i < 240; i++)
+        {
+            var step = SpringPhysics.Step(value, velocity, 1.0, GlassMotion.Morph, dt);
+            value = step.Value;
+            velocity = step.Velocity;
+            maxSeen = Math.Max(maxSeen, value);
+            if (step.Settled)
+                break;
+        }
+        Assert.True(maxSeen > 1.02, "Morph entrance should exhibit organic spring overshoot.");
+
+        // Exit with Fold/Dismiss must never overshoot below 0.0.
+        value = 1.0;
+        velocity = 0.0;
+        var minSeen = 1.0;
+        for (var i = 0; i < 240; i++)
+        {
+            var step = SpringPhysics.Step(value, velocity, 0.0, GlassMotion.Fold, dt);
+            value = step.Value;
+            velocity = step.Velocity;
+            minSeen = Math.Min(minSeen, value);
+            if (step.Settled)
+                break;
+        }
+        Assert.True(minSeen >= 0.0, "Fold exit must be critically damped with zero bounce below target.");
+        Assert.Equal(0.0, value);
+    }
+
+    [Fact]
+    public void SpringPhysics_StepOpacity_NeverOvershootsEvenWithUnderdampedSpec()
+    {
+        const double dt = 1.0 / 120.0;
+        var opacity = 0.0;
+        var velocity = 12.0; // Deliberately aggressive velocity kick
+
+        for (var i = 0; i < 240; i++)
+        {
+            var step = SpringPhysics.StepOpacity(opacity, velocity, 1.0, GlassMotion.Pop, dt);
+            Assert.InRange(step.Value, 0.0, 1.0);
+            Assert.True(step.Value >= opacity - 1e-9, "Opacity rising toward 1.0 must never bounce back.");
+            opacity = step.Value;
+            velocity = step.Velocity;
+            if (step.Settled)
+                break;
+        }
+        Assert.Equal(1.0, opacity);
+
+        // Now fade out from 1.0 -> 0.0 and ensure zero bounce below 0.0.
+        velocity = -12.0;
+        for (var i = 0; i < 240; i++)
+        {
+            var step = SpringPhysics.StepOpacity(opacity, velocity, 0.0, GlassMotion.Pop, dt);
+            Assert.InRange(step.Value, 0.0, 1.0);
+            Assert.True(step.Value <= opacity + 1e-9, "Opacity fading toward 0.0 must never rebound.");
+            opacity = step.Value;
+            velocity = step.Velocity;
+            if (step.Settled)
+                break;
+        }
+        Assert.Equal(0.0, opacity);
+    }
+
+    [Fact]
+    public void LiquidTransform_SwellsOnPressDampsDragWithTanhAndWobblesOutOfPhase()
+    {
+        Assert.Equal(90, GlassMotion.MinPressMillis);
+
+        var pressed = SpringPhysics.ComputeLiquidTransform(120, 40, pressProgress: 1.0, dragOffsetX: 0, dragOffsetY: 0, wobble: 0);
+        Assert.True(pressed.ScaleX > 1.0 && pressed.ScaleY > 1.0);
+
+        var extremeDrag = SpringPhysics.ComputeLiquidTransform(120, 40, pressProgress: 1.0, dragOffsetX: 5000, dragOffsetY: -5000, wobble: 0);
+        Assert.True(Math.Abs(extremeDrag.TranslateX) <= 40 * 0.20 + 1e-6);
+        Assert.True(Math.Abs(extremeDrag.TranslateY) <= 40 * 0.20 + 1e-6);
+        Assert.InRange(extremeDrag.ScaleX, 0.85, 1.15);
+        Assert.InRange(extremeDrag.ScaleY, 0.85, 1.15);
+
+        var wobble = SpringPhysics.ComputeLiquidTransform(120, 40, pressProgress: 0.0, dragOffsetX: 0, dragOffsetY: 0, wobble: 1.0);
+        Assert.True(wobble.ScaleX > 1.0, "Positive wobble must expand ScaleX.");
+        Assert.True(wobble.ScaleY < 1.0, "Positive wobble must compress ScaleY in opposite phase.");
+    }
+}
