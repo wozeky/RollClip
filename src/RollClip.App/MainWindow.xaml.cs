@@ -230,6 +230,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private static void CloseOpenToolTips()
+    {
+        foreach (PresentationSource source in PresentationSource.CurrentSources)
+        {
+            if (source.RootVisual is not DependencyObject root)
+                continue;
+
+            var stack = new Stack<DependencyObject>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var current = stack.Pop();
+                if (current is System.Windows.Controls.ToolTip { IsOpen: true } tip)
+                    tip.IsOpen = false;
+                if (current is System.Windows.Controls.Primitives.Popup { Child: System.Windows.Controls.ToolTip { IsOpen: true } popupTip })
+                    popupTip.IsOpen = false;
+
+                var count = VisualTreeHelper.GetChildrenCount(current);
+                for (var i = 0; i < count; i++)
+                    stack.Push(VisualTreeHelper.GetChild(current, i));
+            }
+        }
+    }
+
     private void ShowPanel(string panel)
     {
         var target = panel switch
@@ -242,6 +266,7 @@ public partial class MainWindow : Window
             return;
 
         if (target != LibraryPanel) StopQuickPreview();
+        CloseOpenToolTips();
         SetMaterialView(target == HomePanel ? "home" : "overlay");
         ClearPanelAnimations();
         HomePanel.Visibility = target == HomePanel ? Visibility.Visible : Visibility.Collapsed;

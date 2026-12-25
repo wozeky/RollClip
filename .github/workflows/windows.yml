@@ -221,6 +221,14 @@ jobs:
             }
           }
 
+          $demoReport = Join-Path $env:RUNNER_TEMP "rollclip-motion-demo.txt"
+          if (Test-Path -LiteralPath $demoReport) {
+            Write-Host "=== Motion Demo Diagnostics ==="
+            Get-Content -LiteralPath $demoReport
+          } else {
+            Write-Host "::warning::Motion demo diagnostics file was not generated: $demoReport"
+          }
+
           if (-not (Test-Path -LiteralPath $demo)) {
             throw "Motion demo recording failed."
           }
@@ -230,7 +238,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RollClip-Motion-Demo
-          path: ${{ runner.temp }}/rollclip-motion-demo.mp4
+          path: |
+            ${{ runner.temp }}/rollclip-motion-demo.mp4
+            ${{ runner.temp }}/rollclip-motion-demo.txt
           if-no-files-found: error
           retention-days: 30
       - name: Probe native window recording on the hosted desktop

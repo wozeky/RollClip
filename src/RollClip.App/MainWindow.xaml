@@ -29,16 +29,16 @@
 
  <fx:Glass.Effect>
   <fx:LiquidGlassEffect x:Name="WindowLiquidGlassEffect"
-                        RefractionStrength="1.28"
-                        LensDisplacement="72"
-                        RefractionWidth="0.28"
-                        BlurRadius="0.22"
-                        ChromaticAberration="1.30"
-                        Brightness="0.68"
-                        EdgeHighlight="0.24"
-                        Saturation="1.12"
-                        TintColor="#0B101C"
-                        TintStrength="0.26"/>
+                        RefractionStrength="1.48"
+                        LensDisplacement="82"
+                        RefractionWidth="0.30"
+                        BlurRadius="0.16"
+                        ChromaticAberration="1.55"
+                        Brightness="0.96"
+                        EdgeHighlight="0.34"
+                        Saturation="1.24"
+                        TintColor="#EEF6FF"
+                        TintStrength="0.08"/>
  </fx:Glass.Effect>
 
  <Grid x:Name="RootSurface" Background="Transparent" SizeChanged="RootSurface_SizeChanged">
@@ -117,47 +117,31 @@
     </Grid>
    </Grid>
 
-   <!-- Balanced smoked obsidian tint veil ensuring text legibility over bright wallpapers & live windows -->
-   <Border x:Name="GlassTintVeil" Opacity="0.44" IsHitTestVisible="False">
+   <!-- Ultra-light Clear Liquid Glass tint veil (preserves vivid background hues while keeping high readability) -->
+   <Border x:Name="GlassTintVeil" Opacity="0.13" IsHitTestVisible="False">
     <Border.Background>
      <LinearGradientBrush StartPoint="0.15,0" EndPoint="0.85,1">
-      <GradientStop Color="#EA080B13" Offset="0"/>
-      <GradientStop Color="#D80B0F1A" Offset="0.46"/>
-      <GradientStop Color="#EC05070C" Offset="1"/>
+      <GradientStop Color="#CC0B0F1A" Offset="0"/>
+      <GradientStop Color="#B20E1422" Offset="0.48"/>
+      <GradientStop Color="#CE080B14" Offset="1"/>
      </LinearGradientBrush>
     </Border.Background>
    </Border>
 
-   <!-- Tactile studio optical nano-pattern (crisp micro-dots + etched 45-degree optical hairlines) -->
-   <Border x:Name="GlassPatternOverlay" Opacity="0.56" IsHitTestVisible="False">
+   <!-- Subtle satin frost grain (enabled exclusively in Frosted mode; 0 in Clear Default & Crystal) -->
+   <Border x:Name="GlassPatternOverlay" Opacity="0.0" IsHitTestVisible="False">
     <Border.Background>
-     <DrawingBrush TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute" Stretch="None">
+     <DrawingBrush TileMode="Tile" Viewport="0,0,12,12" ViewportUnits="Absolute" Stretch="None">
       <DrawingBrush.Drawing>
        <DrawingGroup>
-        <GeometryDrawing Brush="#1AE4F2FF">
+        <GeometryDrawing Brush="#18FFFFFF">
          <GeometryDrawing.Geometry>
-          <EllipseGeometry Center="12,12" RadiusX="0.72" RadiusY="0.72"/>
+          <EllipseGeometry Center="3,4" RadiusX="0.55" RadiusY="0.55"/>
          </GeometryDrawing.Geometry>
         </GeometryDrawing>
-        <GeometryDrawing Brush="#0EFFFFFF">
+        <GeometryDrawing Brush="#12E8F4FF">
          <GeometryDrawing.Geometry>
-          <EllipseGeometry Center="0,0" RadiusX="0.55" RadiusY="0.55"/>
-         </GeometryDrawing.Geometry>
-        </GeometryDrawing>
-        <GeometryDrawing>
-         <GeometryDrawing.Pen>
-          <Pen Brush="#0CD2ECFF" Thickness="0.55"/>
-         </GeometryDrawing.Pen>
-         <GeometryDrawing.Geometry>
-          <LineGeometry StartPoint="0,24" EndPoint="24,0"/>
-         </GeometryDrawing.Geometry>
-        </GeometryDrawing>
-        <GeometryDrawing>
-         <GeometryDrawing.Pen>
-          <Pen Brush="#06FFFFFF" Thickness="0.45"/>
-         </GeometryDrawing.Pen>
-         <GeometryDrawing.Geometry>
-          <LineGeometry StartPoint="0,0" EndPoint="24,24"/>
+          <EllipseGeometry Center="9,9" RadiusX="0.5" RadiusY="0.5"/>
          </GeometryDrawing.Geometry>
         </GeometryDrawing>
        </DrawingGroup>
@@ -166,12 +150,12 @@
     </Border.Background>
    </Border>
 
-   <!-- Subtle top-edge optical specular sheen across the glass slab -->
-   <Border x:Name="GlassTopSheen" Height="150" VerticalAlignment="Top" IsHitTestVisible="False">
+   <!-- Subtle top-edge optical specular sheen across the clear glass slab -->
+   <Border x:Name="GlassTopSheen" Height="130" VerticalAlignment="Top" IsHitTestVisible="False">
     <Border.Background>
      <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-      <GradientStop Color="#16DCF0FF" Offset="0"/>
-      <GradientStop Color="#06FFFFFF" Offset="0.42"/>
+      <GradientStop Color="#22FFFFFF" Offset="0"/>
+      <GradientStop Color="#0AEEF6FF" Offset="0.38"/>
       <GradientStop Color="#00FFFFFF" Offset="1"/>
      </LinearGradientBrush>
     </Border.Background>
@@ -193,10 +177,10 @@
   <Grid Height="54" VerticalAlignment="Top" Panel.ZIndex="10">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0" IsHitTestVisible="False">
     <ContentControl x:Name="TitleBarLogo" Style="{StaticResource FluentIcon}" FontSize="15"
-                    Foreground="#FFFFFF" Tag="{StaticResource FluentVideo}"
+                    Foreground="#FFFFFF" Tag="{StaticResource FluentVideo}" Effect="{StaticResource GlassTextShadow}"
                     AutomationProperties.Name="RollClip"/>
     <TextBlock x:Name="RollClipHeading" Text="RollClip" FontFamily="{StaticResource HeadingFont}" FontSize="13.5"
-               FontWeight="SemiBold" Foreground="#F5F5F7" VerticalAlignment="Center" Margin="9,0,0,0"/>
+               FontWeight="SemiBold" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" VerticalAlignment="Center" Margin="9,0,0,0"/>
     <Ellipse Width="5.5" Height="5.5" Margin="9,1,0,0" VerticalAlignment="Center">
      <Ellipse.Style>
       <Style TargetType="Ellipse">
@@ -337,7 +321,7 @@
        <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
       </StackPanel>
       <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
-                 Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                 Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
      </StackPanel>
 
      <!-- Sculptural 3-Button Liquid Metaball Control Cluster -->
@@ -551,7 +535,7 @@
       </Grid.ColumnDefinitions>
 
       <!-- Left Tab Menu + Solid White Primary Save Pill -->
-      <Border BorderBrush="#1CFFFFFF" BorderThickness="0,0,1,0" Background="#2807080B" CornerRadius="23,0,0,23" Padding="20,22">
+      <Border BorderBrush="#26FFFFFF" BorderThickness="0,0,1,0" Background="#1C090D16" CornerRadius="23,0,0,23" Padding="20,22">
        <DockPanel>
         <Button DockPanel.Dock="Bottom" local:UiSounds.Cue="SaveSettings1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
                 Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_SaveSettings}"
@@ -559,7 +543,7 @@
 
         <StackPanel>
          <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}"
-                    FontSize="24" Foreground="#FFFFFF" Margin="0,0,0,4"/>
+                    FontSize="24" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" Margin="0,0,0,4"/>
          <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,18"/>
 
          <Button x:Name="SettingsTabCapture" Style="{StaticResource ActiveSettingsTabButton}" Content="{DynamicResource Str_SectionCapture}"
@@ -916,7 +900,7 @@
 
      <StackPanel VerticalAlignment="Center">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontSize="28" Foreground="#FFFFFF"/>
+       <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontSize="28" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}"/>
        <Border x:Name="LibraryCountHost" Background="#20FFFFFF" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="10"
                Padding="8,2" VerticalAlignment="Center" Margin="10,4,0,0" Visibility="Collapsed">
         <TextBlock x:Name="LibraryCountBadge" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold" Foreground="#E4E4E7"/>
@@ -1197,14 +1181,15 @@
   <!-- #4 Confetti Burst & #18 Like Burst Particle Overlay -->
   <Canvas x:Name="FxOverlayCanvas" Panel.ZIndex="30" IsHitTestVisible="False"/>
 
-  <!-- Precision beveled specular glass perimeter rim -->
-  <Border x:Name="WindowGlassFrame" Panel.ZIndex="40" CornerRadius="18" BorderThickness="1.25" IsHitTestVisible="False">
+  <!-- Precision beveled specular glass perimeter hairline rim (bright TL & BR, quiet mids) -->
+  <Border x:Name="WindowGlassFrame" Panel.ZIndex="40" CornerRadius="18" BorderThickness="1.2" IsHitTestVisible="False">
    <Border.BorderBrush>
     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-     <GradientStop Color="#96FFFFFF" Offset="0"/>
-     <GradientStop Color="#26FFFFFF" Offset="0.28"/>
-     <GradientStop Color="#10FFFFFF" Offset="0.64"/>
-     <GradientStop Color="#66D0ECFF" Offset="1"/>
+     <GradientStop Color="#EAFFFFFF" Offset="0"/>
+     <GradientStop Color="#26FFFFFF" Offset="0.22"/>
+     <GradientStop Color="#0CFFFFFF" Offset="0.50"/>
+     <GradientStop Color="#26E6F4FF" Offset="0.78"/>
+     <GradientStop Color="#C2FFFFFF" Offset="1"/>
     </LinearGradientBrush>
    </Border.BorderBrush>
    <Grid>
@@ -1212,7 +1197,7 @@
      <Border.BorderBrush>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
        <GradientStop Color="#00FFFFFF" Offset="0"/>
-       <GradientStop Color="#74FFFFFF" Offset="0.5"/>
+       <GradientStop Color="#98FFFFFF" Offset="0.5"/>
        <GradientStop Color="#00FFFFFF" Offset="1"/>
       </LinearGradientBrush>
      </Border.BorderBrush>
@@ -1221,7 +1206,7 @@
      <Border.BorderBrush>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
        <GradientStop Color="#00C8E8FF" Offset="0"/>
-       <GradientStop Color="#44C8E8FF" Offset="0.5"/>
+       <GradientStop Color="#62E0F2FF" Offset="0.5"/>
        <GradientStop Color="#00C8E8FF" Offset="1"/>
       </LinearGradientBrush>
      </Border.BorderBrush>

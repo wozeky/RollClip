@@ -90,23 +90,28 @@ public sealed class LiquidGlassAndMotionTests
         Assert.False(lite.EnableLiveDesktopGlass);
         Assert.False(lite.ReducedTransparency);
 
-        // Frosted diffuses heavily with stronger veil and micro-pattern; Crystal clarifies with deep prism.
+        // Clear Default & Crystal keep pattern transparent and pass vivid background colors through.
+        Assert.InRange(def.VeilOpacity, 0.10, 0.16);
+        Assert.InRange(def.Brightness, 0.92, 1.02);
+        Assert.InRange(def.Saturation, 1.18, 1.30);
+        Assert.Equal(0.0, def.PatternOpacity);
+
+        // Frosted diffuses heavily with stronger veil and subtle satin texture; Crystal clarifies with deep prism.
         Assert.True(frosted.BlurRadius > def.BlurRadius);
-        Assert.True(frosted.VeilOpacity > def.VeilOpacity);
-        Assert.True(frosted.PatternOpacity > def.PatternOpacity);
+        Assert.InRange(frosted.VeilOpacity, 0.34, 0.44);
+        Assert.True(frosted.PatternOpacity > 0.0);
         Assert.True(frosted.TintStrength > def.TintStrength);
         Assert.True(frosted.ChromaticAberration < def.ChromaticAberration);
 
-        Assert.True(crystal.BlurRadius < def.BlurRadius);
+        Assert.InRange(crystal.BlurRadius, 0.02, 0.05);
+        Assert.InRange(crystal.VeilOpacity, 0.05, 0.08);
+        Assert.Equal(0.0, crystal.PatternOpacity);
         Assert.True(crystal.RefractionStrength > def.RefractionStrength);
         Assert.True(crystal.LensDisplacement > def.LensDisplacement);
         Assert.True(crystal.RefractionWidth > def.RefractionWidth);
         Assert.True(crystal.ChromaticAberration > def.ChromaticAberration);
         Assert.True(crystal.EdgeHighlight > def.EdgeHighlight);
-        Assert.True(crystal.VeilOpacity < def.VeilOpacity);
-        Assert.InRange(crystal.VeilOpacity, 0.20, 0.40);
-        Assert.InRange(def.VeilOpacity, 0.35, 0.60);
-        Assert.InRange(lite.VeilOpacity, 0.75, 0.95);
+        Assert.InRange(lite.VeilOpacity, 0.65, 0.88);
     }
 
     [Fact]
@@ -120,6 +125,7 @@ public sealed class LiquidGlassAndMotionTests
             Assert.Equal(0.0, reduced.RefractionStrength);
             Assert.Equal(0.0, reduced.BlurRadius);
             Assert.Equal(0.0, reduced.ChromaticAberration);
+            Assert.Equal(0.0, reduced.PatternOpacity);
             Assert.Equal(1.0, reduced.VeilOpacity);
             Assert.Equal(1.0, reduced.FallbackLayerOpacity);
         }

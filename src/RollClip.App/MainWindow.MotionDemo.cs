@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using RollClip.Core;
 
 namespace RollClip.App;
@@ -17,6 +18,15 @@ public partial class MainWindow
 
         Process? backdropProcess = null;
         string? hwndFile = null;
+        string? reportPath = null;
+        var reportLines = new List<string>();
+
+        void RecordDiag(string phase)
+        {
+            var line = $"[{DateTime.UtcNow:HH:mm:ss.fff}] {phase}: {FormatDesktopGlassDiagnostics()}";
+            reportLines.Add(line);
+            Trace.WriteLine(line);
+        }
 
         try
         {
@@ -24,15 +34,22 @@ public partial class MainWindow
             var markerDirectory = Path.GetDirectoryName(markerPath)!;
             Directory.CreateDirectory(markerDirectory);
             Directory.CreateDirectory(_root);
+            reportPath = Path.Combine(markerDirectory, "rollclip-motion-demo.txt");
+
+            // Prevent hover tooltips (e.g. "Save replay as MP4") from opening and lingering across demo tab transitions.
+            ToolTipService.SetIsEnabled(RootSurface, false);
+            CloseOpenToolTips();
 
             Width = width;
             Height = height;
             WindowState = WindowState.Normal;
             var workArea = SystemParameters.WorkArea;
-            var centerLeft = Math.Max(workArea.Left + 24, workArea.Left + (workArea.Width - width) * 0.5);
-            var centerTop = Math.Max(workArea.Top + 20, workArea.Top + (workArea.Height - height) * 0.5);
+            var centerLeft = Math.Max(workArea.Left + 12, workArea.Left + (workArea.Width - width) * 0.5);
+            var centerTop = Math.Max(workArea.Top + 9, workArea.Top + (workArea.Height - height) * 0.5);
             Left = centerLeft;
             Top = centerTop;
+
+            reportLines.Add($"MotionDemo start: screen={SystemParameters.PrimaryScreenWidth:F0}x{SystemParameters.PrimaryScreenHeight:F0}, workArea={workArea.Width:F0}x{workArea.Height:F0}, window={width:F0}x{height:F0} at ({centerLeft:F0},{centerTop:F0})");
 
             SyncMotionCraft();
             ShowPanel("home");
@@ -41,21 +58,24 @@ public partial class MainWindow
             // Launch a separate-process animated backdrop so XamlTemplates.FX.Wpf can bind a foreign
             // top-level HWND via CaptureSourceWindow and keep the glass window visible to external gdigrab.
             hwndFile = Path.Combine(_root, "motion-backdrop.hwnd");
-            var (process, backdropHwnd) = await StartMotionBackdropProcessAsync(hwndFile);
+            var (process, backdropHwnd, launchStatus) = await StartMotionBackdropProcessAsync(hwndFile);
             backdropProcess = process;
+            reportLines.Add($"MotionBackdropWindow launch: {launchStatus}, pid={process?.Id.ToString(CultureInfo.InvariantCulture) ?? "none"}, exited={process?.HasExited}, hwnd=0x{backdropHwnd:X}");
 
             Topmost = true;
             Activate();
             if (backdropHwnd != 0)
             {
                 await Task.Delay(320);
-                AttachMotionBackdropSource(backdropHwnd);
+                AttachMotionBackdropSource(backdropHwnd, out var attachResult);
+                reportLines.Add($"CaptureSourceWindow bind: {attachResult}");
                 await Task.Delay(650);
-                Trace.WriteLine("Motion demo attached backdrop HWND " + backdropHwnd + " · " + FormatDesktopGlassDiagnostics());
+                RecordDiag("after-attach-default");
             }
             else
             {
-                Trace.WriteLine("Motion demo running with fallback backdrop · " + FormatDesktopGlassDiagnostics());
+                reportLines.Add("CaptureSourceWindow bind: skipped (no valid foreign HWND)");
+                RecordDiag("fallback-start");
             }
 
             async Task GlideToAsync(double offsetX, double offsetY, int durationMs)
@@ -113,6 +133,7 @@ public partial class MainWindow
                 RefreshLibrary();
             }
 
+            CloseOpenToolTips();
             ShowPanel("library");
             await Task.Delay(680);
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
@@ -121,6 +142,7 @@ public partial class MainWindow
             await Task.Delay(480);
 
             // 3. Settings: Sliding ActiveNavThumb + GlassStyleProfile (Frosted/Crystal/Lite) + ReduceTransparency + Morph Dropdown
+            CloseOpenToolTips();
             ShowPanel("settings");
             await Task.Delay(620);
             SettingsAppearanceSection.BringIntoView();
@@ -128,24 +150,29 @@ public partial class MainWindow
 
             GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Frosted;
             await Task.Delay(650);
+            RecordDiag("settings-frosted");
             await GlideToAsync(+48, -14, 650);
 
             GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Crystal;
             await Task.Delay(450);
+            RecordDiag("settings-crystal");
             await GlideToAsync(-52, +22, 850);
             await GlideToAsync(0, 0, 620);
 
             GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Lite;
             await Task.Delay(800);
+            RecordDiag("settings-lite");
 
             ReduceTransparency.IsChecked = true;
             ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
             await Task.Delay(800);
+            RecordDiag("settings-reduce-transparency");
 
             ReduceTransparency.IsChecked = false;
             ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
             GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Default;
             await Task.Delay(750);
+            RecordDiag("settings-default-restored");
 
             LanguageChoice.IsDropDownOpen = true;
             await Task.Delay(520);
@@ -153,33 +180,46 @@ public partial class MainWindow
             await Task.Delay(340);
 
             // 4. Return to Home (sliding thumb back) + gentle settling glide
+            CloseOpenToolTips();
             ShowPanel("home");
             await Task.Delay(450);
             await GlideToAsync(+40, -16, 600);
             await GlideToAsync(0, 0, 600);
             await Task.Delay(500);
 
-            Trace.WriteLine("Motion demo completed cleanly · " + FormatDesktopGlassDiagnostics());
+            RecordDiag("completed");
             Application.Current.Shutdown(0);
         }
         catch (Exception error)
         {
+            reportLines.Add("Motion demo failed: " + error);
             Trace.WriteLine("Motion demo failed: " + error);
             Application.Current.Shutdown(1);
         }
         finally
         {
+            ToolTipService.SetIsEnabled(RootSurface, true);
+            CloseOpenToolTips();
             Topmost = false;
             DetachMotionBackdropSource();
-            StopMotionBackdropProcess(backdropProcess, hwndFile);
+            var stopSummary = StopMotionBackdropProcess(backdropProcess, hwndFile);
+            reportLines.Add("MotionBackdropWindow cleanup: " + stopSummary);
+            if (!string.IsNullOrEmpty(reportPath))
+            {
+                try { File.WriteAllLines(reportPath, reportLines); }
+                catch (Exception ioError) when (ioError is IOException or UnauthorizedAccessException)
+                {
+                    Trace.WriteLine("Could not write motion demo report: " + ioError.Message);
+                }
+            }
         }
     }
 
-    private static async Task<(Process? Process, nint Hwnd)> StartMotionBackdropProcessAsync(string hwndFile)
+    private static async Task<(Process? Process, nint Hwnd, string Status)> StartMotionBackdropProcessAsync(string hwndFile)
     {
         var executable = Environment.ProcessPath;
         if (string.IsNullOrEmpty(executable) || !File.Exists(executable))
-            return (null, 0);
+            return (null, 0, "missing executable path");
 
         try
         {
@@ -196,13 +236,13 @@ public partial class MainWindow
 
             var process = Process.Start(startInfo);
             if (process is null)
-                return (null, 0);
+                return (null, 0, "Process.Start returned null");
 
             var deadline = Stopwatch.StartNew();
             while (deadline.Elapsed < TimeSpan.FromSeconds(10))
             {
                 if (process.HasExited)
-                    return (process, 0);
+                    return (process, 0, $"exited prematurely (code={process.ExitCode})");
 
                 if (File.Exists(hwndFile))
                 {
@@ -213,7 +253,7 @@ public partial class MainWindow
                             && raw != 0
                             && IsBackdropWindowValid((nint)raw))
                         {
-                            return (process, (nint)raw);
+                            return (process, (nint)raw, $"ready in {deadline.ElapsedMilliseconds}ms");
                         }
                     }
                     catch (IOException)
@@ -225,17 +265,18 @@ public partial class MainWindow
                 await Task.Delay(50);
             }
 
-            return (process, 0);
+            return (process, 0, "timed out waiting for HWND");
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             Trace.WriteLine("Motion backdrop launch failed: " + error.Message);
-            return (null, 0);
+            return (null, 0, $"exception ({error.GetType().Name}: {error.Message})");
         }
     }
 
-    private static void StopMotionBackdropProcess(Process? process, string? hwndFile)
+    private static string StopMotionBackdropProcess(Process? process, string? hwndFile)
     {
+        var summary = "not started";
         if (process is not null)
         {
             try
@@ -247,11 +288,21 @@ public partial class MainWindow
                     {
                         process.Kill(entireProcessTree: true);
                         process.WaitForExit(2000);
+                        summary = $"killed (code={process.ExitCode})";
                     }
+                    else
+                    {
+                        summary = $"closed cleanly (code={process.ExitCode})";
+                    }
+                }
+                else
+                {
+                    summary = $"already exited (code={process.ExitCode})";
                 }
             }
             catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
+                summary = $"cleanup error ({error.GetType().Name}: {error.Message})";
                 Trace.WriteLine("Motion backdrop cleanup notice: " + error.Message);
             }
             finally
@@ -272,6 +323,8 @@ public partial class MainWindow
                 Trace.WriteLine("Motion backdrop hwnd cleanup notice: " + error.Message);
             }
         }
+
+        return summary;
     }
 
     [DllImport("user32.dll", EntryPoint = "IsWindow")]

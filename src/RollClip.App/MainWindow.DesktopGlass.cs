@@ -201,23 +201,31 @@ public partial class MainWindow
         ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency, liveDesktopGlassActive: liveGlassActive);
     }
 
-    private void AttachMotionBackdropSource(nint backdropHwnd)
+    private bool AttachMotionBackdropSource(nint backdropHwnd, out string attachResult)
     {
         _motionBackdropHwnd = backdropHwnd;
         if (_desktopGlassFaulted || _captureSmoke || backdropHwnd == 0)
-            return;
+        {
+            attachResult = $"skipped (faulted={_desktopGlassFaulted}, captureSmoke={_captureSmoke}, hwnd={backdropHwnd})";
+            return false;
+        }
 
         try
         {
             Fx.Glass.SetCaptureSourceWindow(this, backdropHwnd);
+            var bound = Fx.Glass.GetCaptureSourceWindow(this);
+            SyncDesktopGlass();
+            attachResult = $"ok (requested=0x{backdropHwnd:X}, bound=0x{bound:X})";
+            return bound == backdropHwnd;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             _desktopGlassFaulted = true;
+            attachResult = $"error ({error.GetType().Name}: {error.Message})";
             Trace.WriteLine("Failed to bind motion demo CaptureSourceWindow: " + error.Message);
+            SyncDesktopGlass();
+            return false;
         }
-
-        SyncDesktopGlass();
     }
 
     private void DetachMotionBackdropSource()
@@ -314,18 +322,23 @@ public partial class MainWindow
 
     private string FormatDesktopGlassDiagnostics()
     {
+        var wpfTier = RenderCapability.Tier >> 16;
         if (_captureSmoke || _desktopGlassFaulted)
-            return "DesktopGlass: disabled/faulted";
+            return $"DesktopGlass: disabled/faulted (captureSmoke={_captureSmoke}, faulted={_desktopGlassFaulted}, wpfTier={wpfTier})";
         try
         {
+            var enabled = Fx.Glass.GetIsEnabled(this);
+            var sourceHwnd = Fx.Glass.GetCaptureSourceWindow(this);
             var state = Fx.Glass.GetRuntimeState(this);
             var diag = Fx.Glass.GetDiagnostics(this);
-            var err = Fx.Glass.GetLastError(this)?.Message ?? "none";
-            return $"DesktopGlass: state={state}, fallback={diag?.UsingFallback}, fps={diag?.CurrentFps}, err={err}";
+            var err = Fx.Glass.GetLastError(this);
+            var errText = err is null ? "none" : $"{err.GetType().Name}: {err.Message}";
+            return FormattableString.Invariant(
+                $"DesktopGlass: enabled={enabled}, source=0x{sourceHwnd:X}, state={state}, usingFallback={diag?.UsingFallback}, rdpFallback={diag?.UsingRemoteDesktopFallback}, batterySaver={diag?.UsingBatterySaverMode}, fps={diag?.CurrentFps}, frameMs={diag?.FrameTimeMs:F2}, captureMs={diag?.CaptureTimeMs:F2}, renderMs={diag?.RenderTimeMs:F2}, dropped={diag?.DroppedFrames}, monitors={diag?.ActiveMonitorCount}, wpfTier={wpfTier}, style={_settings.GlassStyle}, reduceTransparency={_settings.ReduceTransparency}, lastError={errText}");
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            return "DesktopGlass: unavailable (" + error.Message + ")";
+            return $"DesktopGlass: unavailable ({error.GetType().Name}: {error.Message}, wpfTier={wpfTier})";
         }
     }
 

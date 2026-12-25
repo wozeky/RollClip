@@ -13,7 +13,7 @@ namespace RollClip.App;
 /// <summary>
 /// Standalone animated top-level backdrop window launched in a separate OS process during
 /// <c>--motion-demo</c> so <c>XamlTemplates.FX.Wpf</c> can bind its foreign HWND via
-/// <c>CaptureSourceWindow</c> and demonstrate live GPU glass refraction under external screen capture.
+/// <c>CaptureSourceWindow</c> and showcase vivid color pass-through and edge refraction under Clear Liquid Glass.
 /// </summary>
 internal sealed class MotionBackdropWindow : Window
 {
@@ -22,7 +22,7 @@ internal sealed class MotionBackdropWindow : Window
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _watchdog = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly List<AnimatedOrb> _orbs = [];
-    private readonly List<AnimatedBar> _bars = [];
+    private readonly List<AnimatedRibbon> _ribbons = [];
     private readonly List<AnimatedRing> _rings = [];
     private readonly Canvas _stage;
     private bool _hwndPublished;
@@ -37,14 +37,12 @@ internal sealed class MotionBackdropWindow : Window
         double FreqY,
         double Phase);
 
-    private sealed record AnimatedBar(
-        Border Visual,
+    private sealed record AnimatedRibbon(
+        System.Windows.Shapes.Path Visual,
+        TranslateTransform Translate,
         RotateTransform Rotation,
-        double BaseXFraction,
-        double BaseYFraction,
-        double DriftX,
-        double DriftY,
-        double BaseAngle,
+        double AmpX,
+        double AmpY,
         double SwingAngle,
         double Freq,
         double Phase);
@@ -67,7 +65,12 @@ internal sealed class MotionBackdropWindow : Window
         WindowStyle = WindowStyle.None;
         AllowsTransparency = false;
         ResizeMode = ResizeMode.NoResize;
-        WindowState = WindowState.Maximized;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = 0;
+        Top = 0;
+        Width = Math.Max(1024, SystemParameters.PrimaryScreenWidth);
+        Height = Math.Max(768, SystemParameters.PrimaryScreenHeight);
+        WindowState = WindowState.Normal;
         ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = false;
@@ -153,20 +156,39 @@ internal sealed class MotionBackdropWindow : Window
 
     private void BuildAnimatedElements()
     {
-        // High-contrast glowing studio light orbs (cool cyan, violet, warm coral, emerald)
-        AddOrb(540, Color.FromArgb(0xEE, 0x38, 0xBD, 0xF8), Color.FromArgb(0x58, 0x0E, 0xA5, 0xE9), 0.30, 0.28, 0.24, 0.16, 0.62, 0.44, 0.0);
-        AddOrb(500, Color.FromArgb(0xE8, 0x8B, 0x5C, 0xF6), Color.FromArgb(0x52, 0x6D, 0x28, 0xD9), 0.72, 0.36, 0.22, 0.18, 0.50, 0.68, 1.4);
-        AddOrb(460, Color.FromArgb(0xE6, 0xFB, 0x92, 0x3C), Color.FromArgb(0x50, 0xEA, 0x58, 0x0C), 0.62, 0.74, 0.26, 0.14, 0.56, 0.48, 2.7);
-        AddOrb(440, Color.FromArgb(0xDC, 0x10, 0xB9, 0x81), Color.FromArgb(0x46, 0x05, 0x96, 0x69), 0.24, 0.72, 0.20, 0.18, 0.46, 0.58, 4.1);
+        // Vivid warm + cool ambient studio light orbs (coral/amber, electric cyan, magenta/violet, emerald)
+        AddOrb(560, Color.FromArgb(0xF0, 0x38, 0xBD, 0xF8), Color.FromArgb(0x64, 0x02, 0x84, 0xC7), 0.24, 0.26, 0.20, 0.14, 0.62, 0.44, 0.0);
+        AddOrb(540, Color.FromArgb(0xEC, 0xF4, 0x3F, 0x5E), Color.FromArgb(0x60, 0xE1, 0x1D, 0x48), 0.76, 0.28, 0.18, 0.16, 0.50, 0.66, 1.3);
+        AddOrb(520, Color.FromArgb(0xEC, 0xFB, 0x92, 0x3C), Color.FromArgb(0x5C, 0xEA, 0x58, 0x0C), 0.70, 0.74, 0.22, 0.14, 0.56, 0.48, 2.5);
+        AddOrb(500, Color.FromArgb(0xE8, 0xA8, 0x55, 0xF7), Color.FromArgb(0x58, 0x7E, 0x22, 0xCE), 0.26, 0.74, 0.20, 0.16, 0.46, 0.58, 3.8);
+        AddOrb(420, Color.FromArgb(0xE2, 0x10, 0xB9, 0x81), Color.FromArgb(0x4E, 0x05, 0x96, 0x69), 0.50, 0.50, 0.24, 0.18, 0.42, 0.52, 5.0);
 
-        // Crisp luminous diagonal light bars whose straight edges visibly bend and split at glass bevels
-        AddBar(620, 14, Color.FromArgb(0xE8, 0xE0, 0xF2, 0xFE), Color.FromArgb(0xA0, 0x38, 0xBD, 0xF8), 0.36, 0.26, 150, 70, -18, 8, 0.55, 0.2);
-        AddBar(580, 12, Color.FromArgb(0xE2, 0xFD, 0xBA, 0x74), Color.FromArgb(0x96, 0xF9, 0x73, 0x16), 0.64, 0.70, 160, 80, 16, 9, 0.48, 1.9);
-        AddBar(520, 10, Color.FromArgb(0xDC, 0xDD, 0xD6, 0xFE), Color.FromArgb(0x90, 0x8B, 0x5C, 0xF6), 0.50, 0.50, 180, 95, -28, 11, 0.42, 3.3);
+        // Sweeping colored curved ribbons so Clear Liquid Glass visibly bends, magnifies, and splits colors at bevels
+        AddRibbon(
+            "M -140,180 C 160,20 460,340 760,120 C 980,-40 1160,190 1360,90",
+            44, Color.FromArgb(0xE0, 0x38, 0xBD, 0xF8), Color.FromArgb(0xE0, 0xC0, 0x84, 0xFC), Color.FromArgb(0xE0, 0xFB, 0x71, 0x85),
+            64, 34, 4.5, 0.58, 0.0);
+        AddRibbon(
+            "M -120,440 C 180,260 520,580 840,360 C 1060,210 1200,460 1380,340",
+            36, Color.FromArgb(0xDC, 0xFB, 0x92, 0x3C), Color.FromArgb(0xDC, 0xF4, 0x72, 0xB6), Color.FromArgb(0xDC, 0x60, 0xA5, 0xFA),
+            72, 42, -5.0, 0.48, 1.7);
+        AddRibbon(
+            "M -140,660 C 180,500 500,760 820,580 C 1040,460 1200,680 1380,560",
+            40, Color.FromArgb(0xD8, 0x34, 0xD3, 0x99), Color.FromArgb(0xD8, 0x38, 0xBD, 0xF8), Color.FromArgb(0xD8, 0xFB, 0xBF, 0x24),
+            68, 36, 4.0, 0.52, 3.2);
+        // Crisp bright white/ice caustic filament ribbons for sharp optical refraction cues
+        AddRibbon(
+            "M -140,180 C 160,20 460,340 760,120 C 980,-40 1160,190 1360,90",
+            7, Color.FromArgb(0xEE, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xEE, 0xE0, 0xF2, 0xFE), Color.FromArgb(0xEE, 0xFF, 0xF1, 0xF2),
+            64, 34, 4.5, 0.58, 0.0);
+        AddRibbon(
+            "M -120,440 C 180,260 520,580 840,360 C 1060,210 1200,460 1380,340",
+            6, Color.FromArgb(0xE8, 0xFF, 0xF7, 0xED), Color.FromArgb(0xE8, 0xFF, 0xFF, 0xFF), Color.FromArgb(0xE8, 0xE0, 0xF2, 0xFE),
+            72, 42, -5.0, 0.48, 1.7);
 
         // Crisp architectural rings for curved refraction readouts
-        AddRing(280, Color.FromArgb(0xB8, 0x7D, 0xD3, 0xFC), 3.0, 0.32, 0.48, 120, 70, 0.52, 0.5);
-        AddRing(340, Color.FromArgb(0xA6, 0xC4, 0xB5, 0xFD), 2.5, 0.68, 0.52, 130, 80, 0.44, 2.2);
+        AddRing(280, Color.FromArgb(0xCC, 0xE0, 0xF2, 0xFE), 3.0, 0.30, 0.46, 110, 64, 0.52, 0.5);
+        AddRing(340, Color.FromArgb(0xC0, 0xFD, 0xBA, 0x74), 2.5, 0.70, 0.54, 120, 72, 0.44, 2.2);
     }
 
     private void AddOrb(double size, Color core, Color mid, double bx, double by, double ax, double ay, double fx, double fy, double phase)
@@ -186,24 +208,41 @@ internal sealed class MotionBackdropWindow : Window
         _orbs.Add(new AnimatedOrb(orb, bx, by, ax, ay, fx, fy, phase));
     }
 
-    private void AddBar(double width, double height, Color start, Color end, double bx, double by, double dx, double dy,
-        double baseAngle, double swing, double freq, double phase)
+    private void AddRibbon(string geometryData, double thickness, Color c0, Color c1, Color c2,
+        double ampX, double ampY, double swingAngle, double freq, double phase)
     {
-        var brush = new LinearGradientBrush(start, end, 0);
-        brush.Freeze();
-        var rotation = new RotateTransform(baseAngle);
-        var bar = new Border
+        var stroke = new LinearGradientBrush
         {
-            Width = width,
-            Height = height,
-            CornerRadius = new CornerRadius(height / 2.0),
-            Background = brush,
+            StartPoint = new Point(0, 0.5),
+            EndPoint = new Point(1, 0.5),
+            GradientStops =
+            {
+                new GradientStop(c0, 0.0),
+                new GradientStop(c1, 0.5),
+                new GradientStop(c2, 1.0)
+            }
+        };
+        stroke.Freeze();
+
+        var translate = new TranslateTransform();
+        var rotate = new RotateTransform();
+        var group = new TransformGroup();
+        group.Children.Add(rotate);
+        group.Children.Add(translate);
+
+        var path = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(geometryData),
+            Stroke = stroke,
+            StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
             RenderTransformOrigin = new Point(0.5, 0.5),
-            RenderTransform = rotation,
+            RenderTransform = group,
             IsHitTestVisible = false
         };
-        _stage.Children.Add(bar);
-        _bars.Add(new AnimatedBar(bar, rotation, bx, by, dx, dy, baseAngle, swing, freq, phase));
+        _stage.Children.Add(path);
+        _ribbons.Add(new AnimatedRibbon(path, translate, rotate, ampX, ampY, swingAngle, freq, phase));
     }
 
     private void AddRing(double size, Color stroke, double thickness, double bx, double by, double ax, double ay, double freq, double phase)
@@ -239,13 +278,11 @@ internal sealed class MotionBackdropWindow : Window
             Canvas.SetTop(orb.Visual, cy - orb.Visual.Height * 0.5);
         }
 
-        foreach (var bar in _bars)
+        foreach (var ribbon in _ribbons)
         {
-            var cx = width * bar.BaseXFraction + bar.DriftX * Math.Sin(t * bar.Freq + bar.Phase);
-            var cy = height * bar.BaseYFraction + bar.DriftY * Math.Cos(t * bar.Freq * 0.8 + bar.Phase);
-            Canvas.SetLeft(bar.Visual, cx - bar.Visual.Width * 0.5);
-            Canvas.SetTop(bar.Visual, cy - bar.Visual.Height * 0.5);
-            bar.Rotation.Angle = bar.BaseAngle + bar.SwingAngle * Math.Sin(t * bar.Freq * 0.7 + bar.Phase);
+            ribbon.Translate.X = ribbon.AmpX * Math.Sin(t * ribbon.Freq + ribbon.Phase);
+            ribbon.Translate.Y = ribbon.AmpY * Math.Cos(t * ribbon.Freq * 0.85 + ribbon.Phase);
+            ribbon.Rotation.Angle = ribbon.SwingAngle * Math.Sin(t * ribbon.Freq * 0.6 + ribbon.Phase);
         }
 
         foreach (var ring in _rings)
@@ -265,9 +302,9 @@ internal sealed class MotionBackdropWindow : Window
             EndPoint = new Point(1, 1),
             GradientStops =
             {
-                new GradientStop(Color.FromRgb(0x0B, 0x11, 0x22), 0.0),
-                new GradientStop(Color.FromRgb(0x14, 0x1E, 0x38), 0.5),
-                new GradientStop(Color.FromRgb(0x0D, 0x13, 0x26), 1.0)
+                new GradientStop(Color.FromRgb(0x0E, 0x17, 0x2E), 0.0),
+                new GradientStop(Color.FromRgb(0x1B, 0x16, 0x38), 0.48),
+                new GradientStop(Color.FromRgb(0x13, 0x22, 0x38), 1.0)
             }
         };
         brush.Freeze();
@@ -278,7 +315,7 @@ internal sealed class MotionBackdropWindow : Window
     {
         var group = new DrawingGroup();
 
-        var minorPen = new Pen(new SolidColorBrush(Color.FromArgb(0x36, 0x93, 0xC5, 0xFD)), 1.0);
+        var minorPen = new Pen(new SolidColorBrush(Color.FromArgb(0x38, 0xBF, 0xDB, 0xFE)), 1.0);
         minorPen.Freeze();
         for (var i = 1; i < 4; i++)
         {
@@ -287,12 +324,12 @@ internal sealed class MotionBackdropWindow : Window
             group.Children.Add(new GeometryDrawing(null, minorPen, new LineGeometry(new Point(0, pos), new Point(224, pos))));
         }
 
-        var majorPen = new Pen(new SolidColorBrush(Color.FromArgb(0x68, 0xE0, 0xF2, 0xFE)), 1.5);
+        var majorPen = new Pen(new SolidColorBrush(Color.FromArgb(0x6E, 0xF0, 0xF9, 0xFF)), 1.4);
         majorPen.Freeze();
         group.Children.Add(new GeometryDrawing(null, majorPen, new LineGeometry(new Point(0, 0), new Point(0, 224))));
         group.Children.Add(new GeometryDrawing(null, majorPen, new LineGeometry(new Point(0, 0), new Point(224, 0))));
 
-        var dotBrush = new SolidColorBrush(Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF));
+        var dotBrush = new SolidColorBrush(Color.FromArgb(0x96, 0xFF, 0xFF, 0xFF));
         dotBrush.Freeze();
         group.Children.Add(new GeometryDrawing(dotBrush, null, new EllipseGeometry(new Point(0, 0), 2.5, 2.5)));
 

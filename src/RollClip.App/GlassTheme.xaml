@@ -19,44 +19,49 @@
  <SolidColorBrush x:Key="SuccessBrush" Color="#E4E4E7" po:Freeze="True"/>
  <SolidColorBrush x:Key="DangerBrush" Color="#F04444" po:Freeze="True"/>
  <SolidColorBrush x:Key="WindowBrush" Color="#050507" po:Freeze="True"/>
- <SolidColorBrush x:Key="WellSurfaceBrush" Color="#92080A0F" po:Freeze="True"/>
- <SolidColorBrush x:Key="SectionSurfaceBrush" Color="#48101218" po:Freeze="True"/>
- <SolidColorBrush x:Key="SectionRimBrush" Color="#28FFFFFF" po:Freeze="True"/>
- <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#1EFFFFFF" po:Freeze="True"/>
- <SolidColorBrush x:Key="HairlineBrush" Color="#1EFFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="WellSurfaceBrush" Color="#3C0A0E18" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SectionSurfaceBrush" Color="#2E0C101B" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SectionRimBrush" Color="#3CFFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#24FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="HairlineBrush" Color="#28FFFFFF" po:Freeze="True"/>
+
+ <!-- Crisp legibility drop shadow for headings and icons floating over vivid Clear Liquid Glass -->
+ <DropShadowEffect x:Key="GlassTextShadow" Color="#000000" Direction="270" ShadowDepth="1.5" BlurRadius="8" Opacity="0.52" RenderingBias="Performance" po:Freeze="True"/>
 
  <!-- Switch Brushes (SolidColorBrush keys preserved for UI verification) -->
- <SolidColorBrush x:Key="SwitchOffBrush" Color="#16171C" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchOffBrush" Color="#28101420" po:Freeze="True"/>
  <SolidColorBrush x:Key="SwitchOnBrush" Color="#FFFFFF" po:Freeze="True"/>
  <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#F04444" po:Freeze="True"/>
- <SolidColorBrush x:Key="SwitchRimBrush" Color="#48FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchRimBrush" Color="#68FFFFFF" po:Freeze="True"/>
 
- <!-- Multi-Stop Diagonal Specular Glass Rims & Monochrome Surfaces -->
+ <!-- Multi-Stop Diagonal Specular Hairline Glass Rims (bright TL & BR, quiet mids) -->
  <LinearGradientBrush x:Key="GlassRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#C8FFFFFF" Offset="0"/>
-  <GradientStop Color="#30FFFFFF" Offset="0.30"/>
-  <GradientStop Color="#12FFFFFF" Offset="0.64"/>
-  <GradientStop Color="#78E2F2FF" Offset="1"/>
+  <GradientStop Color="#E8FFFFFF" Offset="0"/>
+  <GradientStop Color="#26FFFFFF" Offset="0.24"/>
+  <GradientStop Color="#0DFFFFFF" Offset="0.50"/>
+  <GradientStop Color="#24E6F4FF" Offset="0.76"/>
+  <GradientStop Color="#BAFFFFFF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="MetalRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#96FFFFFF" Offset="0"/>
-  <GradientStop Color="#2CFFFFFF" Offset="0.34"/>
-  <GradientStop Color="#10FFFFFF" Offset="0.66"/>
-  <GradientStop Color="#5CE2F2FF" Offset="1"/>
+  <GradientStop Color="#B8FFFFFF" Offset="0"/>
+  <GradientStop Color="#26FFFFFF" Offset="0.28"/>
+  <GradientStop Color="#0EFFFFFF" Offset="0.55"/>
+  <GradientStop Color="#8CE6F4FF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="AccentRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#E6FFFFFF" Offset="0"/>
-  <GradientStop Color="#4CFFFFFF" Offset="0.38"/>
-  <GradientStop Color="#1EFFFFFF" Offset="0.70"/>
-  <GradientStop Color="#9EE8F6FF" Offset="1"/>
+  <GradientStop Color="#F4FFFFFF" Offset="0"/>
+  <GradientStop Color="#3AFFFFFF" Offset="0.24"/>
+  <GradientStop Color="#14FFFFFF" Offset="0.52"/>
+  <GradientStop Color="#3CE8F6FF" Offset="0.78"/>
+  <GradientStop Color="#CEFFFFFF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="ButtonFace" StartPoint="0,0" EndPoint="0.85,1" po:Freeze="True">
-  <GradientStop Color="#68202534" Offset="0"/>
-  <GradientStop Color="#880B0D14" Offset="0.62"/>
-  <GradientStop Color="#74181D2B" Offset="1"/>
+  <GradientStop Color="#38FFFFFF" Offset="0"/>
+  <GradientStop Color="#320E1422" Offset="0.52"/>
+  <GradientStop Color="#2EE8F4FF" Offset="1"/>
  </LinearGradientBrush>
 
  <SolidColorBrush x:Key="AccentButtonFace" Color="#FFFFFF" po:Freeze="True"/>
@@ -68,13 +73,13 @@
 
  <LinearGradientBrush x:Key="TopHighlightBrush" StartPoint="0,0" EndPoint="1,0" po:Freeze="True">
   <GradientStop Color="#00FFFFFF" Offset="0"/>
-  <GradientStop Color="#78FFFFFF" Offset="0.5"/>
+  <GradientStop Color="#9EFFFFFF" Offset="0.5"/>
   <GradientStop Color="#00FFFFFF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="BottomCausticBrush" StartPoint="0,0" EndPoint="1,0" po:Freeze="True">
   <GradientStop Color="#00D8EEFF" Offset="0"/>
-  <GradientStop Color="#48DCEEFF" Offset="0.5"/>
+  <GradientStop Color="#66E0F2FF" Offset="0.5"/>
   <GradientStop Color="#00D8EEFF" Offset="1"/>
  </LinearGradientBrush>
 
@@ -164,14 +169,17 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Grid x:Name="ButtonRoot">
+     <Grid x:Name="ButtonRoot" RenderTransformOrigin="0.5,0.5">
+      <Grid.RenderTransform>
+       <ScaleTransform x:Name="BtnScale" ScaleX="1" ScaleY="1"/>
+      </Grid.RenderTransform>
       <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="17" Padding="{TemplateBinding Padding}">
        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
       </Border>
-      <Border x:Name="Bevel" CornerRadius="16" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-      <Border x:Name="BottomCaustic" CornerRadius="16" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
-      <Border x:Name="Hover" CornerRadius="17" Background="#22FFFFFF" BorderBrush="#48FFFFFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="Bevel" CornerRadius="16" Margin="1.25" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="BottomCaustic" CornerRadius="16" Margin="1.25" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="Hover" CornerRadius="17" Background="#2EFFFFFF" BorderBrush="{StaticResource AccentRim}" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="18" Margin="-1" BorderThickness="1.5" BorderBrush="{StaticResource AccentBrush}" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
@@ -180,6 +188,12 @@
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
+          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1.028" Duration="0:0:0.18">
+           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.35"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1.028" Duration="0:0:0.18">
+           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.35"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.EnterActions>
@@ -187,6 +201,8 @@
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18"/>
+          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18"/>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.ExitActions>
@@ -345,21 +361,45 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Grid>
+     <Grid RenderTransformOrigin="0.5,0.5">
+      <Grid.RenderTransform>
+       <ScaleTransform x:Name="CircleScale" ScaleX="1" ScaleY="1"/>
+      </Grid.RenderTransform>
       <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="19">
        <ContentControl Style="{StaticResource FluentIcon}" Tag="{TemplateBinding Tag}"
                        Foreground="{TemplateBinding Foreground}" FontSize="15"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
-      <Border CornerRadius="18" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-      <Border CornerRadius="18" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
-      <Border x:Name="Hover" CornerRadius="19" Background="#24FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border CornerRadius="18" Margin="1.25" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
+      <Border CornerRadius="18" Margin="1.25" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="Hover" CornerRadius="19" Background="#30FFFFFF" BorderBrush="{StaticResource AccentRim}" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="20" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+       <Trigger.EnterActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleX" To="1.06" Duration="0:0:0.18">
+           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleY" To="1.06" Duration="0:0:0.18">
+           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4"/></DoubleAnimation.EasingFunction>
+          </DoubleAnimation>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.EnterActions>
+       <Trigger.ExitActions>
+        <BeginStoryboard>
+         <Storyboard>
+          <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16"/>
+          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.16"/>
+         </Storyboard>
+        </BeginStoryboard>
+       </Trigger.ExitActions>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
@@ -1213,9 +1253,12 @@
                  IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
       <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
              AllowsTransparency="True" Focusable="False" PopupAnimation="None" local:MotionCraft.MorphDropDown="True">
-       <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,4,0,0"
-               Background="#F7090A0E" CornerRadius="12" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" Padding="5">
-        <ScrollViewer MaxHeight="260"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+       <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,5,0,0"
+               Background="#DC0D111C" CornerRadius="14" BorderBrush="{StaticResource AccentRim}" BorderThickness="1.1" Padding="5">
+        <Grid>
+         <Border CornerRadius="13" Margin="0.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
+         <ScrollViewer MaxHeight="260"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+        </Grid>
        </Border>
       </Popup>
      </Grid>
@@ -1232,6 +1275,24 @@
   </Setter>
  </Style>
 
+ <Style TargetType="ContextMenu">
+  <Setter Property="Background" Value="#DC0D111C"/>
+  <Setter Property="BorderBrush" Value="{StaticResource AccentRim}"/>
+  <Setter Property="BorderThickness" Value="1.1"/>
+  <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+  <Setter Property="HasDropShadow" Value="True"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="ContextMenu">
+     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" Padding="5">
+      <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+     </Border>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
  <Style TargetType="ComboBoxItem">
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="FontSize" Value="13"/>
@@ -1240,12 +1301,12 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ComboBoxItem">
-     <Border x:Name="Row" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
+     <Border x:Name="Row" CornerRadius="9" Background="Transparent" Padding="{TemplateBinding Padding}">
       <ContentPresenter/>
      </Border>
      <ControlTemplate.Triggers>
       <Trigger Property="IsHighlighted" Value="True">
-       <Setter TargetName="Row" Property="Background" Value="#20FFFFFF"/>
+       <Setter TargetName="Row" Property="Background" Value="#28FFFFFF"/>
       </Trigger>
       <Trigger Property="IsSelected" Value="True">
        <Setter Property="Foreground" Value="#FFFFFF"/>
@@ -1257,22 +1318,29 @@
   </Setter>
  </Style>
 
- <!-- Minimal Monochrome Slider -->
+ <!-- Clear Liquid Glass Slider with Translucent Specular Droplet Pill Thumb -->
  <Style TargetType="Slider">
   <Setter Property="VerticalAlignment" Value="Center"/>
   <Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="MinHeight" Value="24"/>
+  <Setter Property="MinHeight" Value="26"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Slider">
      <Grid VerticalAlignment="Center" Background="Transparent">
-      <Border Height="3" CornerRadius="1.5" Background="#28FFFFFF" VerticalAlignment="Center"/>
+      <Border Height="4" CornerRadius="2" Background="#2CFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.5" VerticalAlignment="Center"/>
       <Track x:Name="PART_Track">
        <Track.DecreaseRepeatButton>
         <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
          <RepeatButton.Template>
           <ControlTemplate TargetType="RepeatButton">
-           <Border Height="3" CornerRadius="1.5" Background="#FFFFFF" VerticalAlignment="Center"/>
+           <Border Height="4" CornerRadius="2" VerticalAlignment="Center">
+            <Border.Background>
+             <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+              <GradientStop Color="#99E8F6FF" Offset="0"/>
+              <GradientStop Color="#F2FFFFFF" Offset="1"/>
+             </LinearGradientBrush>
+            </Border.Background>
+           </Border>
           </ControlTemplate>
          </RepeatButton.Template>
         </RepeatButton>
@@ -1281,7 +1349,7 @@
         <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
          <RepeatButton.Template>
           <ControlTemplate TargetType="RepeatButton">
-           <Border Height="18" Background="Transparent"/>
+           <Border Height="20" Background="Transparent"/>
           </ControlTemplate>
          </RepeatButton.Template>
         </RepeatButton>
@@ -1290,13 +1358,66 @@
         <Thumb x:Name="SliderThumb">
          <Thumb.Template>
           <ControlTemplate TargetType="Thumb">
-           <Grid Width="14" Height="14">
-            <Ellipse x:Name="KnobOuter" Fill="#FFFFFF" Stroke="#44000000" StrokeThickness="1"/>
-            <Ellipse Width="3.5" Height="3.5" Fill="#07080B"/>
+           <Grid Width="22" Height="14" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+             <ScaleTransform x:Name="DropletScale" ScaleX="1" ScaleY="1"/>
+            </Grid.RenderTransform>
+            <Border x:Name="DropletBody" CornerRadius="7" BorderThickness="1.15" BorderBrush="{StaticResource AccentRim}">
+             <Border.Background>
+              <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+               <GradientStop Color="#94FFFFFF" Offset="0"/>
+               <GradientStop Color="#44D8EEFF" Offset="0.55"/>
+               <GradientStop Color="#66FFFFFF" Offset="1"/>
+              </LinearGradientBrush>
+             </Border.Background>
+             <Border CornerRadius="6" Margin="1" BorderThickness="0,1,0,0" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"/>
+            </Border>
            </Grid>
            <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-             <Setter TargetName="KnobOuter" Property="Stroke" Value="#88FFFFFF"/>
+             <Trigger.EnterActions>
+              <BeginStoryboard>
+               <Storyboard>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1.14" Duration="0:0:0.16">
+                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.45"/></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1.14" Duration="0:0:0.16">
+                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.45"/></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+               </Storyboard>
+              </BeginStoryboard>
+             </Trigger.EnterActions>
+             <Trigger.ExitActions>
+              <BeginStoryboard>
+               <Storyboard>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16"/>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.16"/>
+               </Storyboard>
+              </BeginStoryboard>
+             </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsDragging" Value="True">
+             <Setter TargetName="DropletBody" Property="BorderBrush" Value="#FFFFFF"/>
+             <Trigger.EnterActions>
+              <BeginStoryboard>
+               <Storyboard>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1.24" Duration="0:0:0.14">
+                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5"/></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1.20" Duration="0:0:0.14">
+                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5"/></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+               </Storyboard>
+              </BeginStoryboard>
+             </Trigger.EnterActions>
+             <Trigger.ExitActions>
+              <BeginStoryboard>
+               <Storyboard>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18"/>
+                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18"/>
+               </Storyboard>
+              </BeginStoryboard>
+             </Trigger.ExitActions>
             </Trigger>
            </ControlTemplate.Triggers>
           </ControlTemplate>

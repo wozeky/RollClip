@@ -458,11 +458,11 @@ public sealed class ChromeGlass : ContentControl
             UpdateLensOptics();
         }
 
-        // 1. Crystal-tinted smoked monochrome obsidian body (solid frost when ReduceTransparency is enabled)
+        // 1. Clear Liquid Glass body coating (light localized veil over live desktop glass; solid when ReduceTransparency)
         _material.Children.Add(new Border
         {
             CornerRadius = corner,
-            Background = BuildBodyBrush(Variant, metrics)
+            Background = BuildBodyBrush(Variant, metrics, LiveDesktopGlassActive)
         });
 
         // 2. Convex liquid dome gloss + bottom caustic internal reflection sheen
@@ -473,22 +473,22 @@ public sealed class ChromeGlass : ContentControl
             Background = gloss
         });
 
-        // 3. Multi-stop diagonal specular Fresnel refraction rim
+        // 3. Multi-stop diagonal specular Fresnel hairline rim (bright TL & BR, quiet mids)
         _material.Children.Add(new Border
         {
             CornerRadius = corner,
             BorderBrush = BuildRimBrush(Variant, metrics),
-            BorderThickness = new Thickness(1.35),
+            BorderThickness = new Thickness(1.15),
             Margin = new Thickness(0.5)
         });
 
-        // 4a. Inner 1.25px top specular light lip
+        // 4a. Inner 1px top specular light lip
         var highlight = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 0)
         };
-        var topPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x5C : Variant == GlassVariant.Elevated ? (byte)0xD8 : (byte)0xA4);
+        var topPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x6C : Variant == GlassVariant.Elevated ? (byte)0xE8 : (byte)0xB8);
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0));
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(topPeak, 255, 255, 255), 0.5));
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
@@ -498,8 +498,8 @@ public sealed class ChromeGlass : ContentControl
         {
             CornerRadius = innerCorner,
             BorderBrush = highlight,
-            BorderThickness = new Thickness(0, 1.25, 0, 0),
-            Margin = new Thickness(1.5)
+            BorderThickness = new Thickness(0, 1.0, 0, 0),
+            Margin = new Thickness(1.25)
         });
 
         // 4b. Inner 1px bottom internal caustic reflection lip
@@ -508,34 +508,34 @@ public sealed class ChromeGlass : ContentControl
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 0)
         };
-        var botPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x34 : Variant == GlassVariant.Elevated ? (byte)0x84 : (byte)0x56);
-        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 216, 238, 255), 0));
-        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(botPeak, 224, 242, 255), 0.5));
-        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 216, 238, 255), 1));
+        var botPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x3E : Variant == GlassVariant.Elevated ? (byte)0x9A : (byte)0x68);
+        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 224, 244, 255), 0));
+        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(botPeak, 232, 246, 255), 0.5));
+        bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 224, 244, 255), 1));
         bottomCaustic.Freeze();
 
         _material.Children.Add(new Border
         {
             CornerRadius = innerCorner,
             BorderBrush = bottomCaustic,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Margin = new Thickness(1.5)
+            BorderThickness = new Thickness(0, 0, 0, 1.0),
+            Margin = new Thickness(1.25)
         });
 
         // 5. Pointer-tracking radial PressGlow layer (visible only during hover/press, critically damped fade-out)
-        var glowPeak = metrics.SolidSurface ? (byte)0x26 : (byte)0x3E;
-        var glowMid = metrics.SolidSurface ? (byte)0x0E : (byte)0x18;
+        var glowPeak = metrics.SolidSurface ? (byte)0x28 : (byte)0x54;
+        var glowMid = metrics.SolidSurface ? (byte)0x10 : (byte)0x22;
         _pressGlowBrush = new RadialGradientBrush
         {
             MappingMode = BrushMappingMode.RelativeToBoundingBox,
             Center = new Point(0.5, 0.5),
             GradientOrigin = new Point(0.5, 0.5),
-            RadiusX = 0.52,
-            RadiusY = 0.72,
+            RadiusX = 0.54,
+            RadiusY = 0.74,
             GradientStops =
             {
                 new GradientStop(Color.FromArgb(glowPeak, 255, 255, 255), 0.0),
-                new GradientStop(Color.FromArgb(glowMid, 220, 238, 255), 0.48),
+                new GradientStop(Color.FromArgb(glowMid, 226, 242, 255), 0.48),
                 new GradientStop(Color.FromArgb(0x00, 255, 255, 255), 1.0)
             }
         };
@@ -550,7 +550,7 @@ public sealed class ChromeGlass : ContentControl
         _material.Children.Add(_pressGlowBorder);
     }
 
-    private static LinearGradientBrush BuildBodyBrush(GlassVariant variant, GlassProfileMetrics metrics)
+    private static LinearGradientBrush BuildBodyBrush(GlassVariant variant, GlassProfileMetrics metrics, bool liveDesktopGlass)
     {
         var brush = new LinearGradientBrush
         {
@@ -558,26 +558,56 @@ public sealed class ChromeGlass : ContentControl
             EndPoint = new Point(0.85, 1)
         };
 
+        if (liveDesktopGlass && !metrics.SolidSurface)
+        {
+            // Clear Liquid Glass localized veil (alpha ~ 0.14-0.26) so background hues flow vividly through.
+            switch (variant)
+            {
+                case GlassVariant.Elevated:
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x36, 0xF5), 240, 248, 255), 0));
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x3E, 0xFA), 14, 18, 28), 0.55));
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x30, 0xF6), 210, 228, 248), 1));
+                    break;
+                case GlassVariant.Recessed:
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x46, 0xF6), 10, 14, 22), 0));
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x52, 0xFC), 16, 20, 30), 1));
+                    break;
+                case GlassVariant.Rail:
+                case GlassVariant.Accent:
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x3A, 0xF5), 232, 242, 255), 0));
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x44, 0xFA), 14, 18, 28), 1));
+                    break;
+                default:
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x42, 0xF7), 16, 20, 30), 0));
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x4E, 0xFC), 10, 13, 22), 0.58));
+                    brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x40, 0xF8), 22, 28, 42), 1));
+                    break;
+            }
+
+            brush.Freeze();
+            return brush;
+        }
+
         switch (variant)
         {
             case GlassVariant.Elevated:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x54, 0xF5), 22, 26, 40), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x6C, 0xFA), 9, 11, 18), 0.55));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x58, 0xF6), 19, 25, 38), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x50, 0xF5), 24, 30, 46), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x64, 0xFA), 11, 14, 22), 0.55));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x54, 0xF6), 22, 28, 42), 1));
                 break;
             case GlassVariant.Recessed:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x7A, 0xF6), 8, 10, 14), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x8E, 0xFC), 12, 14, 20), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x70, 0xF6), 10, 12, 18), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x82, 0xFC), 14, 17, 24), 1));
                 break;
             case GlassVariant.Rail:
             case GlassVariant.Accent:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x60, 0xF5), 22, 26, 40), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x76, 0xFA), 11, 13, 20), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x58, 0xF5), 24, 30, 44), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x6E, 0xFA), 12, 15, 24), 1));
                 break;
             default:
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x76, 0xF7), 18, 22, 32), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x8E, 0xFC), 8, 10, 16), 0.6));
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x7A, 0xF8), 16, 20, 30), 1));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x6C, 0xF7), 18, 22, 34), 0));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x84, 0xFC), 9, 11, 18), 0.6));
+                brush.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleAlpha(0x70, 0xF8), 16, 20, 32), 1));
                 break;
         }
 
@@ -594,23 +624,23 @@ public sealed class ChromeGlass : ContentControl
         };
         if (variant == GlassVariant.Elevated)
         {
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x3A), 255, 255, 255), 0));
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x14), 228, 242, 255), 0.18));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x46), 255, 255, 255), 0));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x18), 234, 246, 255), 0.18));
             gloss.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 255, 255, 255), 0.50));
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x10), 216, 238, 255), 1));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x14), 224, 242, 255), 1));
         }
         else if (variant == GlassVariant.Recessed)
         {
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x14), 255, 255, 255), 0));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x18), 255, 255, 255), 0));
             gloss.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 255, 255, 255), 0.45));
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x08), 216, 238, 255), 1));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0C), 224, 242, 255), 1));
         }
         else
         {
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x24), 255, 255, 255), 0));
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0A), 228, 242, 255), 0.18));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x2C), 255, 255, 255), 0));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0E), 234, 246, 255), 0.18));
             gloss.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 255, 255, 255), 0.48));
-            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0A), 216, 238, 255), 1));
+            gloss.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0E), 224, 242, 255), 1));
         }
         gloss.Freeze();
         return gloss;
@@ -626,17 +656,19 @@ public sealed class ChromeGlass : ContentControl
 
         if (variant == GlassVariant.Recessed)
         {
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x74), 255, 255, 255), 0));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x20), 255, 255, 255), 0.34));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0C), 255, 255, 255), 0.66));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x48), 216, 238, 255), 1));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x96), 255, 255, 255), 0));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x20), 255, 255, 255), 0.26));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0A), 255, 255, 255), 0.52));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x1E), 232, 244, 255), 0.78));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x74), 240, 248, 255), 1));
         }
         else
         {
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0xD6), 255, 255, 255), 0));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x36), 255, 255, 255), 0.30));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x14), 255, 255, 255), 0.64));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x84), 226, 242, 255), 1));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0xEB), 255, 255, 255), 0));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x28), 255, 255, 255), 0.24));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x0C), 255, 255, 255), 0.50));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0x24), 236, 246, 255), 0.76));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(metrics.ScaleRimAlpha(0xB8), 244, 250, 255), 1));
         }
 
         rim.Freeze();
