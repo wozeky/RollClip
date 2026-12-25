@@ -72,27 +72,26 @@ public partial class MainWindow
                     bitmap.CopyPixels(pixels, stride, 0);
                     await stream.WriteAsync(pixels);
                     framesWritten++;
-                    await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.Background);
+                    if ((i & 3) == 3)
+                        await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.Background);
                 }
             }
 
             MotionCraft.Springs.ManualClock = true;
             try
             {
-                // 1. Home: Text Reveal, Shimmer Text, Asymmetric DurationFillPill (Morph expand + Fold shrink), Number Pop-In, Success Toast
-                await RecordFramesAsync(500);
-                ReplayLength.SelectedIndex = 3; // 120s (Morph expand)
-                await RecordFramesAsync(600);
+                // 1. Home: DurationFillPill Morph expand -> Fold shrink + Glass Toast open/close
+                await RecordFramesAsync(300);
                 ReplayLength.SelectedIndex = 4; // 180s (Morph expand)
-                await RecordFramesAsync(600);
+                await RecordFramesAsync(550);
                 ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
-                await RecordFramesAsync(500);
+                await RecordFramesAsync(450);
                 ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
-                await RecordFramesAsync(900);
+                await RecordFramesAsync(550);
                 DismissToast();
-                await RecordFramesAsync(400);
+                await RecordFramesAsync(300);
 
-                // 2. Library: Sliding ActiveNavThumb, Panel Reveal, Avatar Spread, Asymmetric Gooey+ (Unfold open & Fold close), Clear Dissolve
+                // 2. Library: Sliding ActiveNavThumb + Asymmetric Gooey+ (Unfold open & Fold close)
                 var fixtureFolder = Path.Combine(Path.GetDirectoryName(outputMp4)!, "rollclip-replay");
                 var firstReplay = Path.Combine(fixtureFolder, "replay-0.mp4");
                 var secondReplay = Path.Combine(fixtureFolder, "replay-1.mp4");
@@ -106,50 +105,38 @@ public partial class MainWindow
                 }
 
                 ShowPanel("library");
-                await RecordFramesAsync(750);
-                AnimateAvatarSpread(expanded: true);
-                await RecordFramesAsync(450);
-                AnimateAvatarSpread(expanded: false);
+                await RecordFramesAsync(550);
                 GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
-                await RecordFramesAsync(650);
-                GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
-                await RecordFramesAsync(450);
-                GallerySearch.Text = "Clutch";
-                await RecordFramesAsync(450);
-                if (GallerySearch.Template?.FindName("PART_ClearButton", GallerySearch) is Button clearButton)
-                    clearButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                await RecordFramesAsync(450);
-
-                // 3. Settings: Sliding ActiveNavThumb, GlassStyleProfile (Frosted/Crystal/Lite), ReduceTransparency, Error Toast
-                ShowPanel("settings");
-                await RecordFramesAsync(600);
-                SettingsAppearanceSection.BringIntoView();
-                await RecordFramesAsync(350);
-                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Frosted;
-                await RecordFramesAsync(600);
-                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Crystal;
-                await RecordFramesAsync(650);
-                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Lite;
                 await RecordFramesAsync(500);
+                GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
+                await RecordFramesAsync(400);
+
+                // 3. Settings: Sliding ActiveNavThumb + GlassStyleProfile (Frosted/Crystal/Lite) + ReduceTransparency + Morph Dropdown
+                ShowPanel("settings");
+                await RecordFramesAsync(500);
+                SettingsAppearanceSection.BringIntoView();
+                await RecordFramesAsync(250);
+                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Frosted;
+                await RecordFramesAsync(450);
+                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Crystal;
+                await RecordFramesAsync(500);
+                GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Lite;
+                await RecordFramesAsync(400);
                 ReduceTransparency.IsChecked = true;
                 ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
-                await RecordFramesAsync(500);
+                await RecordFramesAsync(400);
                 ReduceTransparency.IsChecked = false;
                 ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
                 GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Default;
-                await RecordFramesAsync(450);
-                LanguageChoice.IsDropDownOpen = true;
-                await RecordFramesAsync(550);
-                LanguageChoice.IsDropDownOpen = false;
-                await RecordFramesAsync(300);
-                ShowErrorFeedback("Enter a rate limit between 0 and 100000.", SpeedLimit);
-                await RecordFramesAsync(750);
-                DismissToast();
                 await RecordFramesAsync(350);
+                LanguageChoice.IsDropDownOpen = true;
+                await RecordFramesAsync(400);
+                LanguageChoice.IsDropDownOpen = false;
+                await RecordFramesAsync(250);
 
-                // 4. Return to Home & finish
+                // 4. Return to Home (sliding thumb back) & finish
                 ShowPanel("home");
-                await RecordFramesAsync(650);
+                await RecordFramesAsync(450);
             }
             finally
             {
