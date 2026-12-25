@@ -73,17 +73,20 @@ public partial class MainWindow
                 }
             });
 
-            // 1. Home: Text Reveal, Shimmer Text, Number Pop-In, Success Check + Confetti Burst
+            // 1. Home: Text Reveal, Shimmer Text, Asymmetric DurationFillPill (expand + shrink), Number Pop-In, Success Check + Confetti Burst
             await Task.Delay(550);
-            ReplayLength.SelectedIndex = 3; // 120s
+            ReplayLength.SelectedIndex = 3; // 120s (Morph expand)
             await Task.Delay(500);
-            ReplayLength.SelectedIndex = 4; // 180s
+            ReplayLength.SelectedIndex = 4; // 180s (Morph expand)
+            await Task.Delay(500);
+            ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
             await Task.Delay(450);
             ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
             await Task.Delay(900);
             DismissToast();
+            await Task.Delay(350);
 
-            // 2. Library: Panel Reveal, Count Pop-In, Skeleton->Reveal, Avatar Spread, Gooey+, Like Burst, Clear Dissolve
+            // 2. Library: Sliding ActiveNavThumb, Panel Reveal, Count Pop-In, Skeleton->Reveal, Avatar Spread, Asymmetric Gooey+ (open & close), Like Burst, Clear Dissolve
             var fixtureFolder = Path.Combine(Path.GetDirectoryName(outputMp4)!, "rollclip-replay");
             var firstReplay = Path.Combine(fixtureFolder, "replay-0.mp4");
             var secondReplay = Path.Combine(fixtureFolder, "replay-1.mp4");
@@ -99,34 +102,52 @@ public partial class MainWindow
             ShowPanel("library");
             await Task.Delay(850);
             AnimateAvatarSpread(expanded: true);
-            await Task.Delay(650);
+            await Task.Delay(600);
             AnimateAvatarSpread(expanded: false);
-            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs());
-            await Task.Delay(750);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
+            await Task.Delay(700);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
+            await Task.Delay(450);
             GalleryFavorites.IsChecked = true;
             GalleryFavorites_Click(GalleryFavorites, new RoutedEventArgs());
-            await Task.Delay(750);
+            await Task.Delay(700);
             GalleryFavorites.IsChecked = false;
             GalleryFavorites_Click(GalleryFavorites, new RoutedEventArgs());
             GallerySearch.Text = "Clutch";
-            await Task.Delay(650);
+            await Task.Delay(600);
             if (GallerySearch.Template?.FindName("PART_ClearButton", GallerySearch) is Button clearButton)
                 clearButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            await Task.Delay(550);
+            await Task.Delay(500);
 
-            // 3. Settings: AnimatedCheckBox self-drawing check, Dropdown Menu Morph, Error Shake
+            // 3. Settings: Sliding ActiveNavThumb, AnimatedCheckBox, GlassStyleProfile (Frosted/Crystal/Lite), ReduceTransparency, Dropdown Morph, Error Shake
             ShowPanel("settings");
-            await Task.Delay(650);
+            await Task.Delay(600);
             AutoCopy.IsChecked = true;
             AutoFallback.IsChecked = true;
-            await Task.Delay(750);
+            await Task.Delay(550);
+            SettingsAppearanceSection.BringIntoView();
+            await Task.Delay(350);
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Frosted;
+            await Task.Delay(500);
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Crystal;
+            await Task.Delay(500);
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Lite;
+            await Task.Delay(450);
+            ReduceTransparency.IsChecked = true;
+            ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
+            await Task.Delay(500);
+            ReduceTransparency.IsChecked = false;
+            ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Default;
+            await Task.Delay(400);
             LanguageChoice.IsDropDownOpen = true;
-            await Task.Delay(700);
+            await Task.Delay(650);
             LanguageChoice.IsDropDownOpen = false;
             await Task.Delay(250);
             ShowErrorFeedback("Enter a rate limit between 0 and 100000.", SpeedLimit);
-            await Task.Delay(950);
+            await Task.Delay(900);
             DismissToast();
+            await Task.Delay(350);
 
             // 4. Return to Home & finish
             ShowPanel("home");

@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     private long _uploadStarted;
     private bool _refreshingLibrary;
     private bool _initializingLanguage;
+    private bool _initializingAppearance;
 
     private static string ResolveDataFolder(Environment.SpecialFolder folder)
     {
@@ -108,7 +109,12 @@ public partial class MainWindow : Window
         && SystemParameters.ClientAreaAnimation && RenderCapability.Tier != 0));
 
     private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs args) =>
-        Dispatcher.InvokeAsync(UpdateInterfaceMotion);
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!MotionCraft.CanAnimate)
+                MotionCraft.Springs.CancelAll(snapToTarget: true);
+            UpdateInterfaceMotion();
+        });
 
     private void UpdateInterfaceMotion()
     {
@@ -220,6 +226,7 @@ public partial class MainWindow : Window
         HomeNav.Style = (Style)FindResource(target == HomePanel ? "ActiveNavButton" : "NavButton");
         LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "ActiveNavButton" : "NavButton");
         SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "ActiveNavButton" : "NavButton");
+        SyncActiveNavThumb(animate: true);
         if (target == HomePanel)
             CenterReplayLength();
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
@@ -271,20 +278,20 @@ public partial class MainWindow : Window
 
     private void ReplayLength_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs args)
     {
-        CenterReplayLength();
+        UpdateDurationPill(animate: true);
         MotionCraft.AnimateNumberPop(DurationReadout);
     }
 
     private void ReplayLength_SizeChanged(object sender, SizeChangedEventArgs args)
-        => UpdateDurationPill();
+        => UpdateDurationPill(animate: false);
 
     private void CenterReplayLength()
     {
-        UpdateDurationPill();
-        Dispatcher.InvokeAsync(UpdateDurationPill, System.Windows.Threading.DispatcherPriority.Loaded);
+        UpdateDurationPill(animate: false);
+        Dispatcher.InvokeAsync(() => UpdateDurationPill(animate: false), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
-    private void UpdateDurationPill()
+    private void UpdateDurationPill(bool animate = false)
     {
         var index = ReplayLength.SelectedIndex;
         var count = ReplayLength.Items.Count;
@@ -304,7 +311,9 @@ public partial class MainWindow : Window
         else
             centerX = ReplayLength.TranslatePoint(new Point(0, 0), DurationPillHost).X + (index + 0.5) * (ReplayLength.ActualWidth / count);
 
-        DurationFillPill.Width = Math.Clamp(centerX + 9.0, 48.0, Math.Max(48.0, DurationPillHost.ActualWidth - 4.0));
+        var maxWidth = Math.Max(48.0, DurationPillHost.ActualWidth - 4.0);
+        var targetWidth = Math.Clamp(centerX + 9.0, 48.0, maxWidth);
+        AnimateDurationFillPill(targetWidth, maxWidth, animate);
     }
 
     private void Home_Click(object sender, RoutedEventArgs args) => ShowPanel("home");
@@ -420,6 +429,69 @@ public partial class MainWindow : Window
         }
     }
 
+    private GlassStyleProfile SelectedGlassStyle =>
+        GlassStyleChoice.SelectedIndex is >= 0 and <= 3 ? (GlassStyleProfile)GlassStyleChoice.SelectedIndex : GlassStyleProfile.Default;
+
+    private void SyncGlassStyle()
+        => ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency);
+
+    private void GlassStyleChoice_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs args)
+    {
+        if (_initializingAppearance || _store is null || GlassStyleChoice.SelectedIndex < 0)
+            return;
+        var nextStyle = SelectedGlassStyle;
+        if (_settings.GlassStyle == nextStyle)
+            return;
+        try
+        {
+            var settings = _settings with { GlassStyle = nextStyle };
+            AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
+            Volatile.Write(ref _settings, settings);
+            SyncGlassStyle();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            _initializingAppearance = true;
+            GlassStyleChoice.SelectedIndex = Enum.IsDefined(_settings.GlassStyle) ? (int)_settings.GlassStyle : 0;
+            _initializingAppearance = false;
+            StatusMessage.Text = T("Cam stili ayarı kaydedilemedi. ", "Could not save glass material preference. ") + error.Message;
+        }
+    }
+
+    private void ReduceTransparency_Click(object sender, RoutedEventArgs args)
+    {
+        var reduced = ReduceTransparency.IsChecked == true;
+        try
+        {
+            var settings = _settings with { ReduceTransparency = reduced };
+            AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
+            Volatile.Write(ref _settings, settings);
+            SyncGlassStyle();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            ReduceTransparency.IsChecked = _settings.ReduceTransparency;
+            StatusMessage.Text = T("Saydamlık ayarı kaydedilemedi. ", "Could not save transparency preference. ") + error.Message;
+        }
+    }
+
+    private void SmoothTransitions_Click(object sender, RoutedEventArgs args)
+    {
+        var enabled = SmoothTransitions.IsChecked == true;
+        try
+        {
+            var settings = _settings with { SmoothTransitions = enabled };
+            AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
+            Volatile.Write(ref _settings, settings);
+            SyncMotionCraft();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            SmoothTransitions.IsChecked = _settings.SmoothTransitions;
+            StatusMessage.Text = T("Geçiş ayarı kaydedilemedi. ", "Could not save transition preference. ") + error.Message;
+        }
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         Loaded -= OnLoaded;
@@ -435,8 +507,13 @@ public partial class MainWindow : Window
             ProviderChoice.SelectedIndex = _settings.Provider switch { Provider.Gofile => 1, Provider.Catbox => 2, _ => 0 };
             SpeedLimit.Text = _settings.SpeedLimit.ToString(CultureInfo.InvariantCulture);
             RefreshClipActionControls();
+            _initializingAppearance = true;
             SmoothTransitions.IsChecked = _settings.SmoothTransitions;
+            GlassStyleChoice.SelectedIndex = Enum.IsDefined(_settings.GlassStyle) ? (int)_settings.GlassStyle : 0;
+            ReduceTransparency.IsChecked = _settings.ReduceTransparency;
+            _initializingAppearance = false;
             SyncMotionCraft();
+            SyncGlassStyle();
             AutoCopy.IsChecked = _settings.AutoCopy;
             AutoFallback.IsChecked = _settings.AutoFallback;
             StorageLimit.Text = (_settings.QuotaBytes / 1_000_000_000d).ToString("0.###", CultureInfo.CurrentCulture);
@@ -508,6 +585,7 @@ public partial class MainWindow : Window
                 }
             });
             RefreshLibrary();
+            Dispatcher.InvokeAsync(() => SyncActiveNavThumb(animate: false), System.Windows.Threading.DispatcherPriority.Loaded);
             if (_smokeMarker is not null)
                 return;
             UpdateInterfaceMotion();
@@ -1151,13 +1229,15 @@ public partial class MainWindow : Window
                 false, LanguageChoice.SelectedIndex == 0, _shortcutDraft.ToArray(), ReadAudioControls(), (long)(storageGb * 1_000_000_000),
                 AutoCleanup.IsChecked == true, KeepUnshared.IsChecked == true,
                 AutoUpdates.IsChecked == true, IncludePreviews.IsChecked == true, InterfaceSounds.IsChecked == true,
-                CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true);
+                CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true,
+                SelectedGlassStyle, ReduceTransparency.IsChecked == true);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
             var languageChanged = _settings.English != settings.English;
             Volatile.Write(ref _settings, settings);
             SyncMotionCraft();
+            SyncGlassStyle();
             UiSounds.Enabled = settings.InterfaceSounds;
             if (languageChanged)
             {
@@ -1216,6 +1296,7 @@ public partial class MainWindow : Window
         ShortcutStatus.Text = "";
         if (_tray?.ContextMenuStrip is { Items.Count: > 0 } menu)
             menu.Items[0].Text = T("Çıkış", "Exit");
+        Dispatcher.InvokeAsync(() => SyncActiveNavThumb(animate: false), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void RefreshGalleryFilterLabels()
@@ -1518,6 +1599,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs args)
     {
         SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
+        MotionCraft.Springs.CancelAll();
         StopInterfaceMotion();
         StopGalleryPreview();
         StopQuickPreview();
@@ -1563,7 +1645,7 @@ public partial class MainWindow : Window
         bool AutoGame = false, string? AutoGameProcess = null, CaptureMethod Method = CaptureMethod.Auto,
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
-        bool CopySavedClip = false, bool SmoothTransitions = true)
+        bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback

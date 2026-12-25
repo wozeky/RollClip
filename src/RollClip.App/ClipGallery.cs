@@ -387,6 +387,7 @@ public partial class MainWindow
         _quickPreviewPlaying = true;
         RefreshQuickPreviewLabels();
         QuickPreviewBar.Visibility = Visibility.Visible;
+        MotionCraft.AnimateToastOpen(QuickPreviewBar);
         QuickPreviewPlayer.Play();
     }
 
