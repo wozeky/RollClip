@@ -238,6 +238,7 @@ jobs:
           }
 
           $probe = (& $ffmpeg -hide_banner -i $demo 2>&1) -join "`n"
+          $global:LASTEXITCODE = 0
           $durMatch = [regex]::Match($probe, 'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)')
           if (-not $durMatch.Success) { throw "Could not read duration from motion demo MP4." }
           $seconds = ([int]$durMatch.Groups[1].Value * 3600) + ([int]$durMatch.Groups[2].Value * 60) + [double]::Parse($durMatch.Groups[3].Value, [Globalization.CultureInfo]::InvariantCulture)
