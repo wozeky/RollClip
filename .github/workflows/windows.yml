@@ -190,15 +190,66 @@ jobs:
         shell: pwsh
         run: |
           $demo = Join-Path $env:RUNNER_TEMP "rollclip-motion-demo.mp4"
-          $app = Start-Process -FilePath "./artifacts/win-x64/RollClip.exe" -ArgumentList "--motion-demo", "`"$demo`"" -PassThru
-          if (-not $app.WaitForExit(300000)) {
-            Stop-Process -Id $app.Id -Force
-            throw "Motion demo timed out."
+          Remove-Item -LiteralPath $demo -Force -ErrorAction SilentlyContinue
+          $ffmpeg = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin/ffmpeg.exe).Path
+          $ffInfo = [Diagnostics.ProcessStartInfo]::new($ffmpeg)
+          $ffInfo.UseShellExecute = $false
+          $ffInfo.CreateNoWindow = $true
+          $ffInfo.RedirectStandardInput = $true
+          $ffInfo.RedirectStandardError = $true
+          foreach ($arg in @(
+            '-y', '-f', 'gdigrab', '-framerate', '30', '-draw_mouse', '0', '-i', 'desktop',
+            '-c:v', 'h264_mf', '-b:v', '8000k', '-pix_fmt', 'nv12', '-movflags', '+faststart',
+            $demo
+          )) { [void]$ffInfo.ArgumentList.Add($arg) }
+
+          $recorder = [Diagnostics.Process]::Start($ffInfo)
+          $stderrTask = $recorder.StandardError.ReadToEndAsync()
+          try {
+            Start-Sleep -Milliseconds 300
+            $app = Start-Process -FilePath "./artifacts/win-x64/RollClip.exe" -ArgumentList "--motion-demo" -PassThru
+            if (-not $app.WaitForExit(60000)) {
+              Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+              throw "Motion demo timed out."
+            }
+            if ($app.ExitCode -ne 0) {
+              throw "Motion demo failed with exit code $($app.ExitCode)."
+            }
+          } finally {
+            if (-not $recorder.HasExited) {
+              try {
+                $recorder.StandardInput.WriteLine('q')
+                $recorder.StandardInput.Flush()
+              } catch { }
+              if (-not $recorder.WaitForExit(15000)) {
+                $recorder.Kill($true)
+              }
+            }
           }
-          if ($app.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $demo)) {
-            throw "Motion demo failed with exit code $($app.ExitCode)."
+
+          $ffStderr = $stderrTask.GetAwaiter().GetResult()
+          if ($recorder.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $demo)) {
+            throw "FFmpeg gdigrab recording failed (exit $($recorder.ExitCode)): $ffStderr"
           }
-          (Get-Item -LiteralPath $demo).Length
+
+          & $ffmpeg -v error -xerror -i $demo -f null -
+          if ($LASTEXITCODE -ne 0) {
+            throw "Recorded motion demo MP4 failed decode verification."
+          }
+
+          $probe = (& $ffmpeg -hide_banner -i $demo 2>&1) -join "`n"
+          $durMatch = [regex]::Match($probe, 'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)')
+          if (-not $durMatch.Success) { throw "Could not read duration from motion demo MP4." }
+          $seconds = ([int]$durMatch.Groups[1].Value * 3600) + ([int]$durMatch.Groups[2].Value * 60) + [double]::Parse($durMatch.Groups[3].Value, [Globalization.CultureInfo]::InvariantCulture)
+          $fpsMatch = [regex]::Match($probe, '(\d+(?:\.\d+)?)\s*fps')
+          $fpsVal = if ($fpsMatch.Success) { [double]::Parse($fpsMatch.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture) } else { 0.0 }
+          Write-Host ("Motion demo verified: {0:F2}s, {1:F1} fps, {2} bytes" -f $seconds, $fpsVal, (Get-Item -LiteralPath $demo).Length)
+          if ($seconds -lt 10.0 -or $seconds -gt 30.0) {
+            throw ("Motion demo duration ({0:F2}s) is outside the expected 10-30s range." -f $seconds)
+          }
+          if ($fpsVal -lt 25.0 -or $fpsVal -gt 35.0) {
+            throw ("Motion demo framerate ({0:F1} fps) is not ~30 fps." -f $fpsVal)
+          }
       - name: Upload live WPF animation demo
         if: ${{ !cancelled() && steps.wpf_smoke.outcome == 'success' }}
         uses: actions/upload-artifact@v4

@@ -77,21 +77,35 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        HomePanel.IsVisibleChanged += (_, e) => { if (e.NewValue is false) CloseOpenToolTips(); };
+        LibraryPanel.IsVisibleChanged += (_, e) => { if (e.NewValue is false) CloseOpenToolTips(); };
+        SettingsPanel.IsVisibleChanged += (_, e) => { if (e.NewValue is false) CloseOpenToolTips(); };
         Activated += (_, _) => UpdateInterfaceMotion();
         Deactivated += (_, _) => StopInterfaceMotion();
         IsVisibleChanged += (_, _) => UpdateInterfaceMotion();
         StateChanged += (_, _) => UpdateInterfaceMotion();
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
-        if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo", var marker])
+        var cliArgs = Environment.GetCommandLineArgs();
+        if (cliArgs is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke", var marker])
         {
             _smokeMarker = marker;
-            var smokeCapture = Environment.GetCommandLineArgs()[1] == "--capture-smoke";
+            var smokeCapture = cliArgs[1] == "--capture-smoke";
             _root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(marker))!, "rollclip-smoke-" + Guid.NewGuid().ToString("N"));
             _clipsPath = Path.Combine(_root, "videos");
             ContentRendered += smokeCapture ? OnSmokeCaptureRendered
                 : _materialSmoke ? OnMaterialSmokeRendered
-                : _motionDemo ? OnMotionDemoRendered
                 : OnSmokeRendered;
+        }
+        else if (_motionDemo)
+        {
+            var optionalArg = cliArgs.Length >= 3 && !string.IsNullOrWhiteSpace(cliArgs[2]) ? cliArgs[2] : null;
+            var baseDir = optionalArg is not null
+                ? Path.GetDirectoryName(Path.GetFullPath(optionalArg)) ?? Path.GetTempPath()
+                : Path.GetTempPath();
+            _smokeMarker = optionalArg ?? Path.Combine(baseDir, "rollclip-motion-demo.marker");
+            _root = Path.Combine(baseDir, "rollclip-demo-" + Guid.NewGuid().ToString("N"));
+            _clipsPath = Path.Combine(_root, "videos");
+            ContentRendered += OnMotionDemoRendered;
         }
         _bufferTimer.Tick += (_, _) => RefreshCaptureStatus();
         SourceInitialized += (_, _) => ApplyWindowCorners();
@@ -217,6 +231,7 @@ public partial class MainWindow : Window
             return;
 
         if (target != LibraryPanel) StopQuickPreview();
+        CloseOpenToolTips();
         SetMaterialView(target == HomePanel ? "home" : "overlay");
         ClearPanelAnimations();
         HomePanel.Visibility = target == HomePanel ? Visibility.Visible : Visibility.Collapsed;
@@ -256,6 +271,35 @@ public partial class MainWindow : Window
         MotionCraft.AnimateTextReveal(heading);
     }
 
+    private static void CloseOpenToolTips()
+    {
+        foreach (PresentationSource source in PresentationSource.CurrentSources)
+        {
+            if (source.RootVisual is null)
+                continue;
+            CloseToolTipsInVisual(source.RootVisual);
+        }
+    }
+
+    private static void CloseToolTipsInVisual(DependencyObject visual)
+    {
+        if (visual is System.Windows.Controls.ToolTip { IsOpen: true } tip)
+        {
+            tip.IsOpen = false;
+            return;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(visual);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(visual, i);
+            if (child is System.Windows.Controls.ToolTip { IsOpen: true } childTip)
+                childTip.IsOpen = false;
+            else
+                CloseToolTipsInVisual(child);
+        }
+    }
+
     private string MaterialPath => Path.Combine(AppContext.BaseDirectory, "Assets",
         _materialView == "home" ? "ChromeLoop.mp4" : "ChromeLoopOverlay.mp4");
 
@@ -265,7 +309,7 @@ public partial class MainWindow : Window
         _materialView = view;
         var poster = view == "home" ? "ChromePoster.png" : "ChromePosterOverlay.png";
         ChromePoster.Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/{poster}"));
-        if (_smokeMarker is not null || _movieFailed)
+        if ((_smokeMarker is not null && !_motionDemo) || _movieFailed)
             return;
         if (ChromeMovie.Source is not null)
         {
