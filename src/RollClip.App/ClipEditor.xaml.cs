@@ -30,6 +30,7 @@ public partial class ClipEditor : Window
     private bool _playing;
     private double? _previewEnd;
     private bool _mediaReady;
+    private readonly CancellationTokenSource _poster = new();
     private bool _pendingInitialExport;
     private string? _lastExportPath;
     private Uri? _discordMessage;
@@ -237,6 +238,7 @@ public partial class ClipEditor : Window
     private static string Seconds(double value) => value.ToString("0.###", CultureInfo.CurrentCulture);
     private async void Preview_Opened(object sender, RoutedEventArgs args)
     {
+        PreviewStill.Visibility = Visibility.Collapsed;
         _mediaReady = true;
         Preview.Pause();
         // Force the paused renderer to submit a decoded frame on initial load.
@@ -263,11 +265,23 @@ public partial class ClipEditor : Window
         }
     }
 
-    private void Preview_Failed(object sender, ExceptionRoutedEventArgs args)
+    private async void Preview_Failed(object sender, ExceptionRoutedEventArgs args)
     {
         _mediaReady = false;
         FrameButton.IsEnabled = PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = StepBackButton.IsEnabled = StepForwardButton.IsEnabled = false;
         Feedback.Text = EnglishUi.Choose(_english, "Windows bu videonun önizlemesini açamadı. Saniyeleri girerek dışa aktarmayı deneyebilirsiniz.", "Windows could not preview this video. Enter the time range to try exporting.");
+        try
+        {
+            var still = await VideoThumbnail.LoadAsync(_clip, Path.Combine(_dataRoot, "thumbnails"), _poster.Token);
+            if (still == null || _mediaReady || _poster.IsCancellationRequested) return;
+            PreviewStill.Source = still;
+            PreviewStill.Visibility = Visibility.Visible;
+            Feedback.Text = EnglishUi.Choose(_english, "Sabit kare · Oynatma desteklenmiyor. Süre girerek dışa aktarabilirsiniz.",
+                "Still frame · Playback unavailable. Enter a range to export.");
+        }
+        catch (OperationCanceledException) when (_poster.IsCancellationRequested) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or InvalidOperationException or NotSupportedException)
+        { Trace.WriteLine(error.Message); }
     }
 
     private void Preview_Ended(object sender, RoutedEventArgs args)
@@ -665,6 +679,8 @@ public partial class ClipEditor : Window
     {
         MotionCraft.Springs.CancelOwner(EditorTools);
         _mediaReady = false;
+        _poster.Cancel();
+        _poster.Dispose();
         _timer.Stop();
         Preview.Close();
         base.OnClosed(args);

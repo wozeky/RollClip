@@ -210,10 +210,12 @@ public partial class MainWindow
             menu.IsOpen = false;
             await Task.Delay(240);
 
-            if (File.Exists(firstReplay))
+            var previewFile = Path.Combine(markerDirectory, "rollclip-editor-preview.mp4");
+            if (!File.Exists(previewFile)) previewFile = firstReplay;
+            if (File.Exists(previewFile))
             {
-                var clip = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
-                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Bookmarks: [0.8, 2.0]);
+                var clip = new Clip(Guid.NewGuid(), previewFile, "Clutch highlight", DateTimeOffset.UtcNow,
+                    new FileInfo(previewFile).Length, Mp4.ReadDuration(previewFile), Game: "Valorant", Bookmarks: [0.8, 2.0]);
                 var editor = new ClipEditor(clip, Path.Combine(_root, "share-demo"), _root, _settings.English, _ => { })
                     { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner };
                 editor.Show();

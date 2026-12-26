@@ -195,6 +195,13 @@ jobs:
           $encoders = & $ffmpeg -hide_banner -encoders
           $vcodec = if ($encoders -match '\blibx264\b') { "-c:v libx264 -preset ultrafast -crf 23" } else { "-c:v h264_mf -b:v 6M" }
 
+          # Keep the MPEG-2 fixture for smoke tests. WPF playback needs a supported preview codec.
+          $source = Join-Path $env:RUNNER_TEMP "rollclip-replay/replay-0.mp4"
+          $preview = Join-Path $env:RUNNER_TEMP "rollclip-editor-preview.mp4"
+          $codecArgs = $vcodec.Split(' ')
+          & $ffmpeg -v error -y -i $source -map 0:v:0 -an @codecArgs -pix_fmt yuv420p -movflags +faststart $preview
+          if ($LASTEXITCODE -ne 0) { throw "Could not prepare H.264 editor fixture." }
+
           $psi = [System.Diagnostics.ProcessStartInfo]::new()
           $psi.FileName = $ffmpeg
           $psi.Arguments = "-y -rtbufsize 100M -f gdigrab -framerate 30 -draw_mouse 1 -i desktop $vcodec -pix_fmt yuv420p -movflags +faststart `"$demo`""
@@ -226,6 +233,9 @@ jobs:
           Write-Host $report
           if ($app.ExitCode -ne 0 -or $report -notmatch 'completed: DesktopGlass:' -or $report -notmatch 'controls-exercised: DesktopGlass:') {
             throw "Motion demo did not complete all interactions."
+          }
+          if ($report -notmatch 'Editor playback: .*tools=True, ready=True') {
+            throw "Editor preview did not open the H.264 clip."
           }
           # A D3D fallback is valid on hosted runners, but the live path must be requested again after Lite.
           if ($report -match 'CaptureSourceWindow bind: ok' -and $report -notmatch 'settings-default-restored: DesktopGlass: enabled=True') {

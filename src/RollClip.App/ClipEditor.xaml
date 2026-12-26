@@ -62,6 +62,7 @@
     <Grid>
      <MediaElement x:Name="Preview" ScrubbingEnabled="True" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
       Volume="{Binding ElementName=PreviewVolume, Path=Value}" MediaOpened="Preview_Opened" MediaFailed="Preview_Failed" MediaEnded="Preview_Ended"/>
+     <Image x:Name="PreviewStill" Visibility="Collapsed" Stretch="Uniform" IsHitTestVisible="False"/>
      <Border CornerRadius="17" Margin="1" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
     </Grid>
    </Border>
