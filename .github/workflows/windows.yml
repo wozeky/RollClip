@@ -424,4 +424,45 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: throw "Restore original release script from git history before publishing."
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $app = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path "release/win-x64/RollClip.dll"))
+          $tag = "v$($app.FileMajorPart).$($app.FileMinorPart).$($app.FileBuildPart)"
+          $event = Get-Content -Raw $env:GITHUB_EVENT_PATH | ConvertFrom-Json
+          $message = $event.head_commit.message
+          $isPreview = $message.Contains("[release $tag preview]") -or $tag.Contains('-')
+          if (-not $message.Contains("[release $tag]") -and -not $message.Contains("[release $tag preview]")) {
+            throw "Release version mismatch: $tag"
+          }
+          $notesFile = "docs/releases/$tag.md"
+          if (-not (Test-Path -LiteralPath $notesFile -PathType Leaf)) {
+            throw "Missing release notes file: $notesFile"
+          }
+          $asset = 'RollClip-win-x64.zip'
+          Compress-Archive -Path './release/win-x64/*' -DestinationPath $asset
+          $installer = 'RollClip-Setup-win-x64.exe'
+          Copy-Item -LiteralPath "./release/installer/$installer" -Destination $installer
+          foreach ($file in $asset, $installer) {
+            $checksum = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$checksum  $file" | Set-Content -LiteralPath "$file.sha256" -Encoding ascii
+          }
+          $screens = [ordered]@{
+            'rollclip-window.png'          = 'RollClip-Home.png'
+            'rollclip-window.library.png'  = 'RollClip-Library.png'
+            'rollclip-window.settings.png' = 'RollClip-Settings.png'
+            'rollclip-window.archive.png'  = 'RollClip-Archive.png'
+          }
+          $releaseAssets = [Collections.Generic.List[string]]@($asset, "$asset.sha256", $installer, "$installer.sha256")
+          foreach ($entry in $screens.GetEnumerator()) {
+            Copy-Item -LiteralPath "./release/screenshots/$($entry.Key)" -Destination $entry.Value -ErrorAction Stop
+            $releaseAssets.Add($entry.Value)
+          }
+          if (Test-Path -LiteralPath './release/screenshots/rollclip-window.editor.png') {
+            Copy-Item -LiteralPath './release/screenshots/rollclip-window.editor.png' -Destination 'RollClip-Editor.png' -ErrorAction Stop
+            $releaseAssets.Add('RollClip-Editor.png')
+          }
+          $title = if ($isPreview) { "RollClip $tag · Windows 11 x64 Preview" } else { "RollClip $tag · Clear Liquid Glass" }
+          $ghArgs = @('release', 'create', $tag) + $releaseAssets + @('--target', $env:GITHUB_SHA, '--title', $title, '--notes-file', $notesFile)
+          if ($isPreview) { $ghArgs += '--prerelease' }
+          & gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release could not be published." }
