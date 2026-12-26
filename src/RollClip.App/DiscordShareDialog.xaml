@@ -46,7 +46,7 @@
   <Grid Height="40" VerticalAlignment="Top" Panel.ZIndex="10">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0" IsHitTestVisible="False">
     <ContentControl Style="{StaticResource FluentIcon}" FontSize="14" Foreground="#FFFFFF" Tag="{StaticResource FluentUpload}"/>
-    <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" FontWeight="SemiBold"
+    <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource BodyStrongFont}" FontSize="10.5" FontWeight="SemiBold"
                Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="9,0,0,0"/>
    </StackPanel>
    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
@@ -59,7 +59,7 @@
   <!-- Single Airy Monochrome Liquid Glass Surface -->
   <local:ChromeGlass Variant="Elevated" Radius="24" BlurRadius="9" BackdropTarget="{Binding ElementName=DiscordBackdrop}" Margin="18,44,18,18">
    <StackPanel Margin="26,22,26,22">
-    <TextBlock x:Name="Heading" Text="{DynamicResource Str_DiscordTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="26"
+    <TextBlock x:Name="Heading" Text="{DynamicResource Str_DiscordTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="26"
                Foreground="#FFFFFF" Margin="0,0,0,4"/>
     <TextBlock x:Name="Description" Text="{DynamicResource Str_DiscordDescription}" Style="{StaticResource Caption}"
                TextWrapping="Wrap" Margin="0,0,0,12"/>

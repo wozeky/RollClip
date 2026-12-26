@@ -196,7 +196,7 @@
      <!-- Subrow 3: Hairline Trim Boundaries & Compact Audio/Replace Switches -->
      <WrapPanel Margin="0,8,0,0">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <TextBlock Text="{DynamicResource Str_TrimRange}" FontFamily="{StaticResource MonoFont}" FontSize="10"
+       <TextBlock Text="{DynamicResource Str_TrimRange}" FontFamily="{StaticResource BodyStrongFont}" FontWeight="SemiBold" FontSize="11"
                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="2,0,8,0"/>
        <Button x:Name="StepBackButton" Style="{StaticResource GlassButton}" Content="-1f" Click="StepBack_Click"
                MinHeight="28" Padding="8,4" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,0,4,0"

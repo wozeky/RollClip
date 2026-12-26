@@ -314,7 +314,7 @@
            </Style>
           </Ellipse.Style>
          </Ellipse>
-         <TextBlock x:Name="CaptureStatus" Grid.Column="1" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource MonoFont}"
+         <TextBlock x:Name="CaptureStatus" Grid.Column="1" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource BodyFont}"
                     FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"/>
         </Grid>
@@ -325,12 +325,12 @@
      <!-- Editorial Display Headline (#14 Shimmer Text + #13 Text Reveal) -->
      <StackPanel HorizontalAlignment="Center" Margin="0,24,0,18">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#8A8E99"
+       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource BodyFont}" FontSize="10" Foreground="#8A8E99"
                   local:MotionCraft.ShimmerText="True"/>
        <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
        <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
       </StackPanel>
-      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
+      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="40"
                  Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
      </StackPanel>
 
@@ -391,11 +391,11 @@
         <ColumnDefinition Width="80"/>
         <ColumnDefinition Width="88"/>
        </Grid.ColumnDefinitions>
-       <TextBlock Text="{DynamicResource Str_MicroCapture}" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
+       <TextBlock Text="{DynamicResource Str_MicroCapture}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
                   Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
-       <TextBlock Grid.Column="1" Text="{DynamicResource Str_ReplaySpecLabel}" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
+       <TextBlock Grid.Column="1" Text="{DynamicResource Str_ReplaySpecLabel}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
                   Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
-       <TextBlock Grid.Column="2" Text="{DynamicResource Str_MicroShare}" FontFamily="{StaticResource MonoFont}" FontSize="9.5"
+       <TextBlock Grid.Column="2" Text="{DynamicResource Str_MicroShare}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
                   Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
       </Grid>
      </StackPanel>
@@ -478,7 +478,7 @@
          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,20,0" IsHitTestVisible="False">
           <TextBlock x:Name="DurationReadout" Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
           <TextBlock Text=" " FontSize="11"/>
-          <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+          <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
                      Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
          </StackPanel>
         </Grid>
@@ -501,7 +501,7 @@
        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="14,0,20,0" Opacity="0">
         <TextBlock Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
         <TextBlock Text=" " FontSize="11"/>
-        <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"/>
+        <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"/>
        </StackPanel>
       </Grid>
      </StackPanel>
@@ -552,7 +552,7 @@
                 Click="SaveSettings_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
 
         <StackPanel>
-         <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}"
+         <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold"
                     FontSize="24" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" Margin="0,0,0,4"/>
          <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,18"/>
 
@@ -910,10 +910,10 @@
 
      <StackPanel VerticalAlignment="Center">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontSize="28" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}"/>
+       <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="28" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}"/>
        <Border x:Name="LibraryCountHost" Background="#20FFFFFF" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="10"
                Padding="8,2" VerticalAlignment="Center" Margin="10,4,0,0" Visibility="Collapsed">
-        <TextBlock x:Name="LibraryCountBadge" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold" Foreground="#E4E4E7"/>
+        <TextBlock x:Name="LibraryCountBadge" Text="0" FontFamily="{StaticResource MonoStrongFont}" FontSize="11" FontWeight="SemiBold" Foreground="#E4E4E7"/>
        </Border>
       </StackPanel>
       <TextBlock Text="{DynamicResource Str_LibrarySubtitle}" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
@@ -1034,7 +1034,7 @@
               </Border>
               <Border Background="#C2050507" BorderBrush="#36FFFFFF" BorderThickness="1" CornerRadius="10"
                       Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" IsHitTestVisible="False">
-               <TextBlock Text="{Binding Duration}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#FFFFFF" FontWeight="SemiBold"/>
+               <TextBlock Text="{Binding Duration}" FontFamily="{StaticResource MonoStrongFont}" FontSize="11" Foreground="#FFFFFF" FontWeight="SemiBold"/>
               </Border>
              </Grid>
             </Border>
@@ -1043,10 +1043,10 @@
              <DockPanel>
               <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
                          Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
-              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14.5" Foreground="#FFFFFF"/>
+              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource BodyStrongFont}" FontWeight="SemiBold" FontSize="14.5" Foreground="#FFFFFF"/>
              </DockPanel>
              <TextBlock Text="{Binding GalleryStatus}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GalleryStatus}"
-                        FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                        FontFamily="{StaticResource BodyFont}" FontSize="11.5" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0"/>
             </StackPanel>
            </Grid>
           </Button>
@@ -1138,7 +1138,7 @@
 
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
       <ContentControl Style="{StaticResource FluentFavoriteMarker}" Foreground="#FFFFFF" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center" DataContext="{Binding DataContext, ElementName=GallerySelection}"/>
-      <TextBlock x:Name="GallerySelection" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}"/>
+      <TextBlock x:Name="GallerySelection" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource BodyFont}" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}"/>
      </StackPanel>
     </StackPanel>
    </Grid>

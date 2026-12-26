@@ -84,10 +84,12 @@
  </LinearGradientBrush>
 
  <!-- Typography Tokens -->
- <FontFamily x:Key="EditorialFont">Georgia, Cambria, Times New Roman</FontFamily>
- <FontFamily x:Key="HeadingFont">./Assets/Fonts/#Manrope SemiBold, ./Assets/Fonts/#Manrope, Segoe UI Variable, Segoe UI</FontFamily>
- <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
- <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
+ <FontFamily x:Key="EditorialFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="HeadingFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="BodyFont">./Assets/Fonts/Body/#DM Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
+ <FontFamily x:Key="BodyStrongFont">./Assets/Fonts/BodyStrong/#DM Sans SemiBold, ./Assets/Fonts/Body/#DM Sans, Segoe UI</FontFamily>
+ <FontFamily x:Key="MonoStrongFont">./Assets/Fonts/NumbersStrong/#IBM Plex Mono SemiBold, ./Assets/Fonts/Numbers/#IBM Plex Mono, Consolas</FontFamily>
+ <FontFamily x:Key="MonoFont">./Assets/Fonts/Numbers/#IBM Plex Mono, Cascadia Mono, Consolas, Courier New</FontFamily>
 
  <Style x:Key="Caption" TargetType="TextBlock">
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
@@ -96,14 +98,14 @@
 
  <Style x:Key="SectionLabel" TargetType="TextBlock">
   <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
-  <Setter Property="FontSize" Value="10.5"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
+  <Setter Property="FontSize" Value="11.5"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Margin" Value="0,6,0,8"/>
  </Style>
 
  <Style x:Key="MonoReadout" TargetType="TextBlock">
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="FontSize" Value="12"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
@@ -213,7 +215,7 @@
  <!-- High-Contrast Solid Pure White Primary Action Pill -->
  <Style x:Key="PrimaryPillButton" TargetType="Button">
   <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Background" Value="#FFFFFF"/>
@@ -447,6 +449,7 @@
   <Setter Property="BorderBrush" Value="Transparent"/>
   <Setter Property="Background" Value="Transparent"/>
   <Setter Property="Foreground" Value="#FFFFFF"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
  </Style>
 
@@ -456,8 +459,8 @@
   <Setter Property="BorderBrush" Value="Transparent"/>
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
-  <Setter Property="FontSize" Value="11.5"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
+  <Setter Property="FontSize" Value="12.5"/>
   <Setter Property="Padding" Value="12,9"/>
   <Setter Property="HorizontalContentAlignment" Value="Left"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -486,6 +489,7 @@
   <Setter Property="Background" Value="#1AFFFFFF"/>
   <Setter Property="BorderBrush" Value="#34FFFFFF"/>
   <Setter Property="Foreground" Value="#FFFFFF"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Template">
    <Setter.Value>
@@ -507,9 +511,9 @@
   <Setter Property="Width" Value="84"/>
   <Setter Property="Height" Value="84"/>
   <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
   <Setter Property="FontSize" Value="21"/>
-  <Setter Property="FontWeight" Value="Bold"/>
+  <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
   <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
@@ -528,7 +532,7 @@
            </Style>
           </StackPanel.Resources>
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          <TextBlock Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource MonoFont}" FontSize="7.5"
+          <TextBlock Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource BodyStrongFont}" FontSize="9"
                      FontWeight="SemiBold" Foreground="#4A4E58" HorizontalAlignment="Center" Margin="0,1,0,0"/>
          </StackPanel>
         </Grid>
@@ -987,7 +991,7 @@
   <Setter Property="Width" Value="30"/>
   <Setter Property="Height" Value="30"/>
   <Setter Property="Foreground" Value="#F5F5F7"/>
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
   <Setter Property="FontSize" Value="10"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -1245,6 +1249,7 @@
  </Style>
 
  <Style TargetType="ContextMenu">
+  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="local:MotionCraft.MorphDropDown" Value="True"/>
   <Setter Property="Background" Value="#DC0D111C"/>
   <Setter Property="BorderBrush" Value="{StaticResource AccentRim}"/>
@@ -1263,7 +1268,13 @@
   </Setter>
  </Style>
 
+ <Style TargetType="MenuItem">
+  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
+  <Setter Property="FontSize" Value="13"/>
+ </Style>
+
  <Style TargetType="ComboBoxItem">
+  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="Padding" Value="10,7"/>
@@ -1280,6 +1291,7 @@
       </Trigger>
       <Trigger Property="IsSelected" Value="True">
        <Setter Property="Foreground" Value="#FFFFFF"/>
+       <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
        <Setter Property="FontWeight" Value="SemiBold"/>
       </Trigger>
      </ControlTemplate.Triggers>
