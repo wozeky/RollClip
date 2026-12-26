@@ -239,6 +239,9 @@ public partial class ClipEditor : Window
     {
         _mediaReady = true;
         Preview.Pause();
+        // Force the paused renderer to submit a decoded frame on initial load.
+        if (Preview.Position == TimeSpan.Zero)
+            Preview.Position = TimeSpan.FromMilliseconds(1);
         if (_duration <= 0 && Preview.NaturalDuration.HasTimeSpan)
         {
             _duration = Preview.NaturalDuration.TimeSpan.TotalSeconds;
@@ -274,6 +277,24 @@ public partial class ClipEditor : Window
     }
 
     private void Play_Click(object sender, RoutedEventArgs args) => SetPlaying(!_playing);
+
+    internal async Task<string> DemoRangeAsync()
+    {
+        Preview.IsMuted = true;
+        for (int i = 0; i < 30 && !_mediaReady; i++)
+            await Task.Delay(50);
+        if (!_mediaReady || _duration < 1)
+            return $"Editor playback unavailable: ready={_mediaReady}, duration={_duration:F2}, {Feedback.Text}";
+
+        StartBox.Text = Seconds(_duration * .12);
+        EndBox.Text = Seconds(_duration * .88);
+        PreviewRange_Click(PreviewRangeButton, new RoutedEventArgs());
+        await Task.Delay(1100);
+        var position = Preview.Position.TotalSeconds;
+        Tools_Click(ToolsButton, new RoutedEventArgs());
+        await Task.Delay(960);
+        return $"Editor playback: position={position:F2}, start={StartBox.Text}, end={EndBox.Text}, tools={EditorTools.IsVisible}, ready={_mediaReady}";
+    }
 
     private void PreviewRange_Click(object sender, RoutedEventArgs args)
     {

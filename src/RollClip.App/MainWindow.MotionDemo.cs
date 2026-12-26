@@ -217,7 +217,7 @@ public partial class MainWindow
                 var editor = new ClipEditor(clip, Path.Combine(_root, "share-demo"), _root, _settings.English, _ => { })
                     { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner };
                 editor.Show();
-                await Task.Delay(1850);
+                reportLines.Add(await editor.DemoRangeAsync());
                 reportLines.Add($"Editor: visible={editor.IsVisible}, size={editor.ActualWidth}x{editor.ActualHeight}");
                 editor.Close();
                 Activate();
