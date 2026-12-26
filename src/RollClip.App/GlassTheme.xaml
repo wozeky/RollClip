@@ -84,10 +84,12 @@
  </LinearGradientBrush>
 
  <!-- Typography Tokens -->
- <FontFamily x:Key="EditorialFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
- <FontFamily x:Key="HeadingFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
- <FontFamily x:Key="BodyFont">./Assets/Fonts/#DM Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
- <FontFamily x:Key="MonoFont">./Assets/Fonts/#IBM Plex Mono, Cascadia Mono, Consolas, Courier New</FontFamily>
+ <FontFamily x:Key="EditorialFont">/RollClip;component/Assets/Fonts/#Outfit SemiBold, /RollClip;component/Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="HeadingFont">/RollClip;component/Assets/Fonts/#Outfit SemiBold, /RollClip;component/Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="BodyFont">/RollClip;component/Assets/Fonts/#DM Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
+ <FontFamily x:Key="BodyStrongFont">/RollClip;component/Assets/Fonts/#DM Sans SemiBold, /RollClip;component/Assets/Fonts/#DM Sans, Segoe UI</FontFamily>
+ <FontFamily x:Key="MonoStrongFont">/RollClip;component/Assets/Fonts/#IBM Plex Mono SemiBold, /RollClip;component/Assets/Fonts/#IBM Plex Mono, Consolas</FontFamily>
+ <FontFamily x:Key="MonoFont">/RollClip;component/Assets/Fonts/#IBM Plex Mono, Cascadia Mono, Consolas, Courier New</FontFamily>
 
  <Style x:Key="Caption" TargetType="TextBlock">
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
@@ -96,14 +98,14 @@
 
  <Style x:Key="SectionLabel" TargetType="TextBlock">
   <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
   <Setter Property="FontSize" Value="10.5"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Margin" Value="0,6,0,8"/>
  </Style>
 
  <Style x:Key="MonoReadout" TargetType="TextBlock">
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="FontSize" Value="12"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
@@ -213,7 +215,7 @@
  <!-- High-Contrast Solid Pure White Primary Action Pill -->
  <Style x:Key="PrimaryPillButton" TargetType="Button">
   <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Background" Value="#FFFFFF"/>
@@ -1019,7 +1021,7 @@
   <Setter Property="Width" Value="30"/>
   <Setter Property="Height" Value="30"/>
   <Setter Property="Foreground" Value="#F5F5F7"/>
-  <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+  <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
   <Setter Property="FontSize" Value="10"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Cursor" Value="Hand"/>

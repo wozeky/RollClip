@@ -116,20 +116,21 @@ public partial class MainWindow
             static void VerifyBundledFont(FontFamily family, FontWeight weight, string file)
             {
                 var typeface = new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal);
-                if (!typeface.TryGetGlyphTypeface(out var face)
-                    || !face.FontUri.ToString().Contains(file, StringComparison.OrdinalIgnoreCase)
+                if (!typeface.TryGetGlyphTypeface(out var face))
+                    throw new InvalidOperationException($"No glyph face for {family.Source} ({weight}).");
+                if (!face.FontUri.ToString().Contains(file, StringComparison.OrdinalIgnoreCase)
                     || face.Weight != weight)
-                    throw new InvalidOperationException($"Bundled font did not resolve: {file}.");
+                    throw new InvalidOperationException($"Bundled font did not resolve: {file}; actual {face.FontUri}, weight {face.Weight}, requested {weight}.");
                 foreach (char character in "İıŞşĞğÇçÖöÜü0123456789")
                     if (!face.CharacterToGlyphMap.ContainsKey(character))
                         throw new InvalidOperationException($"Missing character {character} in {file}.");
             }
             VerifyBundledFont(RollClipHeading.FontFamily, FontWeights.SemiBold, "outfit-semibold.ttf");
             VerifyBundledFont(HomeHeroTitle.FontFamily, FontWeights.SemiBold, "outfit-semibold.ttf");
-            VerifyBundledFont((FontFamily)FindResource("BodyFont"), FontWeights.Normal, "dmsans-regular.ttf");
-            VerifyBundledFont((FontFamily)FindResource("BodyFont"), FontWeights.SemiBold, "dmsans-semibold.ttf");
+            VerifyBundledFont(FontFamily, FontWeights.Normal, "dmsans-regular.ttf");
+            VerifyBundledFont((FontFamily)FindResource("BodyStrongFont"), FontWeights.SemiBold, "dmsans-semibold.ttf");
             VerifyBundledFont((FontFamily)FindResource("MonoFont"), FontWeights.Normal, "ibmplexmono-regular.ttf");
-            VerifyBundledFont((FontFamily)FindResource("MonoFont"), FontWeights.SemiBold, "ibmplexmono-semibold.ttf");
+            VerifyBundledFont((FontFamily)FindResource("MonoStrongFont"), FontWeights.SemiBold, "ibmplexmono-semibold.ttf");
             if (TitleBarLogo.Source is null || Icon is null)
                 throw new InvalidOperationException("RollClip brand icon did not load.");
             UiSounds.VerifyWaves();
