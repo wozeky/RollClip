@@ -28,8 +28,8 @@ public static class GlassMotion
     public static SpringSpec Dismiss { get; } = new(1.0, 780.0, RestThreshold, AllowOvershoot: false);
 
     // Tactile press & release jelly physics
-    public static SpringSpec PressIn { get; } = new(0.78, 620.0, RestThreshold);
-    public static SpringSpec PressOut { get; } = new(0.52, 380.0, RestThreshold);
+    public static SpringSpec PressIn { get; } = new(0.66, 620.0, RestThreshold);
+    public static SpringSpec PressOut { get; } = new(0.50, 380.0, RestThreshold);
     public static SpringSpec Wobble { get; } = new(0.42, 420.0, RestThreshold);
 
     // Non-overshooting opacity & glow springs
@@ -40,7 +40,7 @@ public static class GlassMotion
     // Pointer tilt & sliding capsule thumb
     public static SpringSpec TiltFollow { get; } = new(0.85, 320.0, RestThreshold);
     public static SpringSpec TiltReturn { get; } = new(0.62, 340.0, RestThreshold);
-    public static SpringSpec ThumbSlide { get; } = new(0.66, 460.0, RestThreshold);
+    public static SpringSpec ThumbSlide { get; } = new(0.52, 360.0, RestThreshold);
 }
 
 public readonly record struct SpringStepResult(double Value, double Velocity, bool Settled);
@@ -180,8 +180,8 @@ public static class SpringPhysics
         var minDim = Math.Min(w, h);
         var maxDim = Math.Max(w, h);
 
-        // Soft swell on press (~4px capped for small buttons).
-        var pressSwell = pressProgress * Math.Min(4.0 / h, 0.045);
+        // Press replaces hover rather than adding a second scale to it.
+        var pressSwell = pressProgress * (Math.Min(6.0 / h, 0.07) - tiltScale);
 
         // tanh-damped drag translation and skew leaning toward the dragging pointer.
         var dragTx = minDim * 0.20 * Math.Tanh(0.28 * dragOffsetX / minDim);

@@ -222,14 +222,17 @@ jobs:
           }
 
           $demoReport = Join-Path $env:RUNNER_TEMP "rollclip-motion-demo.txt"
-          if (Test-Path -LiteralPath $demoReport) {
-            Write-Host "=== Motion Demo Diagnostics ==="
-            Get-Content -LiteralPath $demoReport
-          } else {
-            Write-Host "::warning::Motion demo diagnostics file was not generated: $demoReport"
+          $report = Get-Content -LiteralPath $demoReport -Raw -ErrorAction Stop
+          Write-Host $report
+          if ($app.ExitCode -ne 0 -or $report -notmatch 'completed: DesktopGlass:' -or $report -notmatch 'controls-exercised: DesktopGlass:') {
+            throw "Motion demo did not complete all interactions."
+          }
+          # A D3D fallback is valid on hosted runners, but the live path must be requested again after Lite.
+          if ($report -match 'CaptureSourceWindow bind: ok' -and $report -notmatch 'settings-default-restored: DesktopGlass: enabled=True') {
+            throw "Desktop glass was not re-enabled after leaving Lite and reduced transparency."
           }
 
-          if (-not (Test-Path -LiteralPath $demo)) {
+          if ($rec.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $demo) -or (Get-Item -LiteralPath $demo).Length -eq 0) {
             throw "Motion demo recording failed."
           }
           (Get-Item -LiteralPath $demo).Length

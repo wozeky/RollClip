@@ -36,8 +36,10 @@ public partial class MainWindow
             Directory.CreateDirectory(_root);
             reportPath = Path.Combine(markerDirectory, "rollclip-motion-demo.txt");
 
-            // Prevent hover tooltips (e.g. "Save replay as MP4") from opening and lingering across demo tab transitions.
-            ToolTipService.SetIsEnabled(RootSurface, false);
+            // ToolTipOpening is direct. Suppress it at each owner (including disabled buttons)
+            // for the lifetime of this dedicated --motion-demo process.
+            EventManager.RegisterClassHandler(typeof(FrameworkElement), ToolTipService.ToolTipOpeningEvent,
+                new ToolTipEventHandler(static (_, e) => e.Handled = true));
             CloseOpenToolTips();
 
             Width = width;
@@ -115,6 +117,7 @@ public partial class MainWindow
             await Task.Delay(620);
             ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
             await Task.Delay(520);
+            await MotionCraft.DemoPressAsync(SaveReplayButton);
             ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
             await Task.Delay(720);
             DismissToast();
@@ -134,18 +137,33 @@ public partial class MainWindow
             }
 
             CloseOpenToolTips();
-            ShowPanel("library");
+            await DemoNavDragAsync();
+            if (!LibraryPanel.IsVisible)
+                throw new InvalidOperationException("Navigation drag did not select Library.");
             await Task.Delay(680);
+            await MotionCraft.DemoPressAsync(GooeyPlusButton);
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
             await Task.Delay(620);
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
             await Task.Delay(480);
 
+            // Exercise the standard menu template without executing any file or sharing commands.
+            var menu = new ContextMenu
+            {
+                PlacementTarget = GallerySearch,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                Items = { new MenuItem { Header = T("Yapıştır", "Paste") }, new MenuItem { Header = T("Tümünü seç", "Select all") } }
+            };
+            menu.IsOpen = true;
+            await Task.Delay(720);
+            menu.IsOpen = false;
+            await Task.Delay(240);
+
             // 3. Settings: Sliding ActiveNavThumb + GlassStyleProfile (Frosted/Crystal/Lite) + ReduceTransparency + Morph Dropdown
             CloseOpenToolTips();
             ShowPanel("settings");
             await Task.Delay(620);
-            SettingsAppearanceSection.BringIntoView();
+            SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
             await Task.Delay(320);
 
             GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Frosted;
@@ -179,8 +197,22 @@ public partial class MainWindow
             LanguageChoice.IsDropDownOpen = false;
             await Task.Delay(340);
 
+            SettingsTab_Click(SettingsTabAudio, new RoutedEventArgs());
+            await Task.Delay(380);
+            var originalAudio = DesktopAudio.IsChecked;
+            DesktopAudio.IsChecked = originalAudio != true;
+            await Task.Delay(460);
+            DesktopAudio.IsChecked = originalAudio;
+            await Task.Delay(320);
+            await DemoGainSweepAsync();
+            RecordDiag("controls-exercised");
+
             // 4. Return to Home (sliding thumb back) + gentle settling glide
             CloseOpenToolTips();
+            ShowPanel("home");
+            await Task.Delay(150);
+            ShowPanel("library");
+            await Task.Delay(150);
             ShowPanel("home");
             await Task.Delay(450);
             await GlideToAsync(+40, -16, 600);
@@ -198,7 +230,6 @@ public partial class MainWindow
         }
         finally
         {
-            ToolTipService.SetIsEnabled(RootSurface, true);
             CloseOpenToolTips();
             Topmost = false;
             DetachMotionBackdropSource();
@@ -213,6 +244,28 @@ public partial class MainWindow
                 }
             }
         }
+    }
+
+    private async Task DemoGainSweepAsync()
+    {
+        var start = SystemGain.Value;
+        MotionCraft.SetDemoSliderDrag(SystemGain, true);
+        try
+        {
+            var elapsed = Stopwatch.StartNew();
+            while (elapsed.ElapsedMilliseconds < 1200)
+            {
+                var phase = elapsed.Elapsed.TotalMilliseconds / 1200;
+                SystemGain.Value = Math.Round(start + (165 - start) * Math.Pow(Math.Sin(Math.PI * phase), 2));
+                await Task.Delay(16);
+            }
+        }
+        finally
+        {
+            SystemGain.Value = start;
+            MotionCraft.SetDemoSliderDrag(SystemGain, false);
+        }
+        await Task.Delay(360);
     }
 
     private static async Task<(Process? Process, nint Hwnd, string Status)> StartMotionBackdropProcessAsync(string hwndFile)

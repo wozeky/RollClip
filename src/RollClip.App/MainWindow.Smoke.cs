@@ -69,6 +69,7 @@ public partial class MainWindow
                 var brush = on ? "SwitchOnBrush" : "SwitchOffBrush";
                 var alignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                 if (control.Template.FindName(knobName, control) is not FrameworkElement knob ||
+                    (knobName == "Knob" && MotionCraft.GetSwitchOn(knob) != on) ||
                     knob.HorizontalAlignment != alignment || !knob.RenderTransform.Value.IsIdentity ||
                     control.Template.FindName(name, control) is not System.Windows.Controls.Border track ||
                     track.Background is not SolidColorBrush actual ||
@@ -116,6 +117,15 @@ public partial class MainWindow
             UiSounds.VerifyWaves();
             SettingsNav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             ExportPng("settings");
+            // With transitions disabled, the thumb must react and reset synchronously.
+            var initialGain = SystemGain.Value;
+            var droplet = MotionCraft.SetDemoSliderDrag(SystemGain, true);
+            if (droplet.RenderTransform.Value.M11 <= 1)
+                throw new InvalidOperationException("The slider droplet did not expand.");
+            MotionCraft.SetDemoSliderDrag(SystemGain, false);
+            if (SystemGain.Value != initialGain ||
+                Math.Abs(droplet.RenderTransform.Value.M11 - MotionCraft.GetDropletScale(droplet)) > 0.001)
+                throw new InvalidOperationException("Slider gesture changed gain or left the droplet stretched.");
             ArchiveSettings.IsExpanded = true;
             UpdateLayout();
             ArchiveSettings.BringIntoView();

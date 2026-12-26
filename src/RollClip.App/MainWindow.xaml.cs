@@ -225,8 +225,10 @@ public partial class MainWindow : Window
     {
         foreach (var panel in new[] { HomePanel, SettingsPanel, LibraryPanel })
         {
-            panel.BeginAnimation(OpacityProperty, null);
-            ((TranslateTransform)panel.RenderTransform).BeginAnimation(TranslateTransform.YProperty, null);
+            MotionCraft.Springs.Cancel(panel, "PanelFade");
+            MotionCraft.Springs.Cancel(panel, "PanelSlide");
+            panel.Opacity = 1;
+            ((TranslateTransform)panel.RenderTransform).Y = 0;
         }
     }
 
@@ -282,24 +284,13 @@ public partial class MainWindow : Window
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
             return;
 
-        if (MotionCraft.Springs.ManualClock)
-        {
-            // Offline motion-demo: drive the panel reveal on the manual spring clock (true 1x timing).
-            var tr = (TranslateTransform)target.RenderTransform;
-            MotionCraft.Springs.AnimateOpacity(target, "PanelFade", 0.55, 1.0, GlassMotion.SettleOpacity, v => target.Opacity = v);
-            MotionCraft.Springs.Animate(target, "PanelSlide", 8.0, 0.0, GlassMotion.Unfold, v => tr.Y = v);
-            MotionCraft.AnimateTextReveal(target == SettingsPanel ? SettingsHeading : target == LibraryPanel ? LibraryHeading : HomeHeroTitle);
-            return;
-        }
-
-        var duration = TimeSpan.FromMilliseconds(240);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var fade = new DoubleAnimation(0.55, 1.0, duration)
-            { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
-        var slide = new DoubleAnimation(8, 0, duration)
-            { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
-        target.BeginAnimation(OpacityProperty, fade);
-        ((TranslateTransform)target.RenderTransform).BeginAnimation(TranslateTransform.YProperty, slide);
+        var slide = (TranslateTransform)target.RenderTransform;
+        target.Opacity = 0.55;
+        slide.Y = 8;
+        MotionCraft.Springs.AnimateOpacity(target, "PanelFade", target.Opacity, 1.0, GlassMotion.SettleOpacity,
+            value => target.Opacity = value);
+        MotionCraft.Springs.Animate(target, "PanelSlide", slide.Y, 0.0, GlassMotion.Unfold,
+            value => slide.Y = value);
 
         // #13 Text reveal for active view heading
         var heading = target == SettingsPanel ? SettingsHeading : target == LibraryPanel ? LibraryHeading : HomeHeroTitle;
@@ -886,6 +877,7 @@ public partial class MainWindow : Window
     private void SetReplayArmed(bool armed)
     {
         _armed = armed;
+        MotionCraft.CaptureActive = armed;
         ReplayLength.IsEnabled = !armed;
         UpdateReplayKeyLabel();
         ArmButton.Tag = armed ? "Armed" : null;

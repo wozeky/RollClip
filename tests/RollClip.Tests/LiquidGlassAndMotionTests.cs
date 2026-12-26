@@ -283,4 +283,38 @@ public sealed class LiquidGlassAndMotionTests
         Assert.True(wobble.ScaleX > 1.0, "Positive wobble must expand ScaleX.");
         Assert.True(wobble.ScaleY < 1.0, "Positive wobble must compress ScaleY in opposite phase.");
     }
+
+    [Theory]
+    [InlineData(0, 0.03, 1.03)]
+    [InlineData(1, 0.03, 1.07)]
+    [InlineData(1, 0, 1.07)]
+    public void ButtonSwellUsesOneScaleForPointerAndPress(double press, double hover, double expected)
+    {
+        var pose = SpringPhysics.ComputeLiquidTransform(80, 80, press, 0, 0, 0, tiltScale: hover);
+        Assert.Equal(expected, pose.ScaleX, 6);
+        Assert.Equal(expected, pose.ScaleY, 6);
+    }
+
+    [Fact]
+    public void RepeatedDirectionChangesSettleAtLastSelection()
+    {
+        double position = 0, velocity = 0;
+        foreach (var target in new[] { 1, 0, 1, 0, 1 })
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                var step = SpringPhysics.Step(position, velocity, target, GlassMotion.ThumbSlide, 1d / 60);
+                position = step.Value;
+                velocity = step.Velocity;
+            }
+        }
+        for (var i = 0; i < 120; i++)
+        {
+            var step = SpringPhysics.Step(position, velocity, 1, GlassMotion.ThumbSlide, 1d / 60);
+            position = step.Value;
+            velocity = step.Velocity;
+        }
+        Assert.Equal(1, position, 6);
+        Assert.Equal(0, velocity, 6);
+    }
 }

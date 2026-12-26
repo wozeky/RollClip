@@ -170,9 +170,6 @@
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid x:Name="ButtonRoot" RenderTransformOrigin="0.5,0.5">
-      <Grid.RenderTransform>
-       <ScaleTransform x:Name="BtnScale" ScaleX="1" ScaleY="1"/>
-      </Grid.RenderTransform>
       <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="17" Padding="{TemplateBinding Padding}">
        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
@@ -181,19 +178,15 @@
       <Border x:Name="BottomCaustic" CornerRadius="16" Margin="1.25" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="17" Background="#2EFFFFFF" BorderBrush="{StaticResource AccentRim}" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="18" Margin="-1" BorderThickness="1.5" BorderBrush="{StaticResource AccentBrush}" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="17" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Trigger.EnterActions>
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1.028" Duration="0:0:0.18">
-           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.35"/></DoubleAnimation.EasingFunction>
-          </DoubleAnimation>
-          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1.028" Duration="0:0:0.18">
-           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.35"/></DoubleAnimation.EasingFunction>
-          </DoubleAnimation>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.EnterActions>
@@ -201,8 +194,6 @@
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
-          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18"/>
-          <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18"/>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.ExitActions>
@@ -232,6 +223,7 @@
   <Setter Property="MinHeight" Value="36"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
+  <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
@@ -258,9 +250,11 @@
       </Border>
       <Border x:Name="Hover" CornerRadius="19" Background="#12000000" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="21" Margin="-2" BorderThickness="1.5" BorderBrush="#99FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="19" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Trigger.EnterActions>
         <BeginStoryboard>
          <Storyboard>
@@ -322,9 +316,11 @@
       <Border x:Name="BottomCaustic" CornerRadius="19" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="20" Background="#24FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="21" Margin="-1" BorderThickness="1.5" BorderBrush="{StaticResource AccentBrush}" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="20" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Trigger.EnterActions>
         <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/></Storyboard></BeginStoryboard>
        </Trigger.EnterActions>
@@ -362,9 +358,6 @@
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid RenderTransformOrigin="0.5,0.5">
-      <Grid.RenderTransform>
-       <ScaleTransform x:Name="CircleScale" ScaleX="1" ScaleY="1"/>
-      </Grid.RenderTransform>
       <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="19">
        <ContentControl Style="{StaticResource FluentIcon}" Tag="{TemplateBinding Tag}"
@@ -375,19 +368,15 @@
       <Border CornerRadius="18" Margin="1.25" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="19" Background="#30FFFFFF" BorderBrush="{StaticResource AccentRim}" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="20" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="19" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Trigger.EnterActions>
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
-          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleX" To="1.06" Duration="0:0:0.18">
-           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4"/></DoubleAnimation.EasingFunction>
-          </DoubleAnimation>
-          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleY" To="1.06" Duration="0:0:0.18">
-           <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4"/></DoubleAnimation.EasingFunction>
-          </DoubleAnimation>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.EnterActions>
@@ -395,8 +384,6 @@
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16"/>
-          <DoubleAnimation Storyboard.TargetName="CircleScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.16"/>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.ExitActions>
@@ -524,13 +511,12 @@
   <Setter Property="FontSize" Value="21"/>
   <Setter Property="FontWeight" Value="Bold"/>
   <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
+  <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-      <Grid.RenderTransform>
-       <ScaleTransform x:Name="Scale" ScaleX="1" ScaleY="1"/>
-      </Grid.RenderTransform>
       <Border x:Name="OuterHalo" CornerRadius="42" Background="#00FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1">
        <Border x:Name="Keycap" Background="#FFFFFF" CornerRadius="41" Margin="1.5">
         <Grid>
@@ -549,28 +535,12 @@
        </Border>
       </Border>
       <Border x:Name="FocusRing" CornerRadius="44" Margin="-2" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="42" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Setter TargetName="HoverSheen" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsPressed" Value="True">
-       <Trigger.EnterActions>
-        <BeginStoryboard>
-         <Storyboard>
-          <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.94" Duration="0:0:0.07"/>
-          <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.94" Duration="0:0:0.07"/>
-         </Storyboard>
-        </BeginStoryboard>
-       </Trigger.EnterActions>
-       <Trigger.ExitActions>
-        <BeginStoryboard>
-         <Storyboard>
-          <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/>
-          <DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/>
-         </Storyboard>
-        </BeginStoryboard>
-       </Trigger.ExitActions>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
@@ -594,13 +564,12 @@
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
   <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+  <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
+  <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid RenderTransformOrigin="0.5,0.5">
-      <Grid.RenderTransform>
-       <ScaleTransform x:Name="Scale" ScaleX="1" ScaleY="1"/>
-      </Grid.RenderTransform>
       <Border x:Name="OuterFace" CornerRadius="32" Background="{StaticResource ButtonFace}"
               BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
        <Grid>
@@ -619,6 +588,7 @@
        </Grid>
       </Border>
       <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="Tag" Value="Armed">
@@ -631,15 +601,8 @@
        <Setter TargetName="Led" Property="Fill" Value="#FFFFFF"/>
       </Trigger>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Setter TargetName="Hover" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsPressed" Value="True">
-       <Trigger.EnterActions>
-        <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="0.94" Duration="0:0:0.07"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="0.94" Duration="0:0:0.07"/></Storyboard></BeginStoryboard>
-       </Trigger.EnterActions>
-       <Trigger.ExitActions>
-        <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.12"/><DoubleAnimation Storyboard.TargetName="Scale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.12"/></Storyboard></BeginStoryboard>
-       </Trigger.ExitActions>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
@@ -677,9 +640,11 @@
       <Border CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="32" Background="#22FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Setter TargetName="Hover" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
@@ -706,6 +671,7 @@
   <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
   <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
   <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+  <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
@@ -716,6 +682,7 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
       <Border x:Name="Hover" CornerRadius="24" Background="#16000000" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="24" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <DataTrigger Binding="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Value="Duraklat">
@@ -725,6 +692,7 @@
        <Setter TargetName="PlayGlyph" Property="Tag" Value="{StaticResource FluentPause}"/>
       </DataTrigger>
       <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
        <Setter TargetName="Hover" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
@@ -907,13 +875,14 @@
       <ContentPresenter Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
       <Border x:Name="Track" Grid.Column="1" Width="40" Height="22" CornerRadius="11" Margin="10,0,0,0"
               BorderThickness="1" BorderBrush="{StaticResource SwitchRimBrush}" Background="{StaticResource SwitchOffBrush}" VerticalAlignment="Center">
-       <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3" Fill="#8A8A94"/>
+       <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3" Fill="#BAABBACD" Stroke="{StaticResource GlassRim}" StrokeThickness="1"/>
       </Border>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
        <Setter TargetName="Track" Property="Background" Value="{StaticResource SwitchOnBrush}"/>
        <Setter TargetName="Track" Property="BorderBrush" Value="#FFFFFF"/>
+       <Setter TargetName="Knob" Property="local:MotionCraft.SwitchOn" Value="True"/>
        <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
        <Setter TargetName="Knob" Property="Fill" Value="#07080B"/>
       </Trigger>
@@ -1276,6 +1245,7 @@
  </Style>
 
  <Style TargetType="ContextMenu">
+  <Setter Property="local:MotionCraft.MorphDropDown" Value="True"/>
   <Setter Property="Background" Value="#DC0D111C"/>
   <Setter Property="BorderBrush" Value="{StaticResource AccentRim}"/>
   <Setter Property="BorderThickness" Value="1.1"/>
@@ -1284,7 +1254,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ContextMenu">
-     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+     <Border x:Name="MenuSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" Padding="5">
       <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
      </Border>
@@ -1358,10 +1328,7 @@
         <Thumb x:Name="SliderThumb">
          <Thumb.Template>
           <ControlTemplate TargetType="Thumb">
-           <Grid Width="22" Height="14" RenderTransformOrigin="0.5,0.5">
-            <Grid.RenderTransform>
-             <ScaleTransform x:Name="DropletScale" ScaleX="1" ScaleY="1"/>
-            </Grid.RenderTransform>
+           <Grid x:Name="Droplet" Width="22" Height="14" RenderTransformOrigin="0.5,0.5">
             <Border x:Name="DropletBody" CornerRadius="7" BorderThickness="1.15" BorderBrush="{StaticResource AccentRim}">
              <Border.Background>
               <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
@@ -1375,49 +1342,11 @@
            </Grid>
            <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-             <Trigger.EnterActions>
-              <BeginStoryboard>
-               <Storyboard>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1.14" Duration="0:0:0.16">
-                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.45"/></DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1.14" Duration="0:0:0.16">
-                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.45"/></DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-               </Storyboard>
-              </BeginStoryboard>
-             </Trigger.EnterActions>
-             <Trigger.ExitActions>
-              <BeginStoryboard>
-               <Storyboard>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.16"/>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.16"/>
-               </Storyboard>
-              </BeginStoryboard>
-             </Trigger.ExitActions>
+             <Setter TargetName="Droplet" Property="local:MotionCraft.DropletScale" Value="1.12"/>
             </Trigger>
             <Trigger Property="IsDragging" Value="True">
+             <Setter TargetName="Droplet" Property="local:MotionCraft.DropletScale" Value="1.24"/>
              <Setter TargetName="DropletBody" Property="BorderBrush" Value="#FFFFFF"/>
-             <Trigger.EnterActions>
-              <BeginStoryboard>
-               <Storyboard>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1.24" Duration="0:0:0.14">
-                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5"/></DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1.20" Duration="0:0:0.14">
-                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5"/></DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-               </Storyboard>
-              </BeginStoryboard>
-             </Trigger.EnterActions>
-             <Trigger.ExitActions>
-              <BeginStoryboard>
-               <Storyboard>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.18"/>
-                <DoubleAnimation Storyboard.TargetName="DropletScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.18"/>
-               </Storyboard>
-              </BeginStoryboard>
-             </Trigger.ExitActions>
             </Trigger>
            </ControlTemplate.Triggers>
           </ControlTemplate>

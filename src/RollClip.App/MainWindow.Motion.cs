@@ -18,7 +18,7 @@ public partial class MainWindow
         Color.FromArgb(0xCC, 0x32, 0x22, 0x26)
     ];
 
-    private const double NavPressSwell = 1.055;
+    private const double NavPressSwell = 1.07;
     private const double NavDragThreshold = 5.0;
 
     private bool _gooeyOpen;
@@ -29,7 +29,7 @@ public partial class MainWindow
     private bool _navPointerDown;
     private bool _navDragging;
     private Point _navPressStart;
-    private double _navThumbDragStartX;
+    private double _navDragStartCenter;
     private double _navThumbCurrentX;
     private double _navThumbCurrentWidth;
     private double _navSwellScale = 1.0;
@@ -47,12 +47,14 @@ public partial class MainWindow
     private void TopNavTrack_SizeChanged(object sender, SizeChangedEventArgs e)
         => SyncActiveNavThumb(animate: false);
 
-    private void ApplyNavThumbScale(double swellScale, double velocity = 0.0)
+    private void ApplyNavThumbScale(double swellScale)
     {
         _navSwellScale = swellScale;
-        var stretch = Math.Clamp(Math.Abs(velocity) / 4200.0, 0.0, 0.07);
+        MotionCraft.Springs.TryGetVelocity(ActiveNavThumb, "NavThumbX", out var velocity);
+        var stretch = 0.09 * Math.Tanh(Math.Abs(velocity) / 430.0);
+        NavInnerShade.Opacity = Math.Clamp((swellScale - 1) * 9 + stretch * 3, 0, 1);
         ActiveNavThumbScale.ScaleX = Math.Clamp(swellScale + stretch, 0.96, 1.12);
-        ActiveNavThumbScale.ScaleY = Math.Clamp(1.0 + (swellScale - 1.0) * 0.72 - stretch * 0.35, 0.92, 1.08);
+        ActiveNavThumbScale.ScaleY = Math.Clamp(1.0 + (swellScale - 1.0) * 0.72 - stretch * 0.85, 0.92, 1.08);
     }
 
     private void SyncActiveNavThumb(bool animate)
@@ -73,7 +75,7 @@ public partial class MainWindow
 
         var targetX = Math.Clamp(origin.X, 0.0, Math.Max(0.0, TopNavTrack.ActualWidth - active.ActualWidth));
         var targetWidth = active.ActualWidth;
-        var shouldAnimate = animate && _navThumbInitialized && MotionCraft.CanAnimate;
+        var shouldAnimate = animate && _navThumbInitialized && MotionCraft.CanAnimate && CanAnimateInterface;
         _navThumbInitialized = true;
 
         if (!shouldAnimate)
@@ -87,105 +89,101 @@ public partial class MainWindow
             return;
         }
 
-        // Subtle PressSwell while the frosted glass thumb slides into the new tab.
-        MotionCraft.Springs.Animate(ActiveNavThumb, "NavSwell", _navSwellScale, NavPressSwell, GlassMotion.PressIn,
-            v =>
-            {
-                MotionCraft.Springs.TryGetVelocity(ActiveNavThumb, "NavThumbX", out var velocity);
-                ApplyNavThumbScale(v, velocity);
-            },
-            minClamp: 0.96, maxClamp: 1.12);
+        AnimateNavSwell(NavPressSwell);
+        MoveNavThumb(targetX, targetWidth, GlassMotion.ThumbSlide, settle: true);
+    }
 
-        MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbWidth",
-            double.IsNaN(ActiveNavThumb.Width) || ActiveNavThumb.Width <= 0 ? targetWidth : ActiveNavThumb.Width,
-            targetWidth, GlassMotion.ThumbSlide,
+    private void AnimateNavSwell(double target)
+    {
+        MotionCraft.Springs.Animate(ActiveNavThumb, "NavSwell", _navSwellScale, target,
+            target > 1 ? GlassMotion.PressIn : GlassMotion.PressOut, ApplyNavThumbScale,
+            minClamp: 0.96, maxClamp: 1.12);
+    }
+
+    private void MoveNavThumb(double x, double width, SpringSpec spec, bool settle)
+    {
+        var trackWidth = Math.Max(36, TopNavTrack.ActualWidth);
+        MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbWidth", _navThumbCurrentWidth, width, spec,
             v =>
             {
                 _navThumbCurrentWidth = v;
                 ActiveNavThumb.Width = v;
-            },
-            minClamp: 36.0, maxClamp: Math.Max(36.0, TopNavTrack.ActualWidth));
+            }, minClamp: 36, maxClamp: trackWidth);
 
-        MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbX", _navThumbCurrentX, targetX, GlassMotion.ThumbSlide,
+        MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbX", _navThumbCurrentX, x, spec,
             v =>
             {
                 _navThumbCurrentX = v;
                 ActiveNavThumbTranslate.X = v;
-                MotionCraft.Springs.TryGetVelocity(ActiveNavThumb, "NavThumbX", out var velocity);
-                ApplyNavThumbScale(_navSwellScale, velocity);
+                ApplyNavThumbScale(_navSwellScale);
             },
             onSettled: () =>
             {
-                if (_navDragging)
-                    return;
-                MotionCraft.Springs.Animate(ActiveNavThumb, "NavSwell", _navSwellScale, 1.0, GlassMotion.PressOut,
-                    v => ApplyNavThumbScale(v),
-                    minClamp: 0.96, maxClamp: 1.12);
+                if (settle && !_navPointerDown)
+                    AnimateNavSwell(1);
             },
-            minClamp: 0.0, maxClamp: Math.Max(0.0, TopNavTrack.ActualWidth - 36.0));
+            minClamp: 0, maxClamp: trackWidth - 36);
+    }
+
+    private void BeginNavPress(Point position)
+    {
+        _navPointerDown = true;
+        _navDragging = false;
+        _navPressStart = position;
+        _navDragStartCenter = _navThumbCurrentX + _navThumbCurrentWidth * 0.5;
+        if (MotionCraft.CanAnimate && CanAnimateInterface)
+            AnimateNavSwell(NavPressSwell);
     }
 
     private void TopNavTrack_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (TopNavTrack.ActualWidth <= 4 || ActiveNavThumb.ActualWidth <= 4)
-            return;
-
-        _navPointerDown = true;
-        _navDragging = false;
-        _navPressStart = e.GetPosition(TopNavTrack);
-        _navThumbDragStartX = _navThumbCurrentX;
-
-        if (MotionCraft.CanAnimate)
-        {
-            MotionCraft.Springs.Animate(ActiveNavThumb, "NavSwell", _navSwellScale, NavPressSwell, GlassMotion.PressIn,
-                v => ApplyNavThumbScale(v),
-                minClamp: 0.96, maxClamp: 1.12);
-        }
+        if (TopNavTrack.ActualWidth > 4 && ActiveNavThumb.ActualWidth > 4)
+            BeginNavPress(e.GetPosition(TopNavTrack));
     }
 
     private void TopNavTrack_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!_navPointerDown || e.LeftButton != MouseButtonState.Pressed)
+        if (!_navPointerDown || _motionDemo)
             return;
-
-        var pos = e.GetPosition(TopNavTrack);
-        var dx = pos.X - _navPressStart.X;
-        if (!_navDragging && Math.Abs(dx) >= NavDragThreshold)
+        if (e.LeftButton != MouseButtonState.Pressed)
         {
-            _navDragging = true;
-            TopNavTrack.CaptureMouse();
+            CancelNavDrag();
+            return;
         }
 
+        var position = e.GetPosition(TopNavTrack);
         if (!_navDragging)
-            return;
-
-        var maxThumbX = Math.Max(0.0, TopNavTrack.ActualWidth - Math.Max(ActiveNavThumb.ActualWidth, 36.0));
-        var desiredX = Math.Clamp(_navThumbDragStartX + dx, 0.0, maxThumbX);
-        var interpolatedWidth = InterpolateNavThumbWidth(desiredX);
-
-        if (MotionCraft.CanAnimate)
         {
-            MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbX", _navThumbCurrentX, desiredX, GlassMotion.PressIn,
-                v =>
-                {
-                    _navThumbCurrentX = v;
-                    ActiveNavThumbTranslate.X = v;
-                },
-                minClamp: 0.0, maxClamp: maxThumbX);
-            MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbWidth", _navThumbCurrentWidth, interpolatedWidth, GlassMotion.PressIn,
-                v =>
-                {
-                    _navThumbCurrentWidth = v;
-                    ActiveNavThumb.Width = v;
-                },
-                minClamp: 36.0, maxClamp: Math.Max(36.0, TopNavTrack.ActualWidth));
+            if (Math.Abs(position.X - _navPressStart.X) < NavDragThreshold)
+                return;
+            // The button's LostMouseCapture bubbles through the track during this handoff.
+            if (!TopNavTrack.CaptureMouse())
+            {
+                CancelNavDrag();
+                return;
+            }
+            _navDragging = true;
+        }
+        DragNavTo(position.X);
+    }
+
+    private double DragCenter(double pointerX) => _navDragStartCenter + pointerX - _navPressStart.X;
+
+    private void DragNavTo(double pointerX)
+    {
+        var center = DragCenter(pointerX);
+        var width = InterpolateNavThumbWidth(center);
+        var x = Math.Clamp(center - width * 0.5, 0, Math.Max(0, TopNavTrack.ActualWidth - width));
+        if (MotionCraft.CanAnimate && CanAnimateInterface)
+        {
+            MoveNavThumb(x, width, GlassMotion.ThumbSlide, settle: false);
         }
         else
         {
-            _navThumbCurrentX = desiredX;
-            _navThumbCurrentWidth = interpolatedWidth;
-            ActiveNavThumbTranslate.X = desiredX;
-            ActiveNavThumb.Width = interpolatedWidth;
+            MotionCraft.Springs.CancelOwner(ActiveNavThumb);
+            _navThumbCurrentX = ActiveNavThumbTranslate.X = x;
+            _navThumbCurrentWidth = ActiveNavThumb.Width = width;
+            ApplyNavThumbScale(1);
         }
     }
 
@@ -193,39 +191,55 @@ public partial class MainWindow
     {
         if (!_navPointerDown)
             return;
-
-        var wasDragging = _navDragging;
         _navPointerDown = false;
-        _navDragging = false;
-        if (TopNavTrack.IsMouseCaptured)
+        if (_navDragging)
+        {
+            // A fast flick can end before the first spring frame. Use the release target.
+            var center = DragCenter(e.GetPosition(TopNavTrack).X);
+            _navDragging = false;
             TopNavTrack.ReleaseMouseCapture();
-
-        if (wasDragging)
-        {
             e.Handled = true;
-            CommitDraggedNavTab();
+            CommitDraggedNavTab(center);
         }
-        else if (MotionCraft.CanAnimate)
+        else if (_navSwellScale != 1 || MotionCraft.Springs.TryGetVelocity(ActiveNavThumb, "NavSwell", out _))
         {
-            MotionCraft.Springs.Animate(ActiveNavThumb, "NavSwell", _navSwellScale, 1.0, GlassMotion.PressOut,
-                v => ApplyNavThumbScale(v),
-                minClamp: 0.96, maxClamp: 1.12);
+            AnimateNavSwell(1);
         }
     }
 
     private void TopNavTrack_LostCapture(object sender, MouseEventArgs e)
     {
-        if (!_navDragging)
-            return;
-        _navPointerDown = false;
-        _navDragging = false;
-        CommitDraggedNavTab();
+        if (_navPointerDown && !TopNavTrack.IsMouseCaptured &&
+            (ReferenceEquals(e.OriginalSource, TopNavTrack) || e.LeftButton != MouseButtonState.Pressed))
+            CancelNavDrag();
     }
 
-    private double InterpolateNavThumbWidth(double thumbLeftX)
+    private void CancelNavDrag()
+    {
+        _navPointerDown = _navDragging = false;
+        if (TopNavTrack.IsMouseCaptured)
+            TopNavTrack.ReleaseMouseCapture();
+        SyncActiveNavThumb(animate: false);
+    }
+
+    internal async Task DemoNavDragAsync()
+    {
+        var start = _navThumbCurrentX + _navThumbCurrentWidth * 0.5;
+        var end = LibraryNav.TranslatePoint(new Point(LibraryNav.ActualWidth * 0.5, 0), TopNavTrack).X;
+        BeginNavPress(new Point(start, 0));
+        _navDragging = true;
+        for (var i = 1; i <= 18; i++)
+        {
+            DragNavTo(start + (end - start) * i / 18);
+            await Task.Delay(24);
+        }
+        _navPointerDown = _navDragging = false;
+        CommitDraggedNavTab(end);
+    }
+
+    private double InterpolateNavThumbWidth(double center)
     {
         var tabs = TopNavTabs;
-        var center = thumbLeftX + _navThumbCurrentWidth * 0.5;
         Button? leftTab = null;
         Button? rightTab = null;
         double leftCenter = double.NegativeInfinity;
@@ -260,9 +274,8 @@ public partial class MainWindow
         return (leftTab ?? rightTab ?? ActiveNavButtonControl).ActualWidth;
     }
 
-    private void CommitDraggedNavTab()
+    private void CommitDraggedNavTab(double center)
     {
-        var center = _navThumbCurrentX + _navThumbCurrentWidth * 0.5;
         Button closest = ActiveNavButtonControl;
         var bestDistance = double.PositiveInfinity;
 
@@ -306,7 +319,7 @@ public partial class MainWindow
 
     private void AnimateDurationFillPill(double targetWidth, double maxWidth, bool animate)
     {
-        if (!animate || !MotionCraft.CanAnimate)
+        if (!animate || !MotionCraft.CanAnimate || !CanAnimateInterface)
         {
             MotionCraft.Springs.CancelOwner(DurationFillPill);
             MotionCraft.Springs.CancelOwner(DurationNeedle);
@@ -325,7 +338,11 @@ public partial class MainWindow
             v => DurationFillPill.Width = v,
             minClamp: 48.0, maxClamp: maxWidth);
         MotionCraft.Springs.Animate(DurationNeedle, "NeedlePulse", 1.24, 1.0, GlassMotion.Pop,
-            v => DurationNeedleScale.ScaleY = v,
+            v =>
+            {
+                DurationNeedleScale.ScaleY = v;
+                DurationNeedleScale.ScaleX = 1 + (v - 1) * 2;
+            },
             minClamp: 0.85, maxClamp: 1.35);
     }
 
