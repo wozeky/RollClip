@@ -84,10 +84,10 @@
  </LinearGradientBrush>
 
  <!-- Typography Tokens -->
- <FontFamily x:Key="EditorialFont">Georgia, Cambria, Times New Roman</FontFamily>
- <FontFamily x:Key="HeadingFont">./Assets/Fonts/#Manrope SemiBold, ./Assets/Fonts/#Manrope, Segoe UI Variable, Segoe UI</FontFamily>
- <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
- <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
+ <FontFamily x:Key="EditorialFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="HeadingFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="BodyFont">./Assets/Fonts/#DM Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
+ <FontFamily x:Key="MonoFont">./Assets/Fonts/#IBM Plex Mono, Cascadia Mono, Consolas, Courier New</FontFamily>
 
  <Style x:Key="Caption" TargetType="TextBlock">
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>

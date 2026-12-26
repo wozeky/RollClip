@@ -17,8 +17,11 @@
     <PackageReference Include="XamlTemplates.FX.Wpf" Version="1.0.0-preview.5" />
     <Resource Include="Assets/RollClip.ico" />
     <Resource Include="Assets/ChromePoster*.png" />
-    <Resource Include="Assets/Fonts/Manrope-SemiBold.ttf" />
-    <None Include="../../docs/licenses/Manrope.txt" Link="licenses/Manrope.txt" CopyToPublishDirectory="PreserveNewest" />
+    <Resource Include="Assets/Fonts/*.ttf" />
+    <Resource Include="Assets/RollClipMark.png" />
+    <None Include="../../docs/licenses/Outfit.txt" Link="licenses/Outfit.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../docs/licenses/DM-Sans.txt" Link="licenses/DM-Sans.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../docs/licenses/IBM-Plex-Mono.txt" Link="licenses/IBM-Plex-Mono.txt" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets/ChromeLoop*.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

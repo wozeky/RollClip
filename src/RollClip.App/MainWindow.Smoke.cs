@@ -113,12 +113,25 @@ public partial class MainWindow
             comboToggle.IsChecked = false;
             if (CaptureTarget.IsDropDownOpen)
                 throw new InvalidOperationException("The selector no longer closes from its toggle.");
-            var titleTypeface = new Typeface(RollClipHeading.FontFamily, RollClipHeading.FontStyle,
-                RollClipHeading.FontWeight, RollClipHeading.FontStretch);
-            if (!titleTypeface.TryGetGlyphTypeface(out var titleFace)
-                || !titleFace.FontUri.ToString().Contains("manrope-semibold.ttf", StringComparison.OrdinalIgnoreCase)
-                || titleFace.Weight != FontWeights.SemiBold)
-                throw new InvalidOperationException("Manrope SemiBold did not resolve from the bundled font.");
+            static void VerifyBundledFont(FontFamily family, FontWeight weight, string file)
+            {
+                var typeface = new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal);
+                if (!typeface.TryGetGlyphTypeface(out var face)
+                    || !face.FontUri.ToString().Contains(file, StringComparison.OrdinalIgnoreCase)
+                    || face.Weight != weight)
+                    throw new InvalidOperationException($"Bundled font did not resolve: {file}.");
+                foreach (char character in "İıŞşĞğÇçÖöÜü0123456789")
+                    if (!face.CharacterToGlyphMap.ContainsKey(character))
+                        throw new InvalidOperationException($"Missing character {character} in {file}.");
+            }
+            VerifyBundledFont(RollClipHeading.FontFamily, FontWeights.SemiBold, "outfit-semibold.ttf");
+            VerifyBundledFont(HomeHeroTitle.FontFamily, FontWeights.SemiBold, "outfit-semibold.ttf");
+            VerifyBundledFont((FontFamily)FindResource("BodyFont"), FontWeights.Normal, "dmsans-regular.ttf");
+            VerifyBundledFont((FontFamily)FindResource("BodyFont"), FontWeights.SemiBold, "dmsans-semibold.ttf");
+            VerifyBundledFont((FontFamily)FindResource("MonoFont"), FontWeights.Normal, "ibmplexmono-regular.ttf");
+            VerifyBundledFont((FontFamily)FindResource("MonoFont"), FontWeights.SemiBold, "ibmplexmono-semibold.ttf");
+            if (TitleBarLogo.Source is null || Icon is null)
+                throw new InvalidOperationException("RollClip brand icon did not load.");
             UiSounds.VerifyWaves();
             SettingsNav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             ExportPng("settings");
@@ -317,7 +330,7 @@ public partial class MainWindow
             Closing -= CheckClose;
             if (!closing)
                 throw new InvalidOperationException("The close control did not raise Closing.");
-            File.WriteAllText(_smokeMarker!, "PASS: native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Manrope headings.");
+            File.WriteAllText(_smokeMarker!, "PASS: native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts, Turkish glyph coverage and brand icon.");
             Application.Current.Shutdown();
         }
         catch (Exception error)

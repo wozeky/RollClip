@@ -129,8 +129,8 @@
   <!-- Unified Custom Monochrome Title Bar + Floating Top Glass Capsule Navigation -->
   <Grid Height="54" VerticalAlignment="Top" Panel.ZIndex="10">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0" IsHitTestVisible="False">
-    <ContentControl x:Name="TitleBarLogo" Style="{StaticResource FluentIcon}" FontSize="15"
-                    Foreground="#FFFFFF" Tag="{StaticResource FluentVideo}" Effect="{StaticResource GlassTextShadow}"
+    <Image x:Name="TitleBarLogo" Source="pack://application:,,,/Assets/RollClipMark.png" Width="20" Height="20"
+                    RenderOptions.BitmapScalingMode="HighQuality"
                     AutomationProperties.Name="RollClip"/>
     <TextBlock x:Name="RollClipHeading" Text="RollClip" FontFamily="{StaticResource HeadingFont}" FontSize="13.5"
                FontWeight="SemiBold" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" VerticalAlignment="Center" Margin="9,0,0,0"/>
@@ -274,7 +274,7 @@
      </local:ChromeGlass>
 
      <StackPanel HorizontalAlignment="Center" Margin="0,32,0,24">
-      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontSize="40"
+      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="40"
                  Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
      </StackPanel>
 
@@ -510,7 +510,7 @@
                 Click="SaveSettings_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
 
         <StackPanel>
-         <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}"
+         <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold"
                     FontSize="24" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" Margin="8,0,0,20"/>
 
          <Button x:Name="SettingsTabCapture" Style="{StaticResource ActiveSettingsTabButton}" Content="{DynamicResource Str_SectionCapture}"
@@ -868,7 +868,7 @@
 
      <StackPanel VerticalAlignment="Center">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontSize="25" Foreground="#FFFFFF"/>
+       <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="25" Foreground="#FFFFFF"/>
        <Border x:Name="LibraryCountHost" Background="#20FFFFFF" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="10"
                Padding="8,2" VerticalAlignment="Center" Margin="10,4,0,0" Visibility="Collapsed">
         <TextBlock x:Name="LibraryCountBadge" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold" Foreground="#E4E4E7"/>
