@@ -30,6 +30,7 @@ public partial class MainWindow
     private Point _navPressStart;
     private double _navDragStartCenter;
     private double _navThumbCurrentX;
+    private double _navRearX;
     private double _navThumbCurrentWidth;
     private double _navSwellScale = 1.0;
 
@@ -51,7 +52,10 @@ public partial class MainWindow
     {
         _navSwellScale = swellScale;
         MotionCraft.Springs.TryGetVelocity(ActiveNavThumb, "NavThumbX", out var velocity);
-        var lens = NavigationLens.Resolve(swellScale, velocity, ChromeGlass.ActiveMetrics);
+        var width = Math.Max(36, ActiveNavThumb.ActualWidth);
+        var lag = ChromeGlass.LocalOpticsEnabled ? (_navRearX - _navThumbCurrentX) / width : 0;
+        var lens = NavigationLens.Resolve(swellScale, velocity, ChromeGlass.ActiveMetrics, lag);
+        ActiveNavThumbTranslate.X = _navThumbCurrentX + lens.Trail * width * 0.5;
         NavInnerShade.Opacity = lens.Shade;
         ActiveNavThumbScale.ScaleX = lens.ScaleX;
         ActiveNavThumbScale.ScaleY = lens.ScaleY;
@@ -82,7 +86,7 @@ public partial class MainWindow
         if (!shouldAnimate)
         {
             MotionCraft.Springs.CancelOwner(ActiveNavThumb);
-            _navThumbCurrentX = targetX;
+            _navThumbCurrentX = _navRearX = targetX;
             _navThumbCurrentWidth = targetWidth;
             ActiveNavThumbTranslate.X = targetX;
             ActiveNavThumb.Width = targetWidth;
@@ -111,11 +115,28 @@ public partial class MainWindow
                 ActiveNavThumb.Width = v;
             }, minClamp: 36, maxClamp: trackWidth);
 
-        MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbX", _navThumbCurrentX, x, spec,
+        var elastic = ChromeGlass.LocalOpticsEnabled;
+        if (elastic)
+        {
+            MotionCraft.Springs.Animate(ActiveNavThumb, "NavRearX", _navRearX, x, spec,
+                v =>
+                {
+                    _navRearX = v;
+                    ApplyNavThumbScale(_navSwellScale);
+                }, minClamp: 0, maxClamp: trackWidth - 36);
+        }
+        else
+        {
+            MotionCraft.Springs.Cancel(ActiveNavThumb, "NavRearX");
+        }
+
+        MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbX", _navThumbCurrentX, x,
+            elastic ? NavigationLens.LeadingEdge : spec,
             v =>
             {
                 _navThumbCurrentX = v;
-                ActiveNavThumbTranslate.X = v;
+                if (!elastic)
+                    _navRearX = v;
                 ApplyNavThumbScale(_navSwellScale);
             },
             onSettled: () =>
@@ -182,7 +203,7 @@ public partial class MainWindow
         else
         {
             MotionCraft.Springs.CancelOwner(ActiveNavThumb);
-            _navThumbCurrentX = ActiveNavThumbTranslate.X = x;
+            _navThumbCurrentX = _navRearX = x;
             _navThumbCurrentWidth = ActiveNavThumb.Width = width;
             ApplyNavThumbScale(1);
         }
@@ -231,22 +252,38 @@ public partial class MainWindow
         _navDragging = true;
         var peakBrushZoom = 1.0;
         var shaderAttached = false;
-        // Hold, skim past Library toward Settings, then reverse while the spring is moving.
-        await Task.Delay(190);
-        for (var i = 1; i <= 30; i++)
+        var far = SettingsNav.TranslatePoint(new Point(SettingsNav.ActualWidth * 0.5, 0), TopNavTrack).X;
+        var leftTrail = 0.0;
+        var rightTrail = 0.0;
+        async Task SweepAsync(double from, double to, int milliseconds)
         {
-            var progress = i <= 18 ? 1.52 * i / 18 : 1.52 - 0.52 * (i - 18) / 12;
-            DragNavTo(start + (end - start) * progress);
-            await Task.Delay(24);
-            if (_navInk.Visual == TopNavButtons && _navInk.Viewbox.Width > 0)
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
             {
-                peakBrushZoom = Math.Max(peakBrushZoom, NavLens.ActualWidth * ActiveNavThumbScale.ScaleX / _navInk.Viewbox.Width);
-                shaderAttached |= NavLens.Effect is LiquidGlassEffect;
+                var t = Math.Min(1, timer.Elapsed.TotalMilliseconds / milliseconds);
+                DragNavTo(from + (to - from) * (0.5 - 0.5 * Math.Cos(Math.PI * t)));
+                var trail = 2 * (ActiveNavThumbTranslate.X - _navThumbCurrentX);
+                leftTrail = Math.Min(leftTrail, trail);
+                rightTrail = Math.Max(rightTrail, trail);
+                if (_navInk.Visual == TopNavButtons && _navInk.Viewbox.Width > 0)
+                {
+                    peakBrushZoom = Math.Max(peakBrushZoom, NavLens.ActualWidth * ActiveNavThumbScale.ScaleX / _navInk.Viewbox.Width);
+                    shaderAttached |= NavLens.Effect is LiquidGlassEffect;
+                }
+                if (t >= 1)
+                    break;
+                await Task.Delay(16);
             }
         }
+
+        await Task.Delay(280);
+        await SweepAsync(start, far, 510);
+        await Task.Delay(180);
+        await SweepAsync(far, start, 370);
+        await SweepAsync(start, end, 385);
         _navPointerDown = _navDragging = false;
         CommitDraggedNavTab(end);
-        return FormattableString.Invariant($"Nav lens: peakBrushZoom={peakBrushZoom:F3}, shaderAttached={shaderAttached}, library={LibraryPanel.IsVisible}, width={NavLens.ActualWidth:F1}, height={NavLens.ActualHeight:F1}");
+        return FormattableString.Invariant($"Nav lens: peakBrushZoom={peakBrushZoom:F3}, shaderAttached={shaderAttached}, library={LibraryPanel.IsVisible}, width={NavLens.ActualWidth:F1}, height={NavLens.ActualHeight:F1}, trailDip=[{leftTrail:F1},{rightTrail:F1}]");
     }
 
     private double InterpolateNavThumbWidth(double center)

@@ -527,7 +527,15 @@
     <ControlTemplate TargetType="Button">
      <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
       <Border x:Name="OuterHalo" CornerRadius="42" Background="#00FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1">
-       <Border x:Name="Keycap" Background="#FFFFFF" CornerRadius="41" Margin="1.5">
+       <Border x:Name="Keycap" CornerRadius="41" Margin="1.5">
+        <Border.Background>
+         <RadialGradientBrush Center=".45,.34" GradientOrigin=".38,.18" RadiusX=".67" RadiusY=".8">
+          <GradientStop Color="#FFFFFF"/>
+          <GradientStop Color="#EDF0F4" Offset=".78"/>
+          <GradientStop Color="#BAC1CB" Offset=".94"/>
+          <GradientStop Color="#FFFFFF" Offset="1"/>
+         </RadialGradientBrush>
+        </Border.Background>
         <Grid>
          <Border x:Name="HoverSheen" CornerRadius="41" Background="#14000000" Opacity="0" IsHitTestVisible="False"/>
          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -1211,6 +1219,10 @@
           </ContentControl>
          </Border>
          <ControlTemplate.Triggers>
+          <DataTrigger Binding="{Binding BorderThickness, RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="0">
+           <Setter TargetName="ComboBorder" Property="Background" Value="Transparent"/>
+           <Setter TargetName="ComboBorder" Property="BorderThickness" Value="0"/>
+          </DataTrigger>
           <Trigger Property="IsMouseOver" Value="True">
            <Setter TargetName="ComboBorder" Property="Background" Value="#D612141A"/>
            <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#72FFFFFF"/>

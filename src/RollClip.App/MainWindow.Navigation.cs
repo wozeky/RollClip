@@ -62,7 +62,7 @@ public partial class MainWindow
             _navMask.Viewport = _navMask.Viewbox = track;
         }
 
-        var centerX = _navThumbCurrentX + ActiveNavThumb.ActualWidth * 0.5;
+        var centerX = ActiveNavThumbTranslate.X + ActiveNavThumb.ActualWidth * 0.5;
         var centerY = track.Height * 0.5;
         var spanX = width * lens.ScaleX;
         var spanY = height * lens.ScaleY;

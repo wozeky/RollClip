@@ -77,6 +77,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DockLens.IsVisibleChanged += (_, _) => SyncDock();
+        Loaded += (_, _) => SyncDock();
         if (_captureSmoke)
         {
             AllowsTransparency = false;
@@ -165,13 +167,6 @@ public partial class MainWindow : Window
             _moviePlaying = true;
         }
 
-        if (!HomeGlow.HasAnimatedProperties)
-        {
-            var pulse = new DoubleAnimation(.55, .85, TimeSpan.FromSeconds(2.4))
-                { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-            Timeline.SetDesiredFrameRate(pulse, 30);
-            HomeGlow.BeginAnimation(OpacityProperty, pulse);
-        }
     }
 
     private void CloseChromeMovie()

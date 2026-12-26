@@ -457,7 +457,7 @@ public sealed partial class ChromeGlass : ContentControl
                 Margin = new Thickness(-28),
                 Background = _backdropBrush
             };
-            var effectiveBlur = BlurRadius * metrics.BlurMultiplier;
+            var effectiveBlur = BlurRadius * metrics.BlurMultiplier + (AllowDarkInk ? 3 : 0);
             if (effectiveBlur > 0.5)
             {
                 var blur = new BlurEffect
@@ -516,7 +516,7 @@ public sealed partial class ChromeGlass : ContentControl
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 0)
         };
-        var topPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x6C : Variant == GlassVariant.Elevated ? (byte)0xE8 : (byte)0xB8);
+        var topPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x6C : Variant == GlassVariant.Elevated ? (byte)0x98 : (byte)0x88);
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0));
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(topPeak, 255, 255, 255), 0.5));
         highlight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
@@ -536,7 +536,7 @@ public sealed partial class ChromeGlass : ContentControl
             StartPoint = new Point(0, 0),
             EndPoint = new Point(1, 0)
         };
-        var botPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x3E : Variant == GlassVariant.Elevated ? (byte)0x9A : (byte)0x68);
+        var botPeak = metrics.ScaleRimAlpha(Variant == GlassVariant.Recessed ? (byte)0x3E : Variant == GlassVariant.Elevated ? (byte)0x65 : (byte)0x4C);
         bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 224, 244, 255), 0));
         bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(botPeak, 232, 246, 255), 0.5));
         bottomCaustic.GradientStops.Add(new GradientStop(Color.FromArgb(0, 224, 244, 255), 1));

@@ -88,6 +88,7 @@ public partial class MainWindow
 
             async Task GlideToAsync(double offsetX, double offsetY, int durationMs)
             {
+                if (!ChromeGlass.LiveDesktopGlassActive) return;
                 var maxX = Math.Max(0, (workArea.Width - width) * 0.45);
                 var maxY = Math.Max(0, (workArea.Height - height) * 0.42);
                 var targetLeft = centerLeft + Math.Clamp(offsetX, -maxX, maxX);
@@ -114,7 +115,7 @@ public partial class MainWindow
             }
 
             // 1. Home: live desktop refraction glide + DurationFillPill Morph/Fold + Glass Toast open/close
-            await Task.Delay(650);
+            await Task.Delay(1200);
             await GlideToAsync(+78, -32, 900);
             await GlideToAsync(-74, +34, 1100);
             await GlideToAsync(0, 0, 800);
@@ -135,9 +136,12 @@ public partial class MainWindow
             ArmButton.Tag = "Armed";
             await Task.Delay(540);
             await MotionCraft.DemoPressAsync(SaveReplayButton);
+            await Task.Delay(490);
             await MotionCraft.DemoPressAsync(QuickUploadButton);
+            await Task.Delay(520);
             ArmButton.Tag = null;
             RecordDiag("record-light-preview");
+            reportLines.Add($"Dock: attached={DockLens.Effect is DockGlassEffect}, pushes={_dockGlass?.Pulses}, peak={_dockGlass?.Peak:F3}, error={_dockError ?? "none"}");
             ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
             await Task.Delay(720);
             DismissToast();
@@ -165,10 +169,11 @@ public partial class MainWindow
             await MotionCraft.DemoPressAsync(GooeyPlusButton);
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
             await Task.Delay(1450);
+            reportLines.Add($"Menu bridge: peak={_bridgePeak:F3}, settled={GooeyBridge.Opacity:F3}");
             RecordDiag("library-capsules");
             reportLines.Add($"Actions: angle={GooeyPlusRotate.Angle:F1}, import={ImportCapsule.IsVisible}, folder={FolderCapsule.IsVisible}, clips={Library.Items.Count}");
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
-            await Task.Delay(480);
+            await Task.Delay(680);
 
             // Exercise the standard menu template without executing any file or sharing commands.
             var menu = new ContextMenu

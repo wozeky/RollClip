@@ -127,7 +127,11 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float botSpec = saturate(-ndl);
             float spec = (topSpec * topSpec * topSpec) + (botSpec * botSpec * botSpec) * 0.78;
             float rimLight = (fresnel * 0.34 + spec * sharpFresnel * 1.65) * RimIntensity;
-            float internalLift = 1.24 + bevel * 0.62;
+            // A secondary focus band just inside the bevel separates the
+            // bright rim from the transparent center on a quiet backdrop.
+            float focus = saturate(1 - abs(edge - .64) * 4.0);
+            rimLight += focus * focus * spec * .12 * RimIntensity;
+            float internalLift = 1.10 + bevel * 0.56;
 
             col = col * internalLift + float3(0.93, 0.98, 1.0) * rimLight;
             return float4(saturate(col) * alpha, alpha);
@@ -351,7 +355,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
         }
     }
 
-    private static bool TryCompileProfile(string source, string profile, out PixelShader? shader, out string? errorMessage)
+    internal static bool TryCompileProfile(string source, string profile, out PixelShader? shader, out string? errorMessage)
     {
         shader = null;
         errorMessage = null;

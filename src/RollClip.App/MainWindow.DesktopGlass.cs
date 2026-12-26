@@ -217,6 +217,7 @@ public partial class MainWindow
 
         ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency, liveDesktopGlassActive: liveGlassActive,
             suspended: !IsVisible || WindowState == WindowState.Minimized, recording: _armed);
+        SyncDock();
     }
 
     private bool AttachMotionBackdropSource(nint backdropHwnd, out string attachResult)

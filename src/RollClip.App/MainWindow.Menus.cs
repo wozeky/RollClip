@@ -10,6 +10,17 @@ public partial class MainWindow
 {
     private bool _gooeyOpen;
     private double _menuPhase;
+    private double _bridgePeak;
+    // Reuse the two mirrored glass contours. Only their control points move.
+    private readonly PathFigure _neck = new()
+    {
+        StartPoint = new Point(12, 13),
+        Segments =
+        {
+            new BezierSegment(), new BezierSegment(), new LineSegment { IsStroked = false },
+            new BezierSegment(), new BezierSegment()
+        }
+    };
 
     private void GooeyPlus_Click(object sender, RoutedEventArgs args) => SetActionsOpen(!_gooeyOpen);
 
@@ -42,9 +53,9 @@ public partial class MainWindow
         GooeyLayer.IsEnabled = open;
         ApplyMenuPhase(_menuPhase);
         MotionCraft.Springs.Animate(GooeyPlusRotate, "GooeyAngle", GooeyPlusRotate.Angle, open ? 45 : 0,
-            open ? GlassMotion.Pop : GlassMotion.Fold, v => GooeyPlusRotate.Angle = v);
+            open ? GlassMotion.Morph : MenuMotion.Close, v => GooeyPlusRotate.Angle = v);
         MotionCraft.Springs.Animate(GooeyActionsTray, "Reveal", _menuPhase, open ? 1 : 0,
-            open ? GlassMotion.Morph : GlassMotion.Fold, ApplyMenuPhase, () =>
+            open ? MenuMotion.Open : MenuMotion.Close, ApplyMenuPhase, () =>
             {
                 if (!_gooeyOpen)
                     GooeyLayer.Visibility = Visibility.Collapsed;
@@ -63,14 +74,49 @@ public partial class MainWindow
         var center = GooeyPlusButton.TranslatePoint(new Point(GooeyPlusButton.ActualWidth / 2,
             GooeyPlusButton.ActualHeight / 2), GooeyLayer);
         Canvas.SetLeft(GooeyActionsTray, center.X - GooeyActionsTray.Width / 2);
-        Canvas.SetTop(GooeyActionsTray, center.Y + 25);
+        Canvas.SetTop(GooeyActionsTray, center.Y + MenuMotion.NearCenter - ImportCapsule.Height / 2);
+        if (GooeyBridge.Data is not PathGeometry)
+            GooeyBridge.Data = new PathGeometry { Figures = { _neck } };
+        Canvas.SetLeft(GooeyBridge, center.X - GooeyBridge.Width / 2);
+        Canvas.SetTop(GooeyBridge, center.Y);
     }
 
     private void ApplyMenuPhase(double value)
     {
         _menuPhase = value;
-        MoveAction(ImportCapsule, MenuMotion.Sample(value, false, 44));
-        MoveAction(FolderCapsule, MenuMotion.Sample(value, true, 89));
+        var far = MenuMotion.Sample(value, false, MenuMotion.FarCenter);
+        var near = MenuMotion.Sample(value, true, MenuMotion.NearCenter);
+        MoveAction(FolderCapsule, far);
+        MoveAction(ImportCapsule, near);
+        UpdateBridge(MotionCraft.CanAnimate && !MotionCraft.CaptureActive &&
+            ChromeGlass.ActiveMetrics.EnableOpticalPipeline ? MenuMotion.Neck(value, far, near) : default);
+    }
+
+    private void UpdateBridge(MenuNeck frame)
+    {
+        if (_motionDemo) _bridgePeak = Math.Max(_bridgePeak, frame.Opacity);
+        GooeyBridge.Opacity = frame.Opacity;
+        if (frame.Opacity <= 0) return;
+
+        const double top = 13;
+        var end = frame.End;
+        var mid = (end + top) / 2;
+        var bend = (end - top) * 0.21;
+        var left = 24 - frame.Waist;
+        var right = 24 + frame.Waist;
+        SetCurve(0, new Point(16, top + bend), new Point(left, mid - bend), new Point(left, mid));
+        SetCurve(1, new Point(left, mid + bend), new Point(12, end - bend), new Point(5, end));
+        ((LineSegment)_neck.Segments[2]).Point = new Point(43, end);
+        SetCurve(3, new Point(36, end - bend), new Point(right, mid + bend), new Point(right, mid));
+        SetCurve(4, new Point(right, mid - bend), new Point(32, top + bend), new Point(36, top));
+    }
+
+    private void SetCurve(int index, Point first, Point second, Point end)
+    {
+        var curve = (BezierSegment)_neck.Segments[index];
+        curve.Point1 = first;
+        curve.Point2 = second;
+        curve.Point3 = end;
     }
 
     private static void MoveAction(ChromeGlass surface, MenuMotion frame)
@@ -81,7 +127,10 @@ public partial class MainWindow
         scale.ScaleY = frame.ScaleY;
         ((TranslateTransform)transforms[1]).Y = frame.OffsetY;
         surface.Opacity = frame.Opacity;
-        surface.IsHitTestVisible = frame.Opacity > 0.85;
+        // Let glass form before revealing lettering, avoiding squeezed miniature text.
+        var label = (Button)surface.Content;
+        label.Opacity = Math.Clamp((frame.ScaleX - 0.55) / 0.38, 0, 1);
+        surface.IsHitTestVisible = label.Opacity > 0.85;
         surface.RefreshBackdrop();
     }
 

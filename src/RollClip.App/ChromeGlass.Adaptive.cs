@@ -78,7 +78,7 @@ public sealed partial class ChromeGlass
             Fade(AdaptiveInk, _dark ? Colors.Black : Colors.White, duration);
             if (_adaptiveBlur is { } blur)
             {
-                var radius = Math.Clamp(BlurRadius * ActiveMetrics.BlurMultiplier + stats.Blur, 1.5, 32);
+                var radius = Math.Clamp(BlurRadius * ActiveMetrics.BlurMultiplier + (AllowDarkInk ? 3 : 0) + stats.Blur, 1.5, 32);
                 blur.BeginAnimation(BlurEffect.RadiusProperty, new DoubleAnimation(radius, duration));
             }
         }

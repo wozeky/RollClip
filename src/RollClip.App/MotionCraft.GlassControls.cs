@@ -46,6 +46,7 @@ public static partial class MotionCraft
             button.Template?.FindName("PressWave", button) is not FrameworkElement wave)
             return;
 
+        if (Window.GetWindow(button) is MainWindow window) window.PushDock(button);
         var scale = (ScaleTransform)EnsureTransformGroup(wave).Children[0];
         Springs.Cancel(wave, "Ripple");
         Springs.Animate(wave, "Ripple", 0, 1, GlassMotion.GlowOut, progress =>
