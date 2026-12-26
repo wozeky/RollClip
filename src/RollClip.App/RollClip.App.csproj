@@ -17,7 +17,7 @@
     <PackageReference Include="XamlTemplates.FX.Wpf" Version="1.0.0-preview.5" />
     <Resource Include="Assets/RollClip.ico" />
     <Resource Include="Assets/ChromePoster*.png" />
-    <Resource Include="Assets/Fonts/*.ttf" />
+    <Resource Include="Assets/Fonts/**/*.ttf" />
     <Resource Include="Assets/RollClipMark.png" />
     <None Include="../../docs/licenses/Outfit.txt" Link="licenses/Outfit.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../docs/licenses/DM-Sans.txt" Link="licenses/DM-Sans.txt" CopyToPublishDirectory="PreserveNewest" />

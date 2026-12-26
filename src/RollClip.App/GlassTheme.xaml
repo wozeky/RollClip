@@ -84,12 +84,12 @@
  </LinearGradientBrush>
 
  <!-- Typography Tokens -->
- <FontFamily x:Key="EditorialFont">/RollClip;component/Assets/Fonts/#Outfit SemiBold, /RollClip;component/Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
- <FontFamily x:Key="HeadingFont">/RollClip;component/Assets/Fonts/#Outfit SemiBold, /RollClip;component/Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
- <FontFamily x:Key="BodyFont">/RollClip;component/Assets/Fonts/#DM Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
- <FontFamily x:Key="BodyStrongFont">/RollClip;component/Assets/Fonts/#DM Sans SemiBold, /RollClip;component/Assets/Fonts/#DM Sans, Segoe UI</FontFamily>
- <FontFamily x:Key="MonoStrongFont">/RollClip;component/Assets/Fonts/#IBM Plex Mono SemiBold, /RollClip;component/Assets/Fonts/#IBM Plex Mono, Consolas</FontFamily>
- <FontFamily x:Key="MonoFont">/RollClip;component/Assets/Fonts/#IBM Plex Mono, Cascadia Mono, Consolas, Courier New</FontFamily>
+ <FontFamily x:Key="EditorialFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="HeadingFont">./Assets/Fonts/#Outfit SemiBold, ./Assets/Fonts/#Outfit, Segoe UI Variable, Segoe UI</FontFamily>
+ <FontFamily x:Key="BodyFont">./Assets/Fonts/Body/#DM Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
+ <FontFamily x:Key="BodyStrongFont">./Assets/Fonts/BodyStrong/#DM Sans SemiBold, ./Assets/Fonts/Body/#DM Sans, Segoe UI</FontFamily>
+ <FontFamily x:Key="MonoStrongFont">./Assets/Fonts/NumbersStrong/#IBM Plex Mono SemiBold, ./Assets/Fonts/Numbers/#IBM Plex Mono, Consolas</FontFamily>
+ <FontFamily x:Key="MonoFont">./Assets/Fonts/Numbers/#IBM Plex Mono, Cascadia Mono, Consolas, Courier New</FontFamily>
 
  <Style x:Key="Caption" TargetType="TextBlock">
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
