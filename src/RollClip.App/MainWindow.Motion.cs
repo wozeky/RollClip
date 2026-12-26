@@ -21,7 +21,6 @@ public partial class MainWindow
     private const double NavPressSwell = 1.07;
     private const double NavDragThreshold = 5.0;
 
-    private bool _gooeyOpen;
     private DispatcherTimer? _toastTimer;
     private string? _lastToastKind;
     private int _toastGeneration;
@@ -42,7 +41,8 @@ public partial class MainWindow
         : LibraryPanel.Visibility == Visibility.Visible ? LibraryNav
         : HomeNav;
 
-    private Button[] TopNavTabs => [HomeNav, LibraryNav, SettingsNav];
+    private Button[]? _navTabs;
+    private Button[] TopNavTabs => _navTabs ??= [HomeNav, LibraryNav, SettingsNav];
 
     private void TopNavTrack_SizeChanged(object sender, SizeChangedEventArgs e)
         => SyncActiveNavThumb(animate: false);
@@ -51,10 +51,11 @@ public partial class MainWindow
     {
         _navSwellScale = swellScale;
         MotionCraft.Springs.TryGetVelocity(ActiveNavThumb, "NavThumbX", out var velocity);
-        var stretch = 0.09 * Math.Tanh(Math.Abs(velocity) / 430.0);
-        NavInnerShade.Opacity = Math.Clamp((swellScale - 1) * 9 + stretch * 3, 0, 1);
-        ActiveNavThumbScale.ScaleX = Math.Clamp(swellScale + stretch, 0.96, 1.12);
-        ActiveNavThumbScale.ScaleY = Math.Clamp(1.0 + (swellScale - 1.0) * 0.72 - stretch * 0.85, 0.92, 1.08);
+        var lens = NavigationLens.Resolve(swellScale, velocity, ChromeGlass.ActiveMetrics);
+        NavInnerShade.Opacity = lens.Shade;
+        ActiveNavThumbScale.ScaleX = lens.ScaleX;
+        ActiveNavThumbScale.ScaleY = lens.ScaleY;
+        UpdateNavInk(lens);
     }
 
     private void SyncActiveNavThumb(bool animate)
@@ -222,19 +223,30 @@ public partial class MainWindow
         SyncActiveNavThumb(animate: false);
     }
 
-    internal async Task DemoNavDragAsync()
+    internal async Task<string> DemoNavDragAsync()
     {
         var start = _navThumbCurrentX + _navThumbCurrentWidth * 0.5;
         var end = LibraryNav.TranslatePoint(new Point(LibraryNav.ActualWidth * 0.5, 0), TopNavTrack).X;
         BeginNavPress(new Point(start, 0));
         _navDragging = true;
-        for (var i = 1; i <= 18; i++)
+        var peakBrushZoom = 1.0;
+        var shaderAttached = false;
+        // Hold, skim past Library toward Settings, then reverse while the spring is moving.
+        await Task.Delay(190);
+        for (var i = 1; i <= 30; i++)
         {
-            DragNavTo(start + (end - start) * i / 18);
+            var progress = i <= 18 ? 1.52 * i / 18 : 1.52 - 0.52 * (i - 18) / 12;
+            DragNavTo(start + (end - start) * progress);
             await Task.Delay(24);
+            if (_navInk.Visual == TopNavButtons && _navInk.Viewbox.Width > 0)
+            {
+                peakBrushZoom = Math.Max(peakBrushZoom, NavLens.ActualWidth * ActiveNavThumbScale.ScaleX / _navInk.Viewbox.Width);
+                shaderAttached |= NavLens.Effect is LiquidGlassEffect;
+            }
         }
         _navPointerDown = _navDragging = false;
         CommitDraggedNavTab(end);
+        return $"Nav lens: peakBrushZoom={peakBrushZoom:F3}, shaderAttached={shaderAttached}, library={LibraryPanel.IsVisible}";
     }
 
     private double InterpolateNavThumbWidth(double center)
@@ -326,6 +338,7 @@ public partial class MainWindow
             DurationFillPill.Width = targetWidth;
             DurationNeedleScale.ScaleX = 1.0;
             DurationNeedleScale.ScaleY = 1.0;
+            DurationCrestScale.ScaleX = DurationCrestScale.ScaleY = 1.0;
             return;
         }
 
@@ -342,6 +355,8 @@ public partial class MainWindow
             {
                 DurationNeedleScale.ScaleY = v;
                 DurationNeedleScale.ScaleX = 1 + (v - 1) * 2;
+                DurationCrestScale.ScaleX = 1 + (v - 1) * 1.5;
+                DurationCrestScale.ScaleY = 1 - (v - 1) * 0.6;
             },
             minClamp: 0.85, maxClamp: 1.35);
     }
@@ -430,39 +445,6 @@ public partial class MainWindow
         StatusMessage.Text = message;
         MotionCraft.AnimateToastOpen(ToastHost);
         MotionCraft.ShakeError(shakeTarget ?? ToastHost);
-    }
-
-    // #5 Gooey plus reveal: asymmetric SpringSolver (bouncy Unfold/Pop open, fast critically damped Fold close).
-    private void GooeyPlus_Click(object sender, RoutedEventArgs args)
-    {
-        _gooeyOpen = !_gooeyOpen;
-        var targetWidth = _gooeyOpen ? 236.0 : 0.0;
-        var targetOpacity = _gooeyOpen ? 1.0 : 0.0;
-        var targetAngle = _gooeyOpen ? 45.0 : 0.0;
-
-        if (!MotionCraft.CanAnimate)
-        {
-            MotionCraft.Springs.CancelOwner(GooeyActionsTray);
-            MotionCraft.Springs.CancelOwner(GooeyPlusRotate);
-            GooeyActionsTray.MaxWidth = targetWidth;
-            GooeyActionsTray.Opacity = targetOpacity;
-            GooeyPlusRotate.Angle = targetAngle;
-            return;
-        }
-
-        var widthSpec = _gooeyOpen ? GlassMotion.Unfold : GlassMotion.Fold;
-        var angleSpec = _gooeyOpen ? GlassMotion.Pop : GlassMotion.Fold;
-        var opacitySpec = _gooeyOpen ? GlassMotion.SettleOpacity : GlassMotion.Dismiss;
-        var currentWidth = double.IsFinite(GooeyActionsTray.MaxWidth)
-            ? GooeyActionsTray.MaxWidth
-            : GooeyActionsTray.ActualWidth;
-
-        MotionCraft.Springs.Animate(GooeyActionsTray, "GooeyWidth", currentWidth, targetWidth, widthSpec,
-            v => GooeyActionsTray.MaxWidth = v, minClamp: 0.0, maxClamp: 260.0);
-        MotionCraft.Springs.AnimateOpacity(GooeyActionsTray, "GooeyOpacity", GooeyActionsTray.Opacity, targetOpacity, opacitySpec,
-            v => GooeyActionsTray.Opacity = v);
-        MotionCraft.Springs.Animate(GooeyPlusRotate, "GooeyAngle", GooeyPlusRotate.Angle, targetAngle, angleSpec,
-            v => GooeyPlusRotate.Angle = v);
     }
 
     // #8 Avatar group hover: overlapping circular game badges that fan out on hover and filter on click.

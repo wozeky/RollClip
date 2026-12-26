@@ -502,6 +502,15 @@
   </Setter>
  </Style>
 
+ <Style x:Key="ActionWave" TargetType="Ellipse">
+  <Setter Property="Opacity" Value="0"/>
+  <Setter Property="IsHitTestVisible" Value="False"/>
+  <Setter Property="Stroke" Value="#D0FFFFFF"/>
+  <Setter Property="StrokeThickness" Value="1.8"/>
+  <Setter Property="Fill" Value="#20FFFFFF"/>
+  <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+ </Style>
+
  <!-- Center Sculptural White Metaball Button (SaveReplayButton preserves string Content "F8"/"F9") -->
  <Style x:Key="KeycapActionButton" TargetType="Button">
   <Setter Property="Width" Value="84"/>
@@ -535,6 +544,7 @@
        </Border>
       </Border>
       <Border x:Name="FocusRing" CornerRadius="44" Margin="-2" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Ellipse x:Name="PressWave" Style="{StaticResource ActionWave}" Stroke="#88050812" Fill="#14050812"/>
       <Border x:Name="PointerGlint" CornerRadius="42" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
@@ -576,6 +586,16 @@
         <Border CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
         <Border CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
         <Border x:Name="Hover" CornerRadius="32" Background="#1AFFFFFF" Opacity="0" IsHitTestVisible="False"/>
+        <Ellipse x:Name="RecordBloom" IsHitTestVisible="False" Opacity="0">
+         <Ellipse.Fill>
+          <RadialGradientBrush Center="0.5,0.39" GradientOrigin="0.5,0.39" RadiusX="0.56" RadiusY="0.62">
+           <GradientStop Color="#FCFFB2A1" Offset="0"/>
+           <GradientStop Color="#CFFF3636" Offset="0.26"/>
+           <GradientStop Color="#64F02028" Offset="0.72"/>
+           <GradientStop Color="#00F02028" Offset="1"/>
+          </RadialGradientBrush>
+         </Ellipse.Fill>
+        </Ellipse>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
          <Border Width="22" Height="22" CornerRadius="11" BorderBrush="#72FFFFFF" BorderThickness="1.3" Background="#10FFFFFF">
           <Ellipse x:Name="CoreDot" Width="8" Height="8" Fill="#8A8A94" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -588,10 +608,12 @@
        </Grid>
       </Border>
       <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Ellipse x:Name="PressWave" Style="{StaticResource ActionWave}"/>
       <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="Tag" Value="Armed">
+       <Setter TargetName="RecordBloom" Property="local:MotionCraft.RecordingLight" Value="True"/>
        <Setter TargetName="OuterFace" Property="Background" Value="#2AF04444"/>
        <Setter TargetName="OuterFace" Property="BorderBrush" Value="#B8F04444"/>
        <Setter TargetName="CoreDot" Property="Fill" Value="#F04444"/>
@@ -640,6 +662,7 @@
       <Border CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="32" Background="#22FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Ellipse x:Name="PressWave" Style="{StaticResource ActionWave}"/>
       <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
@@ -753,6 +776,7 @@
       </Border>
       <Border CornerRadius="15" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
       <Border CornerRadius="15" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="16" Opacity="0.58" IsHitTestVisible="False"/>
       <Border x:Name="HoverOverlay" CornerRadius="16" Background="#12FFFFFF" BorderBrush="#99FFFFFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
@@ -1222,13 +1246,10 @@
                  IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
       <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
              AllowsTransparency="True" Focusable="False" PopupAnimation="None" local:MotionCraft.MorphDropDown="True">
-       <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,5,0,0"
-               Background="#DC0D111C" CornerRadius="14" BorderBrush="{StaticResource AccentRim}" BorderThickness="1.1" Padding="5">
-        <Grid>
-         <Border CornerRadius="13" Margin="0.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-         <ScrollViewer MaxHeight="260"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
-        </Grid>
-       </Border>
+       <local:ChromeGlass AllowDarkInk="True" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,5,0,0"
+                          Variant="Elevated" Radius="17" BlurRadius="7" Focusable="False">
+        <ScrollViewer Margin="5" MaxHeight="260"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+       </local:ChromeGlass>
       </Popup>
      </Grid>
      <ControlTemplate.Triggers>
@@ -1244,7 +1265,29 @@
   </Setter>
  </Style>
 
+ <Style x:Key="CapsuleMenuRow" TargetType="MenuItem">
+  <Setter Property="Foreground" Value="{Binding AdaptiveInk, RelativeSource={RelativeSource AncestorType=local:ChromeGlass}}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="MenuItem">
+     <Border x:Name="Row" CornerRadius="12" Background="Transparent" Padding="13,8">
+      <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsHighlighted" Value="True">
+       <Setter TargetName="Row" Property="Background" Value="#30FFFFFF"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+       <Setter TargetName="Row" Property="Opacity" Value="0.5"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
  <Style TargetType="ContextMenu">
+  <Setter Property="ItemContainerStyle" Value="{StaticResource CapsuleMenuRow}"/>
   <Setter Property="local:MotionCraft.MorphDropDown" Value="True"/>
   <Setter Property="Background" Value="#DC0D111C"/>
   <Setter Property="BorderBrush" Value="{StaticResource AccentRim}"/>
@@ -1254,17 +1297,16 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ContextMenu">
-     <Border x:Name="MenuSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" Padding="5">
-      <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
-     </Border>
+     <local:ChromeGlass x:Name="MenuSurface" AllowDarkInk="True" Radius="18" BlurRadius="7" Variant="Elevated" Focusable="False">
+      <StackPanel Margin="5" IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+     </local:ChromeGlass>
     </ControlTemplate>
    </Setter.Value>
   </Setter>
  </Style>
 
  <Style TargetType="ComboBoxItem">
-  <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+  <Setter Property="Foreground" Value="{Binding AdaptiveInk, RelativeSource={RelativeSource AncestorType=local:ChromeGlass}}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="Padding" Value="10,7"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -1279,7 +1321,7 @@
        <Setter TargetName="Row" Property="Background" Value="#28FFFFFF"/>
       </Trigger>
       <Trigger Property="IsSelected" Value="True">
-       <Setter Property="Foreground" Value="#FFFFFF"/>
+       <Setter TargetName="Row" Property="Background" Value="#20FFFFFF"/>
        <Setter Property="FontWeight" Value="SemiBold"/>
       </Trigger>
      </ControlTemplate.Triggers>
@@ -1297,7 +1339,10 @@
    <Setter.Value>
     <ControlTemplate TargetType="Slider">
      <Grid VerticalAlignment="Center" Background="Transparent">
-      <Border Height="4" CornerRadius="2" Background="#2CFFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="0.5" VerticalAlignment="Center"/>
+      <!-- The rail is a sibling of Track. Sampling it cannot sample the thumb itself. -->
+      <Grid x:Name="SliderRail" IsHitTestVisible="False" Background="Transparent">
+       <Border Height="4" CornerRadius="2" Background="#52FFFFFF" BorderBrush="#48FFFFFF" BorderThickness="0.5" VerticalAlignment="Center"/>
+      </Grid>
       <Track x:Name="PART_Track">
        <Track.DecreaseRepeatButton>
         <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
@@ -1325,10 +1370,12 @@
         </RepeatButton>
        </Track.IncreaseRepeatButton>
        <Track.Thumb>
-        <Thumb x:Name="SliderThumb">
+        <Thumb x:Name="SliderThumb" Tag="{Binding ElementName=SliderRail}">
          <Thumb.Template>
           <ControlTemplate TargetType="Thumb">
            <Grid x:Name="Droplet" Width="22" Height="14" RenderTransformOrigin="0.5,0.5">
+            <local:ChromeGlass x:Name="RailLens" Variant="Rail" Radius="7" BlurRadius="0" Focusable="False" IsHitTestVisible="False"
+                               BackdropTarget="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
             <Border x:Name="DropletBody" CornerRadius="7" BorderThickness="1.15" BorderBrush="{StaticResource AccentRim}">
              <Border.Background>
               <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">

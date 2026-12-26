@@ -99,19 +99,24 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float dispMag = abs(cornerWeight) * 0.72 + fresnel * 0.42;
             float2 dispUv = dirInv * (OpticsParams.y * dispSign * dispMag);
 
-            float4 cR = tex2D(input, saturate(baseUv + dispUv));
-            float4 cO = tex2D(input, saturate(baseUv + dispUv * 0.6667));
-            float4 cY = tex2D(input, saturate(baseUv + dispUv * 0.3333));
+            // Inside the bevel all spectral coordinates coincide. Explicit LOD keeps
+            // dependent texture reads legal inside a divergent ps_3_0 branch.
             float4 cG = tex2D(input, baseUv);
-            float4 cC = tex2D(input, saturate(baseUv - dispUv * 0.3333));
-            float4 cB = tex2D(input, saturate(baseUv - dispUv * 0.6667));
-            float4 cV = tex2D(input, saturate(baseUv - dispUv));
-
-            float3 col;
-            col.r = (cR.r + cO.r + cY.r) / 3.5 + cV.r / 7.0;
-            col.g = cO.g / 7.0 + (cY.g + cG.g + cC.g) / 3.5;
-            col.b = (cC.b + cB.b + cV.b) / 3.0;
-            float alpha = (cR.a + cO.a + cY.a + cG.a + cC.a + cB.a + cV.a) / 7.0;
+            float3 col = cG.rgb;
+            float alpha = cG.a;
+            [branch] if (bevel * OpticsParams.y > 0.15)
+            {
+                float4 cR = tex2Dlod(input, float4(saturate(baseUv + dispUv), 0, 0));
+                float4 cO = tex2Dlod(input, float4(saturate(baseUv + dispUv * 0.6667), 0, 0));
+                float4 cY = tex2Dlod(input, float4(saturate(baseUv + dispUv * 0.3333), 0, 0));
+                float4 cC = tex2Dlod(input, float4(saturate(baseUv - dispUv * 0.3333), 0, 0));
+                float4 cB = tex2Dlod(input, float4(saturate(baseUv - dispUv * 0.6667), 0, 0));
+                float4 cV = tex2Dlod(input, float4(saturate(baseUv - dispUv), 0, 0));
+                col.r = (cR.r + cO.r + cY.r) / 3.5 + cV.r / 7.0;
+                col.g = cO.g / 7.0 + (cY.g + cG.g + cC.g) / 3.5;
+                col.b = (cC.b + cB.b + cV.b) / 3.0;
+                alpha = (cR.a + cO.a + cY.a + cG.a + cC.a + cB.a + cV.a) / 7.0;
+            }
 
             // Artefact vibrancy boost: enrich refracted light and chromatic separation inside the lens.
             float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
@@ -246,7 +251,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
         var w = Math.Max(width, 4);
         var h = Math.Max(height, 4);
         var r = Math.Clamp(radius, 0, Math.Min(w, h) * 0.5);
-        var bw = Math.Clamp(bevelWidth, 4, Math.Min(w, h) * 0.48);
+        var bw = Math.Clamp(bevelWidth, 1, Math.Min(w, h) * 0.48);
 
         var nextSize = new Point(w, h);
         if (Math.Abs(PanelSize.X - nextSize.X) > 0.01 || Math.Abs(PanelSize.Y - nextSize.Y) > 0.01)

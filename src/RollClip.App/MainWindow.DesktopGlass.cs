@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Controls;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
@@ -56,7 +57,7 @@ public partial class MainWindow
 
     private bool ShouldRunLiveDesktopGlass(DesktopGlassProfile profile)
     {
-        if (DesktopGlassFaulted || _captureSmoke || _materialSmoke || !profile.EnableLiveDesktopGlass)
+        if (!IsVisible || WindowState == WindowState.Minimized || DesktopGlassFaulted || _captureSmoke || _materialSmoke || !profile.EnableLiveDesktopGlass)
             return false;
 
         if (_smokeMarker is not null)
@@ -168,6 +169,12 @@ public partial class MainWindow
         var isLiteSurface = !profile.ReducedTransparency && _settings.GlassStyle == GlassStyleProfile.Lite;
         var isLiveSession = _smokeMarker is null || _motionDemo;
 
+        // FX owns Window.Background. Share its brush, never the window visual (which contains the lenses).
+        if (liveGlassActive && !System.Windows.Data.BindingOperations.IsDataBound(BackdropStage, Panel.BackgroundProperty))
+            BackdropStage.SetBinding(Panel.BackgroundProperty, new System.Windows.Data.Binding(nameof(Background)) { Source = this });
+        else if (!liveGlassActive && BackdropStage.Background != null)
+            BackdropStage.ClearValue(Panel.BackgroundProperty);
+
         if (liveGlassActive)
         {
             FallbackBackdropLayer.Visibility = Visibility.Collapsed;
@@ -208,7 +215,8 @@ public partial class MainWindow
         GlassPatternOverlay.Opacity = _materialSmoke ? 0.0 : profile.PatternOpacity;
         WindowGlassFrame.Opacity = _captureSmoke ? 0.0 : profile.PerimeterRimOpacity;
 
-        ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency, liveDesktopGlassActive: liveGlassActive);
+        ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency, liveDesktopGlassActive: liveGlassActive,
+            suspended: !IsVisible || WindowState == WindowState.Minimized, recording: _armed);
     }
 
     private bool AttachMotionBackdropSource(nint backdropHwnd, out string attachResult)

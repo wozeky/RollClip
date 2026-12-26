@@ -22,7 +22,7 @@ public enum GlassVariant
 /// Combines a clipped optical BackdropTarget blur + circular lens refraction shader (sharp text/icons on top),
 /// translucent smoked body coatings, dual-sided Fresnel specular borders, top/bottom inner caustic highlights,
 /// pointer-tracking radial PressGlow, and centralized GlassStyleProfile / ReduceTransparency propagation.</summary>
-public sealed class ChromeGlass : ContentControl
+public sealed partial class ChromeGlass : ContentControl
 {
     public static readonly DependencyProperty RadiusProperty = DependencyProperty.Register(
         nameof(Radius), typeof(double), typeof(ChromeGlass), new PropertyMetadata(24d, Rebuild));
@@ -69,11 +69,14 @@ public sealed class ChromeGlass : ContentControl
     public static bool LiveDesktopGlassActive { get; private set; }
     public static GlassProfileMetrics ActiveMetrics => GlassProfileMetrics.Resolve(ActiveStyleProfile, ReduceTransparency);
 
-    public static void ApplyGlobalStyle(GlassStyleProfile profile, bool reduceTransparency, bool liveDesktopGlassActive = false)
+    public static void ApplyGlobalStyle(GlassStyleProfile profile, bool reduceTransparency, bool liveDesktopGlassActive = false,
+        bool suspended = false, bool recording = false)
     {
-        var changed = ActiveStyleProfile != profile
+        var changed = _suspended != suspended || _recording != recording || ActiveStyleProfile != profile
             || ReduceTransparency != reduceTransparency
             || LiveDesktopGlassActive != liveDesktopGlassActive;
+        _suspended = suspended;
+        _recording = recording;
         ActiveStyleProfile = profile;
         ReduceTransparency = reduceTransparency;
         LiveDesktopGlassActive = liveDesktopGlassActive;
@@ -104,6 +107,7 @@ public sealed class ChromeGlass : ContentControl
 
     public ChromeGlass()
     {
+        if (LiveInstances.Count >= 64) LiveInstances.RemoveAll(static weak => !weak.TryGetTarget(out _));
         LiveInstances.Add(new WeakReference<ChromeGlass>(this));
 
         var root = new FrameworkElementFactory(typeof(Grid));
@@ -115,6 +119,7 @@ public sealed class ChromeGlass : ContentControl
 
         Loaded += (_, _) =>
         {
+            if (_backdropBrush is null && LocalOpticsEnabled) UpdateMaterial();
             if (!_layoutSubscribed)
             {
                 LayoutUpdated += OnLayoutUpdated;
@@ -125,6 +130,8 @@ public sealed class ChromeGlass : ContentControl
         };
         Unloaded += (_, _) =>
         {
+            if (_backdropBrush != null) _backdropBrush.Visual = null;
+            _backdropBrush = null;
             if (_layoutSubscribed)
             {
                 LayoutUpdated -= OnLayoutUpdated;
@@ -208,6 +215,7 @@ public sealed class ChromeGlass : ContentControl
 
     private void OnPointerEnter(object sender, MouseEventArgs e)
     {
+        QueueProbe();
         _isHovered = true;
         UpdatePressGlowPosition(e.GetPosition(this));
         AnimatePressGlow(target: _isPressed ? 0.92 : 0.46, entering: true);
@@ -337,14 +345,15 @@ public sealed class ChromeGlass : ContentControl
         var target = BackdropTarget;
         if (target is null ||
             PresentationSource.FromVisual(this) is null ||
-            PresentationSource.FromVisual(target) is null ||
-            FindCommonVisualAncestor(target) is null)
+            PresentationSource.FromVisual(target) is null)
             return;
 
         Point origin;
         try
         {
-            origin = TransformToVisual(target).Transform(new Point(0, 0));
+            origin = FindCommonVisualAncestor(target) is null
+                ? target.PointFromScreen(PointToScreen(default))
+                : TransformToVisual(target).Transform(default);
         }
         catch (InvalidOperationException)
         {
@@ -363,6 +372,7 @@ public sealed class ChromeGlass : ContentControl
         _lastBackdropRect = rect;
         _lastBackdropUpdateTick = Stopwatch.GetTimestamp();
         _backdropBrush.Viewbox = rect;
+        QueueProbe();
     }
 
     private void UpdateLensOptics()
@@ -383,6 +393,12 @@ public sealed class ChromeGlass : ContentControl
         var baseRimIntensity = Variant == GlassVariant.Elevated ? 1.48 : Variant == GlassVariant.Recessed ? 0.84 : 1.18;
         var depthScale = Variant == GlassVariant.Elevated ? 1.25 : Variant == GlassVariant.Recessed ? 0.78 : 1.05;
 
+        if (h <= 18 && w <= 36)
+        {
+            bevelWidth = h * .45;
+            refractionFactor = .42;
+            baseDispersionPx = .8;
+        }
         _glassEffect.UpdateGeometry(
             w,
             h,
@@ -398,6 +414,9 @@ public sealed class ChromeGlass : ContentControl
     {
         if (_material is null)
             return;
+        _adaptiveBlur = null;
+        _wash = null;
+        AdaptiveInk.Color = Colors.White;
         _material.Children.Clear();
         _material.IsHitTestVisible = false;
         _backdropBrush = null;
@@ -413,10 +432,10 @@ public sealed class ChromeGlass : ContentControl
         var innerCorner = new CornerRadius(Math.Max(0, Radius - 1.5));
 
         // 0. Local optical refraction: clipped backdrop blur + lens shader.
-        // Skipped when live window-level desktop glass is active (so panels float translucently over
-        // real GPU-refracted desktop pixels instead of painting an opaque dark VisualBrush box)
-        // and disabled in Lite & ReduceTransparency modes.
-        if (metrics.EnableOpticalPipeline && !LiveDesktopGlassActive && BackdropTarget is { } target)
+        // Reject a containing visual even before the first render. A popup may safely
+        // sample its placement window because the popup has its own visual root.
+        if (IsLoaded && LocalOpticsEnabled && BackdropTarget is { } target &&
+            target != this && !target.IsAncestorOf(this) && !IsAncestorOf(target))
         {
             _backdropBrush = new VisualBrush(target)
             {
@@ -439,7 +458,7 @@ public sealed class ChromeGlass : ContentControl
                     Radius = Math.Clamp(effectiveBlur, 1.5, 32),
                     RenderingBias = RenderingBias.Performance
                 };
-                blur.Freeze();
+                _adaptiveBlur = blur;
                 backdropBorder.Effect = blur;
             }
 
@@ -447,13 +466,15 @@ public sealed class ChromeGlass : ContentControl
             var lensHost = new Grid
             {
                 ClipToBounds = true,
-                Background = BackdropFallbackBrush,
+                Background = LiveDesktopGlassActive ? Brushes.Transparent : BackdropFallbackBrush,
                 Opacity = Variant == GlassVariant.Recessed ? 0.92 : 1.0,
                 Effect = _glassEffect
             };
             lensHost.Children.Add(backdropBorder);
             _material.Children.Add(lensHost);
 
+            _wash = new SolidColorBrush(Colors.Transparent);
+            _material.Children.Add(new Border { Background = _wash, CornerRadius = corner });
             UpdateBackdropViewbox(force: true);
             UpdateLensOptics();
         }

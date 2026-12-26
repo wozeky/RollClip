@@ -215,12 +215,19 @@ public static partial class MotionCraft
             element.ActualWidth <= 4 || element.ActualHeight <= 4)
             return;
 
-        var pos = e.GetPosition(element);
+        FollowPointer(element, e.GetPosition(element));
+    }
+
+    private static void FollowPointer(FrameworkElement element, Point pos)
+    {
         if (element is Button button)
             MoveGlint(button, pos);
         var nx = Math.Clamp((pos.X / element.ActualWidth) * 2.0 - 1.0, -1.0, 1.0);
         var ny = Math.Clamp((pos.Y / element.ActualHeight) * 2.0 - 1.0, -1.0, 1.0);
-        var compactFactor = Math.Clamp(Math.Min(element.ActualWidth, element.ActualHeight) / 48.0, 0.55, 1.0);
+        // A degree of skew moves a wide card much farther than a keycap.
+        var extent = Math.Max(element.ActualWidth, element.ActualHeight);
+        var compactFactor = Math.Clamp(Math.Min(element.ActualWidth, element.ActualHeight) / 48.0, 0.55, 1.0)
+            * Math.Min(1, 160 / extent);
 
         var state = GetOrCreateState(element);
         Springs.Animate(element, "TiltSkewX", state.TiltSkewX, ny * -1.35 * compactFactor, GlassMotion.TiltFollow,
@@ -231,7 +238,7 @@ public static partial class MotionCraft
             v => { state.TiltOffsetX = v; ApplyCompositeTransform(element, state); });
         Springs.Animate(element, "TiltY", state.TiltOffsetY, (ny * 1.6 - 1.3) * compactFactor, GlassMotion.TiltFollow,
             v => { state.TiltOffsetY = v; ApplyCompositeTransform(element, state); });
-        Springs.Animate(element, "TiltScale", state.TiltScale, element is Button ? 0.03 : 0.008, GlassMotion.TiltFollow,
+        Springs.Animate(element, "TiltScale", state.TiltScale, element is Button ? 0.03 * compactFactor : 0.008, GlassMotion.TiltFollow,
             v => { state.TiltScale = v; ApplyCompositeTransform(element, state); });
     }
 
@@ -240,6 +247,11 @@ public static partial class MotionCraft
         if (sender is not FrameworkElement element)
             return;
 
+        SettleTilt(element);
+    }
+
+    private static void SettleTilt(FrameworkElement element)
+    {
         ClearGlint(element);
         if (!CanAnimate)
         {
@@ -278,6 +290,8 @@ public static partial class MotionCraft
         state.IsPressed = true;
         state.DownTimestamp = Stopwatch.GetTimestamp();
         state.PressStart = position;
+        if (element is Button button)
+            PulseAction(button);
 
         Springs.Animate(element, "PressProgress", state.PressProgress, 1.0, GlassMotion.PressIn,
             v => { state.PressProgress = v; ApplyCompositeTransform(element, state); });
@@ -516,10 +530,15 @@ public static partial class MotionCraft
 
     private static void Popup_Opened(object? sender, EventArgs e)
     {
-        if (sender is not Popup { Child: FrameworkElement child })
+        if (sender is not Popup { Child: FrameworkElement child } popup)
             return;
 
-        OpenMenuSurface(child, new Point(0.5, 0));
+        var owner = popup.PlacementTarget ?? popup.TemplatedParent as UIElement;
+        AttachMenuBackdrop(child, owner);
+        var above = owner is { IsVisible: true } && child.IsVisible
+            && PresentationSource.FromVisual(child) != null && PresentationSource.FromVisual(owner) != null
+            && child.PointToScreen(default).Y < owner.PointToScreen(default).Y;
+        OpenMenuSurface(child, new Point(0.5, above ? 1 : 0));
     }
 
     private static void MenuOpened(object sender, RoutedEventArgs args)
@@ -527,6 +546,7 @@ public static partial class MotionCraft
         var menu = (ContextMenu)sender;
         if (menu.Template?.FindName("MenuSurface", menu) is not FrameworkElement surface)
             return;
+        AttachMenuBackdrop(surface, menu.PlacementTarget);
         var pointer = Mouse.GetPosition(surface);
         OpenMenuSurface(surface, new Point(
             Math.Clamp(pointer.X / Math.Max(surface.ActualWidth, 1), 0, 1),
@@ -538,6 +558,15 @@ public static partial class MotionCraft
         var menu = (ContextMenu)sender;
         if (menu.Template?.FindName("MenuSurface", menu) is FrameworkElement surface)
             ResetMenuSurface(surface);
+    }
+
+    private static void AttachMenuBackdrop(FrameworkElement surface, UIElement? owner)
+    {
+        // Popup and ContextMenu render in their own HWND. Only sample the owning visual
+        // tree, never a popup subtree that could recursively contain this brush.
+        if (surface is ChromeGlass glass && owner != null &&
+            Window.GetWindow(owner)?.Content is Visual scene && !scene.IsAncestorOf(surface))
+            glass.BackdropTarget = scene;
     }
 
     private static void OpenMenuSurface(FrameworkElement child, Point origin)
@@ -557,16 +586,19 @@ public static partial class MotionCraft
             return;
         }
 
-        scale.ScaleX = 0.96;
-        scale.ScaleY = 0.90;
-        translate.Y = -6;
+        scale.ScaleX = 0.84;
+        scale.ScaleY = 0.48;
+        translate.Y = (origin.Y - 0.5) * 12;
         child.Opacity = 0;
         Springs.Animate(child, "DropScaleX", scale.ScaleX, 1.0, GlassMotion.Morph,
-            v => scale.ScaleX = v, minClamp: 0.90, maxClamp: 1.04);
+            v => scale.ScaleX = v, minClamp: 0.8, maxClamp: 1.02);
         Springs.Animate(child, "DropScaleY", scale.ScaleY, 1.0, GlassMotion.Morph,
-            v => scale.ScaleY = v, minClamp: 0.85, maxClamp: 1.05);
-        Springs.Animate(child, "DropY", translate.Y, 0.0, GlassMotion.Morph,
-            v => translate.Y = v);
+            v => scale.ScaleY = v, minClamp: 0.45, maxClamp: 1.03);
+        Springs.Animate(child, "DropY", translate.Y, 0.0, GlassMotion.Morph, v =>
+        {
+            translate.Y = v;
+            (child as ChromeGlass)?.RefreshBackdrop();
+        });
         Springs.AnimateOpacity(child, "DropOpacity", child.Opacity, 1.0, GlassMotion.SettleOpacity,
             v => child.Opacity = v);
     }
@@ -581,6 +613,8 @@ public static partial class MotionCraft
 
     private static void ResetMenuSurface(FrameworkElement child)
     {
+        if (child is ChromeGlass glass)
+            glass.BackdropTarget = null;
         Springs.CancelOwner(child);
         if (child.RenderTransform is TransformGroup group && group.Children.Count >= 4)
         {

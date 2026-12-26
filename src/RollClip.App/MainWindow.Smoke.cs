@@ -81,9 +81,14 @@ public partial class MainWindow
             SetReplayArmed(true);
             AutoUpload.IsChecked = true;
             VerifySwitch(ArmButton, "ArmTrack", "Led", true);
+            if (ArmButton.Template.FindName("RecordBloom", ArmButton) is not FrameworkElement glow ||
+                !MotionCraft.GetRecordingLight(glow) || glow.Opacity != 1)
+                throw new InvalidOperationException("Record light did not respond to arming.");
             VerifySwitch(AutoUpload, "Track", "Knob", true);
             ExportPng("switches-on");
             SetReplayArmed(false);
+            if (MotionCraft.GetRecordingLight(glow) || glow.Opacity != 0)
+                throw new InvalidOperationException("Record light stayed on after disarming.");
             AutoUpload.IsChecked = false;
             VerifySwitch(ArmButton, "ArmTrack", "Led", false);
             VerifySwitch(AutoUpload, "Track", "Knob", false);

@@ -32,12 +32,80 @@ public static partial class MotionCraft
             light = new RadialGradientBrush(Color.FromArgb(72, 255, 255, 255), Colors.Transparent)
             {
                 MappingMode = BrushMappingMode.Absolute,
-                RadiusX = 48,
-                RadiusY = 34
+                RadiusX = Math.Clamp(button.ActualWidth * 0.48, 48, 195),
+                RadiusY = Math.Clamp(button.ActualHeight * 0.44, 34, 132)
             };
             border.Background = light;
         }
         light.Center = light.GradientOrigin = pointer;
+    }
+
+    internal static void PulseAction(Button button)
+    {
+        if (!CanAnimate || !ChromeGlass.ActiveMetrics.EnableOpticalPipeline ||
+            button.Template?.FindName("PressWave", button) is not FrameworkElement wave)
+            return;
+
+        var scale = (ScaleTransform)EnsureTransformGroup(wave).Children[0];
+        Springs.Cancel(wave, "Ripple");
+        Springs.Animate(wave, "Ripple", 0, 1, GlassMotion.GlowOut, progress =>
+        {
+            scale.ScaleX = scale.ScaleY = 0.25 + progress * 0.74;
+            wave.Opacity = 4 * progress * (1 - progress);
+        }, minClamp: 0, maxClamp: 1);
+    }
+
+    public static readonly DependencyProperty RecordingLightProperty =
+        DependencyProperty.RegisterAttached("RecordingLight", typeof(bool), typeof(MotionCraft),
+            new PropertyMetadata(false, RecordingLightChanged));
+
+    public static bool GetRecordingLight(DependencyObject element) => (bool)element.GetValue(RecordingLightProperty);
+    public static void SetRecordingLight(DependencyObject element, bool value) => element.SetValue(RecordingLightProperty, value);
+
+    private static void RecordingLightChanged(DependencyObject d, DependencyPropertyChangedEventArgs args)
+    {
+        var light = (FrameworkElement)d;
+        var target = (bool)args.NewValue ? 1d : 0d;
+        var scale = (ScaleTransform)EnsureTransformGroup(light).Children[0];
+        light.RenderTransformOrigin = new Point(0.5, 0.39);
+        void Spread(double value)
+        {
+            light.Opacity = value;
+            scale.ScaleX = scale.ScaleY = 0.18 + 0.82 * value;
+        }
+
+        if (!light.IsVisible || !ChromeGlass.ActiveMetrics.EnableOpticalPipeline)
+        {
+            Springs.Cancel(light, "Bloom");
+            Spread(target);
+            return;
+        }
+        Springs.AnimateOpacity(light, "Bloom", light.Opacity, target, GlassMotion.GlowOut, Spread);
+    }
+
+    internal static async Task DemoCardTiltAsync(ListBox library)
+    {
+        static Button? FindCard(DependencyObject root)
+        {
+            if (root is Button { IsVisible: true } b && GetEnableTilt(b) &&
+                b.Template?.FindName("CardRoot", b) is Grid)
+                return b;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                if (FindCard(VisualTreeHelper.GetChild(root, i)) is { } card)
+                    return card;
+            return null;
+        }
+
+        if (!CanAnimate || CaptureActive || FindCard(library) is not { } card)
+            return;
+        for (int i = 0; i <= 16; i++)
+        {
+            double t = i / 16d;
+            FollowPointer(card, new Point(card.ActualWidth * (0.12 + 0.76 * t), card.ActualHeight * (0.3 + 0.24 * t)));
+            await Task.Delay(34);
+        }
+        SettleTilt(card);
+        await Task.Delay(220);
     }
 
     // Exercise the visual gesture without invoking the button's capture or sharing command.
@@ -76,6 +144,9 @@ public static partial class MotionCraft
         thumb.ApplyTemplate();
         if (thumb.Template.FindName("Droplet", thumb) is not FrameworkElement body)
             throw new InvalidOperationException("Missing demo droplet.");
+        if (slider.IsVisible && (thumb.Template.FindName("RailLens", thumb) is not ChromeGlass lens ||
+            lens.BackdropTarget is null || !ReferenceEquals(lens.BackdropTarget, slider.Template.FindName("SliderRail", slider))))
+            throw new InvalidOperationException("Slider lens must sample its own separate rail.");
         ScaleDroplet(body, dragging ? 1.24 : GetDropletScale(body));
         return body;
     }
@@ -108,15 +179,14 @@ public static partial class MotionCraft
         var target = (bool)e.NewValue ? 1d : 0d;
         void Draw(double progress)
         {
-            var stretch = 4 * progress * (1 - progress);
-            offset.X = (progress - target) * travel;
-            scale.ScaleX = 1 + stretch * 0.32;
-            scale.ScaleY = 1 - stretch * 0.10;
+            var pose = TactileMotion.SwitchPose(progress, target == 1, travel);
+            offset.X = pose.Offset;
+            scale.ScaleX = pose.ScaleX;
+            scale.ScaleY = pose.ScaleY;
         }
 
         var current = (1 - target) + offset.X / travel;
         Draw(current);
-        Springs.Animate(knob, "Switch", current, target, GlassMotion.ThumbSlide, Draw,
-            minClamp: 0, maxClamp: 1);
+        Springs.Animate(knob, "Switch", current, target, GlassMotion.ThumbSlide, Draw);
     }
 }

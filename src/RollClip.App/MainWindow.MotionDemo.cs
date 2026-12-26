@@ -25,6 +25,10 @@ public partial class MainWindow
         {
             var line = $"[{DateTime.UtcNow:HH:mm:ss.fff}] {phase}: {FormatDesktopGlassDiagnostics()}";
             reportLines.Add(line);
+            reportLines.Add($"Local optics: phase={phase}, enabled={ChromeGlass.LocalOpticsEnabled}, " +
+                $"desktopBrush={ChromeGlass.LiveDesktopGlassActive}, visibleShaderHosts={ChromeGlass.VisibleLenses}, " +
+                $"samples={ChromeGlass.ProbeCount}, shader={LiquidGlassEffect.ActiveShaderProfile ?? "none"}, " +
+                $"compileError={LiquidGlassEffect.ShaderCompileError ?? "none"}");
             Trace.WriteLine(line);
         }
 
@@ -113,11 +117,25 @@ public partial class MainWindow
             await GlideToAsync(-74, +34, 1100);
             await GlideToAsync(0, 0, 800);
 
+            RefreshWindows_Click(CaptureTarget, new RoutedEventArgs());
+            CaptureTarget.IsDropDownOpen = true;
+            await Task.Delay(850);
+            RecordDiag("game-picker");
+            CaptureTarget.IsDropDownOpen = false;
+            await Task.Delay(350);
+
             ReplayLength.SelectedIndex = 4; // 180s (Morph expand)
             await Task.Delay(620);
             ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
             await Task.Delay(520);
+            // Template-only preview. Never register a hotkey, upload or arm an encoder.
+            await MotionCraft.DemoPressAsync(ArmButton);
+            ArmButton.Tag = "Armed";
+            await Task.Delay(540);
             await MotionCraft.DemoPressAsync(SaveReplayButton);
+            await MotionCraft.DemoPressAsync(QuickUploadButton);
+            ArmButton.Tag = null;
+            RecordDiag("record-light-preview");
             ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
             await Task.Delay(720);
             DismissToast();
@@ -137,13 +155,16 @@ public partial class MainWindow
             }
 
             CloseOpenToolTips();
-            await DemoNavDragAsync();
+            reportLines.Add(await DemoNavDragAsync());
             if (!LibraryPanel.IsVisible)
                 throw new InvalidOperationException("Navigation drag did not select Library.");
             await Task.Delay(680);
+            await MotionCraft.DemoCardTiltAsync(Library);
             await MotionCraft.DemoPressAsync(GooeyPlusButton);
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
-            await Task.Delay(620);
+            await Task.Delay(1050);
+            RecordDiag("library-capsules");
+            reportLines.Add($"Actions: angle={GooeyPlusRotate.Angle:F1}, import={ImportCapsule.IsVisible}, folder={FolderCapsule.IsVisible}, clips={Library.Items.Count}");
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
             await Task.Delay(480);
 
@@ -156,6 +177,7 @@ public partial class MainWindow
             };
             menu.IsOpen = true;
             await Task.Delay(720);
+            RecordDiag("context-menu");
             menu.IsOpen = false;
             await Task.Delay(240);
 

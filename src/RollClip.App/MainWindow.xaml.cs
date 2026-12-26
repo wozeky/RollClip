@@ -135,6 +135,9 @@ public partial class MainWindow : Window
 
     private void UpdateInterfaceMotion()
     {
+        MotionCraft.Suspended = !IsVisible || WindowState == WindowState.Minimized;
+        if (MotionCraft.Suspended)
+            MotionCraft.Springs.CancelAll(snapToTarget: true);
         SyncDesktopGlass();
 
         if (_armed || (!_materialSmoke && !_settings.Motion))
@@ -824,6 +827,8 @@ public partial class MainWindow : Window
         var copyToClipboard = !test && _settings.CopySavedClip;
         var saveStartedAt = Stopwatch.GetTimestamp();
         _diagnostics.BeginSave(viaHotkey, ReplayKeyLabel);
+        if (viaHotkey && IsVisible && WindowState != WindowState.Minimized && SaveReplayButton.IsVisible)
+            MotionCraft.PulseAction(SaveReplayButton);
         var mp4Ready = false;
         Clip? testClip = null;
         SetCaptureBusy(true);

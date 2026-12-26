@@ -377,7 +377,9 @@ public static partial class MotionCraft
         }
     }
 
-    public static bool CanAnimate => _smoothTransitionsEnabled && SystemParameters.ClientAreaAnimation;
+    internal static bool Suspended { get; set; }
+
+    public static bool CanAnimate => !Suspended && _smoothTransitionsEnabled && SystemParameters.ClientAreaAnimation;
 
     public static SpringSolver Springs => SpringSolver.Shared;
 
