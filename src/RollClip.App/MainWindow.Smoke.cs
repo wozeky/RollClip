@@ -108,12 +108,28 @@ public partial class MainWindow
             comboToggle.IsChecked = false;
             if (CaptureTarget.IsDropDownOpen)
                 throw new InvalidOperationException("The selector no longer closes from its toggle.");
-            var titleTypeface = new Typeface(RollClipHeading.FontFamily, RollClipHeading.FontStyle,
-                RollClipHeading.FontWeight, RollClipHeading.FontStretch);
-            if (!titleTypeface.TryGetGlyphTypeface(out var titleFace)
-                || !titleFace.FontUri.ToString().Contains("manrope-semibold.ttf", StringComparison.OrdinalIgnoreCase)
-                || titleFace.Weight != FontWeights.SemiBold)
-                throw new InvalidOperationException("Manrope SemiBold did not resolve from the bundled font.");
+            static void VerifyBundledFont(FontFamily family, FontWeight weight, string file)
+            {
+                var typeface = new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal);
+                if (!typeface.TryGetGlyphTypeface(out var face))
+                    throw new InvalidOperationException($"No glyph face for {family.Source} ({weight}).");
+                if (!face.FontUri.ToString().Contains(file, StringComparison.OrdinalIgnoreCase)
+                    || face.Weight != weight)
+                    throw new InvalidOperationException($"Bundled font did not resolve: {file}; actual {face.FontUri}, weight {face.Weight}, requested {weight}, source {family.Source}.");
+                foreach (char character in "İıŞşĞğÇçÖöÜü0123456789")
+                    if (!face.CharacterToGlyphMap.ContainsKey(character))
+                        throw new InvalidOperationException($"Missing character {character} in {file}.");
+            }
+            VerifyBundledFont(RollClipHeading.FontFamily, RollClipHeading.FontWeight, "outfit-semibold.ttf");
+            VerifyBundledFont(HomeHeroTitle.FontFamily, HomeHeroTitle.FontWeight, "outfit-semibold.ttf");
+            VerifyBundledFont(FontFamily, FontWeight, "dmsans-regular.ttf");
+            VerifyBundledFont((FontFamily)FindResource("BodyStrongFont"), FontWeights.SemiBold, "dmsans-semibold.ttf");
+            VerifyBundledFont((FontFamily)FindResource("MonoFont"), FontWeights.Normal, "ibmplexmono-regular.ttf");
+            VerifyBundledFont((FontFamily)FindResource("MonoStrongFont"), FontWeights.SemiBold, "ibmplexmono-semibold.ttf");
+            VerifyBundledFont(SaveReplayButton.FontFamily, SaveReplayButton.FontWeight, "ibmplexmono-semibold.ttf");
+            VerifyBundledFont(SettingsTabCapture.FontFamily, SettingsTabCapture.FontWeight, "dmsans-semibold.ttf");
+            VerifyBundledFont(SettingsHeading.FontFamily, SettingsHeading.FontWeight, "outfit-semibold.ttf");
+            VerifyBundledFont(LibraryHeading.FontFamily, LibraryHeading.FontWeight, "outfit-semibold.ttf");
             UiSounds.VerifyWaves();
             SettingsNav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             ExportPng("settings");
@@ -248,6 +264,7 @@ public partial class MainWindow
                 child.Top = 40;
                 child.Show();
                 child.UpdateLayout();
+                VerifyBundledFont(child.FontFamily, child.FontWeight, "dmsans-regular.ttf");
                 await Task.Delay(250, _shutdown.Token);
                 child.UpdateLayout();
                 if (child.Content is FrameworkElement content && content.ActualWidth > 10 && content.ActualHeight > 10)
@@ -299,7 +316,7 @@ public partial class MainWindow
             Closing -= CheckClose;
             if (!closing)
                 throw new InvalidOperationException("The close control did not raise Closing.");
-            File.WriteAllText(_smokeMarker!, "PASS: native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Manrope headings.");
+            File.WriteAllText(_smokeMarker!, "PASS: native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts with Turkish glyph coverage.");
             Application.Current.Shutdown();
         }
         catch (Exception error)

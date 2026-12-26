@@ -40,7 +40,7 @@ Both the installer and portable ZIP bundle a pinned, SHA-256-verified LGPL FFmpe
 
 - `LICENSE` (GNU GPLv3)
 - `ffmpeg/LICENSE.txt` and `ffmpeg/SOURCE.txt` (FFmpeg LGPL license & source pointers)
-- `licenses/WKI-Clipper.txt`, `licenses/NAudio.txt`, `licenses/Manrope.txt`, `licenses/FluentSystemIcons.txt`
+- `licenses/WKI-Clipper.txt`, `licenses/NAudio.txt`, `licenses/Outfit.txt`, `licenses/DM-Sans.txt`, `licenses/IBM-Plex-Mono.txt`, `licenses/FluentSystemIcons.txt`
 
 Automated CI validates:
 - **Linux CI:** Solution cross-build, NuGet vulnerability audit, unit tests with ≥ 80% `RollClip.Core` line coverage, Python tool syntax, promo-video TypeScript check, and screenshot sync.

@@ -284,7 +284,9 @@ jobs:
             'ffmpeg/SOURCE.txt',
             'licenses/WKI-Clipper.txt',
             'licenses/NAudio.txt',
-            'licenses/Manrope.txt',
+            'licenses/Outfit.txt',
+            'licenses/DM-Sans.txt',
+            'licenses/IBM-Plex-Mono.txt',
             'licenses/FluentSystemIcons.txt',
             'LICENSE'
           )
