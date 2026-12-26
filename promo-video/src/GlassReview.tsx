@@ -3,11 +3,11 @@ import { AbsoluteFill, OffthreadVideo, staticFile, useCurrentFrame, useVideoConf
 
 // Absolute 60 Hz cut marks. The quick proof and master share one timebase.
 const marks = [
-  [0, 'Home'], [48, 'Replay length'], [88, 'Preferences'], [128, 'Transport'],
+  [0, 'Launcher'], [48, 'Replay length'], [88, 'Preferences'], [128, 'Transport'],
   [166, 'Logo'], [248, 'Release'], [330, 'Home'], [370, 'Macro'],
-  [410, 'Race'], [467, 'F8'], [490, 'Saved'], [530, 'Library'], [652, 'Trim'],
+  [410, 'Race'], [467, 'F8'], [490, 'Saved'], [530, 'Covers'], [596, 'Library'], [652, 'Trim'],
   [732, 'Quality'], [812, 'Encoder'], [892, 'Audio'], [974, 'Capture'],
-  [1014, 'Trim'], [1054, 'Share'], [1094, 'Assembly'], [1214, 'End card'],
+  [1014, 'Trim'], [1054, 'Share'], [1094, 'Assembly'], [1214, 'End card'], [1306, 'Loop'],
 ] as const;
 
 type ReviewProps = { master: boolean; guides: boolean };
@@ -28,7 +28,7 @@ export const GlassReview: React.FC<ReviewProps> = ({ master, guides }) => {
             <span>{(frame / fps).toFixed(3)} s · {sourceFrame}f</span>
           </div>
           <div style={{ marginTop: 'auto', height: 10, background: '#ffffff33' }}>
-            <div style={{ height: '100%', width: ((frame + 1) / durationInFrames) * 1080, background: '#a6ff39' }} />
+            <div style={{ height: '100%', width: ((frame + 1) / durationInFrames) * 1080, background: '#76ffef' }} />
           </div>
         </AbsoluteFill>
       )}
