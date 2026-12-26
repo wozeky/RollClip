@@ -202,7 +202,7 @@
           PreviewMouseLeftButtonDown="TopNavTrack_MouseDown" PreviewMouseMove="TopNavTrack_MouseMove"
           PreviewMouseLeftButtonUp="TopNavTrack_MouseUp" LostMouseCapture="TopNavTrack_LostCapture">
      <Border x:Name="ActiveNavThumb" HorizontalAlignment="Left" VerticalAlignment="Stretch"
-             CornerRadius="15" BorderThickness="1.2" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"
+             CornerRadius="15" BorderThickness="1.2" BorderBrush="{StaticResource AccentRim}" IsHitTestVisible="False"
              RenderTransformOrigin="0.5,0.5">
       <Border.RenderTransform>
        <TransformGroup>
@@ -218,6 +218,16 @@
        </LinearGradientBrush>
       </Border.Background>
       <Grid>
+       <Border x:Name="NavInnerShade" CornerRadius="14" BorderThickness="2" Opacity="0">
+        <Border.BorderBrush>
+         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+          <GradientStop Color="#72FFFFFF" Offset="0"/>
+          <GradientStop Color="#44040A14" Offset="0.42"/>
+          <GradientStop Color="#26040A14" Offset="0.65"/>
+          <GradientStop Color="#92E4F5FF" Offset="1"/>
+         </LinearGradientBrush>
+        </Border.BorderBrush>
+       </Border>
        <Border CornerRadius="14" Margin="1" BorderThickness="0,1.25,0,0" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"/>
        <Border CornerRadius="14" Margin="1" BorderThickness="0,0,0,1" BorderBrush="#78DCEEFF" IsHitTestVisible="False"/>
       </Grid>
@@ -397,7 +407,7 @@
        <Grid>
         <!-- Sliding Inner Frosted Fill + Vertical White Needle -->
         <Border x:Name="DurationFillPill" HorizontalAlignment="Left" Width="260" Margin="2" CornerRadius="23"
-                BorderBrush="#82FFFFFF" BorderThickness="1" IsHitTestVisible="False">
+                BorderBrush="{StaticResource AccentRim}" BorderThickness="1" IsHitTestVisible="False">
          <Border.Background>
           <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5">
            <GradientStop Color="#1EFFFFFF" Offset="0"/>

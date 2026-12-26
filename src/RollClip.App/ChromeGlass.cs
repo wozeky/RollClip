@@ -215,7 +215,7 @@ public sealed class ChromeGlass : ContentControl
 
     private void OnPointerMove(object sender, MouseEventArgs e)
     {
-        if (!_isHovered && !_isPressed)
+        if (MotionCraft.CaptureActive || (!_isHovered && !_isPressed))
             return;
         UpdatePressGlowPosition(e.GetPosition(this));
     }

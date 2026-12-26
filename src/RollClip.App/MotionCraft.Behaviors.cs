@@ -79,6 +79,7 @@ public static partial class MotionCraft
     private static void ResetSurfaceImmediate(FrameworkElement element)
     {
         Springs.CancelOwner(element);
+        ClearGlint(element);
         if (element.GetValue(SurfaceStateProperty) is InteractiveSurfaceState state)
         {
             state.ReleaseTimer?.Stop();
@@ -210,11 +211,13 @@ public static partial class MotionCraft
 
     private static void Tilt_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!CanAnimate || sender is not FrameworkElement element || !element.IsEnabled ||
+        if (!CanAnimate || CaptureActive || sender is not FrameworkElement element || !element.IsEnabled ||
             element.ActualWidth <= 4 || element.ActualHeight <= 4)
             return;
 
         var pos = e.GetPosition(element);
+        if (element is Button button)
+            MoveGlint(button, pos);
         var nx = Math.Clamp((pos.X / element.ActualWidth) * 2.0 - 1.0, -1.0, 1.0);
         var ny = Math.Clamp((pos.Y / element.ActualHeight) * 2.0 - 1.0, -1.0, 1.0);
         var compactFactor = Math.Clamp(Math.Min(element.ActualWidth, element.ActualHeight) / 48.0, 0.55, 1.0);
@@ -228,7 +231,7 @@ public static partial class MotionCraft
             v => { state.TiltOffsetX = v; ApplyCompositeTransform(element, state); });
         Springs.Animate(element, "TiltY", state.TiltOffsetY, (ny * 1.6 - 1.3) * compactFactor, GlassMotion.TiltFollow,
             v => { state.TiltOffsetY = v; ApplyCompositeTransform(element, state); });
-        Springs.Animate(element, "TiltScale", state.TiltScale, 0.008, GlassMotion.TiltFollow,
+        Springs.Animate(element, "TiltScale", state.TiltScale, element is Button ? 0.03 : 0.008, GlassMotion.TiltFollow,
             v => { state.TiltScale = v; ApplyCompositeTransform(element, state); });
     }
 
@@ -237,6 +240,7 @@ public static partial class MotionCraft
         if (sender is not FrameworkElement element)
             return;
 
+        ClearGlint(element);
         if (!CanAnimate)
         {
             ResetSurfaceImmediate(element);
@@ -264,11 +268,16 @@ public static partial class MotionCraft
             element.ActualWidth <= 4 || element.ActualHeight <= 4)
             return;
 
+        BeginLiquidPress(element, e.GetPosition(element));
+    }
+
+    private static void BeginLiquidPress(FrameworkElement element, Point position)
+    {
         var state = GetOrCreateState(element);
         state.ReleaseTimer?.Stop();
         state.IsPressed = true;
         state.DownTimestamp = Stopwatch.GetTimestamp();
-        state.PressStart = e.GetPosition(element);
+        state.PressStart = position;
 
         Springs.Animate(element, "PressProgress", state.PressProgress, 1.0, GlassMotion.PressIn,
             v => { state.PressProgress = v; ApplyCompositeTransform(element, state); });
@@ -341,8 +350,7 @@ public static partial class MotionCraft
         var remainingMs = GlassMotion.MinPressMillis - heldMs;
         if (remainingMs > 4.0)
         {
-            state.ReleaseTimer ??= new DispatcherTimer(DispatcherPriority.Render);
-            state.ReleaseTimer.Stop();
+            state.ReleaseTimer = new DispatcherTimer(DispatcherPriority.Render);
             state.ReleaseTimer.Interval = TimeSpan.FromMilliseconds(remainingMs);
             EventHandler? onTick = null;
             onTick = (_, _) =>
@@ -483,6 +491,17 @@ public static partial class MotionCraft
 
     private static void OnMorphDropDownChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
+        if (d is ContextMenu menu)
+        {
+            menu.Opened -= MenuOpened;
+            menu.Closed -= MenuClosed;
+            if ((bool)e.NewValue)
+            {
+                menu.Opened += MenuOpened;
+                menu.Closed += MenuClosed;
+            }
+            return;
+        }
         if (d is not Popup popup)
             return;
 
@@ -500,8 +519,31 @@ public static partial class MotionCraft
         if (sender is not Popup { Child: FrameworkElement child })
             return;
 
+        OpenMenuSurface(child, new Point(0.5, 0));
+    }
+
+    private static void MenuOpened(object sender, RoutedEventArgs args)
+    {
+        var menu = (ContextMenu)sender;
+        if (menu.Template?.FindName("MenuSurface", menu) is not FrameworkElement surface)
+            return;
+        var pointer = Mouse.GetPosition(surface);
+        OpenMenuSurface(surface, new Point(
+            Math.Clamp(pointer.X / Math.Max(surface.ActualWidth, 1), 0, 1),
+            Math.Clamp(pointer.Y / Math.Max(surface.ActualHeight, 1), 0, 1)));
+    }
+
+    private static void MenuClosed(object sender, RoutedEventArgs args)
+    {
+        var menu = (ContextMenu)sender;
+        if (menu.Template?.FindName("MenuSurface", menu) is FrameworkElement surface)
+            ResetMenuSurface(surface);
+    }
+
+    private static void OpenMenuSurface(FrameworkElement child, Point origin)
+    {
         var group = EnsureTransformGroup(child);
-        child.RenderTransformOrigin = new Point(0.5, 0.0);
+        child.RenderTransformOrigin = origin;
         var scale = (ScaleTransform)group.Children[0];
         var translate = (TranslateTransform)group.Children[3];
 
@@ -515,13 +557,17 @@ public static partial class MotionCraft
             return;
         }
 
-        Springs.Animate(child, "DropScaleX", 0.96, 1.0, GlassMotion.Morph,
+        scale.ScaleX = 0.96;
+        scale.ScaleY = 0.90;
+        translate.Y = -6;
+        child.Opacity = 0;
+        Springs.Animate(child, "DropScaleX", scale.ScaleX, 1.0, GlassMotion.Morph,
             v => scale.ScaleX = v, minClamp: 0.90, maxClamp: 1.04);
-        Springs.Animate(child, "DropScaleY", 0.90, 1.0, GlassMotion.Morph,
+        Springs.Animate(child, "DropScaleY", scale.ScaleY, 1.0, GlassMotion.Morph,
             v => scale.ScaleY = v, minClamp: 0.85, maxClamp: 1.05);
-        Springs.Animate(child, "DropY", -6.0, 0.0, GlassMotion.Morph,
+        Springs.Animate(child, "DropY", translate.Y, 0.0, GlassMotion.Morph,
             v => translate.Y = v);
-        Springs.AnimateOpacity(child, "DropOpacity", 0.0, 1.0, GlassMotion.SettleOpacity,
+        Springs.AnimateOpacity(child, "DropOpacity", child.Opacity, 1.0, GlassMotion.SettleOpacity,
             v => child.Opacity = v);
     }
 
@@ -530,6 +576,11 @@ public static partial class MotionCraft
         if (sender is not Popup { Child: FrameworkElement child })
             return;
 
+        ResetMenuSurface(child);
+    }
+
+    private static void ResetMenuSurface(FrameworkElement child)
+    {
         Springs.CancelOwner(child);
         if (child.RenderTransform is TransformGroup group && group.Children.Count >= 4)
         {

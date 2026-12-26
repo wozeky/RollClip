@@ -12,7 +12,9 @@ public partial class MainWindow
     private const double WindowGlassCornerRadius = 18.0;
 
     private bool _glassObserversAttached;
-    private bool _desktopGlassFaulted;
+    private bool DesktopGlassFaulted => _desktopGlassFailure is not null;
+    private string? _desktopGlassFailure;
+    private bool _resumeGlassOnLiveProfile;
     private nint _motionBackdropHwnd;
     private DependencyPropertyDescriptor? _glassRuntimeStateDescriptor;
     private DependencyPropertyDescriptor? _glassDiagnosticsDescriptor;
@@ -35,7 +37,7 @@ public partial class MainWindow
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            _desktopGlassFaulted = true;
+            _desktopGlassFailure = $"{error.GetType().Name}: {error.Message}";
             Trace.WriteLine("Desktop glass observer init failed: " + error.Message);
         }
 
@@ -54,7 +56,7 @@ public partial class MainWindow
 
     private bool ShouldRunLiveDesktopGlass(DesktopGlassProfile profile)
     {
-        if (_desktopGlassFaulted || _captureSmoke || _materialSmoke || !profile.EnableLiveDesktopGlass)
+        if (DesktopGlassFaulted || _captureSmoke || _materialSmoke || !profile.EnableLiveDesktopGlass)
             return false;
 
         if (_smokeMarker is not null)
@@ -71,27 +73,33 @@ public partial class MainWindow
     private void SyncDesktopGlass()
     {
         var profile = DesktopGlassProfile.Resolve(_settings.GlassStyle, _settings.ReduceTransparency);
+        // Retry a failed runtime only on an explicit return from Lite or reduced transparency.
+        // Activation, size and cadence changes must never cause a retry loop.
+        if (profile.EnableLiveDesktopGlass && _resumeGlassOnLiveProfile && _glassObserversAttached)
+            _desktopGlassFailure = null;
+        _resumeGlassOnLiveProfile = !profile.EnableLiveDesktopGlass;
         var wantLiveGlass = ShouldRunLiveDesktopGlass(profile);
 
         if (!_captureSmoke)
         {
             try
             {
-                ApplyWindowLiquidGlassParameters(profile);
-
-                var (fpsCap, batterySaver) = DesktopGlassProfile.ResolveCaptureCadence(
-                    motionEnabled: _settings.Motion,
-                    isArmed: _armed,
-                    isWindowActive: IsActive && WindowState != WindowState.Minimized,
-                    isMotionDemo: _motionDemo);
-
-                Fx.Glass.SetFpsCap(this, fpsCap);
-                Fx.Glass.SetBatterySaverMode(this, batterySaver);
-                Fx.Glass.SetReducedTransparencyMode(this, profile.ReducedTransparency);
-                Fx.Glass.SetCornerRadius(this, WindowState == WindowState.Maximized ? 0.0 : WindowGlassCornerRadius);
-
+                // Disabled profiles use zero-width lens values for the local surface.
+                // Stop capture before touching the effect and keep its last live parameters.
                 if (wantLiveGlass)
                 {
+                    ApplyWindowLiquidGlassParameters(profile);
+
+                    var (fpsCap, batterySaver) = DesktopGlassProfile.ResolveCaptureCadence(
+                        motionEnabled: _settings.Motion,
+                        isArmed: _armed,
+                        isWindowActive: IsActive && WindowState != WindowState.Minimized,
+                        isMotionDemo: _motionDemo);
+
+                    Fx.Glass.SetFpsCap(this, fpsCap);
+                    Fx.Glass.SetBatterySaverMode(this, batterySaver);
+                    Fx.Glass.SetReducedTransparencyMode(this, profile.ReducedTransparency);
+                    Fx.Glass.SetCornerRadius(this, WindowState == WindowState.Maximized ? 0.0 : WindowGlassCornerRadius);
                     if (_motionDemo && _motionBackdropHwnd != 0 && Fx.Glass.GetCaptureSourceWindow(this) != _motionBackdropHwnd)
                         Fx.Glass.SetCaptureSourceWindow(this, _motionBackdropHwnd);
                     if (!Fx.Glass.GetIsEnabled(this))
@@ -101,13 +109,15 @@ public partial class MainWindow
                 {
                     if (Fx.Glass.GetIsEnabled(this))
                         Fx.Glass.SetIsEnabled(this, false);
+                    if (Fx.Glass.GetReducedTransparencyMode(this) != profile.ReducedTransparency)
+                        Fx.Glass.SetReducedTransparencyMode(this, profile.ReducedTransparency);
                     if (AllowsTransparency)
                         Background = Brushes.Transparent;
                 }
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
-                _desktopGlassFaulted = true;
+                _desktopGlassFailure = $"{error.GetType().Name}: {error.Message}";
                 wantLiveGlass = false;
                 Trace.WriteLine("Desktop glass update fell back cleanly: " + error.Message);
                 TryDisableDesktopGlassQuietly();
@@ -137,7 +147,7 @@ public partial class MainWindow
     private void UpdateDesktopGlassLayers(DesktopGlassProfile profile, bool liveGlassRequested)
     {
         var liveGlassActive = false;
-        if (liveGlassRequested && !_desktopGlassFaulted && !_captureSmoke)
+        if (liveGlassRequested && !DesktopGlassFaulted && !_captureSmoke)
         {
             try
             {
@@ -149,7 +159,7 @@ public partial class MainWindow
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
-                _desktopGlassFaulted = true;
+                _desktopGlassFailure = $"{error.GetType().Name}: {error.Message}";
                 liveGlassActive = false;
                 Trace.WriteLine("Desktop glass state probe fell back: " + error.Message);
             }
@@ -204,9 +214,9 @@ public partial class MainWindow
     private bool AttachMotionBackdropSource(nint backdropHwnd, out string attachResult)
     {
         _motionBackdropHwnd = backdropHwnd;
-        if (_desktopGlassFaulted || _captureSmoke || backdropHwnd == 0)
+        if (DesktopGlassFaulted || _captureSmoke || backdropHwnd == 0)
         {
-            attachResult = $"skipped (faulted={_desktopGlassFaulted}, captureSmoke={_captureSmoke}, hwnd={backdropHwnd})";
+            attachResult = $"skipped (faulted={DesktopGlassFaulted}, captureSmoke={_captureSmoke}, hwnd={backdropHwnd})";
             return false;
         }
 
@@ -220,7 +230,7 @@ public partial class MainWindow
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            _desktopGlassFaulted = true;
+            _desktopGlassFailure = $"{error.GetType().Name}: {error.Message}";
             attachResult = $"error ({error.GetType().Name}: {error.Message})";
             Trace.WriteLine("Failed to bind motion demo CaptureSourceWindow: " + error.Message);
             SyncDesktopGlass();
@@ -280,7 +290,7 @@ public partial class MainWindow
             WindowGlassBottomLip.CornerRadius = new CornerRadius(inner);
         }
 
-        if (!_captureSmoke && !_desktopGlassFaulted)
+        if (!_captureSmoke && !DesktopGlassFaulted)
         {
             try
             {
@@ -323,8 +333,8 @@ public partial class MainWindow
     private string FormatDesktopGlassDiagnostics()
     {
         var wpfTier = RenderCapability.Tier >> 16;
-        if (_captureSmoke || _desktopGlassFaulted)
-            return $"DesktopGlass: disabled/faulted (captureSmoke={_captureSmoke}, faulted={_desktopGlassFaulted}, wpfTier={wpfTier})";
+        if (_captureSmoke || DesktopGlassFaulted)
+            return $"DesktopGlass: disabled/faulted (captureSmoke={_captureSmoke}, faulted={DesktopGlassFaulted}, wpfTier={wpfTier}, style={_settings.GlassStyle}, reduceTransparency={_settings.ReduceTransparency}, lastError={_desktopGlassFailure ?? "none"})";
         try
         {
             var enabled = Fx.Glass.GetIsEnabled(this);
