@@ -35,6 +35,10 @@ public partial class MainWindow
 
     private void RefreshLibrary(Guid? select = null)
     {
+        GalleryExtraFilters.ToolTip = T("Tarih ve yükleme filtreleri", "Date and upload filters");
+        GalleryMoreActions.ToolTip = T("Diğer klip işlemleri", "More clip actions");
+        FilterIndicator.Visibility = GalleryDate.SelectedIndex > 0 || GalleryUpload.SelectedIndex > 0
+            ? Visibility.Visible : Visibility.Collapsed;
         var clips = _store?.Snapshot() ?? [];
         _galleryCount = clips.Count;
         _hasLocalClips = clips.Any(clip => clip.LocalRemovedAt is null);
@@ -120,6 +124,18 @@ public partial class MainWindow
         var row = _galleryRows.FirstOrDefault(item => item.Clip.Id == _gallerySelection);
         GallerySelection.DataContext = row;
         GallerySelection.Text = row is null ? "" : string.Join(" · ", new[] { row.Title, row.ShareLabel }.OfType<string>());
+    }
+
+    private void ClipCover_SizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        if (sender is not Border cover || args.NewSize.Width <= 0) return;
+        // Keep a true 16:9 preview in compact rows and resizable two-column grids.
+        // A recycled cover may switch between layouts without being recreated.
+        if (args.WidthChanged)
+            cover.Height = args.NewSize.Width * 9 / 16;
+        var clip = new System.Windows.Media.RectangleGeometry(new Rect(args.NewSize), 11, 11);
+        clip.Freeze();
+        cover.Clip = clip;
     }
 
     private void GalleryCard_Click(object sender, RoutedEventArgs args)

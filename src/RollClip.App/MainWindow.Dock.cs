@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Input;
+using RollClip.Core;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -41,6 +43,7 @@ public partial class MainWindow
         else if (DockLens.Effect != null)
         {
             DockLens.LayoutUpdated -= DockLayoutChanged;
+            ResetDock();
             DockLens.Effect = null;
             DockLens.Background = null;
             _dockScene.Visual = null;
@@ -55,6 +58,49 @@ public partial class MainWindow
             var x = e.GetPosition(DockLens).X;
             effect.Push(x < 86 ? 0 : x > 170 ? 2 : 1);
         }
+    }
+
+    private Point? _dockAnchor;
+    private Point _dockCursor, _dockDrag;
+    private void ResetDock()
+    {
+        MotionCraft.Springs.Cancel(DockLens, "Return");
+        _dockAnchor = null;
+        _dockDrag = default;
+        _dockGlass?.Move(new Point(-100, -100), default);
+    }
+
+    private void DragDock(Point point, bool down)
+    {
+        if (DockLens.Effect is not DockGlassEffect glass || !MotionCraft.CanAnimate) return;
+        _dockCursor = point;
+        if (down)
+        {
+            MotionCraft.Springs.Cancel(DockLens, "Return");
+            var anchor = _dockAnchor ??= point;
+            _dockDrag = new Point(FluidResponse.Pull(point.X - anchor.X), FluidResponse.Pull(point.Y - anchor.Y));
+        }
+        else if (_dockAnchor != null)
+        {
+            _dockAnchor = null;
+            var initial = _dockDrag;
+            MotionCraft.Springs.Animate(DockLens, "Return", 1, 0, GlassMotion.PressOut, value =>
+            {
+                _dockDrag = new Point(initial.X * value, initial.Y * value);
+                glass.Move(_dockCursor, _dockDrag);
+            });
+        }
+        glass.Move(point, _dockDrag);
+    }
+
+    private void DockPointer(object sender, MouseEventArgs e)
+    {
+        if (!_motionDemo) DragDock(e.GetPosition(DockLens), e.LeftButton == MouseButtonState.Pressed);
+    }
+
+    private void DockLeave(object sender, MouseEventArgs e)
+    {
+        if (!_motionDemo) ResetDock();
     }
 
     internal void PushDock(Button button)

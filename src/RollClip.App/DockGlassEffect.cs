@@ -13,6 +13,8 @@ internal sealed class DockGlassEffect : ShaderEffect
         sampler2D backdrop : register(s0);
         float2 sides : register(c0);
         float2 core : register(c1);
+        float2 cursorPos : register(c2);
+        float2 drag : register(c3);
 
         // xy carries the analytic gradient, z the signed distance. No neighbouring
         // field evaluations needed, including at the two liquid necks.
@@ -34,6 +36,9 @@ internal sealed class DockGlassEffect : ShaderEffect
         {
             float2 dims = float2(256,108);
             float2 p = (uv - .5) * dims;
+            float2 delta = uv * dims - cursorPos;
+            float weight = saturate(1 - dot(delta,delta) / 3600);
+            p -= drag * weight * weight;
             float3 d = drop(p, 46.5, core.x * .73);
             d = joinDrops(d, drop(p + float2(84,0), 37, sides.x), 22 + 17 * (sides.x + core.x));
             d = joinDrops(d, drop(p - float2(84,0), 37, sides.y), 22 + 17 * (sides.y + core.x));
@@ -46,11 +51,13 @@ internal sealed class DockGlassEffect : ShaderEffect
             float3 scene = tex2D(backdrop, sampleUV).rgb;
             scene.r = tex2D(backdrop, saturate(sampleUV + ray * .075)).r;
             scene.b = tex2D(backdrop, saturate(sampleUV - ray * .075)).b;
-            float facing = dot(n, float2(-.61,-.79));
+            float2 lamp = float2(-24,-32) - delta * weight;
+            float facing = dot(n, lamp * rsqrt(.01 + dot(lamp,lamp)));
             float stripe = facing * facing;
             float glint = stripe * stripe * stripe;
             float lip = saturate(1 + d.z / 1.7);
             float light = .055 + slope * (.08 + .36 * glint) + lip * (.14 + .55 * stripe);
+            light += weight * weight * (.16 + .52 * edge * stripe);
             light += saturate(-n.y) * edge * .08;
             float3 rgb = scene * (1.07 + .52 * slope) + light * float3(.94,.97,1);
             return float4(saturate(rgb) * mask, mask);
@@ -66,6 +73,17 @@ internal sealed class DockGlassEffect : ShaderEffect
     private static readonly DependencyProperty PhaseProperty = DependencyProperty.Register(
         "Phase", typeof(double), typeof(DockGlassEffect), new PropertyMetadata(0d, (d, e) =>
             ((DockGlassEffect)d).ApplyWave((double)e.NewValue)));
+    private static readonly DependencyProperty CursorProperty = DependencyProperty.Register(
+        "CursorPos", typeof(Point), typeof(DockGlassEffect), new UIPropertyMetadata(new Point(-100,-100), PixelShaderConstantCallback(2)));
+    private static readonly DependencyProperty DragProperty = DependencyProperty.Register(
+        "Drag", typeof(Point), typeof(DockGlassEffect), new UIPropertyMetadata(new Point(), PixelShaderConstantCallback(3)));
+
+    internal void Move(Point cursor, Point drag)
+    {
+        SetValue(CursorProperty, cursor);
+        SetValue(DragProperty, drag);
+    }
+
     private int _origin;
     private double _depth;
     internal int Pulses { get; private set; }
@@ -77,6 +95,8 @@ internal sealed class DockGlassEffect : ShaderEffect
         UpdateShaderValue(InputProperty);
         UpdateShaderValue(SideProperty);
         UpdateShaderValue(CoreProperty);
+        UpdateShaderValue(CursorProperty);
+        UpdateShaderValue(DragProperty);
     }
 
     internal void SetDepth(double depth)

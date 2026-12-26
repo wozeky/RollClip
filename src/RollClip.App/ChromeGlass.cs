@@ -104,6 +104,15 @@ public sealed partial class ChromeGlass : ContentControl
     private bool _isHovered;
     private bool _isPressed;
     private double _glowOpacity;
+    private Point _contact, _anchor, _pull;
+    internal void ContactAt(Point position, bool pressed)
+    {
+        if (!LocalOpticsEnabled || ActualWidth < 1 || ActualHeight < 1) return;
+        if (pressed && !_isPressed) _anchor = position;
+        _isPressed = pressed;
+        UpdatePressGlowPosition(position);
+        AnimatePressGlow(pressed ? .92 : 0, pressed);
+    }
 
     public ChromeGlass()
     {
@@ -223,6 +232,7 @@ public sealed partial class ChromeGlass : ContentControl
 
     private void OnPointerMove(object sender, MouseEventArgs e)
     {
+        if (AllowDarkInk) QueueProbe();
         if (MotionCraft.CaptureActive || (!_isHovered && !_isPressed))
             return;
         UpdatePressGlowPosition(e.GetPosition(this));
@@ -230,8 +240,9 @@ public sealed partial class ChromeGlass : ContentControl
 
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
+        _anchor = e.GetPosition(this);
         _isPressed = true;
-        UpdatePressGlowPosition(e.GetPosition(this));
+        UpdatePressGlowPosition(_anchor);
         AnimatePressGlow(target: 0.92, entering: true);
     }
 
@@ -265,6 +276,10 @@ public sealed partial class ChromeGlass : ContentControl
         var nx = Math.Clamp(position.X / ActualWidth, 0.0, 1.0);
         var ny = Math.Clamp(position.Y / ActualHeight, 0.0, 1.0);
         var pt = new Point(nx, ny);
+        _contact = pt;
+        if (_isPressed)
+            _pull = new Point(FluidResponse.Pull(position.X - _anchor.X), FluidResponse.Pull(position.Y - _anchor.Y));
+        UpdateContact();
         _pressGlowBrush.GradientOrigin = pt;
         _pressGlowBrush.Center = pt;
     }
@@ -299,9 +314,21 @@ public sealed partial class ChromeGlass : ContentControl
             });
     }
 
+    private void UpdateContact()
+    {
+        if (!LocalOpticsEnabled) return;
+        if (!MotionCraft.CanAnimate)
+        {
+            _glassEffect?.Contact(default, default, default);
+            return;
+        }
+        _glassEffect?.Contact(_contact, new Point(_glowOpacity, Math.Max(0, (_glowOpacity - .46) / .46)), _pull);
+    }
+
     private void ApplyPressGlowOpacity(double opacity)
     {
         _glowOpacity = Math.Clamp(opacity, 0.0, 1.0);
+        UpdateContact();
         if (_pressGlowBorder is null)
             return;
         _pressGlowBorder.Opacity = _glowOpacity;

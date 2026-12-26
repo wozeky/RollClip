@@ -63,6 +63,9 @@ public sealed class LiquidGlassEffect : ShaderEffect
         float2 OpticsParams : register(c4);
         float  RimIntensity : register(c5);
         float  DepthEffect  : register(c6);
+        float2 Touch : register(c7);
+        float2 Force : register(c8);
+        float2 Pull : register(c9);
 
         float circleMap(float x)
         {
@@ -94,6 +97,13 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float2 dirInv = grad * (bevel * InvPanelSize);
             float2 baseUv = saturate(uv - dirInv * OpticsParams.x - (uv - 0.5) * (0.045 + DepthEffect * 0.055));
 
+            // Compact pressure footprint in DIPs. Content is composited after the lens.
+            float2 localPos = (uv - Touch) * PanelSize;
+            float radius = clamp(min(PanelSize.x, PanelSize.y) * 1.25, 32, 96);
+            float rr = dot(localPos, localPos) / (radius * radius);
+            float falloff = saturate(1 - rr);
+            float dent = falloff * falloff * Force.y;
+            baseUv = saturate(baseUv + (localPos * .31 - Pull) * dent * InvPanelSize);
             float cornerWeight = (p.x * p.y) / max(halfSize.x * halfSize.y, 1.0);
             float dispSign = (cornerWeight >= 0.0) ? 1.0 : -1.0;
             float dispMag = abs(cornerWeight) * 0.72 + fresnel * 0.42;
@@ -131,6 +141,11 @@ public sealed class LiquidGlassEffect : ShaderEffect
             // bright rim from the transparent center on a quiet backdrop.
             float focus = saturate(1 - abs(edge - .64) * 4.0);
             rimLight += focus * focus * spec * .12 * RimIntensity;
+            float2 lightDir = -localPos + float2(-8,-14);
+            float incidence = dot(nDir, lightDir * rsqrt(.1 + dot(lightDir, lightDir)));
+            float sweep = saturate(1 - abs(rr - .35) * 5);
+            rimLight += Force.x * falloff * edge * (.22 + .53 * incidence * incidence);
+            rimLight += dent * (.26 * sweep * sweep - .055);
             float internalLift = 1.10 + bevel * 0.56;
 
             col = col * internalLift + float3(0.93, 0.98, 1.0) * rimLight;
@@ -187,6 +202,21 @@ public sealed class LiquidGlassEffect : ShaderEffect
             return float4(saturate(col) * cG.a, cG.a);
         }
         """;
+
+    private static readonly DependencyProperty TouchProperty = Constant("Touch", 7);
+    private static readonly DependencyProperty ForceProperty = Constant("Force", 8);
+    private static readonly DependencyProperty PullProperty = Constant("Pull", 9);
+    private static DependencyProperty Constant(string name, int register) =>
+        DependencyProperty.Register(name, typeof(Point), typeof(LiquidGlassEffect),
+            new UIPropertyMetadata(new Point(), PixelShaderConstantCallback(register)));
+
+    internal void Contact(Point position, Point force, Point pull)
+    {
+        if (ActiveShaderProfile != "ps_3_0") return;
+        SetValue(TouchProperty, position);
+        SetValue(ForceProperty, force);
+        SetValue(PullProperty, pull);
+    }
 
     private LiquidGlassEffect(PixelShader shader)
     {

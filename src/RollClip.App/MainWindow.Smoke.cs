@@ -122,6 +122,20 @@ public partial class MainWindow
             UiSounds.VerifyWaves();
             SettingsNav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             ExportPng("settings");
+
+            void VerifySettingsCategory(System.Windows.Controls.Button tab, FrameworkElement field)
+            {
+                tab.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                UpdateLayout();
+                var sections = new[] { SettingsCaptureSection, SettingsSharingSection, SettingsAppearanceSection,
+                    SettingsAudioSection, SettingsArchiveSection };
+                if (!field.IsVisible || sections.Count(section => section.IsVisible) != 1)
+                    throw new InvalidOperationException($"Settings navigation failed for {tab.Name}.");
+            }
+
+            VerifySettingsCategory(SettingsTabSharing, ProviderChoice);
+            VerifySettingsCategory(SettingsTabAppearance, MotionEnabled);
+            VerifySettingsCategory(SettingsTabAudio, SystemGain);
             // With transitions disabled, the thumb must react and reset synchronously.
             var initialGain = SystemGain.Value;
             var droplet = MotionCraft.SetDemoSliderDrag(SystemGain, true);
@@ -131,7 +145,7 @@ public partial class MainWindow
             if (SystemGain.Value != initialGain ||
                 Math.Abs(droplet.RenderTransform.Value.M11 - MotionCraft.GetDropletScale(droplet)) > 0.001)
                 throw new InvalidOperationException("Slider gesture changed gain or left the droplet stretched.");
-            ArchiveSettings.IsExpanded = true;
+            VerifySettingsCategory(SettingsTabArchive, ArchiveSettings);
             UpdateLayout();
             ArchiveSettings.BringIntoView();
             UpdateLayout();
@@ -139,9 +153,8 @@ public partial class MainWindow
                 throw new InvalidOperationException("Archive settings did not expand.");
             ExportPng("archive");
             ArchiveSettings.IsExpanded = false;
-            SettingsScroll.ScrollToTop();
-            if (!ProviderChoice.IsVisible || !MotionEnabled.IsVisible || !RecordingQualityChoice.IsVisible
-                || !ReplayKeyChoice.IsVisible || SettingsPanel.HasAnimatedProperties || SettingsPanel.RenderTransform.HasAnimatedProperties)
+            VerifySettingsCategory(SettingsTabCapture, RecordingQualityChoice);
+            if (!ReplayKeyChoice.IsVisible || SettingsPanel.HasAnimatedProperties || SettingsPanel.RenderTransform.HasAnimatedProperties)
                 throw new InvalidOperationException("Settings navigation failed.");
             ReplayKeyChoice.SelectedIndex = 3; // F9
             RecordingQualityChoice.SelectedIndex = (int)RecordingQuality.Light;

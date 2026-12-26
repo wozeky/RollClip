@@ -221,6 +221,8 @@ public partial class MainWindow : Window
 
     private void ClearPanelAnimations()
     {
+        MotionCraft.Springs.Cancel(WorkspaceScene, "Surface");
+        WorkspaceScene.Clip = null;
         foreach (var panel in new[] { HomePanel, SettingsPanel, LibraryPanel })
         {
             MotionCraft.Springs.Cancel(panel, "PanelFade");
@@ -281,6 +283,24 @@ public partial class MainWindow : Window
             CenterReplayLength();
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
             return;
+
+        if (ChromeGlass.LocalOpticsEnabled && MotionCraft.CanAnimate && WorkspaceScene.ActualWidth > 1)
+        {
+            var tab = ActiveNavButtonControl;
+            var origin = tab.TranslatePoint(new Point(tab.ActualWidth / 2, 0), WorkspaceScene).X / WorkspaceScene.ActualWidth;
+            var clip = new RectangleGeometry();
+            void Reveal(double value)
+            {
+                var shape = FluidResponse.Open(value, origin);
+                var size = WorkspaceScene.RenderSize;
+                clip.Rect = new Rect(shape.X * size.Width, 0, shape.Width * size.Width, shape.Height * size.Height);
+                clip.RadiusX = clip.RadiusY = Math.Max(0, 36 * (1 - value));
+            }
+            Reveal(0);
+            WorkspaceScene.Clip = clip;
+            MotionCraft.Springs.Animate(WorkspaceScene, "Surface", 0, 1, new SpringSpec(.82, 145), Reveal,
+                () => WorkspaceScene.Clip = null);
+        }
 
         var slide = (TranslateTransform)target.RenderTransform;
         target.Opacity = 0.55;
@@ -369,24 +389,44 @@ public partial class MainWindow : Window
 
     private void SettingsTab_Click(object sender, RoutedEventArgs args)
     {
-        if (sender is not System.Windows.Controls.Button { Tag: string tag } active)
-            return;
-
-        foreach (var tab in new[] { SettingsTabCapture, SettingsTabSharing, SettingsTabAppearance, SettingsTabAudio, SettingsTabArchive })
-            tab.Style = (Style)FindResource(ReferenceEquals(tab, active) ? "ActiveSettingsTabButton" : "SettingsTabButton");
-
-        FrameworkElement section = tag switch
-        {
-            "Sharing" => SettingsSharingSection,
-            "Appearance" => SettingsAppearanceSection,
-            "Audio" => SettingsAudioSection,
-            "Archive" => ArchiveSettings,
-            _ => SettingsCaptureSection
-        };
-        if (tag == "Archive")
-            ArchiveSettings.IsExpanded = true;
-        section.BringIntoView();
+        if (sender is System.Windows.Controls.Button tab)
+            SelectSettingsTab(tab);
     }
+
+    private void SelectSettingsTab(System.Windows.Controls.Button active)
+    {
+        void Present(System.Windows.Controls.Button tab, FrameworkElement section)
+        {
+            var selected = ReferenceEquals(tab, active);
+            tab.Style = (Style)FindResource(selected ? "ActiveSettingsTabButton" : "SettingsTabButton");
+            section.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        Present(SettingsTabCapture, SettingsCaptureSection);
+        Present(SettingsTabAudio, SettingsAudioSection);
+        Present(SettingsTabSharing, SettingsSharingSection);
+        Present(SettingsTabAppearance, SettingsAppearanceSection);
+        Present(SettingsTabArchive, SettingsArchiveSection);
+        if (ReferenceEquals(active, SettingsTabArchive))
+            ArchiveSettings.IsExpanded = true;
+
+        SettingsScroll.ScrollToTop();
+        if (CanAnimateInterface && _settings.SmoothTransitions)
+            MotionCraft.AnimateTextReveal(SettingsScroll);
+    }
+
+    // Save validates all categories. Bring the offending field into view even when
+    // a different tab is open, while leaving the home capture workflow alone.
+    private void RevealInvalidSetting(System.Windows.Controls.Button tab, FrameworkElement field)
+    {
+        if (!SettingsPanel.IsVisible)
+            return;
+        SelectSettingsTab(tab);
+        SettingsScroll.UpdateLayout();
+        field.Focus();
+        field.BringIntoView();
+    }
+
     private void Minimize_Click(object sender, RoutedEventArgs args) => WindowState = WindowState.Minimized;
     private void Maximize_Click(object sender, RoutedEventArgs args) =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
@@ -1217,12 +1257,14 @@ public partial class MainWindow : Window
         if (!int.TryParse(SpeedLimit.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) ||
             limit is < 0 or > 100000)
         {
+            RevealInvalidSetting(SettingsTabSharing, SpeedLimit);
             ShowErrorFeedback(T("Hız sınırı için 0–100000 arasında bir sayı girin.", "Enter a rate limit between 0 and 100000."), SpeedLimit);
             return false;
         }
         if (!double.TryParse(StorageLimit.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var storageGb)
             || !double.IsFinite(storageGb) || storageGb is < 0 or > 100000)
         {
+            RevealInvalidSetting(SettingsTabArchive, StorageLimit);
             ShowErrorFeedback(T("Depolama sınırı geçersiz. 0 sınırsızdır.", "Invalid storage limit. 0 is unlimited."), StorageLimit);
             return false;
         }
@@ -1231,11 +1273,13 @@ public partial class MainWindow : Window
         {
             if (IsInside(archiveFolder, _clipsPath) || IsInside(_clipsPath, archiveFolder))
             {
+                RevealInvalidSetting(SettingsTabArchive, ArchiveFolderBox);
                 ShowErrorFeedback(T("Yedek klasörü RollClip klip klasörüyle çakışamaz.", "Backup folder cannot overlap RollClip's clip folder."), ArchiveFolderBox);
                 return false;
             }
             if (_pendingImportFolder is { } importFolder && (IsInside(archiveFolder, importFolder) || IsInside(importFolder, archiveFolder)))
             {
+                RevealInvalidSetting(SettingsTabArchive, ArchiveFolderBox);
                 ShowErrorFeedback(T("Yedek klasörü izlenen klasörle çakışamaz.", "Backup folder cannot overlap the watched folder."), ArchiveFolderBox);
                 return false;
             }
@@ -1244,6 +1288,7 @@ public partial class MainWindow : Window
         var primaryVk = 0x70 + primaryKey - 1;
         if (_shortcutDraft.Any(item => !item.Ctrl && !item.Shift && item.Key == primaryVk))
         {
+            RevealInvalidSetting(SettingsTabCapture, ReplayKeyChoice);
             ShowErrorFeedback(T($"Ana kısayol (F{primaryKey}) bir ek kısayol ile çakışıyor.",
                 $"Primary hotkey (F{primaryKey}) conflicts with an extra shortcut."), ReplayKeyChoice);
             return false;

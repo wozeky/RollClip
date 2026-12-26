@@ -127,6 +127,19 @@ public partial class MainWindow
             CaptureTarget.IsDropDownOpen = false;
             await Task.Delay(350);
 
+            for (var i = 0; i <= 32; i++)
+            {
+                var phase = i / 32d;
+                var y = Math.Sin(phase * Math.PI * 2);
+                DurationPillHost.ContactAt(new Point(90 + phase * 300, 25 + 12 * y), true);
+                DragDock(new Point(62 + 130 * phase, 54 + 28 * y), true);
+                await Task.Delay(28);
+            }
+            DurationPillHost.ContactAt(new Point(390, 25), false);
+            DragDock(new Point(192, 54), false);
+            await Task.Delay(420);
+            ResetDock();
+            RecordDiag("local-pull");
             ReplayLength.SelectedIndex = 4; // 180s (Morph expand)
             await Task.Delay(620);
             ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
@@ -165,6 +178,15 @@ public partial class MainWindow
             if (!LibraryPanel.IsVisible)
                 throw new InvalidOperationException("Navigation drag did not select Library.");
             await Task.Delay(680);
+            GalleryGrid.IsChecked = true;
+            RefreshLibrary(_galleryRows.FirstOrDefault()?.Clip.Id);
+            GalleryExtraFilters.IsChecked = true;
+            await Task.Delay(750);
+            GalleryExtraFilters.IsChecked = false;
+            GalleryMoreActions.IsChecked = true;
+            await Task.Delay(650);
+            GalleryMoreActions.IsChecked = false;
+            reportLines.Add($"Gallery: grid={GalleryGrid.IsChecked}, rows={Library.Items.Count}, selected={Library.SelectedIndex}");
             await MotionCraft.DemoCardTiltAsync(Library);
             await MotionCraft.DemoPressAsync(GooeyPlusButton);
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
@@ -188,10 +210,25 @@ public partial class MainWindow
             menu.IsOpen = false;
             await Task.Delay(240);
 
+            if (File.Exists(firstReplay))
+            {
+                var clip = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
+                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Bookmarks: [0.8, 2.0]);
+                var editor = new ClipEditor(clip, Path.Combine(_root, "share-demo"), _root, _settings.English, _ => { })
+                    { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+                editor.Show();
+                await Task.Delay(1850);
+                reportLines.Add($"Editor: visible={editor.IsVisible}, size={editor.ActualWidth}x{editor.ActualHeight}");
+                editor.Close();
+                Activate();
+            }
+
             // 3. Settings: Sliding ActiveNavThumb + GlassStyleProfile (Frosted/Crystal/Lite) + ReduceTransparency + Morph Dropdown
             CloseOpenToolTips();
             ShowPanel("settings");
             await Task.Delay(620);
+            SettingsTab_Click(SettingsTabSharing, new RoutedEventArgs());
+            await Task.Delay(780);
             SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
             await Task.Delay(320);
 

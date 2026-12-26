@@ -55,6 +55,15 @@ public partial class ClipEditor : Window
         _bookmarks = clip.Bookmarks ?? [];
         EnglishUi.ApplyLanguage(_english);
         PositionText.Text = FormatPosition(0);
+        StartHere.Content = EnglishUi.Choose(_english, "Başlangıç · I", "In · I");
+        EndHere.Content = EnglishUi.Choose(_english, "Bitiş · O", "Out · O");
+        ToolsButton.ToolTip = EnglishUi.Choose(_english, "Yer imleri, ses, PNG, GIF ve kayıt seçenekleri",
+            "Bookmarks, audio, PNG, GIF and save options");
+        UpdateToolsLabel();
+        StartBox.TextChanged += (_, _) => DrawTrimBand();
+        EndBox.TextChanged += (_, _) => DrawTrimBand();
+        ReplaceOriginal.Checked += (_, _) => UpdateToolsLabel();
+        ReplaceOriginal.Unchecked += (_, _) => UpdateToolsLabel();
         foreach (var preset in ClipExport.SizePresets)
             ExportSizeChoice.Items.Add(new ComboBoxItem { Content = preset.Label, Tag = preset.Bytes });
         ExportSizeChoice.Items.Add(new ComboBoxItem
@@ -93,6 +102,46 @@ public partial class ClipEditor : Window
             _updating = false;
         };
         _timer.Start();
+    }
+
+    private void Tools_Click(object sender, RoutedEventArgs args)
+    {
+        var opening = EditorTools.Visibility != Visibility.Visible;
+        EditorTools.Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
+        UpdateToolsLabel();
+        MotionCraft.Springs.CancelOwner(EditorTools);
+        EditorTools.Opacity = 1;
+        if (!opening || !MotionCraft.CanAnimate || MotionCraft.CaptureActive)
+            return;
+        EditorTools.Opacity = 0;
+        MotionCraft.Springs.AnimateOpacity(EditorTools, "ToolsFade", 0, 1,
+            GlassMotion.GlowIn, value => EditorTools.Opacity = value);
+    }
+
+    private void UpdateToolsLabel()
+    {
+        var label = EnglishUi.Choose(_english, "Araçlar", "Tools");
+        ToolsButton.Content = label + (EditorTools.Visibility == Visibility.Visible ? "  −" : "  +");
+        SaveButton.SetResourceReference(ContentControl.ContentProperty,
+            ReplaceOriginal.IsChecked == true ? "Str_ReplaceOriginal" : "Str_SaveTrimmedCopy");
+    }
+
+    private void RangeTrack_SizeChanged(object sender, SizeChangedEventArgs args) => DrawTrimBand();
+
+    private void DrawTrimBand()
+    {
+        if (!ClipRange.TryRead(StartBox.Text, EndBox.Text, _duration, out var start, out var end))
+        {
+            TrimBand.Visibility = Visibility.Collapsed;
+            RangeLength.Text = "—";
+            return;
+        }
+
+        var unit = RangeTrack.ActualWidth / _duration;
+        Canvas.SetLeft(TrimBand, start * unit);
+        TrimBand.Width = (end - start) * unit;
+        TrimBand.Visibility = Visibility.Visible;
+        RangeLength.Text = FormatPosition(end - start);
     }
 
     private string TimeUnit => _english ? "s" : "sn";
@@ -422,6 +471,7 @@ public partial class ClipEditor : Window
         FrameButton.IsEnabled = idle && _mediaReady;
         GifButton.IsEnabled = SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = idle;
         CancelButton.IsEnabled = !idle;
+        CancelButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
         if (idle)
             ExportProgress.Visibility = Visibility.Collapsed;
         else if (_mediaReady)
@@ -527,6 +577,7 @@ public partial class ClipEditor : Window
             {
                 _lastExportPath = destination;
                 OpenCopyButton.IsEnabled = true;
+                OpenCopyButton.Visibility = Visibility.Visible;
                 if (webhook is not null)
                 {
                     _discordMessage = null;
@@ -591,6 +642,7 @@ public partial class ClipEditor : Window
 
     protected override void OnClosed(EventArgs args)
     {
+        MotionCraft.Springs.CancelOwner(EditorTools);
         _mediaReady = false;
         _timer.Stop();
         Preview.Close();
