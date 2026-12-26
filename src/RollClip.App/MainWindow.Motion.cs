@@ -246,7 +246,7 @@ public partial class MainWindow
         }
         _navPointerDown = _navDragging = false;
         CommitDraggedNavTab(end);
-        return $"Nav lens: peakBrushZoom={peakBrushZoom:F3}, shaderAttached={shaderAttached}, library={LibraryPanel.IsVisible}";
+        return FormattableString.Invariant($"Nav lens: peakBrushZoom={peakBrushZoom:F3}, shaderAttached={shaderAttached}, library={LibraryPanel.IsVisible}, width={NavLens.ActualWidth:F1}, height={NavLens.ActualHeight:F1}");
     }
 
     private double InterpolateNavThumbWidth(double center)

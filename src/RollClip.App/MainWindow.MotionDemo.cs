@@ -57,7 +57,9 @@ public partial class MainWindow
 
             reportLines.Add($"MotionDemo start: screen={SystemParameters.PrimaryScreenWidth:F0}x{SystemParameters.PrimaryScreenHeight:F0}, workArea={workArea.Width:F0}x{workArea.Height:F0}, window={width:F0}x{height:F0} at ({centerLeft:F0},{centerTop:F0})");
 
+            MotionCraft.RecordingDemo = true;
             SyncMotionCraft();
+            reportLines.Add($"Motion: os={SystemParameters.ClientAreaAnimation}, smooth={MotionCraft.SmoothTransitionsEnabled}, demo={MotionCraft.CanAnimate}, interface={CanAnimateInterface}");
             ShowPanel("home");
             UpdateLayout();
 
@@ -162,7 +164,7 @@ public partial class MainWindow
             await MotionCraft.DemoCardTiltAsync(Library);
             await MotionCraft.DemoPressAsync(GooeyPlusButton);
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Unfold open
-            await Task.Delay(1050);
+            await Task.Delay(1450);
             RecordDiag("library-capsules");
             reportLines.Add($"Actions: angle={GooeyPlusRotate.Angle:F1}, import={ImportCapsule.IsVisible}, folder={FolderCapsule.IsVisible}, clips={Library.Items.Count}");
             GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs()); // Fold fast close
@@ -214,6 +216,8 @@ public partial class MainWindow
             await Task.Delay(750);
             RecordDiag("settings-default-restored");
 
+            LanguageChoice.BringIntoView();
+            await Task.Delay(200);
             LanguageChoice.IsDropDownOpen = true;
             await Task.Delay(520);
             LanguageChoice.IsDropDownOpen = false;
@@ -226,6 +230,8 @@ public partial class MainWindow
             await Task.Delay(460);
             DesktopAudio.IsChecked = originalAudio;
             await Task.Delay(320);
+            SystemGain.BringIntoView();
+            await Task.Delay(240);
             await DemoGainSweepAsync();
             RecordDiag("controls-exercised");
 
@@ -253,6 +259,7 @@ public partial class MainWindow
         finally
         {
             CloseOpenToolTips();
+            MotionCraft.RecordingDemo = false;
             Topmost = false;
             DetachMotionBackdropSource();
             var stopSummary = StopMotionBackdropProcess(backdropProcess, hwndFile);

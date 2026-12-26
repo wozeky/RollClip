@@ -379,7 +379,11 @@ public static partial class MotionCraft
 
     internal static bool Suspended { get; set; }
 
-    public static bool CanAnimate => !Suspended && _smoothTransitionsEnabled && SystemParameters.ClientAreaAnimation;
+    // Only the isolated --motion-demo process opts into a scripted animation
+    // recording on hosted Windows where client-area animations can be disabled.
+    internal static bool RecordingDemo { get; set; }
+    public static bool CanAnimate => !Suspended && _smoothTransitionsEnabled &&
+        (RecordingDemo || SystemParameters.ClientAreaAnimation);
 
     public static SpringSolver Springs => SpringSolver.Shared;
 
