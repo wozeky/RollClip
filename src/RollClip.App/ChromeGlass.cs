@@ -208,7 +208,7 @@ public sealed partial class ChromeGlass : ContentControl
         {
             timer.Stop();
             _lastBackdropUpdateTick = Stopwatch.GetTimestamp();
-            UpdateBackdropViewbox(force: true);
+            UpdateBackdropViewbox(force: false);
         };
         return timer;
     }
@@ -318,6 +318,11 @@ public sealed partial class ChromeGlass : ContentControl
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
+        // The Track and Thumb belong to different template namescopes. Resolve
+        // the rail through the actual templated Slider, even on the first layout.
+        if (Variant == GlassVariant.Rail &&
+            TemplatedParent is System.Windows.Controls.Primitives.Thumb { TemplatedParent: Slider slider })
+            BackdropTarget = slider.Template.FindName("SliderRail", slider) as Visual;
         _material = (Grid)GetTemplateChild("Material");
         UpdateMaterial();
     }
@@ -416,6 +421,8 @@ public sealed partial class ChromeGlass : ContentControl
             return;
         _adaptiveBlur = null;
         _wash = null;
+        _lastProbe = 0;
+        AdaptiveInk.BeginAnimation(SolidColorBrush.ColorProperty, null);
         AdaptiveInk.Color = Colors.White;
         _material.Children.Clear();
         _material.IsHitTestVisible = false;

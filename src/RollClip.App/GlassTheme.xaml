@@ -1370,12 +1370,11 @@
         </RepeatButton>
        </Track.IncreaseRepeatButton>
        <Track.Thumb>
-        <Thumb x:Name="SliderThumb" Tag="{Binding ElementName=SliderRail}">
+        <Thumb x:Name="SliderThumb">
          <Thumb.Template>
           <ControlTemplate TargetType="Thumb">
            <Grid x:Name="Droplet" Width="22" Height="14" RenderTransformOrigin="0.5,0.5">
-            <local:ChromeGlass x:Name="RailLens" Variant="Rail" Radius="7" BlurRadius="0" Focusable="False" IsHitTestVisible="False"
-                               BackdropTarget="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+            <local:ChromeGlass x:Name="RailLens" Variant="Rail" Radius="7" BlurRadius="0" Focusable="False" IsHitTestVisible="False"/>
             <Border x:Name="DropletBody" CornerRadius="7" BorderThickness="1.15" BorderBrush="{StaticResource AccentRim}">
              <Border.Background>
               <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">

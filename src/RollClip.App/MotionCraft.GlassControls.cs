@@ -144,9 +144,11 @@ public static partial class MotionCraft
         thumb.ApplyTemplate();
         if (thumb.Template.FindName("Droplet", thumb) is not FrameworkElement body)
             throw new InvalidOperationException("Missing demo droplet.");
-        if (slider.IsVisible && (thumb.Template.FindName("RailLens", thumb) is not ChromeGlass lens ||
-            lens.BackdropTarget is null || !ReferenceEquals(lens.BackdropTarget, slider.Template.FindName("SliderRail", slider))))
-            throw new InvalidOperationException("Slider lens must sample its own separate rail.");
+        if (thumb.Template.FindName("RailLens", thumb) is not ChromeGlass lens)
+            throw new InvalidOperationException("Missing slider rail lens.");
+        lens.ApplyTemplate();
+        if (lens.BackdropTarget is null || !ReferenceEquals(lens.BackdropTarget, slider.Template.FindName("SliderRail", slider)))
+            throw new InvalidOperationException($"Wrong slider rail. Parent={lens.TemplatedParent}, owner={thumb.TemplatedParent}, source={lens.BackdropTarget}.");
         ScaleDroplet(body, dragging ? 1.24 : GetDropletScale(body));
         return body;
     }
