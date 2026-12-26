@@ -120,7 +120,7 @@ public partial class MainWindow
                     throw new InvalidOperationException($"No glyph face for {family.Source} ({weight}).");
                 if (!face.FontUri.ToString().Contains(file, StringComparison.OrdinalIgnoreCase)
                     || face.Weight != weight)
-                    throw new InvalidOperationException($"Bundled font did not resolve: {file}; actual {face.FontUri}, weight {face.Weight}, requested {weight}.");
+                    throw new InvalidOperationException($"Bundled font did not resolve: {file}; actual {face.FontUri}, weight {face.Weight}, requested {weight}, source {family.Source}.");
                 foreach (char character in "İıŞşĞğÇçÖöÜü0123456789")
                     if (!face.CharacterToGlyphMap.ContainsKey(character))
                         throw new InvalidOperationException($"Missing character {character} in {file}.");

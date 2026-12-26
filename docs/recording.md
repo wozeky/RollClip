@@ -40,6 +40,7 @@ Both the installer and portable ZIP bundle a pinned, SHA-256-verified LGPL FFmpe
 
 - `LICENSE` (GNU GPLv3)
 - `ffmpeg/LICENSE.txt` and `ffmpeg/SOURCE.txt` (FFmpeg LGPL license & source pointers)
+- DM Sans static fonts omit the STAT optical-size metadata table for WPF family matching. The glyph outlines are unchanged.
 - `licenses/WKI-Clipper.txt`, `licenses/NAudio.txt`, `licenses/Outfit.txt`, `licenses/DM-Sans.txt`, `licenses/IBM-Plex-Mono.txt`, `licenses/FluentSystemIcons.txt`
 
 Automated CI validates:
