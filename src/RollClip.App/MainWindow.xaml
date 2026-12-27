@@ -173,12 +173,12 @@
    </Ellipse>
   </Grid>
 
-  <!-- Unified Custom Monochrome Title Bar + Floating Top Glass Capsule Navigation -->
+  <!-- Custom Title Bar + Floating Top Glass Capsule Navigation -->
   <Grid Height="54" VerticalAlignment="Top" Panel.ZIndex="10">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0" IsHitTestVisible="False">
-    <ContentControl x:Name="TitleBarLogo" Style="{StaticResource FluentIcon}" FontSize="15"
-                    Foreground="#FFFFFF" Tag="{StaticResource FluentVideo}" Effect="{StaticResource GlassTextShadow}"
-                    AutomationProperties.Name="RollClip"/>
+    <Image x:Name="TitleBarLogo" Width="18" Height="18" VerticalAlignment="Center"
+           Source="{Binding Icon, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+           RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="RollClip"/>
     <TextBlock x:Name="RollClipHeading" Text="RollClip" FontFamily="{StaticResource HeadingFont}" FontSize="13.5"
                FontWeight="SemiBold" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" VerticalAlignment="Center" Margin="9,0,0,0"/>
     <Ellipse Width="5.5" Height="5.5" Margin="9,1,0,0" VerticalAlignment="Center">
