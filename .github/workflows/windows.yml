@@ -183,6 +183,7 @@ jobs:
           $optional = [ordered]@{
             'rollclip-window.editor.png'  = '07-clip-editor.png'
             'rollclip-window.discord.png' = '08-channel-share.png'
+            'rollclip-window.auto-kills.png' = '09-auto-kills.png'
           }
           foreach ($entry in $optional.GetEnumerator()) {
             $src = Join-Path $env:RUNNER_TEMP $entry.Key

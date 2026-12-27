@@ -19,6 +19,48 @@ namespace RollClip.App;
 
 public partial class MainWindow
 {
+    private static async Task VerifyKillIntegrationAsync()
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        var ready = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var received = new List<int>();
+        const string token = "rollclip-smoke";
+        var server = KillSources.CounterStrikeAsync(token, (n, _) => received.Add(n), stop.Token, 0, url => ready.TrySetResult(url));
+        try
+        {
+            var url = await ready.Task.WaitAsync(stop.Token) + "/rollclip";
+            using var client = new HttpClient(new HttpClientHandler { UseProxy = false });
+            async Task Post(string authToken, int score, string player, int expected)
+            {
+                var payload = new
+                {
+                    auth = new { token = authToken },
+                    provider = new { steamid = "100", appid = 730, timestamp = 1234 },
+                    player = new { steamid = player, activity = "playing", match_stats = new { kills = score } },
+                    map = new { name = "de_nuke", phase = "live" }
+                };
+                using var body = System.Net.Http.Json.JsonContent.Create(payload);
+                using var response = await client.PostAsync(url, body, stop.Token);
+                if ((int)response.StatusCode != expected)
+                    throw new InvalidOperationException("Unexpected GSI response " + response.StatusCode);
+            }
+            await Post("invalid", 0, "100", 403);
+            await Post(token, 3, "100", 200);
+            await Post(token, 4, "100", 200);
+            await Post(token, 4, "100", 200);
+            await Post(token, 6, "100", 200);
+            await Post(token, 9, "200", 200);
+            if (!received.SequenceEqual(new[] { 0, 1, 0, 2, 0 }))
+                throw new InvalidOperationException("Kill detection did not filter old, repeated or spectator scores.");
+        }
+        finally
+        {
+            stop.Cancel();
+            try { await server; }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        }
+    }
+
     private async void OnSmokeRendered(object? sender, EventArgs args)
     {
         ContentRendered -= OnSmokeRendered;
@@ -133,6 +175,24 @@ public partial class MainWindow
             UiSounds.VerifyWaves();
             SettingsNav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             ExportPng("settings");
+            await VerifyKillIntegrationAsync();
+            if (AutoKills.IsChecked == true || KillOptions.IsVisible)
+                throw new InvalidOperationException("Auto detection must be opt-in.");
+            AutoKills.IsChecked = true;
+            KillThreshold.SelectedIndex = 1;
+            KillLength.SelectedIndex = 1;
+            KillName.Text = "RollClip";
+            UpdateLayout();
+            KillOptions.BringIntoView();
+            UpdateLayout();
+            if (!KillOptions.IsVisible || !SaveSettings() || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json"))
+                is not { AutoKills: true, KillMinimum: 2, KillLong: true, KillAlias: "RollClip" })
+                throw new InvalidOperationException("Automatic clip preferences did not persist.");
+            ExportPng("auto-kills");
+            AutoKills.IsChecked = false;
+            KillThreshold.SelectedIndex = KillLength.SelectedIndex = 0;
+            KillName.Clear();
+            SettingsScroll.ScrollToTop();
             // With transitions disabled, the thumb must react and reset synchronously.
             var initialGain = SystemGain.Value;
             var droplet = MotionCraft.SetDemoSliderDrag(SystemGain, true);
@@ -343,7 +403,7 @@ public partial class MainWindow
             Closing -= CheckClose;
             if (!closing)
                 throw new InvalidOperationException("The close control did not raise Closing.");
-            File.WriteAllText(_smokeMarker!, "PASS: native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts with Turkish glyph coverage.");
+            File.WriteAllText(_smokeMarker!, "PASS: CS2 GSI loopback, auto kill preferences, native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts with Turkish glyph coverage.");
             Application.Current.Shutdown();
         }
         catch (Exception error)

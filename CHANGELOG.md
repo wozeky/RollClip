@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in automatic kill clips for CS2, League of Legends and experimental Valorant OCR. Group close kills and mark the timeline without changing the clipboard.
+
 - Share an edited clip over a five-minute LAN link with a QR code.
 - Preview and export vertical MP4 clips with center cropping or padding, and adjust main and separate microphone levels.
 - Group byte-identical local clips on demand, debounce search and skip redundant library saves.
