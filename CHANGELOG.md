@@ -1,10 +1,17 @@
 # Changelog
 
+## 2.0.0 · RollClip Final 2.0
+
+- Show the filmstrip R icon in the custom title bar, matching the installer and tray.
+- Align the application version with the stable GitHub update channel.
+- Verify FFmpeg and its license and source notices individually. Isolate upload cancellation tests from storage delays.
+- [Release and checksums](https://github.com/wozeky/RollClip/releases/tag/v2.0.0)
+
 ## 1.4.0 · Premium Typography
 
 - Refreshed desktop typography across menus, headings, controls, clip editor, and sharing dialog using bundled **Outfit**, **DM Sans**, and **IBM Plex Mono** with full Turkish glyph coverage.
 - Restyled the promo video pipeline with the Aurora Glass theme and synced CC0 sound effects.
-- Updated GitHub Actions workflows, .NET test runner/SDK packages, and promo-video dependencies. [Release](https://github.com/wozeky/RollClip/releases/tag/v1.0.0-final)
+- Updated GitHub Actions workflows, .NET test runner/SDK packages, and promo-video dependencies.
 
 ## 1.3.0 · Clear Liquid Glass
 
