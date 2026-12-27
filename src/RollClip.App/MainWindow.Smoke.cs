@@ -182,6 +182,7 @@ public partial class MainWindow
             EditorOnly.IsChecked = true;
             if (!SaveSettings() || !_settings.EditorOnly || HasAutomaticGame || _settings.AutoKills ||
                 ArmButton.IsEnabled || CaptureTarget.IsEnabled || ChooseCaptureWindow.IsEnabled ||
+                XamlTemplates.FX.Wpf.Glass.GetIsEnabled(this) ||
                 AutoKills.IsEnabled || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not { EditorOnly: true, AutoKills: false })
                 throw new InvalidOperationException("Editor-only mode did not lock capture.");
             RefreshWindows_Click(this, new RoutedEventArgs());

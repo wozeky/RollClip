@@ -143,7 +143,7 @@ public partial class MainWindow
                         catch (Exception cleanupError) when (cleanupError is IOException or UnauthorizedAccessException) { }
                     }
                     await AddClipAsync(destination, Path.GetFileNameWithoutExtension(path), id,
-                        allowUpload: !watched, importKey: key, selectInLibrary: !watched);
+                        allowUpload: !watched && !_settings.EditorOnly, importKey: key, selectInLibrary: !watched);
                     imported++;
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)

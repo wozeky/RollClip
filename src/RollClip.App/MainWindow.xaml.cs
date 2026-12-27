@@ -545,6 +545,7 @@ public partial class MainWindow : Window
                 throw new IOException("Windows Videos folder could not be found.");
             Directory.CreateDirectory(_clipsPath);
             _settings = AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) ?? new ClipSettings();
+            _capturePreferencesLoaded = true;
             _loadedAudio = _settings.Audio ?? new CaptureAudio();
             SystemGain.Value = Math.Clamp(_loadedAudio.SystemPercent, 0, 200);
             MicrophoneGain.Value = Math.Clamp(_loadedAudio.MicrophonePercent, 0, 200);
