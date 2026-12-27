@@ -78,7 +78,7 @@
 
 ### Video-only kill detection (beta, source builds)
 
-For the least interaction with a running game, leave auto clips and game auto-start off. Close the game, open a saved MP4 in the editor and choose **Find kills → Scan MP4**. The scan reads just the selected recording. Review the suggested timeline bookmarks. Cancelling discards the scan and existing bookmarks are preserved. The original video is unchanged.
+For the least interaction with a running game, select **Settings → Capture → Editor only** and save with recording stopped. This blocks the window picker, manual recording and automatic profile capture across restarts. Leaving the mode restores existing game profiles but keeps automatic kill detection off. Normal library, backup and sharing preferences still apply. Close the game, import a saved MP4, open it in the editor and choose **Find kills → Scan MP4**. The scan reads just the selected recording. Review the suggested timeline bookmarks. Cancelling discards the scan and existing bookmarks are preserved. The original video is unchanged.
 
 **Optional automatic clips** are off by default, including on upgrades from the previous implementation. In **Settings → Capture**, enable video-only auto clips and save. Use Windows Graphics Capture (WGC) on a supported game window and keep it in front. GDI fallback and desktop capture do not run the detector. Choose 1+, 2+ or 3+ kills, a 3/5/7 second gap and up to 15 or 30 seconds within your replay buffer. The manual shortcut remains available.
 
@@ -90,7 +90,7 @@ For the least interaction with a running game, leave auto clips and game auto-st
 
 Both paths use local Windows OCR on the upper right of the recording. The editor samples twice per second. During recording, only a keyframe of the most recent finalized video segment is sampled, about once per second. Audio, direct screen reads, game APIs, configuration writes and local listeners are not part of detection. No second screen capture or live kill counter. Automatic clips skip uploads, clipboard and sound alerts. Configured folder backups still apply.
 
-This is experimental. A Windows OCR language is required. A visible baseline and repeated detections are needed. Hidden names, unusual HUDs, spectators, cuts and short events can produce misses or false positives. Markers and streak timing are approximate. No anti-cheat approval or guarantee is implied. Check applicable game and tournament rules. [Source credits](docs/licenses/AutoKills.txt).
+This is experimental. A Windows OCR language is required. A visible baseline and repeated detections are needed. Hidden names, unusual HUDs, spectators, cuts and short events can produce misses or false positives. Markers and streak timing are approximate. No anti-cheat approval or guarantee is implied. Check applicable game and tournament rules. Riot requires product registration even without API access. See the [Valorant](https://developer.riotgames.com/docs/valorant) and [League](https://developer.riotgames.com/docs/lol) policies before distribution. [Source credits](docs/licenses/AutoKills.txt).
 
 **Earlier CS2 setup** — If you used the former setup button, close CS2 and remove only the RollClip-generated `game/csgo/cfg/gamestate_integration_rollclip.cfg` before restarting. The new build does not access the game directory. The old local `cs2-gsi.token` is unused.
 

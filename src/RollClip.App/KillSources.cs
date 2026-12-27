@@ -34,6 +34,8 @@ internal static class KillSources
         var crop = "crop=iw/3:ih/3:iw-ow:0,scale=640:360:flags=bilinear";
         Add("-vf", segment ? crop : "fps=2," + crop, "-pix_fmt", "bgra", "-threads", "1", "-f", "rawvideo", "pipe:1");
         using var decoder = Process.Start(info) ?? throw new IOException("Cannot start video decoder.");
+        try { decoder.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         using var stop = token.Register(() =>
         {
             try { decoder.Kill(); }

@@ -19,7 +19,7 @@ public partial class MainWindow
         _killGame = "";
         _lastSignal = 0;
         KillStatus.Text = "";
-        if (!_settings.AutoKills || !_armed || _shutdown.IsCancellationRequested || _capture is not { } capture) return;
+        if (_settings.EditorOnly || !_settings.AutoKills || !_armed || _shutdown.IsCancellationRequested || _capture is not { } capture) return;
         var hwnd = _activeCaptureWindow;
         var pid = _activeCapturePid;
         _killGame = WindowsCapture.ProcessName(hwnd)?.ToLowerInvariant() switch

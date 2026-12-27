@@ -284,7 +284,7 @@
         <ColumnDefinition Width="Auto"/>
        </Grid.ColumnDefinitions>
 
-       <Button local:UiSounds.Cue="RefreshWindows1" Style="{StaticResource RoundButton}" Width="34" Height="34" MinHeight="34"
+       <Button x:Name="ChooseCaptureWindow" local:UiSounds.Cue="RefreshWindows1" Style="{StaticResource RoundButton}" Width="34" Height="34" MinHeight="34"
                Click="RefreshWindows_Click" ToolTip="{DynamicResource Str_RefreshWindows}"
                AutomationProperties.Name="{DynamicResource Str_RefreshWindows}">
         <ContentControl Style="{StaticResource FluentIcon}" FontSize="15" Tag="{StaticResource FluentRefresh}"/>
@@ -624,6 +624,9 @@
          <Border CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
                  Background="#08FFFFFF" Padding="14,10" Margin="0,14,0,0">
           <StackPanel>
+           <CheckBox x:Name="EditorOnly" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_EditorOnly}"
+                     Checked="EditorOnly_Checked" Unchecked="EditorOnly_Checked"/>
+           <TextBlock Text="{DynamicResource Str_EditorOnlyHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,12"/>
            <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="CS2   /   LoL   /   VAL" FontFamily="{StaticResource MonoFont}"
                        FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>

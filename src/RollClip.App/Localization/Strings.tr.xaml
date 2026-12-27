@@ -230,6 +230,8 @@
  <sys:String x:Key="Str_SettingsTabArchive">ARŞİV VE SİSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB HEDEF</sys:String>
  <sys:String x:Key="Str_TrimRange">KIRPMA</sys:String>
+ <sys:String x:Key="Str_EditorOnly">Yalnızca editör</sys:String>
+ <sys:String x:Key="Str_EditorOnlyHint">Kaydettiğinde oyun penceresi taraması, manuel kayıt ve profillerden otomatik kayıt durur. Maçtan sonra MP4 içe aktar ve Kill bul’u kullan.</sys:String>
  <sys:String x:Key="Str_AutoKills">Videodan otomatik klip · Beta</sys:String>
  <sys:String x:Key="Str_KillHint">Varsayılan olarak kapalı. Yalnızca tamamlanmış WGC kayıt parçaları taranır. Kayıtlı MP4 için editörde Kill bul’u kullan.</sys:String>
  <sys:String x:Key="Str_KillEvery">Her kill</sys:String>

@@ -230,6 +230,8 @@
  <sys:String x:Key="Str_SettingsTabArchive">BACKUP &amp; SYSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB TARGET</sys:String>
  <sys:String x:Key="Str_TrimRange">TRIM</sys:String>
+ <sys:String x:Key="Str_EditorOnly">Editor only</sys:String>
+ <sys:String x:Key="Str_EditorOnlyHint">Save to block game window discovery, manual recording and profile auto-start. Import an MP4 and use Find kills after play.</sys:String>
  <sys:String x:Key="Str_AutoKills">Video-only auto clips · Beta</sys:String>
  <sys:String x:Key="Str_KillHint">Off by default. Uses completed WGC video segments only. For saved MP4s, use Find kills in the editor.</sys:String>
  <sys:String x:Key="Str_KillEvery">Every kill</sys:String>

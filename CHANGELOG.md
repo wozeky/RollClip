@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added an editor-only setting to lock capture and window discovery without deleting game profiles.
 - Scan recorded MP4s for kill bookmarks in the editor. Optional auto clips now analyze only completed WGC video segments, with fresh opt-in required. Removed CS2 configuration writes and listener, League API polling, direct screen OCR, headshot labels and live kill counts. See the README for older CS2 setup cleanup.
 
 - Share an edited clip over a five-minute LAN link with a QR code.

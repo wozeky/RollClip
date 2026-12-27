@@ -178,7 +178,20 @@ public partial class MainWindow
                 is not { AutoKills: true, KillMinimum: 2, KillLong: true, KillAlias: "RollClip", KillGapSeconds: 7 })
                 throw new InvalidOperationException("Automatic clip preferences did not persist.");
             ExportPng("auto-kills");
-            AutoKills.IsChecked = false;
+            AutoGame.IsChecked = true;
+            EditorOnly.IsChecked = true;
+            if (!SaveSettings() || !_settings.EditorOnly || HasAutomaticGame || _settings.AutoKills ||
+                ArmButton.IsEnabled || CaptureTarget.IsEnabled || ChooseCaptureWindow.IsEnabled ||
+                AutoKills.IsEnabled || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not { EditorOnly: true, AutoKills: false })
+                throw new InvalidOperationException("Editor-only mode did not lock capture.");
+            RefreshWindows_Click(this, new RoutedEventArgs());
+            if (CaptureTarget.ItemsSource is not null) throw new InvalidOperationException("Editor enumerated windows.");
+            ExportPng("editor-only");
+            AutoGame.IsChecked = false;
+            EditorOnly.IsChecked = false;
+            if (!SaveSettings() || _settings.EditorOnly || !ArmButton.IsEnabled || !CaptureTarget.IsEnabled ||
+                !AutoKills.IsEnabled || _settings.AutoKills)
+                throw new InvalidOperationException("Unlock must preserve the opt-out.");
             KillThreshold.SelectedIndex = KillLength.SelectedIndex = KillGap.SelectedIndex = 0;
             KillName.Clear();
             SettingsScroll.ScrollToTop();
@@ -393,7 +406,7 @@ public partial class MainWindow
             Closing -= CheckClose;
             if (!closing)
                 throw new InvalidOperationException("The close control did not raise Closing.");
-            File.WriteAllText(_smokeMarker!, "PASS: recorded video reader, opt-in migration, auto kill preferences, native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts with Turkish glyph coverage.");
+            File.WriteAllText(_smokeMarker!, "PASS: editor-only lock, recorded video reader, opt-in migration, auto kill preferences, native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts with Turkish glyph coverage.");
             Application.Current.Shutdown();
         }
         catch (Exception error)
