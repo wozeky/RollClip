@@ -1,76 +1,166 @@
 <div align="center">
 
-# RollClip
+<img src="docs/logo.svg" alt="RollClip logo" width="84" height="84" />
 
-**Native Windows 11 instant replay and game clipper built in .NET 10 and WPF.**
+<h1>RollClip</h1>
 
-[![Windows CI](https://github.com/wozeky/RollClip/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/wozeky/RollClip/actions/workflows/windows.yml)
-[![Linux CI](https://github.com/wozeky/RollClip/actions/workflows/linux-ci.yml/badge.svg?branch=main)](https://github.com/wozeky/RollClip/actions/workflows/linux-ci.yml)
-[![Latest Release](https://img.shields.io/github/v/release/wozeky/RollClip?include_prereleases&color=161b24)](https://github.com/wozeky/RollClip/releases/latest)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-ef4444.svg)](LICENSE)
-![Platform](https://img.shields.io/badge/Windows%2011-x64-0d1016)
-![Stack](https://img.shields.io/badge/.NET%2010-WPF%20%C2%B7%20FFmpeg-1e2633)
+<p>
+  <strong>Native Windows 11 instant replay and game clipper in .NET 10 and WPF.</strong><br />
+  1080p60 GPU capture, per-game WASAPI audio isolation, and a built-in clip editor. Local files, GPLv3.
+</p>
 
-[Interactive Website](https://wozeky.github.io/RollClip/) · [Download v1.4.0](https://github.com/wozeky/RollClip/releases/tag/v1.4.0) · [Changelog](CHANGELOG.md) · [Capture Architecture](docs/recording.md) · [Performance](docs/performance.md) · [Security](SECURITY.md)
+<p>
+  <a href="https://github.com/wozeky/RollClip/releases/download/v1.4.0/RollClip-Setup-win-x64.exe"><img src="https://img.shields.io/badge/Download_Installer-v1.4.0-ffffff?style=for-the-badge&logo=windows11&logoColor=07080b" alt="Download Installer v1.4.0" /></a>
+  <a href="https://github.com/wozeky/RollClip/releases/download/v1.4.0/RollClip-win-x64.zip"><img src="https://img.shields.io/badge/Portable_ZIP-win--x64-161b26?style=for-the-badge" alt="Portable ZIP" /></a>
+  <a href="https://wozeky.github.io/RollClip/"><img src="https://img.shields.io/badge/Website-RollClip-0f1724?style=for-the-badge&color=132230&labelColor=0b0e14" alt="RollClip Website" /></a>
+</p>
+
+<p>
+  <a href="https://github.com/wozeky/RollClip/actions/workflows/windows.yml"><img src="https://github.com/wozeky/RollClip/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows CI" /></a>
+  <a href="https://github.com/wozeky/RollClip/actions/workflows/linux-ci.yml"><img src="https://github.com/wozeky/RollClip/actions/workflows/linux-ci.yml/badge.svg?branch=main" alt="Linux CI" /></a>
+  <a href="https://github.com/wozeky/RollClip/releases/latest"><img src="https://img.shields.io/github/v/release/wozeky/RollClip?include_prereleases&color=161b24" alt="Latest Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-ef4444.svg" alt="License: GPL v3" /></a>
+  <img src="https://img.shields.io/badge/.NET_10-WPF_%C2%B7_FFmpeg-1c2331" alt=".NET 10 WPF and FFmpeg" />
+</p>
+
+<p>
+  <a href="#interface">Interface</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#editor-shortcuts">Editor</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="docs/recording.md">Architecture</a> ·
+  <a href="docs/performance.md">Benchmarks</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+<br />
+
+<img src="docs/screenshots/home.png" alt="RollClip Windows 11 Home Screen" width="880" />
 
 </div>
 
 ---
 
-Press **`F8`** to save the last **15 to 180 seconds** of `1080p60` hardware-encoded gameplay with isolated per-game audio, trim frame-by-frame in the built-in editor, and export MP4, PNG, or looping GIF files locally. No accounts, no Electron runtime, and no paywalls.
+## Interface
 
-![RollClip Windows 11 Home Screen](docs/screenshots/home.png)
-
-| Clip Library | Clip Editor |
-| :---: | :---: |
-| ![RollClip Clip Library](docs/screenshots/library.png) | ![RollClip Clip Editor](docs/screenshots/editor.png) |
-| **Settings** | **Audio, Backup & Storage** |
-| ![RollClip Settings](docs/screenshots/settings.png) | ![RollClip Audio and Storage Settings](docs/screenshots/archive.png) |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/library.png" alt="RollClip Clip Library" width="100%" /><br />
+      <strong>Clip Library</strong><br />
+      <sub>Search, game and date filters, favorites, silent hover preview, clip recovery, and direct MP4 clipboard copy (<code>Ctrl+V</code>).</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/editor.png" alt="RollClip Clip Editor" width="100%" /><br />
+      <strong>Clip Editor</strong><br />
+      <sub><code>0.25×</code> to <code>2×</code> scrubbing, <code>-1f</code> / <code>+1f</code> frame stepping, timeline bookmarks, mic mute toggle, and MP4 / PNG / GIF export.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/settings.png" alt="RollClip Settings" width="100%" /><br />
+      <strong>Settings</strong><br />
+      <sub>Quality presets, WGC / GDI / DXGI capture method, up to 8 custom hotkeys, Clear Liquid Glass styles, and live English / Türkçe switch.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/archive.png" alt="RollClip Audio, Backup and Storage" width="100%" /><br />
+      <strong>Audio, Backup &amp; Storage</strong><br />
+      <sub>Independent game and mic gain sliders, Drive-synced backup folder, and verified storage quota cleanup.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Capabilities
+## Features
 
-| Area | Details |
-| --- | --- |
-| **GPU Instant Replay** | Captures via Windows Graphics Capture (`WGC`), `GDI`, or confirmed full-display `DXGI` (`ddagrab`) using a bundled, SHA-256 verified FFmpeg binary. Auto-selects **NVIDIA NVENC**, **AMD AMF**, or **Intel QSV** for `1080p60` (`High`, 12 Mbps), `1080p30` (`Balanced`, 8 Mbps), or `720p30` (`Light`, 4 Mbps) with zero re-encoding on save. |
-| **Isolated Game Audio** | Uses Windows 11 WASAPI *process loopback* to capture only the selected game's process tree, keeping Discord voice chat and music out of clips. Records your microphone onto an independent second AAC track so you can mute or mix it on export. |
-| **Hotkeys & Auto-Profiles** | Rolling `15 / 30 / 60 / 120 / 180 s` buffer plus up to 8 extra hotkeys (`F6–F12` or `Ctrl`/`Shift` + key) with independent durations. Save per-executable profiles to arm capture automatically when a game launches, or watch external folders such as ShadowPlay. |
-| **Built-In Editor & Export** | Scrub at `0.25×` to `2×`, step single frames (`-1f` / `+1f`), drop timeline bookmarks (`B`), set trim bounds (`I` / `O`), toggle mic audio, and export original quality MP4, target-size MP4 (`10–500 MB`), source-resolution **PNG**, or 12 fps looping **GIF** (`640×640`). |
-| **Local-First Sharing** | Copies exported MP4, PNG, or GIF files directly to the clipboard (`Ctrl+V`), posts to DPAPI-encrypted Discord channel webhooks, or creates account-free share links (**Litterbox**, **Gofile**, **Catbox**). |
-| **Native Windows 11 UI** | Clear Liquid Glass presets (`Crystal`, `Clear`, `Frosted`, `Lite`), velocity-preserving spring interactions, bundled **Outfit**, **DM Sans**, and **IBM Plex Mono** typography, Drive-synced backup with verified quota cleanup, and live **English / Türkçe** switching. |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>GPU Instant Replay</h3>
+      Keeps a rolling <code>15 / 30 / 60 / 120 / 180 s</code> replay buffer and supports up to 8 extra hotkeys (<code>F6–F12</code> or <code>Ctrl</code>/<code>Shift</code> + key). Uses <strong>NVENC</strong>, <strong>AMF</strong>, or <strong>QSV</strong> via a bundled, SHA-256 verified FFmpeg binary and muxes saved clips without re-encoding.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Per-Game WASAPI Audio</h3>
+      Uses Windows 11 <em>process loopback</em> to record only the selected game window and its child processes, keeping Discord voice chat and music out of clips. Records your microphone on a second AAC track for clean muting or mixing in the editor.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Editor &amp; Fast Sharing</h3>
+      Trim with <code>I</code> and <code>O</code>, step individual frames, drop timeline bookmarks, and export original-quality MP4, target-size MP4 (<code>10–500 MB</code>), source-resolution <strong>PNG</strong>, or 12 fps looping <strong>GIF</strong> (<code>640×640</code>). Copy directly to clipboard, post to DPAPI-encrypted Discord webhooks, or create links via <strong>Litterbox</strong>, <strong>Gofile</strong>, or <strong>Catbox</strong>.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Native Windows 11 &amp; Local-First</h3>
+      Built in C# (.NET 10 / WPF) with Clear Liquid Glass presets (<code>Crystal</code>, <code>Clear</code>, <code>Frosted</code>, <code>Lite</code>), bundled <strong>Outfit</strong>, <strong>DM Sans</strong>, and <strong>IBM Plex Mono</strong> fonts, per-game auto-capture profiles, external folder watch, and verified Drive backups. No accounts and no Electron runtime.
+    </td>
+  </tr>
+</table>
+
+### Capture Profiles
+
+| Preset | Output | Bitrate | Encoder Priority |
+| --- | --- | --- | --- |
+| **High** | `1080p` · `60 fps` | `12 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation (720p30)` |
+| **Balanced** | `1080p` · `30 fps` | `8 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation (720p30)` |
+| **Light** | `720p` · `30 fps` | `4 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation (720p30)` |
 
 ---
 
-## Installation
+## Install
 
-**Requirements:** Windows 11 x64 (build 22000 or newer). Both packages are self-contained and bundle the .NET 10 runtime and pinned FFmpeg binary.
+Requires **Windows 11 x64 (build 22000 or newer)**. Both downloads are self-contained and bundle the .NET 10 runtime and pinned FFmpeg binary.
 
-- **[Windows Installer (`RollClip-Setup-win-x64.exe`)](https://github.com/wozeky/RollClip/releases/download/v1.4.0/RollClip-Setup-win-x64.exe)** — Per-user setup, Start Menu shortcut, English and Turkish installer.
-- **[Portable Archive (`RollClip-win-x64.zip`)](https://github.com/wozeky/RollClip/releases/download/v1.4.0/RollClip-win-x64.zip)** — Extract to a folder and run `RollClip.exe`.
-
-Verify download integrity against the `.sha256` file on the [v1.4.0 release page](https://github.com/wozeky/RollClip/releases/tag/v1.4.0):
+| Package | Link | Notes |
+| --- | --- | --- |
+| **Windows Installer** | [`RollClip-Setup-win-x64.exe`](https://github.com/wozeky/RollClip/releases/download/v1.4.0/RollClip-Setup-win-x64.exe) | Per-user install, Start Menu shortcut, English &amp; Turkish wizard |
+| **Portable ZIP** | [`RollClip-win-x64.zip`](https://github.com/wozeky/RollClip/releases/download/v1.4.0/RollClip-win-x64.zip) | Extract to any folder and launch `RollClip.exe` |
+| **Checksums** | [`v1.4.0 Release`](https://github.com/wozeky/RollClip/releases/tag/v1.4.0) | `.sha256` files for verifying download integrity |
 
 ```powershell
 Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256
 ```
 
-### Quick Start
+1. Launch your game, refresh the window list from the top bar, and pick the game window.
+2. Select your replay buffer duration (`15–180 s`) and turn **Record** on.
+3. Press **`F8`** after a play to save a `1080p60` MP4 straight to `Videos\RollClip`.
+4. Open **Library** or **Clip Editor** to trim, export PNG/GIF, or copy to clipboard (`Ctrl+V`).
 
-1. Launch your game, refresh the window list from the top bar, and select the game window.
-2. Choose your replay buffer length (`15–180 s`) and toggle **Record** on.
-3. Press **`F8`** after a play to save a `1080p60` MP4 directly to `Videos\RollClip`.
-4. Open **Library** or **Clip Editor** to trim (`I` / `O`), step frames (`←` / `→`), drop bookmarks (`B`), export **PNG** or **GIF**, and copy straight to clipboard (`Ctrl+V`).
+> [!TIP]
+> RollClip opens in **English** by default and switches live between **English** and **Türkçe** under **Settings → Appearance &amp; Startup → Language · Dil**.
 
-> **Language:** RollClip starts in **English** and switches live between **English** and **Türkçe** under **Settings → Appearance & Startup → Language · Dil**.
->
-> **Upgrading from ClipBridge:** Close ClipBridge from the system tray and launch RollClip to carry over existing settings, library paths, and clips automatically.
+> [!NOTE]
+> **Upgrading from ClipBridge:** Exit ClipBridge from the system tray and launch RollClip. Existing settings, library paths, and clips are kept automatically.
+
+---
+
+## Editor Shortcuts
+
+<details>
+<summary><strong>View Clip Editor controls and PNG / GIF export limits</strong></summary>
+
+<br />
+
+| Control | Action |
+| --- | --- |
+| `Space` | Play / pause clip preview |
+| `←` / `→` | Step backward or forward one frame (`-1f` / `+1f`) |
+| `Shift+←` / `Shift+→` | Jump by larger interval |
+| `I` / `O` | Set trim start (In) and end (Out) |
+| `B` | Add timeline bookmark at playhead |
+| `0.25×` – `2×` | Change preview playback speed (does not alter exported video speed) |
+| **PNG** | Export current frame at source resolution to `Share` and copy to clipboard |
+| **GIF** | Export `0.25–15 s` selection as silent 12 fps looping GIF (max `640×640`) and copy to clipboard |
+
+</details>
 
 ---
 
 ## Build From Source
 
-Requires the **.NET 10 SDK**. The core library and unit tests build and run on both Windows and Linux; the desktop app targets Windows 11 x64.
+Requires the **.NET 10 SDK**. The core library and 147 unit tests build and pass on both Windows and Linux; the desktop app targets Windows 11 x64.
 
 ```powershell
 dotnet restore RollClip.slnx
@@ -78,24 +168,29 @@ dotnet build RollClip.slnx -c Release --no-restore
 dotnet test tests/RollClip.Tests/RollClip.Tests.csproj -c Release --no-build
 ```
 
-For live capture on Windows, install the pinned FFmpeg binary into the output `ffmpeg/` folder via `tools/Install-CaptureEngine.ps1`. Synthetic recording and archive benchmarks live in `tools/RollClip.Bench`.
+For live capture on Windows, bundle the pinned FFmpeg binary into the output `ffmpeg/` folder using `tools/Install-CaptureEngine.ps1`. Synthetic benchmarks live in `tools/RollClip.Bench`.
 
-### Repository Structure
+<details>
+<summary><strong>Repository structure</strong></summary>
+
+<br />
 
 | Path | Description |
 | --- | --- |
 | [`src/RollClip.App`](src/RollClip.App) | Native .NET 10 WPF app, WGC/GDI/DXGI capture, WASAPI process loopback, Clear Liquid Glass UI, and editor |
 | [`src/RollClip.Core`](src/RollClip.Core) | Rolling replay buffer, MP4/PNG/GIF export, clip store, backup verification, spring physics, and upload queue |
-| [`tests/RollClip.Tests`](tests/RollClip.Tests) | 147 unit tests covering replay timing, MP4 parsing, image/GIF export, diagnostics, and upload providers |
-| [`tools/`](tools) | FFmpeg installer script, synthetic benchmark suite (`RollClip.Bench`), and backdrop generator |
-| [`packaging/`](packaging) | Inno Setup per-user Windows installer script (`RollClip.iss`) |
+| [`tests/RollClip.Tests`](tests/RollClip.Tests) | 147 unit tests enforcing ≥ 80% `RollClip.Core` line coverage |
+| [`tools/`](tools) | FFmpeg installer script (`Install-CaptureEngine.ps1`), benchmark suite (`RollClip.Bench`), and backdrop generator |
+| [`packaging/`](packaging) | Inno Setup per-user Windows installer (`RollClip.iss`) |
 | [`docs/`](docs) | Architecture notes, benchmarks, screenshots, release notes, and [GitHub Pages](https://wozeky.github.io/RollClip/) site |
-| [`promo-video/`](promo-video) | Remotion TypeScript and Glass C++ pipelines for 60 fps vertical and landscape launch videos |
+| [`promo-video/`](promo-video) | Remotion TypeScript and Glass C++ pipelines for 60 fps vertical and landscape videos |
+
+</details>
 
 ---
 
-## Contributing & License
+## Contributing &amp; License
 
-Pull requests, bug reports, and hardware encoder validation notes are welcome. Make sure `dotnet test` passes with zero failures and see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/release-validation.md](docs/release-validation.md) for guidelines.
+Bug reports, hardware encoder validation notes, and pull requests are welcome. Check [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/release-validation.md](docs/release-validation.md) before opening a PR.
 
-RollClip is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for the full text. Third-party notices live in [`docs/licenses/`](docs/licenses/), and the bundled FFmpeg binary is distributed separately under LGPL terms.
+RollClip is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for details. Third-party notices live in [`docs/licenses/`](docs/licenses/), and the bundled FFmpeg executable is distributed separately under LGPL terms.
