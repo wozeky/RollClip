@@ -4,8 +4,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # Upstream rotates autobuilds. This release contains the previously verified LGPL engine,
 # its license and corresponding-source pointers. Never execute an unverified download.
-$url = "https://github.com/wozeky/RollClip/releases/download/v0.4.8/RollClip-win-x64.zip"
-$hash = "c86debe9ea5d28df6afe901ee5320c3c72ec9dfd4a341f4363f1e44f298e4d78"
+$url = "https://github.com/wozeky/RollClip/releases/download/v1.4.0/RollClip-win-x64.zip"
+$hash = "4055d0fc9017b261f062fa75638762706582e0408e1f9e9e7f89169876942888"
 $zip = Join-Path ([IO.Path]::GetTempPath()) ("rollclip-engine-" + [Guid]::NewGuid().ToString("N") + ".zip")
 try {
   curl.exe --fail --location --retry 2 --max-time 180 --output $zip $url
