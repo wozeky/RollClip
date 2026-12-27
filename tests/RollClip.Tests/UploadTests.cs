@@ -160,24 +160,32 @@ public sealed class UploadTests : IDisposable
         store.Add(clip);
         store.Add(waiting);
         var provider = new BlockingProvider();
-        var queue = new UploadQueue(store, [provider], () => 0);
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        queue.Enqueue(clip.Id, provider.Id);
-        queue.Enqueue(waiting.Id, provider.Id);
+        using var queue = new UploadQueue(store, [provider], () => 0);
+        Assert.NotNull(queue.Enqueue(clip.Id, provider.Id));
+        Assert.NotNull(queue.Enqueue(waiting.Id, provider.Id));
         Assert.True(queue.Cancel(waiting.Id));
+
+        // Bound each provider signal independently of disk I/O and worker shutdown.
+        using var stop = new CancellationTokenSource();
         var worker = queue.RunAsync(stop.Token);
-        await provider.Started.Task.WaitAsync(stop.Token);
-        Assert.True(queue.Cancel(clip.Id));
-        await provider.Stopped.Task.WaitAsync(stop.Token);
-        await stop.CancelAsync();
-        try { await worker; }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        try
+        {
+            await provider.Started.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.True(queue.IsActive(clip.Id));
+            Assert.True(queue.Cancel(clip.Id));
+            await provider.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            try { await worker.WaitAsync(TimeSpan.FromSeconds(15)); }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        }
 
         var reopened = new ClipStore(path);
         Assert.Equal(UploadState.Cancelled, reopened.Find(clip.Id)?.State);
         Assert.Equal(UploadState.Cancelled, reopened.Find(waiting.Id)?.State);
         Assert.True(File.Exists(clip.FilePath));
-        queue.Dispose();
     }
 
     [Fact]

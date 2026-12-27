@@ -111,6 +111,8 @@
 
 ## Install
 
+RollClip **1.4.0** is published under the GitHub release tag `v1.0.0-final`.
+
 Requires **Windows 11 x64 (build 22000 or newer)**. Both downloads are self-contained and bundle the .NET 10 runtime and pinned FFmpeg binary.
 
 | Package | Link | Notes |
