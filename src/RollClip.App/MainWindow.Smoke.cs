@@ -405,6 +405,9 @@ public partial class MainWindow
                 var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
                     new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true, SeparateMicrophone: true, Bookmarks: [0.8, 2.0]);
                 await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { }), "editor");
+                var compact = new ClipEditor(editorSample with { Bookmarks = [] }, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { });
+                compact.VerifyCompactEditor();
+                await ExportWindowPngAsync(compact, "editor-export");
                 double[]? savedMarks = null;
                 var review = new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _root, _settings.English,
                     marks => savedMarks = marks, "RollClip");

@@ -15,33 +15,31 @@
  </WindowChrome.WindowChrome>
 
  <Grid x:Name="EditorRoot" Background="#F4050507">
-  <!-- Cached Obsidian Sculptural Curves & Optical Refraction Ribbon -->
-  <Grid x:Name="EditorBackdrop" IsHitTestVisible="False">
-   <Grid.CacheMode>
-    <BitmapCache EnableClearType="False" RenderAtScale="1"/>
-   </Grid.CacheMode>
-   <Viewbox Stretch="UniformToFill">
-    <Canvas Width="900" Height="700">
-     <Path Data="M -60,480 C 240,340 580,580 960,360 L 960,740 L -60,740 Z" Stroke="#24FFFFFF" StrokeThickness="1.2">
-      <Path.Fill>
-       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#44161A26" Offset="0"/>
-        <GradientStop Color="#96050507" Offset="1"/>
-       </LinearGradientBrush>
-      </Path.Fill>
-     </Path>
-     <Path Data="M -40,565 C 260,645 580,475 940,595" Stroke="#22DCEEFF" StrokeThickness="1.2"/>
-     <Canvas Width="900" Height="700">
-      <Canvas.Effect>
-       <BlurEffect Radius="24" RenderingBias="Performance"/>
-      </Canvas.Effect>
-      <Path Data="M -40,480 C 260,580 620,450 940,640" Stroke="#546EC2FF" StrokeThickness="36" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -30,505 C 270,605 630,475 940,665" Stroke="#348878F0" StrokeThickness="18" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-      <Path Data="M -40,488 C 260,588 620,458 940,648" Stroke="#56FFFFFF" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-     </Canvas>
-    </Canvas>
-   </Viewbox>
-  </Grid>
+  <Grid.Resources>
+   <Style x:Key="TrackMute" TargetType="CheckBox">
+    <Setter Property="Template">
+     <Setter.Value>
+      <ControlTemplate TargetType="CheckBox">
+       <Border x:Name="Hit" Width="32" Height="32" CornerRadius="9" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+        <Grid>
+         <TextBlock x:Name="Glyph" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe Fluent Icons" FontSize="16" Foreground="#EEEEF3" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+         <Path x:Name="Slash" Visibility="Collapsed" Stroke="#FF8888" StrokeThickness="2" Data="M 6,6 L 24,24"/>
+        </Grid>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hit" Property="Background" Value="#22FFFFFF"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Hit" Property="BorderBrush" Value="White"/></Trigger>
+        <Trigger Property="IsChecked" Value="True">
+         <Setter TargetName="Slash" Property="Visibility" Value="Visible"/>
+         <Setter TargetName="Hit" Property="Background" Value="#20FF7777"/>
+         <Setter TargetName="Glyph" Property="Foreground" Value="#FFA0A0"/>
+        </Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate>
+     </Setter.Value>
+    </Setter>
+   </Style>
+  </Grid.Resources>
 
   <!-- Minimal Monochrome Title Bar -->
   <Grid Height="40" VerticalAlignment="Top" Panel.ZIndex="10">
@@ -83,8 +81,7 @@
     </Grid>
    </Border>
 
-   <!-- Single Piece Liquid Glass Editing Bar -->
-   <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="22" BlurRadius="8" BackdropTarget="{Binding ElementName=EditorBackdrop}" Margin="0,10,0,0">
+   <Border Grid.Row="1" Background="#15161A" BorderBrush="#32343B" BorderThickness="1" CornerRadius="18" Margin="0,10,0,0">
     <StackPanel Margin="16,10,16,10">
      <!-- Subrow 1: Tick-Line Trim Scrubber & Hairline Bookmark Rail + Mono Clock & Volume -->
      <Grid>
@@ -119,12 +116,6 @@
         <ComboBoxItem Content="1.5×" Tag="1.5"/>
         <ComboBoxItem Content="2×" Tag="2"/>
        </ComboBox>
-       <Button x:Name="FrameButton" Style="{StaticResource GlassButton}" Content="PNG" Click="Frame_Click"
-               ToolTip="{DynamicResource Str_SaveFrame}" AutomationProperties.Name="{DynamicResource Str_SaveFrame}"
-               IsEnabled="False" Padding="10,4" Margin="10,0,0,0" MinHeight="32"/>
-       <Button x:Name="GifButton" Style="{StaticResource GlassButton}" Content="GIF" Click="Gif_Click"
-               ToolTip="{DynamicResource Str_SaveGif}" AutomationProperties.Name="{DynamicResource Str_SaveGif}"
-               Padding="10,4" Margin="5,0,0,0" MinHeight="32"/>
       </StackPanel>
      </Grid>
 
@@ -167,15 +158,15 @@
       </Canvas>
 
       <!-- Center: Bookmark Jump + Quick Remove -->
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-       <ComboBox x:Name="BookmarkChoice" Width="96" MinHeight="32" SelectionChanged="Bookmark_Changed"
+      <StackPanel x:Name="BookmarkTools" Visibility="Collapsed" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+       <ComboBox x:Name="BookmarkChoice" Width="114" Tag="{DynamicResource Str_JumpBookmark}" MinHeight="32" SelectionChanged="Bookmark_Changed"
                  AutomationProperties.Name="{DynamicResource Str_JumpBookmark}" Margin="0,0,5,0"/>
-       <Button local:UiSounds.Cue="RemoveBookmark1" Style="{StaticResource DangerCircleButton}" Width="32" Height="32" MinHeight="32"
+       <Button x:Name="DeleteBookmark" local:UiSounds.Cue="RemoveBookmark1" Style="{StaticResource DangerCircleButton}" Width="32" Height="32" MinHeight="32"
                Content="{DynamicResource Str_Remove}" Tag="{StaticResource FluentTrash}" Click="RemoveBookmark_Click"/>
       </StackPanel>
       <!-- Right: Target Preset + Solid White Channel Pill + Circular Export Actions -->
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-       <ComboBox x:Name="ExportSizeChoice" Width="142" MinHeight="34" Margin="0,0,8,0"
+       <ComboBox x:Name="ExportSizeChoice" Width="116" MinHeight="34" Margin="0,0,8,0"
                  AutomationProperties.Name="{DynamicResource Str_FileSizeTarget}"/>
        <Button x:Name="SendDiscordButton" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_SendToDiscord}"
                Click="SendDiscord_Click" Padding="16,0" Height="38" MinHeight="38" Margin="0,0,8,0"/>
@@ -183,58 +174,53 @@
                Tag="{StaticResource FluentCopy}" Click="Discord_Click" Margin="0,0,5,0"/>
        <Button x:Name="SaveButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_SaveTrimmedCopy}"
                Tag="{StaticResource FluentSave}" Click="Save_Click" Margin="0,0,5,0"/>
-       <Button x:Name="OpenCopyButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_OpenShareCopy}"
-               Tag="{StaticResource FluentOpenExternal}" Click="OpenCopy_Click" IsEnabled="False" Margin="0,0,5,0"/>
-       <Button x:Name="OpenDiscordMessage" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_OpenMessage}"
-               Tag="{StaticResource FluentLink}" Click="OpenDiscordMessage_Click" Visibility="Collapsed" Margin="0,0,5,0"/>
-       <Button x:Name="CancelButton" Style="{StaticResource DangerCircleButton}" Content="{DynamicResource Str_Cancel}"
-               Tag="{StaticResource FluentDismiss}" Click="Cancel_Click" IsEnabled="False"/>
+       <Button x:Name="MoreExport" Style="{StaticResource GlassButton}" Padding="12,5" Click="MoreExport_Click" MinHeight="34"/>
       </StackPanel>
-
      </WrapPanel>
 
      <!-- Subrow 3: Hairline Trim Boundaries & Compact Audio/Replace Switches -->
-     <WrapPanel Margin="0,8,0,0">
+     <WrapPanel x:Name="OutputOptions" Margin="0,6,0,0">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
        <TextBlock Text="{DynamicResource Str_TrimRange}" FontFamily="{StaticResource BodyStrongFont}" FontWeight="SemiBold" FontSize="11"
                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="2,0,8,0"/>
-       <Button x:Name="StepBackButton" Style="{StaticResource GlassButton}" Content="-1f" Click="StepBack_Click"
-               MinHeight="28" Padding="8,4" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,0,4,0"
-               IsEnabled="False" ToolTip="{DynamicResource Str_StepBackFrame}" AutomationProperties.Name="{DynamicResource Str_StepBackFrame}"/>
-       <Button x:Name="StepForwardButton" Style="{StaticResource GlassButton}" Content="+1f" Click="StepForward_Click"
-               MinHeight="28" Padding="8,4" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,0,6,0"
-               IsEnabled="False" ToolTip="{DynamicResource Str_StepForwardFrame}" AutomationProperties.Name="{DynamicResource Str_StepForwardFrame}"/>
-       <Button local:UiSounds.Cue="SetStart1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_SetStartHere}"
+       <Button local:UiSounds.Cue="SetStart1" Style="{StaticResource GlassButton}" Content="[" AutomationProperties.Name="{DynamicResource Str_SetStartHere}" ToolTip="{DynamicResource Str_SetStartHere}"
                Click="SetStart_Click" MinHeight="28" Padding="10,4" FontSize="11.5" Margin="0,0,6,0"/>
        <TextBox x:Name="StartBox" Width="64" MinHeight="28" Padding="7,3" FontFamily="{StaticResource MonoFont}" FontSize="12"
                 AutomationProperties.Name="{DynamicResource Str_StartSecondsAria}"/>
        <TextBlock Text=" — " FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
        <TextBox x:Name="EndBox" Width="64" MinHeight="28" Padding="7,3" FontFamily="{StaticResource MonoFont}" FontSize="12"
                 AutomationProperties.Name="{DynamicResource Str_EndSecondsAria}" Margin="0,0,6,0"/>
-       <Button local:UiSounds.Cue="SetEnd1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_SetEndHere}"
+       <Button local:UiSounds.Cue="SetEnd1" Style="{StaticResource GlassButton}" Content="]" AutomationProperties.Name="{DynamicResource Str_SetEndHere}" ToolTip="{DynamicResource Str_SetEndHere}"
                Click="SetEnd_Click" MinHeight="28" Padding="10,4" FontSize="11.5"/>
       </StackPanel>
-      <StackPanel Margin="10,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
-       <CheckBox x:Name="Mute" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_Mute}" FontSize="12" Margin="0,0,12,0"/>
-       <CheckBox x:Name="IncludeMic" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_IncludeMic}" IsChecked="True" FontSize="12" Margin="0,0,12,0"/>
-       <CheckBox x:Name="ReplaceOriginal" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_ReplaceOriginal}" FontSize="12" Margin="0"/>
-      </StackPanel>
-     </WrapPanel>
-
-     <WrapPanel x:Name="OutputOptions" Margin="0,9,0,0" VerticalAlignment="Center">
-      <ComboBox x:Name="LayoutChoice" Width="158" MinHeight="32" Margin="0,0,14,0" VerticalAlignment="Center"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+       <CheckBox x:Name="MainMute" Style="{StaticResource TrackMute}" Tag="&#xE767;" Click="Track_Click" Margin="8,0,0,0"/>
        <TextBlock x:Name="MainLabel" VerticalAlignment="Center"/>
-       <Slider x:Name="MainGain" Minimum="0" Maximum="150" Value="100" Width="80" TickFrequency="5" IsSnapToTickEnabled="True" Margin="6,0" VerticalAlignment="Center"/>
+       <Slider x:Name="MainGain" Minimum="0" Maximum="150" Value="100" Width="68" TickFrequency="5" IsSnapToTickEnabled="True" Margin="6,0" VerticalAlignment="Center"/>
        <TextBlock Text="{Binding ElementName=MainGain, Path=Value, StringFormat={}{0:0}%}" Width="39" VerticalAlignment="Center"/>
       </StackPanel>
-      <StackPanel x:Name="MicPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" IsEnabled="{Binding ElementName=IncludeMic, Path=IsChecked}">
+      <StackPanel x:Name="MicPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+       <CheckBox x:Name="MicMute" Style="{StaticResource TrackMute}" Tag="&#xE720;" Click="Track_Click"/>
        <TextBlock Text="Mic" VerticalAlignment="Center"/>
-       <Slider x:Name="MicGain" Minimum="0" Maximum="150" Value="100" Width="80" TickFrequency="5" IsSnapToTickEnabled="True" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Mic"/>
+       <Slider x:Name="MicGain" Minimum="0" Maximum="150" Value="100" Width="68" TickFrequency="5" IsSnapToTickEnabled="True" Margin="6,0" VerticalAlignment="Center" AutomationProperties.Name="Mic"/>
        <TextBlock Text="{Binding ElementName=MicGain, Path=Value, StringFormat={}{0:0}%}" Width="39" VerticalAlignment="Center"/>
       </StackPanel>
-      <Button x:Name="PhoneButton" Style="{StaticResource GlassButton}" Click="Phone_Click" Padding="12,5" MinHeight="32"/>
       <Button x:Name="FindKills" Style="{StaticResource GlassButton}" Click="FindKills_Click" Padding="12,5" MinHeight="32" Margin="8,0,0,0"/>
+     </WrapPanel>
+     <WrapPanel x:Name="ExportPanel" Visibility="Collapsed" Margin="0,9,0,0">
+      <ComboBox x:Name="LayoutChoice" Width="158" MinHeight="32" Margin="0,0,14,0" VerticalAlignment="Center"/>
+      <Button x:Name="PhoneButton" Style="{StaticResource GlassButton}" Click="Phone_Click" Padding="12,5" MinHeight="32"/>
+       <Button x:Name="FrameButton" Style="{StaticResource GlassButton}" Content="PNG" Click="Frame_Click"
+               ToolTip="{DynamicResource Str_SaveFrame}" AutomationProperties.Name="{DynamicResource Str_SaveFrame}"
+               IsEnabled="False" Padding="10,4" Margin="10,0,0,0" MinHeight="32"/>
+       <Button x:Name="GifButton" Style="{StaticResource GlassButton}" Content="GIF" Click="Gif_Click"
+               ToolTip="{DynamicResource Str_SaveGif}" AutomationProperties.Name="{DynamicResource Str_SaveGif}"
+               Padding="10,4" Margin="5,0,0,0" MinHeight="32"/>
+       <Button x:Name="OpenCopyButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_OpenShareCopy}"
+               Tag="{StaticResource FluentOpenExternal}" Click="OpenCopy_Click" Visibility="Collapsed" IsEnabled="False" Margin="0,0,5,0"/>
+       <Button x:Name="OpenDiscordMessage" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_OpenMessage}"
+               Tag="{StaticResource FluentLink}" Click="OpenDiscordMessage_Click" Visibility="Collapsed" Margin="0,0,5,0"/>
+      <Button x:Name="ReplaceOriginal" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ReplaceOriginal}" Click="Replace_Click" Margin="8,0,0,0" Padding="12,4" MinHeight="32"/>
      </WrapPanel>
      <StackPanel x:Name="ScanOptions" Visibility="Collapsed" Margin="0,8,0,0">
       <WrapPanel>
@@ -254,17 +240,19 @@
        <Button x:Name="SkipKill" Style="{StaticResource GlassButton}" Click="SkipKill_Click" MinHeight="32" Padding="12,4" Margin="6,0,0,0"/>
        <Button x:Name="AcceptKills" Style="{StaticResource GlassButton}" Click="AcceptKills_Click" MinHeight="32" Padding="12,4" Margin="6,0,0,0"/>
       </WrapPanel>
+      <TextBlock x:Name="ReviewHint" Foreground="#CED0D8" FontSize="12" Margin="2,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
      </StackPanel>
 
-     <!-- Subrow 4: Subtle Export Progress & Editorial Hint/Feedback -->
-     <StackPanel Margin="0,7,0,0">
-      <ProgressBar x:Name="ExportProgress" Height="3" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,5"
-                   AutomationProperties.Name="{DynamicResource Str_ExportProgressAria}"/>
-      <TextBlock x:Name="Feedback" Style="{StaticResource Caption}" FontSize="11.5" TextWrapping="Wrap"
-                 AutomationProperties.LiveSetting="Polite" Text="{DynamicResource Str_EditorHint}"/>
-     </StackPanel>
+     <DockPanel>
+      <Button x:Name="CancelButton" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_Cancel}" Click="Cancel_Click" Padding="12,4" Margin="10,5,0,0" MinHeight="28"/>
+      <StackPanel VerticalAlignment="Center">
+       <ProgressBar x:Name="ExportProgress" Height="3" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,6,0,0"
+                    AutomationProperties.Name="{DynamicResource Str_ExportProgressAria}"/>
+       <TextBlock x:Name="Feedback" Style="{StaticResource Caption}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+      </StackPanel>
+     </DockPanel>
     </StackPanel>
-   </local:ChromeGlass>
+   </Border>
   </Grid>
   <Canvas x:Name="EditorFxCanvas" Panel.ZIndex="30" IsHitTestVisible="False"/>
  </Grid>
