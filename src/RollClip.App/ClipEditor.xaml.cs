@@ -43,7 +43,7 @@ public partial class ClipEditor : Window
     private double[] _bookmarks;
     private bool _refreshingBookmarks;
 
-    internal ClipEditor(Clip clip, string folder, string dataRoot, bool english, Action<double[]> storeBookmarks)
+    internal ClipEditor(Clip clip, string folder, string dataRoot, bool english, Action<double[]> storeBookmarks, string? feedName = null)
     {
         InitializeComponent();
         _clip = clip;
@@ -71,6 +71,15 @@ public partial class ClipEditor : Window
         FindKills.Content = EnglishUi.Choose(english, "Kill bul", "Find kills");
         FindKills.ToolTip = EnglishUi.Choose(english, "Yalnızca bu MP4’ü yerel olarak tara ve işaretle", "Scan only this MP4 locally and add bookmarks");
         ScanVideo.Content = EnglishUi.Choose(english, "MP4’ü tara", "Scan MP4");
+        ScanName.Text = feedName ?? "";
+        DetailedScan.Content = EnglishUi.Choose(english, "Hassas", "Detailed");
+        DetailedScan.ToolTip = EnglishUi.Choose(english, "Saniyede 4 kare · Daha yavaş", "4 frames per second · Slower");
+        ScanRange.Content = EnglishUi.Choose(english, "Seçili aralık", "Trim range");
+        PreviewKill.Content = EnglishUi.Choose(english, "İzle", "Preview");
+        SkipKill.Content = EnglishUi.Choose(english, "Çıkar", "Skip");
+        AcceptKills.Content = EnglishUi.Choose(english, "İşaretleri kaydet", "Save markers");
+        UndoScan.Content = EnglishUi.Choose(english, "Geri al", "Undo");
+        UndoScan.ToolTip = EnglishUi.Choose(english, "Son taramanın eklediği işaretleri kaldır", "Remove bookmarks added by the last scan");
         ScanGame.SelectionChanged += (_, _) => ScanName.IsEnabled = ScanGame.SelectedIndex != 2;
         ScanGame.SelectedIndex = clip.Game?.ToLowerInvariant() switch
         {
@@ -291,17 +300,21 @@ public partial class ClipEditor : Window
             StoreBookmarks([.. _bookmarks.Where((_, item) => item != index)]);
     }
 
-    private void StoreBookmarks(double[] bookmarks)
+    private bool StoreBookmarks(double[] bookmarks)
     {
         try
         {
             _storeBookmarks(bookmarks);
             _bookmarks = bookmarks;
+            _lastScanAdds = _lastScanAdds.Intersect(bookmarks).ToArray();
+            if (_lastScanAdds.Length == 0) UndoScan.Visibility = Visibility.Collapsed;
             RefreshBookmarks();
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Feedback.Text = EnglishUi.Choose(_english, "Yer imleri kaydedilemedi.", "Could not save bookmarks.");
+            return false;
         }
     }
 
@@ -460,12 +473,96 @@ public partial class ClipEditor : Window
         });
     }
 
+    private readonly List<double> _suggestions = [];
+    private double[] _lastScanAdds = [];
+
     private void FindKills_Click(object sender, RoutedEventArgs args)
     {
         ScanOptions.Visibility = ScanOptions.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-        if (ScanOptions.IsVisible) Feedback.Text = EnglishUi.Choose(_english,
-            "Beta · CS2 ve Valorant için görünen adını gir. Yalnızca bu video taranır. İşaretleri kontrol et.",
-            "Beta · Enter the visible name for CS2 or Valorant. Only this video is scanned. Review the markers.");
+        if (ScanOptions.IsVisible)
+        {
+            Feedback.Text = EnglishUi.Choose(_english,
+                "Beta · CS2 ve Valorant için görünen adını gir. İşaretler onayından sonra kaydedilir.",
+                "Beta · Enter the visible name for CS2 or Valorant. Review markers before saving.");
+        }
+    }
+
+    internal void VerifyKillReview()
+    {
+        ScanOptions.Visibility = Visibility.Visible;
+        DetailedScan.IsChecked = true;
+        _suggestions.AddRange([0.25, 1.5]);
+        ShowSuggestions();
+        SkipKill_Click(this, new RoutedEventArgs());
+        AcceptKills_Click(this, new RoutedEventArgs());
+        if (!_bookmarks.SequenceEqual(new[] { 0.8, 1.5, 2.0 }))
+            throw new InvalidOperationException("Review added a skipped marker.");
+        UndoScan_Click(this, new RoutedEventArgs());
+        _suggestions.AddRange([0.25, 1.5]);
+        ShowSuggestions();
+        Feedback.Text = EnglishUi.Choose(_english, "2 öneri · Yanlışları çıkar, kalanları kaydet.",
+            "2 suggestions · Skip false matches and save the rest.");
+    }
+
+    private void ShowSuggestions(int selected = 0)
+    {
+        ReviewPanel.Visibility = _suggestions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Suggestion.ItemsSource = _suggestions.Select((t, i) => $"{i+1}/{_suggestions.Count}  ·  {FormatPosition(t)}").ToArray();
+        Suggestion.SelectedIndex = Math.Min(selected, _suggestions.Count - 1);
+    }
+
+    private void PreviewKill_Click(object sender, RoutedEventArgs args)
+    {
+        var index = Suggestion.SelectedIndex;
+        if (_export is not null || index < 0) return;
+        if (!_mediaReady)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, "Video önizlemesi hazır değil.", "Video preview is unavailable.");
+            return;
+        }
+        var at = _suggestions[index];
+        var start = Math.Max(0, at - 3);
+        Timeline.Value = start;
+        Preview.Position = TimeSpan.FromSeconds(start);
+        _previewEnd = Math.Min(_duration, at + 2);
+        SetPlaying(true);
+    }
+
+    private void SkipKill_Click(object sender, RoutedEventArgs args)
+    {
+        var index = Suggestion.SelectedIndex;
+        if (index < 0 || _export is not null) return;
+        _suggestions.RemoveAt(index);
+        ShowSuggestions(index);
+        if (_suggestions.Count == 0)
+            Feedback.Text = EnglishUi.Choose(_english, "Öneriler temizlendi.", "Suggestions cleared.");
+    }
+
+    private void AcceptKills_Click(object sender, RoutedEventArgs args)
+    {
+        if (_export is not null || _suggestions.Count == 0) return;
+        var merged = RecordedHud.MergeMarkers(_bookmarks, _suggestions, _duration);
+        var added = merged.Except(_bookmarks).ToArray();
+        if (added.Length == 0)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, "İşaretler zaten mevcut veya sınır dolu.", "Already marked or bookmark limit reached.");
+            return;
+        }
+        if (!StoreBookmarks(merged)) return;
+        _lastScanAdds = added;
+        UndoScan.Visibility = Visibility.Visible;
+        _suggestions.Clear();
+        ShowSuggestions();
+        Feedback.Text = EnglishUi.Choose(_english, $"{added.Length} işaret kaydedildi.", $"Saved {added.Length} bookmarks.");
+    }
+
+    private void UndoScan_Click(object sender, RoutedEventArgs args)
+    {
+        if (_export is not null || _lastScanAdds.Length == 0) return;
+        if (!StoreBookmarks([.. _bookmarks.Except(_lastScanAdds)])) return;
+        _lastScanAdds = [];
+        UndoScan.Visibility = Visibility.Collapsed;
+        Feedback.Text = EnglishUi.Choose(_english, "Son taramanın işaretleri kaldırıldı.", "Removed the last scan’s bookmarks.");
     }
 
     private async void ScanVideo_Click(object sender, RoutedEventArgs args)
@@ -483,10 +580,13 @@ public partial class ClipEditor : Window
             Feedback.Text = EnglishUi.Choose(_english, "Video hazır değil veya 100 işaret sınırına ulaşıldı.", "Video unavailable or 100 bookmarks reached.");
             return;
         }
+        double from = 0, until = _duration;
+        if (ScanRange.IsChecked == true && !TryReadRange(out from, out until)) return;
+        var plan = new ScanWindow(from, until, _duration, DetailedScan.IsChecked == true);
+        var existing = _bookmarks;
         using var stop = new CancellationTokenSource();
         SetExportState(stop);
         var progress = StartProgress(stop);
-        var duration = _duration;
         Feedback.Text = EnglishUi.Choose(_english, "Video yerel olarak taranıyor…", "Scanning video locally…");
         try
         {
@@ -495,23 +595,26 @@ public partial class ClipEditor : Window
                 var scanner = new RecordedFeed(game, name);
                 var found = new List<double>();
                 long ms = 0;
-                await foreach (var frame in KillSources.FramesAsync(_clip.FilePath, false, stop.Token))
+                await foreach (var frame in KillSources.FramesAsync(_clip.FilePath, false, stop.Token, plan))
                 {
-                    if (await scanner.ObserveAsync(frame, ms) > 0)
-                        found.Add(Math.Max(0, ms - 500) / 1000d);
-                    ms += 500;
-                    progress.Report(Math.Min(1, ms / (duration * 1000)));
-                    if (found.Count >= 100) break;
+                    if (await scanner.ObserveAsync(frame, ms) > 0 &&
+                        plan.Marker(scanner.EventTime) is double at &&
+                        existing.All(t => Math.Abs(t - at) >= 0.25) && !found.Contains(at))
+                        found.Add(at);
+                    ms += 1000 / plan.Fps;
+                    progress.Report(Math.Min(1, ms / (plan.Length * 1000)));
+                    if (found.Count + existing.Length >= 100) break;
                 }
                 return found;
             }, stop.Token);
             stop.Token.ThrowIfCancellationRequested();
-            var merged = RecordedHud.MergeMarkers(_bookmarks, markers, duration);
-            int added = merged.Length - _bookmarks.Length;
-            Feedback.Text = added > 0
-                ? EnglishUi.Choose(_english, $"{added} yeni kill işareti eklendi.", $"Added {added} kill bookmarks.")
+            _suggestions.Clear();
+            _suggestions.AddRange(markers);
+            ShowSuggestions();
+            Feedback.Text = markers.Count > 0
+                ? EnglishUi.Choose(_english, $"{markers.Count} öneri · Yanlışları çıkar, kalanları kaydet.",
+                    $"{markers.Count} suggestions · Skip false matches and save the rest.")
                 : EnglishUi.Choose(_english, "Yeni kill işareti bulunamadı.", "No new kill bookmarks found.");
-            if (added > 0) StoreBookmarks(merged);
         }
         catch (Exception ex)
         {

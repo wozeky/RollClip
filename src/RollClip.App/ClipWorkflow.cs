@@ -285,7 +285,7 @@ public partial class MainWindow
             ShowWindow();
             var shareDir = Path.Combine(_clipsPath, T("Paylaşım", "Share"));
             var editor = new ClipEditor(clip, shareDir, _root, _settings.English,
-                bookmarks => _store?.Change(clip.Id, current => current with { Bookmarks = bookmarks })) { Owner = this };
+                bookmarks => _store?.Change(clip.Id, current => current with { Bookmarks = bookmarks }), _settings.KillAlias) { Owner = this };
             if (prepareDiscord)
                 editor.PrepareDiscordOnOpen();
             if (editor.ShowDialog() == true && editor.SavedPath is { } path)

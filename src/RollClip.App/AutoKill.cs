@@ -55,6 +55,7 @@ public partial class MainWindow
             try
             {
                 await previous;
+                await using var reader = new KillSources.SegmentReader();
                 RecordedFeed? scanner = null;
                 string? last = null;
                 int failures = 0;
@@ -74,10 +75,8 @@ public partial class MainWindow
                     int count = 0;
                     try
                     {
-                        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-                        limit.CancelAfter(TimeSpan.FromSeconds(3));
-                        await foreach (var pixels in KillSources.FramesAsync(frame.Path, true, limit.Token))
-                            count = await scanner.ObserveAsync(pixels, frame.StartMs);
+                        var pixels = await reader.ReadAsync(frame.Path, token);
+                        count = await scanner.ObserveAsync(pixels, frame.StartMs);
                         failures = 0;
                     }
                     catch (Exception e) when (!token.IsCancellationRequested &&
@@ -94,7 +93,7 @@ public partial class MainWindow
                         _lastSignal = Environment.TickCount64;
                         // Two matching samples confirm a change. Mark its first appearance.
                         if (count > 0 && capture.BufferedDuration is not null)
-                            _killStreak.Add(count, frame.StartMs - 1000);
+                            _killStreak.Add(count, scanner.EventTime);
                     });
                 }
             }

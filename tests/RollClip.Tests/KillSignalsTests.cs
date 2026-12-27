@@ -270,4 +270,98 @@ public sealed class KillSignalsTests
         Assert.Equal(merged, RecordedHud.MergeMarkers(merged, hits, 5));
         Assert.Equal(100, RecordedHud.MergeMarkers([150], Enumerable.Range(0, 120).Select(i => (double)i), 160).Length);
     }
+
+    [Fact]
+    public void RapidRowsGetIndividualConfirmationTimes()
+    {
+        var feed = new FeedTracker();
+        feed.Observe([], 0);
+        feed.Observe([], 500);
+        Assert.Equal(0, feed.Observe(["One"], 1100));
+        Assert.Equal(1, feed.Observe(["Two", "One"], 1600));
+        Assert.Equal(1100, feed.EventTime);
+        Assert.Equal(1, feed.Observe(["Two", "Three", "One"], 2100));
+        Assert.Equal(1600, feed.EventTime);
+        Assert.Equal(1, feed.Observe(["Three", "Two"], 2600));
+        Assert.Equal(2100, feed.EventTime);
+        Assert.Equal(0, feed.Observe(["Three", "Two"], 3100));
+    }
+
+    [Theory]
+    [InlineData("ALPH4X")]
+    [InlineData("ALPHAXX")]
+    [InlineData("ALPAX")]
+    public void DoesNotReplayMinorOcrChanges(string changed)
+    {
+        var feed = new FeedTracker();
+        feed.Observe(["ALPHAX"], 0);
+        feed.Observe(["ALPHAX"], 500);
+        Assert.Equal(0, feed.Observe([changed], 1000));
+        Assert.Equal(0, feed.Observe([changed], 1500));
+        Assert.Equal(0, feed.Observe(["ALPHAX"], 2000));
+    }
+
+    [Fact]
+    public void SimilarButSimultaneouslyVisibleOpponentsAreSeparate()
+    {
+        var feed = new FeedTracker();
+        feed.Observe(["ALPHA1"], 0);
+        feed.Observe(["ALPHA1"], 500);
+        feed.Observe(["ALPHA1","ALPHA2"], 1000);
+        Assert.Equal(1, feed.Observe(["ALPHA1","ALPHA2"], 1500));
+    }
+
+    [Fact]
+    public void KdaBounceAndImpossibleJumpDoNotRewriteScore()
+    {
+        var kda = new RecordedKda();
+        long ms = 0;
+        int Pair(int kills)
+        {
+            kda.Observe($"{kills}/0/0", ms += 500);
+            int hits = kda.Observe($"{kills}/0/0", ms += 500);
+            Assert.Equal(ms-500, kda.EventTime);
+            return hits;
+        }
+        Assert.Equal(0, Pair(8));
+        Assert.Equal(0, Pair(5));
+        Assert.Equal(0, Pair(8));
+        Assert.Equal(0, Pair(88));
+        Assert.Equal(1, Pair(9));
+    }
+
+    [Theory]
+    [InlineData(false,2)]
+    [InlineData(true,4)]
+    public void RangeContextConfirmsWithoutPublishingOutsideSelection(bool detailed, int fps)
+    {
+        var plan = new ScanWindow(11.5, 20, 30, detailed);
+        Assert.Equal(fps, plan.Fps);
+        Assert.Equal(9.5, plan.Start);
+        Assert.Equal(11.5, plan.Length);
+        Assert.Null(plan.Marker(1500));
+        Assert.Equal(11.5, plan.Marker(2000));
+        Assert.Equal(19.75, plan.Marker(10250));
+        Assert.Null(plan.Marker(10500));
+        plan = new ScanWindow(.25, 29.5, 30, detailed);
+        Assert.Equal(0, plan.Start);
+        Assert.Equal(30, plan.Length);
+    }
+
+    [Fact]
+    public void OnlyOneFlaggedRandomAccessVideoUnitQualifiesForStreaming()
+    {
+        var ts = new byte[188];
+        ts[0] = 0x47; ts[1] = 0x41; ts[3] = 0x30; ts[4] = 1; ts[5] = 0x40;
+        ts[8] = 1; ts[9] = 0xe0;
+        var audio = ts.ToArray(); audio[9] = 0xc0;
+        Assert.True(ReplayTransport.HasSingleVideoStart([.. audio, .. ts]));
+        Assert.False(ReplayTransport.HasSingleVideoStart(audio));
+        Assert.False(ReplayTransport.HasSingleVideoStart([.. ts, .. ts]));
+        Assert.False(ReplayTransport.HasSingleVideoStart(ts.AsSpan(1)));
+        ts[4] = 183;
+        Assert.False(ReplayTransport.HasSingleVideoStart(ts));
+        ts[0] = 1;
+        Assert.False(ReplayTransport.HasSingleVideoStart(ts));
+    }
 }

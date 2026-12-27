@@ -236,14 +236,25 @@
       <Button x:Name="PhoneButton" Style="{StaticResource GlassButton}" Click="Phone_Click" Padding="12,5" MinHeight="32"/>
       <Button x:Name="FindKills" Style="{StaticResource GlassButton}" Click="FindKills_Click" Padding="12,5" MinHeight="32" Margin="8,0,0,0"/>
      </WrapPanel>
-     <WrapPanel x:Name="ScanOptions" Visibility="Collapsed" Margin="0,8,0,0">
+     <StackPanel x:Name="ScanOptions" Visibility="Collapsed" Margin="0,8,0,0">
+      <WrapPanel>
       <ComboBox x:Name="ScanGame" SelectedIndex="0" Width="128" MinHeight="32" AutomationProperties.Name="Game">
        <ComboBoxItem Content="Valorant"/><ComboBoxItem Content="CS2"/><ComboBoxItem Content="LoL"/>
       </ComboBox>
-      <TextBox x:Name="ScanName" Width="220" MaxLength="32" Margin="8,0" MinHeight="32"
+      <TextBox x:Name="ScanName" Width="190" MaxLength="32" Margin="8,0" MinHeight="32"
                AutomationProperties.Name="{DynamicResource Str_KillName}" Tag="{DynamicResource Str_KillName}"/>
+      <CheckBox x:Name="ScanRange" Style="{StaticResource AnimatedCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <CheckBox x:Name="DetailedScan" Style="{StaticResource AnimatedCheckBox}" VerticalAlignment="Center" Margin="0,0,10,0"/>
       <Button x:Name="ScanVideo" Style="{StaticResource GlassButton}" Click="ScanVideo_Click" Padding="12,5" MinHeight="32"/>
-     </WrapPanel>
+      <Button x:Name="UndoScan" Visibility="Collapsed" Style="{StaticResource GlassButton}" Click="UndoScan_Click" Padding="10,4" MinHeight="32" Margin="6,0,0,0"/>
+      </WrapPanel>
+      <WrapPanel x:Name="ReviewPanel" Visibility="Collapsed" Margin="0,7,0,0">
+       <ComboBox x:Name="Suggestion" Width="168" MinHeight="32" AutomationProperties.Name="{DynamicResource Str_TimelineBookmarks}"/>
+       <Button x:Name="PreviewKill" Style="{StaticResource GlassButton}" Click="PreviewKill_Click" MinHeight="32" Padding="12,4" Margin="8,0,0,0"/>
+       <Button x:Name="SkipKill" Style="{StaticResource GlassButton}" Click="SkipKill_Click" MinHeight="32" Padding="12,4" Margin="6,0,0,0"/>
+       <Button x:Name="AcceptKills" Style="{StaticResource GlassButton}" Click="AcceptKills_Click" MinHeight="32" Padding="12,4" Margin="6,0,0,0"/>
+      </WrapPanel>
+     </StackPanel>
 
      <!-- Subrow 4: Subtle Export Progress & Editorial Hint/Feedback -->
      <StackPanel Margin="0,7,0,0">

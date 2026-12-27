@@ -15,6 +15,10 @@ internal sealed class RecordedFeed(string game, string alias)
     private readonly string _name = Normalize(alias);
     private readonly byte[] _mask = new byte[Width * Height * 4];
 
+    public long EventTime => game == "LoL" ? _score.EventTime : _feed.EventTime;
+    private byte[]? _previousMask;
+    private OcrResult? _lastResult;
+
     private static string Normalize(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
 
     public async Task<int> ObserveAsync(byte[] pixels, long ms)
@@ -40,20 +44,37 @@ internal sealed class RecordedFeed(string game, string alias)
         bool Row(int y) => Panel(Width / 5, Width * 3 / 4, y, true) && Panel(Width * 3 / 4, Width, y, false);
         if (!league && !cs && !Enumerable.Range(0, height / 5).Any(i => Row(i * 5))) return _feed.Observe([], ms);
 
-        Array.Fill(_mask, (byte)255);
+        int size = Width * height * zoom * zoom;
+        Array.Fill(_mask, (byte)255, 0, size);
+        int goldPixels = 0, bluePixels = 0;
         for (int y = 0; y < height; y++)
         for (int x = 0; x < Width; x++)
         {
             int offset = (y * Width + x) * 4;
             int r = pixels[offset+2], g = pixels[offset+1], b = pixels[offset];
-            if (cs ? !IsCsName(r,g,b,true) && !IsCsName(r,g,b,false) : !FeedGeometry.IsLetter(r,g,b)) continue;
+            if (cs)
+            {
+                if (IsCsName(r,g,b,true)) goldPixels++;
+                else if (IsCsName(r,g,b,false)) bluePixels++;
+                else continue;
+            }
+            else if (!FeedGeometry.IsLetter(r,g,b)) continue;
             int pos = (y * Width * zoom + x) * zoom;
             _mask[pos] = 0;
             if (zoom == 2) _mask[pos+1] = _mask[pos+Width*2] = _mask[pos+Width*2+1] = 0;
         }
-        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(_mask.AsBuffer(0, Width * height * zoom * zoom),
-            BitmapPixelFormat.Gray8, Width * zoom, height * zoom);
-        var result = await _engine.RecognizeAsync(bitmap);
+        if (cs && (goldPixels < 9 || bluePixels < 9)) return _feed.Observe([], ms);
+        // Reuse OCR only on a byte-identical text mask. Still run tracking
+        // and validate team colors on the current frame.
+        _previousMask ??= new byte[size];
+        if (_lastResult is null || !_mask.AsSpan(0, size).SequenceEqual(_previousMask))
+        {
+            using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(_mask.AsBuffer(0, size),
+                BitmapPixelFormat.Gray8, Width * zoom, height * zoom);
+            _lastResult = await _engine.RecognizeAsync(bitmap);
+            Array.Copy(_mask, _previousMask, size);
+        }
+        var result = _lastResult;
         if (league) return _score.Observe(result.Text, ms);
 
         int Team(OcrWord word)
