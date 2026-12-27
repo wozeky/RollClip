@@ -10,16 +10,11 @@ namespace RollClip.App;
 internal static class KillSources
 {
     internal static async IAsyncEnumerable<byte[]> FramesAsync(string path, bool segment,
-        [EnumeratorCancellation] CancellationToken token)
+        [EnumeratorCancellation] CancellationToken token, ScanWindow? plan = null)
     {
-        if (!Path.IsPathFullyQualified(path) || new Uri(path).IsUnc ||
-            !Path.GetExtension(path).Equals(segment ? ".ts" : ".mp4", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Expected a local replay.");
+        Validate(path, segment);
         token.ThrowIfCancellationRequested();
-        var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe"))
-        {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
-        };
+        var info = CreateInfo();
         void Add(params string[] args)
         {
             foreach (var arg in args) info.ArgumentList.Add(arg);
@@ -29,13 +24,14 @@ internal static class KillSources
         // The encoder forces one keyframe per second. Avoid decoding the whole
         // game stream during capture. Saved MP4s may have much longer GOPs.
         if (segment) Add("-skip_frame", "nokey");
+        if (plan is { } range && range.Start > 0)
+            Add("-ss", range.Start.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
         Add("-f", segment ? "mpegts" : "mov", "-i", path, "-map", "0:v:0", "-an", "-sn", "-dn");
         if (segment) Add("-frames:v", "1");
-        var crop = "crop=iw/3:ih/3:iw-ow:0,scale=640:360:flags=bilinear";
-        Add("-vf", segment ? crop : "fps=2," + crop, "-pix_fmt", "bgra", "-threads", "1", "-f", "rawvideo", "pipe:1");
-        using var decoder = Process.Start(info) ?? throw new IOException("Cannot start video decoder.");
-        try { decoder.PriorityClass = ProcessPriorityClass.BelowNormal; }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        if (plan is { } scan)
+            Add("-t", scan.Length.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+        Add("-vf", segment ? Crop : $"fps={plan?.Fps ?? 2}:start_time=0," + Crop, "-pix_fmt", "bgra", "-threads", "1", "-f", "rawvideo", "pipe:1");
+        using var decoder = Launch(info);
         using var stop = token.Register(() =>
         {
             try { decoder.Kill(); }
@@ -63,6 +59,120 @@ internal static class KillSources
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             await decoder.WaitForExitAsync();
             await errors;
+        }
+    }
+
+    private const string Crop = "crop=iw/3:ih/3:iw-ow:0,scale=640:360:flags=bilinear";
+
+    private static void Validate(string path, bool segment)
+    {
+        if (!Path.IsPathFullyQualified(path) || new Uri(path).IsUnc ||
+            !Path.GetExtension(path).Equals(segment ? ".ts" : ".mp4", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Expected a local replay.");
+    }
+
+    private static ProcessStartInfo CreateInfo() => new(Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe"))
+    {
+        UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+    };
+
+    private static Process Launch(ProcessStartInfo info)
+    {
+        var decoder = Process.Start(info) ?? throw new IOException("Cannot start video decoder.");
+        try { decoder.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return decoder;
+    }
+
+    // One process per active capture, one request in flight. Any ambiguity
+    // drops back to the independent file reader for the rest of the session.
+    internal sealed class SegmentReader : IAsyncDisposable
+    {
+        private Process? _decoder;
+        private Task _errors = Task.CompletedTask;
+        private byte[] _input = [];
+        private readonly byte[] _output = new byte[RecordedHud.Width * RecordedHud.Height * 4];
+        private bool _standalone;
+        internal int? DecoderId => _decoder?.Id;
+
+        internal async Task<byte[]> ReadAsync(string path, CancellationToken token)
+        {
+            Validate(path, true);
+            token.ThrowIfCancellationRequested();
+            if (!_standalone)
+            {
+                try
+                {
+                    int length = await LoadAsync(path, token);
+                    if (length > 0 && ReplayTransport.HasSingleVideoStart(_input.AsSpan(0, length)))
+                    {
+                        _decoder ??= Start();
+                        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        limit.CancelAfter(TimeSpan.FromSeconds(2));
+                        using var stop = limit.Token.Register(Stop);
+                        // Drain concurrently. Both pipes can fill well before the end of a segment.
+                        var read = _decoder.StandardOutput.BaseStream.ReadExactlyAsync(_output, limit.Token);
+                        var write = _decoder.StandardInput.BaseStream.WriteAsync(_input.AsMemory(0, length), limit.Token);
+                        await Task.WhenAll(read.AsTask(), write.AsTask());
+                        limit.Token.ThrowIfCancellationRequested();
+                        return _output;
+                    }
+                }
+                catch (Exception e) when (!token.IsCancellationRequested &&
+                    e is IOException or InvalidOperationException or OperationCanceledException) { }
+                await DisposeAsync();
+                _standalone = true;
+            }
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(3));
+            byte[]? sample = null;
+            await foreach (var pixels in FramesAsync(path, true, timeout.Token)) sample = pixels;
+            return sample ?? throw new InvalidDataException("No keyframe.");
+        }
+
+        private async Task<int> LoadAsync(string path, CancellationToken token)
+        {
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            if (stream.Length is < 188 or > 8388608) return 0;
+            int length = (int)stream.Length;
+            if (_input.Length < length) _input = new byte[Math.Max(length, Math.Min(8388608, length * 2))];
+            await stream.ReadExactlyAsync(_input.AsMemory(0, length), token);
+            return length;
+        }
+
+        private Process Start()
+        {
+            var info = CreateInfo();
+            info.RedirectStandardInput = true;
+            foreach (var arg in new[] { "-nostdin", "-hide_banner", "-loglevel", "error",
+                "-protocol_whitelist", "pipe", "-threads", "1", "-filter_threads", "1",
+                // The recorder writes no B frames. Do not wait for the next
+                // segment to release this keyframe or estimate frame rate.
+                "-flags", "+low_delay", "-fpsprobesize", "0", "-analyzeduration", "1", "-probesize", "8192", "-skip_frame", "nokey",
+                "-f", "mpegts", "-i", "pipe:0", "-map", "0:v:0", "-an", "-sn", "-dn",
+                "-vf", Crop, "-pix_fmt", "bgra", "-threads", "1", "-fps_mode", "passthrough",
+                "-flush_packets", "1", "-f", "rawvideo", "pipe:1" })
+                info.ArgumentList.Add(arg);
+            var process = Launch(info);
+            _errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
+            return process;
+        }
+
+        private void Stop()
+        {
+            try { _decoder?.Kill(); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_decoder is null) return;
+            Stop();
+            using var decoder = _decoder;
+            _decoder = null;
+            await decoder.WaitForExitAsync();
+            await _errors;
         }
     }
 }

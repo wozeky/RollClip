@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Review suggested kill markers before saving, preview or skip individual events and undo the latest batch. Scan a trim range at 2 or 4 fps.
+- Reuse the local video decoder for compatible segments, confirm overlapping rows independently and ignore transient OCR score drops.
+
 - Added an editor-only setting to lock capture and window discovery without deleting game profiles.
 - Scan recorded MP4s for kill bookmarks in the editor. Optional auto clips now analyze only completed WGC video segments, with fresh opt-in required. Removed CS2 configuration writes and listener, League API polling, direct screen OCR, headshot labels and live kill counts. See the README for older CS2 setup cleanup.
 
