@@ -1,3 +1,11 @@
-# Agent Instructions
+# Agent Guidelines
 
-Her görevde önce `.agent/rules/` kurallarına uy ve yapılan işe uyan `.agent/skills/` becerilerini kullanıcı ayrıca istemeden otomatik olarak yükleyip uygula.
+RollClip is a native Windows 11 x64 instant replay and game clipping application written in C# (.NET 10 / WPF).
+
+## Build and Verification
+
+- Build and test the solution with `dotnet build RollClip.slnx -c Release` and `dotnet test tests/RollClip.Tests/RollClip.Tests.csproj -c Release --no-build`.
+- Keep `RollClip.Core` line coverage at or above 80% with zero vulnerable NuGet dependencies.
+- Keep shared `home.png`, `library.png`, and `editor.png` screenshots synchronized between `docs/screenshots/` and `promo-video/public/screenshots/`.
+- Keep release version references aligned across `src/RollClip.App/RollClip.App.csproj`, `README.md`, `CHANGELOG.md`, and `docs/index.html`.
+- Promo-video production guides live under `.agents/skills/rollclip-*`.
