@@ -14,6 +14,7 @@ public partial class MainWindow
     private KillStreak _killStreak = new();
     private long _lastSignal;
     private bool _killLinked;
+    private int _sessionKills;
     private string _killGame = "";
     private string KillTokenPath => Path.Combine(_root, "cs2-gsi.token");
 
@@ -76,6 +77,7 @@ public partial class MainWindow
         _killStreak = new();
         _killGame = "";
         _killLinked = false;
+        _sessionKills = 0;
         KillStatus.Text = "";
         if (!_settings.AutoKills || !_armed || _shutdown.IsCancellationRequested) return;
         var hwnd = _activeCaptureWindow;
@@ -104,18 +106,22 @@ public partial class MainWindow
         var previous = _killWorker;
         var token = source.Token;
         KillStatus.Text = game + T(" · Oyun verisi bekleniyor", " · Waiting for game data");
-        void Signal(int count, bool connected)
+        void Signal(KillPulse pulse)
         {
             if (token.IsCancellationRequested) return;
             _ = Dispatcher.InvokeAsync(() =>
             {
                 if (source != _killSession || token.IsCancellationRequested) return;
                 var now = Environment.TickCount64;
-                _lastSignal = now;
-                _killLinked = connected;
-                if (count > 0 && _capture?.BufferedDuration is not null &&
+                if (now - pulse.SampledAt > 6000) return;
+                _lastSignal = pulse.SampledAt;
+                _killLinked = pulse.Connected;
+                if (pulse.Count > 0 && _capture?.BufferedDuration is not null &&
                     WindowsCapture.ProcessId(hwnd) == pid && WindowsCapture.ForegroundWindow == hwnd)
-                    _killStreak.Add(count, now);
+                {
+                    _killStreak.Add(pulse);
+                    _sessionKills += pulse.Count;
+                }
             });
         }
         _killWorker = Task.Run(async () =>
@@ -168,10 +174,12 @@ public partial class MainWindow
         var linked = _killLinked && now - _lastSignal < 6000;
         var batch = _killStreak.Take(now, _settings.KillMinimum,
             !_captureBusy && _pendingReplays.Count == 0 && _capture?.BufferedDuration is not null &&
-            WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid);
+            WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid,
+            (int)Math.Ceiling(_capture?.BufferedDuration?.TotalSeconds ?? 0), _settings.KillGapSeconds,
+            (long)(_capture?.LatestSegmentAge?.TotalMilliseconds ?? 0));
         var label = _killStreak.Count > 0 ? $"{_killStreak.Count}K · " + T("Klip hazırlanıyor", "Collecting highlight")
             : linked ? T("Algılama açık", "Listening") : T("Oyun verisi bekleniyor", "Waiting for game data");
-        KillStatus.Text = _killGame + " · " + label;
+        KillStatus.Text = _killGame + " · " + label + T($" · Bu kayıtta {_sessionKills} kill", $" · {_sessionKills} kills this session");
         if (batch is not null)
             _ = SaveReplayAsync(requestedSeconds: Math.Min(_activeDefaultDuration, _settings.KillLong ? 30 : 15), highlight: batch);
     }

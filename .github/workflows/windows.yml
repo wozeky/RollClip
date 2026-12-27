@@ -297,6 +297,7 @@ jobs:
             'ffmpeg/LICENSE.txt',
             'ffmpeg/SOURCE.txt',
             'licenses/WKI-Clipper.txt',
+            'licenses/AutoKills.txt',
             'licenses/NAudio.txt',
             'licenses/Outfit.txt',
             'licenses/DM-Sans.txt',

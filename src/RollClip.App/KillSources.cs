@@ -31,12 +31,13 @@ internal static class KillSources
                 "provider" "1"
                 "map" "1"
                 "player_id" "1"
+                "player_state" "1"
                 "player_match_stats" "1"
             }
         }
         """;
 
-    internal static async Task CounterStrikeAsync(string token, Action<int, bool> signal, CancellationToken stop,
+    internal static async Task CounterStrikeAsync(string token, Action<KillPulse> signal, CancellationToken stop,
         int port = Port, Action<string>? started = null)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
@@ -71,7 +72,11 @@ internal static class KillSources
                 }
                 var score = KillSignals.CounterStrike(root);
                 lock (counter)
-                    signal(counter.Observe(score, Environment.TickCount64), score.HasValue);
+                {
+                    long now = Environment.TickCount64;
+                    int count = counter.Observe(score, now);
+                    signal(new(now, score.HasValue, count, counter.Headshots));
+                }
                 ctx.Response.StatusCode = 200;
             }
             catch (JsonException) { ctx.Response.StatusCode = 400; }
@@ -82,7 +87,7 @@ internal static class KillSources
         finally { await app.StopAsync(CancellationToken.None); }
     }
 
-    internal static async Task LeagueAsync(Action<int, bool> signal, CancellationToken stop)
+    internal static async Task LeagueAsync(Action<KillPulse> signal, CancellationToken stop)
     {
         // The Live Client uses local TLS. No redirects, system proxy, cookies or remote requests.
         var uri = new Uri("https://127.0.0.1:2999/liveclientdata/allgamedata");
@@ -100,9 +105,17 @@ internal static class KillSources
             {
                 using var json = JsonDocument.Parse(await http.GetByteArrayAsync(uri, stop));
                 score = KillSignals.League(json.RootElement);
+                long now = Environment.TickCount64;
+                int delta = counter.Observe(score, now);
+                long[]? times = delta > 0 && score is { } player
+                    ? KillSignals.LeagueMoments(json.RootElement, player, delta, now) : null;
+                signal(new(now, score.HasValue, delta, Moments: times));
             }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException) { }
-            signal(counter.Observe(score, Environment.TickCount64), score.HasValue);
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+            {
+                // Keep the last verified score for a short timeout. Counter drops longer gaps.
+                signal(new(Environment.TickCount64, false));
+            }
             await Task.Delay(score.HasValue ? 900 : 1800, stop);
         }
     }

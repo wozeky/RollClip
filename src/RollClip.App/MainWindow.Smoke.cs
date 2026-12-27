@@ -25,7 +25,7 @@ public partial class MainWindow
         var ready = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var received = new List<int>();
         const string token = "rollclip-smoke";
-        var server = KillSources.CounterStrikeAsync(token, (n, _) => received.Add(n), stop.Token, 0, url => ready.TrySetResult(url));
+        var server = KillSources.CounterStrikeAsync(token, pulse => received.Add(pulse.Count), stop.Token, 0, url => ready.TrySetResult(url));
         try
         {
             var url = await ready.Task.WaitAsync(stop.Token) + "/rollclip";
@@ -181,16 +181,17 @@ public partial class MainWindow
             AutoKills.IsChecked = true;
             KillThreshold.SelectedIndex = 1;
             KillLength.SelectedIndex = 1;
+            KillGap.SelectedIndex = 2;
             KillName.Text = "RollClip";
             UpdateLayout();
             KillOptions.BringIntoView();
             UpdateLayout();
             if (!KillOptions.IsVisible || !SaveSettings() || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json"))
-                is not { AutoKills: true, KillMinimum: 2, KillLong: true, KillAlias: "RollClip" })
+                is not { AutoKills: true, KillMinimum: 2, KillLong: true, KillAlias: "RollClip", KillGapSeconds: 7 })
                 throw new InvalidOperationException("Automatic clip preferences did not persist.");
             ExportPng("auto-kills");
             AutoKills.IsChecked = false;
-            KillThreshold.SelectedIndex = KillLength.SelectedIndex = 0;
+            KillThreshold.SelectedIndex = KillLength.SelectedIndex = KillGap.SelectedIndex = 0;
             KillName.Clear();
             SettingsScroll.ScrollToTop();
             // With transitions disabled, the thumb must react and reset synchronously.

@@ -585,6 +585,7 @@ public partial class MainWindow : Window
             AutoKills.IsChecked = _settings.AutoKills;
             KillThreshold.SelectedIndex = Math.Clamp(_settings.KillMinimum, 1, 3) - 1;
             KillLength.SelectedIndex = _settings.KillLong ? 1 : 0;
+            KillGap.SelectedIndex = _settings.KillGapSeconds switch { 5 => 1, 7 => 2, _ => 0 };
             KillName.Text = _settings.KillAlias ?? "";
             UpdateImportFolderLabel();
             CaptureMethodChoice.SelectedIndex = Enum.IsDefined(_settings.Method) ? (int)_settings.Method : 0;
@@ -836,7 +837,7 @@ public partial class MainWindow : Window
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(25));
             var id = Guid.NewGuid();
-            var name = (highlight is not null ? $"{_killGame} · {highlight.Count}K · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
+            var name = (highlight is not null ? $"{_killGame} · {highlight.Label} · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
             StatusMessage.Text = T("Klip kaydediliyor…", "Saving clip…");
             var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
@@ -857,7 +858,7 @@ public partial class MainWindow : Window
             else if (!test)
             {
                 ShowSuccessFeedback(highlight is null ? T("Klip kaydedildi.", "Clip saved.")
-                    : $"{highlight.Count}K · " + T("Otomatik klip kaydedildi.", "Auto clip saved."), SaveReplayButton);
+                    : $"{highlight.Label} · " + T("Otomatik klip kaydedildi.", "Auto clip saved."), SaveReplayButton);
             }
             if (test)
                 testClip = saved;
@@ -931,7 +932,7 @@ public partial class MainWindow : Window
         KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
             : _killSession is null ? " · AUTO !"
             : _killStreak.Count > 0 ? $" · {_killStreak.Count}K"
-            : _killLinked && Environment.TickCount64 - _lastSignal < 6000 ? " · AUTO" : " · AUTO …";
+            : _killLinked && Environment.TickCount64 - _lastSignal < 6000 ? $" · AUTO {_sessionKills}K" : " · AUTO …";
         CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");
@@ -1288,7 +1289,8 @@ public partial class MainWindow : Window
                 AutoUpdates.IsChecked == true, IncludePreviews.IsChecked == true, InterfaceSounds.IsChecked == true,
                 CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true,
                 SelectedGlassStyle, ReduceTransparency.IsChecked == true,
-                AutoKills.IsChecked == true, KillThreshold.SelectedIndex + 1, KillLength.SelectedIndex == 1, KillName.Text.Trim());
+                AutoKills.IsChecked == true, KillThreshold.SelectedIndex + 1, KillLength.SelectedIndex == 1, KillName.Text.Trim(),
+                KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 });
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
@@ -1708,7 +1710,7 @@ public partial class MainWindow : Window
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
-        bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null)
+        bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback

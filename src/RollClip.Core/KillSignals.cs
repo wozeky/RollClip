@@ -2,7 +2,9 @@ using System.Text.Json;
 
 namespace RollClip.Core;
 
-public readonly record struct KillScore(string Player, int Total, double Clock);
+public readonly record struct KillScore(string Player, int Total, double Clock, int Round = -1, int RoundHeadshots = -1);
+
+public readonly record struct KillPulse(long SampledAt, bool Connected, int Count = 0, int Headshots = 0, long[]? Moments = null);
 
 // Read only a matched local player's score. No event history or player names are persisted.
 public static class KillSignals
@@ -14,6 +16,7 @@ public static class KillSignals
     private static int Number(JsonElement obj, string key) =>
         Get(obj, key) is { ValueKind: JsonValueKind.Number } number && number.TryGetInt32(out var n) ? n : -1;
 
+    // Live-map and local-player checks adapted from pygsi-cs2 (MIT, docs/licenses/AutoKills.txt).
     public static KillScore? CounterStrike(JsonElement data)
     {
         var provider = Get(data, "provider");
@@ -25,16 +28,16 @@ public static class KillSignals
         if (Number(provider, "appid") != 730 || string.IsNullOrWhiteSpace(id) || id == "0" ||
             id != Text(player, "steamid") || Text(player, "activity") != "playing" ||
             Text(map, "phase") != "live" || kills < 0 || timestamp < 0) return null;
-        return new KillScore(id + "/" + Text(map, "name"), kills, timestamp);
+        return new KillScore(id + "/" + Text(map, "name"), kills, timestamp,
+            Number(map, "round"), Number(Get(player, "state"), "round_killhs"));
     }
 
     public static KillScore? League(JsonElement data)
     {
         var active = Get(data, "activePlayer");
-        var riot = Text(active, "riotId");
+        var riot = RiotId(active);
         var legacy = string.IsNullOrWhiteSpace(riot);
-        var key = legacy ? "summonerName" : "riotId";
-        var id = Text(active, key);
+        var id = legacy ? Text(active, "summonerName") : riot;
         var list = Get(data, "allPlayers");
         var time = Get(Get(data, "gameData"), "gameTime");
         if (string.IsNullOrWhiteSpace(id) || list.ValueKind != JsonValueKind.Array ||
@@ -43,7 +46,7 @@ public static class KillSignals
         KillScore? match = null;
         foreach (var row in list.EnumerateArray())
         {
-            if (!string.Equals(id, Text(row, key), StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(id, legacy ? Text(row, "summonerName") : RiotId(row), StringComparison.OrdinalIgnoreCase)) continue;
             var kills = Number(Get(row, "scores"), "kills");
             if (match is not null || kills < 0) return null;
             match = new KillScore(id, kills, clock);
@@ -51,65 +54,116 @@ public static class KillSignals
         return match;
     }
 
-    // Require two consecutive readings. A persistent row is one event, not one per poll.
-    public sealed class Feed
+    private static string? RiotId(JsonElement player)
     {
-        private int? _visible;
-        private int _candidate = -1;
-        public int Observe(int rows)
+        if (Text(player, "riotId") is { Length: > 0 } id) return id;
+        var name = Text(player, "riotIdGameName");
+        var tag = Text(player, "riotIdTagLine");
+        return string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(tag) ? null : $"{name}#{tag}";
+    }
+
+    // A score change is authoritative. Match history can refine its timing but cannot create a kill.
+    public static long[]? LeagueMoments(JsonElement snapshot, KillScore score, int delta, long now)
+    {
+        var events = Get(Get(snapshot, "events"), "Events");
+        if (delta is < 1 or > 5 || events.ValueKind != JsonValueKind.Array) return null;
+        var moments = new List<long>(delta);
+        var seen = new HashSet<int>();
+        for (int i = events.GetArrayLength() - 1; i >= 0 && moments.Count < delta; i--)
         {
-            if (rows != _candidate) { _candidate = rows; return 0; }
-            var before = _visible ?? rows;
-            _visible = rows;
-            return Math.Max(0, rows - before);
+            var item = events[i];
+            if (Get(item, "EventTime") is not { ValueKind: JsonValueKind.Number } time ||
+                !time.TryGetDouble(out var when) || !double.IsFinite(when)) continue;
+            double age = score.Clock - when;
+            if (age > 5) break;
+            var id = Number(item, "EventID");
+            if (age < 0 || id < 0 || Text(item, "EventName") != "ChampionKill" ||
+                !string.Equals(Text(item, "KillerName"), score.Player, StringComparison.OrdinalIgnoreCase) ||
+                !seen.Add(id)) continue;
+            moments.Add(now - (long)Math.Round(age * 1000));
         }
+        return moments.Count == delta ? moments.Order().ToArray() : null;
     }
 
     public sealed class Counter
     {
         private KillScore? _previous;
         private long _seen;
+        public int Headshots { get; private set; }
+
+        // Port of pygsi-cs2 _is_new_map. Invalid/non-live states clear the baseline separately.
+        private static bool NewMap(KillScore previous, KillScore current) =>
+            previous.Player != current.Player ||
+            (current.Round >= 0 && previous.Round >= 0 && current.Round < previous.Round);
+
         public int Observe(KillScore? next, long now)
         {
+            Headshots = 0;
             var before = _previous;
             var gap = now - _seen;
+            if (before is { } old && next is { } sample && old.Player == sample.Player && gap is >= 0 and <= 6000)
+            {
+                // Do not let a late packet lower the baseline and replay an old score.
+                if (sample.Clock < old.Clock && (old.Round >= 0 || sample.Clock >= old.Clock - 6)) return 0;
+                if (old.Clock == sample.Clock && old.Total > sample.Total) return 0;
+            }
             _previous = next;
             _seen = now;
-            if (before is not { } a || next is not { } b || a.Player != b.Player ||
+            if (before is not { } a || next is not { } b || NewMap(a, b) ||
                 b.Clock < a.Clock || gap is < 0 or > 6000) return 0;
             int delta = b.Total - a.Total;
-            return delta is > 0 and <= 5 ? delta : 0;
+            if (delta is < 1 or > 5) return 0;
+            if (a.Round == b.Round && a.Round >= 0 && a.RoundHeadshots >= 0 && b.RoundHeadshots >= 0)
+                Headshots = Math.Clamp(b.RoundHeadshots - a.RoundHeadshots, 0, delta);
+            return delta;
         }
     }
 }
 
-public sealed record KillHighlight(int Count, double[] Ages)
+public sealed record KillHighlight(int Count, double[] Ages, int Headshots = 0)
 {
+    public string Label => Headshots > 0 ? $"{Count}K · {Headshots}HS" : $"{Count}K";
     public double[] Markers(double duration) => Ages.Select(age => Math.Round(duration - age, 2))
         .Where(t => t >= 0 && t < duration).Distinct().Order().ToArray();
 }
 
-// All times are monotonic milliseconds. Leave room for the final FFmpeg segment.
+// Monotonic timestamps survive UI stalls. Never join two distant fights just because a save was busy.
 public sealed class KillStreak
 {
-    private readonly List<long> _events = [];
+    private readonly List<(long Time, bool Headshot)> _events = [];
     public int Count => _events.Count;
-    public void Add(int kills, long now)
+    public void Add(int kills, long now) => Add(new KillPulse(now, true, kills));
+    public void Add(KillPulse pulse)
     {
-        if (kills is < 1 or > 5) return;
-        if (_events.Count > 0 && now - _events[^1] > 12000) _events.Clear();
-        for (int i = 0; i < kills && _events.Count < 20; i++) _events.Add(now);
+        if (pulse.Count is < 1 or > 5 || !pulse.Connected) return;
+        for (int i = 0; i < pulse.Count && _events.Count < 20; i++)
+        {
+            long moment = pulse.Moments?.Length == pulse.Count ? pulse.Moments[i] : pulse.SampledAt;
+            _events.Add((Math.Min(moment, pulse.SampledAt), i < pulse.Headshots));
+        }
+        _events.Sort((a, b) => a.Time.CompareTo(b.Time));
     }
 
-    public KillHighlight? Take(long now, int minimum, bool ready)
+    public KillHighlight? Take(long now, int minimum, bool ready, int bufferSeconds = 15, int gapSeconds = 3, long segmentAgeMs = 0)
     {
-        if (_events.Count == 0) return null;
-        if (now - _events[^1] > 12000) { _events.Clear(); return null; }
-        if (!ready || now - _events[^1] < 3000 && now - _events[0] < 9000) return null;
-        // Never report a kill that has not yet reached the completed video segments.
-        int count = _events.TakeWhile(t => now - t >= 2000).Count();
-        var ages = _events.Take(count).Select(t => (now - t) / 1000d).ToArray();
-        _events.RemoveRange(0, count);
-        return count >= Math.Clamp(minimum, 1, 3) ? new(count, ages) : null;
+        if (_events.Count == 0 || !ready) return null;
+        var gap = Math.Clamp(gapSeconds, 3, 7) * 1000L;
+        var videoEnd = now - Math.Clamp(segmentAgeMs, 0L, 4000L);
+        long oldest = videoEnd - Math.Min(12000L, Math.Max(0, bufferSeconds) * 1000L);
+        _events.RemoveAll(item => item.Time < oldest);
+        while (_events.Count > 0)
+        {
+            int count = 1;
+            while (count < _events.Count && _events[count].Time - _events[count-1].Time <= gap &&
+                   _events[count].Time - _events[0].Time < 9000) count++;
+            if (now - _events[count-1].Time < gap && now - _events[0].Time < 9000) break;
+            while (count > 0 && videoEnd - _events[count-1].Time < 2000) count--;
+            if (count == 0) break;
+            var batch = _events.GetRange(0, count);
+            _events.RemoveRange(0, count);
+            if (count >= Math.Clamp(minimum, 1, 3))
+                return new(count, batch.Select(t => (videoEnd - t.Time) / 1000d).ToArray(), batch.Count(t => t.Headshot));
+        }
+        return null;
     }
 }

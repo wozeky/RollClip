@@ -1,0 +1,215 @@
+{
+  "warmup": {
+    "provider": {
+      "name": "Counter-Strike: Global Offensive",
+      "appid": 730,
+      "version": 14141,
+      "steamid": "76561198000000000",
+      "timestamp": 1775425103
+    },
+    "map": {
+      "name": "de_dust2",
+      "phase": "warmup",
+      "round": 0
+    }
+  },
+  "before_kill": {
+    "provider": {
+      "name": "Counter-Strike: Global Offensive",
+      "appid": 730,
+      "version": 14141,
+      "steamid": "76561198000000000",
+      "timestamp": 1775425252
+    },
+    "map": {
+      "name": "de_dust2",
+      "phase": "live",
+      "round": 1
+    },
+    "player": {
+      "steamid": "76561198000000000",
+      "activity": "playing",
+      "state": {
+        "health": 100,
+        "armor": 0,
+        "helmet": false,
+        "flashed": 0,
+        "smoked": 0,
+        "burning": 0,
+        "money": 3400,
+        "round_kills": 0,
+        "round_killhs": 0,
+        "equip_value": 700
+      },
+      "match_stats": {
+        "kills": 0,
+        "assists": 0,
+        "deaths": 1,
+        "mvps": 1,
+        "score": 6
+      }
+    }
+  },
+  "after_kill": {
+    "provider": {
+      "name": "Counter-Strike: Global Offensive",
+      "appid": 730,
+      "version": 14141,
+      "steamid": "76561198000000000",
+      "timestamp": 1775425254
+    },
+    "map": {
+      "name": "de_dust2",
+      "phase": "live",
+      "round": 1
+    },
+    "player": {
+      "steamid": "76561198000000000",
+      "activity": "playing",
+      "state": {
+        "health": 100,
+        "armor": 0,
+        "helmet": false,
+        "flashed": 0,
+        "smoked": 0,
+        "burning": 0,
+        "money": 3700,
+        "round_kills": 1,
+        "round_killhs": 1,
+        "equip_value": 700
+      },
+      "match_stats": {
+        "kills": 1,
+        "assists": 0,
+        "deaths": 1,
+        "mvps": 1,
+        "score": 9
+      }
+    }
+  },
+  "spectating_teammate": {
+    "provider": {
+      "name": "Counter-Strike: Global Offensive",
+      "appid": 730,
+      "version": 14141,
+      "steamid": "76561198000000000",
+      "timestamp": 1775425194
+    },
+    "map": {
+      "name": "de_dust2",
+      "phase": "live",
+      "round": 1
+    },
+    "player": {
+      "steamid": "503",
+      "activity": "playing",
+      "state": {
+        "health": 100,
+        "armor": 0,
+        "helmet": false,
+        "flashed": 0,
+        "smoked": 0,
+        "burning": 0,
+        "money": 4600,
+        "round_kills": 1,
+        "round_killhs": 0,
+        "equip_value": 200
+      },
+      "match_stats": {
+        "kills": 1,
+        "assists": 0,
+        "deaths": 0,
+        "mvps": 0,
+        "score": 3
+      }
+    }
+  },
+  "before_assist": {
+    "provider": {
+      "name": "Counter-Strike: Global Offensive",
+      "appid": 730,
+      "version": 14141,
+      "steamid": "76561198000000000",
+      "timestamp": 1775425260
+    },
+    "map": {
+      "name": "de_dust2",
+      "phase": "live",
+      "round": 2
+    },
+    "player": {
+      "steamid": "76561198000000000",
+      "activity": "playing",
+      "state": {
+        "health": 100,
+        "armor": 0,
+        "helmet": false,
+        "flashed": 0,
+        "smoked": 0,
+        "burning": 0,
+        "money": 3400,
+        "round_kills": 0,
+        "round_killhs": 0,
+        "equip_value": 700
+      },
+      "match_stats": {
+        "kills": 1,
+        "assists": 0,
+        "deaths": 1,
+        "mvps": 1,
+        "score": 9
+      }
+    }
+  },
+  "after_assist": {
+    "provider": {
+      "name": "Counter-Strike: Global Offensive",
+      "appid": 730,
+      "version": 14141,
+      "steamid": "76561198000000000",
+      "timestamp": 1775425262
+    },
+    "map": {
+      "name": "de_dust2",
+      "phase": "live",
+      "round": 2
+    },
+    "player": {
+      "steamid": "76561198000000000",
+      "activity": "playing",
+      "state": {
+        "health": 100,
+        "armor": 0,
+        "helmet": false,
+        "flashed": 0,
+        "smoked": 0,
+        "burning": 0,
+        "money": 3700,
+        "round_kills": 0,
+        "round_killhs": 0,
+        "equip_value": 700
+      },
+      "match_stats": {
+        "kills": 1,
+        "assists": 1,
+        "deaths": 1,
+        "mvps": 1,
+        "score": 10
+      }
+    }
+  },
+  "match_end": {
+    "provider": {
+      "name": "Counter-Strike: Global Offensive",
+      "appid": 730,
+      "version": 14141,
+      "steamid": "76561198000000000",
+      "timestamp": 1775425305
+    },
+    "map": {
+      "name": "de_dust2",
+      "phase": "gameover",
+      "round": 24
+    }
+  }
+}

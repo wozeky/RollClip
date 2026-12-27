@@ -24,6 +24,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private int _disposed;
     private sealed record BufferSnapshot(long UpdatedAt, TimeSpan Duration);
 
+    public TimeSpan? LatestSegmentAge => Volatile.Read(ref _buffer) is { } snapshot
+        ? Stopwatch.GetElapsedTime(snapshot.UpdatedAt) : null;
+
     public TimeSpan? BufferedDuration =>
         Volatile.Read(ref _buffer) is { } buffer &&
         Stopwatch.GetElapsedTime(buffer.UpdatedAt) <= TimeSpan.FromSeconds(4)
