@@ -104,7 +104,7 @@ public static class KillSignals
             if (before is { } old && next is { } sample && old.Player == sample.Player && gap is >= 0 and <= 6000)
             {
                 // Do not let a late packet lower the baseline and replay an old score.
-                if (sample.Clock < old.Clock && sample.Clock >= old.Clock - 6) return 0;
+                if (sample.Clock < old.Clock && (old.Round >= 0 || sample.Clock >= old.Clock - 6)) return 0;
                 if (old.Clock == sample.Clock && old.Total > sample.Total) return 0;
             }
             _previous = next;
@@ -144,23 +144,25 @@ public sealed class KillStreak
         _events.Sort((a, b) => a.Time.CompareTo(b.Time));
     }
 
-    public KillHighlight? Take(long now, int minimum, bool ready, int bufferSeconds = 15)
+    public KillHighlight? Take(long now, int minimum, bool ready, int bufferSeconds = 15, int gapSeconds = 3, long segmentAgeMs = 0)
     {
-        long oldest = now - Math.Min(12000L, Math.Max(0, bufferSeconds) * 1000L);
+        if (_events.Count == 0 || !ready) return null;
+        var gap = Math.Clamp(gapSeconds, 3, 7) * 1000L;
+        var videoEnd = now - Math.Clamp(segmentAgeMs, 0L, 4000L);
+        long oldest = videoEnd - Math.Min(12000L, Math.Max(0, bufferSeconds) * 1000L);
         _events.RemoveAll(item => item.Time < oldest);
-        if (!ready) return null;
         while (_events.Count > 0)
         {
             int count = 1;
-            while (count < _events.Count && _events[count].Time - _events[count-1].Time <= 3000 &&
+            while (count < _events.Count && _events[count].Time - _events[count-1].Time <= gap &&
                    _events[count].Time - _events[0].Time < 9000) count++;
-            if (now - _events[count-1].Time < 3000 && now - _events[0].Time < 9000) break;
-            while (count > 0 && now - _events[count-1].Time < 2000) count--;
+            if (now - _events[count-1].Time < gap && now - _events[0].Time < 9000) break;
+            while (count > 0 && videoEnd - _events[count-1].Time < 2000) count--;
             if (count == 0) break;
             var batch = _events.GetRange(0, count);
             _events.RemoveRange(0, count);
             if (count >= Math.Clamp(minimum, 1, 3))
-                return new(count, batch.Select(t => (now - t.Time) / 1000d).ToArray(), batch.Count(t => t.Headshot));
+                return new(count, batch.Select(t => (videoEnd - t.Time) / 1000d).ToArray(), batch.Count(t => t.Headshot));
         }
         return null;
     }

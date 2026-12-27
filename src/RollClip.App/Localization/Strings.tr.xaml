@@ -241,4 +241,8 @@
  <sys:String x:Key="Str_KillSetup">LoL otomatik bağlanır. CS2 için bağlantıyı bir kez kur. Valorant (beta) için kill akışında görünen adını etiketsiz gir. Yerel OCR kullanılır. Ayarları kaydet ve oyun kaydını başlat.</sys:String>
  <sys:String x:Key="Str_KillCs">CS2 bağlantısı kur</sys:String>
  <sys:String x:Key="Str_KillName">Valorant adı (isteğe bağlı)</sys:String>
+ <sys:String x:Key="Str_KillGapTip">Aynı klipte birleştirilecek kill’ler arasındaki en uzun süre</sys:String>
+ <sys:String x:Key="Str_KillGap3">Seri aralığı · 3 sn</sys:String>
+ <sys:String x:Key="Str_KillGap5">Seri aralığı · 5 sn</sys:String>
+ <sys:String x:Key="Str_KillGap7">Seri aralığı · 7 sn</sys:String>
 </ResourceDictionary>

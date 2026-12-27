@@ -31,6 +31,7 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     {
         await await Task.WhenAny(failures.Prepend(recorder));
     }
+    public TimeSpan? LatestSegmentAge => _recorder?.LatestSegmentAge;
     public TimeSpan? BufferedDuration => _recorder?.BufferedDuration;
 
     public async Task StartAsync(nint window, string cache, int seconds, bool desktopAudio, bool microphone,

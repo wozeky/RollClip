@@ -642,7 +642,10 @@
              </Style>
             </StackPanel.Style>
             <Grid Margin="0,10,0,8">
-             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+             <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="10"/><ColumnDefinition Width="*"/>
+             </Grid.ColumnDefinitions>
              <ComboBox x:Name="KillThreshold" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_AutoKills}">
               <ComboBoxItem Content="{DynamicResource Str_KillEvery}"/>
               <ComboBoxItem Content="{DynamicResource Str_KillDouble}"/>
@@ -651,6 +654,12 @@
              <ComboBox x:Name="KillLength" Grid.Column="2" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_KillLength}">
               <ComboBoxItem Content="{DynamicResource Str_Kill15}"/>
               <ComboBoxItem Content="{DynamicResource Str_Kill30}"/>
+             </ComboBox>
+             <ComboBox x:Name="KillGap" Grid.Column="4" SelectedIndex="0" ToolTip="{DynamicResource Str_KillGapTip}"
+                       AutomationProperties.Name="{DynamicResource Str_KillGapTip}">
+              <ComboBoxItem Content="{DynamicResource Str_KillGap3}"/>
+              <ComboBoxItem Content="{DynamicResource Str_KillGap5}"/>
+              <ComboBoxItem Content="{DynamicResource Str_KillGap7}"/>
              </ComboBox>
             </Grid>
             <TextBlock Text="{DynamicResource Str_KillSetup}" TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,0,0,8"/>

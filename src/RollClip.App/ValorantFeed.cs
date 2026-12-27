@@ -111,7 +111,7 @@ internal sealed class ValorantFeed
                     {
                         var b = w.BoundingRect;
                         return Math.Abs((b.Y + b.Height / 2) / zoom - y) < height / 18 &&
-                            b.Left / zoom > width * 0.60 &&
+                            b.Left / zoom > width * 0.60 && (b.X + b.Width / 2) / zoom < width * 0.89 &&
                             Panel((int)b.Left / zoom - width / 20, (int)b.Right / zoom + width / 20, y, false);
                     }).OrderBy(w => w.BoundingRect.Left).Select(w => Normalize(w.Text)));
                     string key = string.Concat(victim.Where(char.IsLetterOrDigit));

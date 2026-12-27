@@ -149,6 +149,33 @@ public sealed class KillSignalsTests
         Assert.False(FeedGeometry.IsLetter(160, 153, 159));
     }
 
+    [Theory]
+    [InlineData(3, 1)]
+    [InlineData(5, 2)]
+    [InlineData(7, 2)]
+    public void ConfigurableGapUsesActualVideoEnd(int gap, int expected)
+    {
+        var streak = new KillStreak();
+        streak.Add(1, 1000);
+        streak.Add(1, 5100);
+        var clip = Assert.IsType<KillHighlight>(streak.Take(11000, 1, true, gapSeconds: gap, segmentAgeMs: 650));
+        Assert.Equal(expected, clip.Count);
+        Assert.Equal(5.65, clip.Markers(15)[0], 2);
+    }
+
+    [Fact]
+    public void WaitsForPendingVideoAndRejectsVeryOldPackets()
+    {
+        var streak = new KillStreak();
+        streak.Add(1, 5000);
+        Assert.Null(streak.Take(8500, 1, true, segmentAgeMs: 2500));
+        Assert.Equal(1, streak.Take(9000, 1, true, segmentAgeMs: 200)?.Count);
+        var counter = new KillSignals.Counter();
+        Assert.Equal(0, counter.Observe(new("cs", 5, 30, 3), 0));
+        Assert.Equal(0, counter.Observe(new("cs", 3, 20, 3), 500));
+        Assert.Equal(0, counter.Observe(new("cs", 5, 31, 3), 1000));
+    }
+
     [Fact]
     public void BusyRecorderNeverCombinesDistantFightsOrCountsExpiredKills()
     {

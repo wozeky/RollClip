@@ -175,7 +175,8 @@ public partial class MainWindow
         var batch = _killStreak.Take(now, _settings.KillMinimum,
             !_captureBusy && _pendingReplays.Count == 0 && _capture?.BufferedDuration is not null &&
             WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid,
-            (int)(_capture?.BufferedDuration?.TotalSeconds ?? 0));
+            (int)Math.Ceiling(_capture?.BufferedDuration?.TotalSeconds ?? 0), _settings.KillGapSeconds,
+            (long)(_capture?.LatestSegmentAge?.TotalMilliseconds ?? 0));
         var label = _killStreak.Count > 0 ? $"{_killStreak.Count}K · " + T("Klip hazırlanıyor", "Collecting highlight")
             : linked ? T("Algılama açık", "Listening") : T("Oyun verisi bekleniyor", "Waiting for game data");
         KillStatus.Text = _killGame + " · " + label + T($" · Bu kayıtta {_sessionKills} kill", $" · {_sessionKills} kills this session");

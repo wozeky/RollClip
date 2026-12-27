@@ -241,4 +241,8 @@
  <sys:String x:Key="Str_KillSetup">LoL connects automatically. Set up CS2 once. For Valorant (beta), enter your feed name without the tag for local OCR. Save settings and start capturing the game window.</sys:String>
  <sys:String x:Key="Str_KillCs">Set up CS2</sys:String>
  <sys:String x:Key="Str_KillName">Valorant name (optional)</sys:String>
+ <sys:String x:Key="Str_KillGapTip">Maximum time between kills in the same clip</sys:String>
+ <sys:String x:Key="Str_KillGap3">Streak gap · 3 s</sys:String>
+ <sys:String x:Key="Str_KillGap5">Streak gap · 5 s</sys:String>
+ <sys:String x:Key="Str_KillGap7">Streak gap · 7 s</sys:String>
 </ResourceDictionary>

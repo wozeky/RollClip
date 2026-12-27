@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Track CS2 headshots and round resets, refine League markers with event times and distinguish Valorant feed replacements. Add 3/5/7 second streak grouping, session counts and segment-aware timing.
+
 - Add opt-in automatic kill clips for CS2, League of Legends and experimental Valorant OCR. Group close kills and mark the timeline without changing the clipboard.
 
 - Share an edited clip over a five-minute LAN link with a QR code.
