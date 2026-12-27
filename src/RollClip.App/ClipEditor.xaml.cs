@@ -432,6 +432,8 @@ public partial class ClipEditor : Window
         FrameButton.IsEnabled = idle && _mediaReady;
         GifButton.IsEnabled = SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = idle;
         OutputOptions.IsEnabled = ExportSizeChoice.IsEnabled = idle;
+        IncludeMic.IsEnabled = Mute.IsEnabled = idle;
+        ReplaceOriginal.IsEnabled = idle && _clip.CanReplaceLocal;
         CancelButton.IsEnabled = !idle;
         if (idle)
             ExportProgress.Visibility = Visibility.Collapsed;

@@ -260,6 +260,15 @@ public partial class MainWindow
                     if (await VideoThumbnail.LoadAsync(clip, Path.Combine(_root, "thumbnails"), _shutdown.Token) is null)
                         throw new InvalidOperationException("The gallery could not render a thumbnail for the synthetic replay.");
                 }
+                GallerySort.SelectedIndex = 4;
+                using (var scanDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+                {
+                    while (_duplicateScan is not null)
+                        await Task.Delay(25, scanDeadline.Token);
+                }
+                if (_galleryRows.Count != 0)
+                    throw new InvalidOperationException("Distinct rolling replays were marked as copies.");
+                GallerySort.SelectedIndex = 0;
                 GallerySearch.Text = "Clutch";
                 if (Library.Items.Count != 1 || _galleryRows.Single().Clip.Id != first.Id)
                     throw new InvalidOperationException("Gallery text filtering did not find the correct clip.");
@@ -301,7 +310,7 @@ public partial class MainWindow
             if (File.Exists(firstReplay))
             {
                 var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
-                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true, Bookmarks: [0.8, 2.0]);
+                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true, SeparateMicrophone: true, Bookmarks: [0.8, 2.0]);
                 await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { }), "editor");
             }
             await ExportWindowPngAsync(new DiscordShareDialog(_settings.English, _root), "discord");

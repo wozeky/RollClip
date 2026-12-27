@@ -32,15 +32,56 @@ public partial class MainWindow
         GalleryDate.ItemsSource = new[] { T("Tüm tarihler", "All dates"), T("Son 7 gün", "Last 7 days"), T("Son 30 gün", "Last 30 days") };
         GalleryUpload.ItemsSource = new[] { T("Tüm yüklemeler", "All uploads"), T("Yerel", "Local"), T("Sırada", "Queued"),
             T("Yükleniyor", "Uploading"), T("Yüklendi", "Uploaded"), T("Başarısız", "Failed"), T("İptal", "Cancelled") };
-        GallerySort.ItemsSource = new[] { T("En yeni", "Newest"), T("En eski", "Oldest"), T("En uzun", "Longest"), T("En büyük", "Largest") };
+        GallerySort.ItemsSource = new[] { T("En yeni", "Newest"), T("En eski", "Oldest"), T("En uzun", "Longest"), T("En büyük", "Largest"), T("Kopyalar", "Copies") };
         GalleryDate.SelectedIndex = GalleryUpload.SelectedIndex = GallerySort.SelectedIndex = 0;
         _refreshingLibrary = false;
+    }
+
+    private CancellationTokenSource? _duplicateScan;
+    private IReadOnlyList<Clip>? _duplicateSource;
+    private IReadOnlyDictionary<Guid, string> _duplicates = new Dictionary<Guid, string>();
+
+    private async Task ScanCopiesAsync(IReadOnlyList<Clip> clips, CancellationTokenSource scan)
+    {
+        using (scan)
+        {
+            try
+            {
+                var result = await Task.Run(() => DuplicateClips.ScanAsync(clips, scan.Token), scan.Token);
+                if (scan.IsCancellationRequested || _duplicateScan != scan) return;
+                _duplicates = result;
+                _duplicateScan = null;
+                RefreshLibrary();
+            }
+            catch (OperationCanceledException) when (scan.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                if (_duplicateScan != scan) return;
+                _duplicateScan = null;
+                GallerySort.SelectedIndex = 0;
+                ShowErrorFeedback(error.Message);
+            }
+            finally { if (_duplicateScan == scan) _duplicateScan = null; }
+        }
     }
 
     private void RefreshLibrary(Guid? select = null)
     {
         _searchDelay.Stop();
         var clips = _store?.Snapshot() ?? [];
+        var copies = GallerySort.SelectedIndex == 4;
+        if (!copies || !ReferenceEquals(clips, _duplicateSource))
+        {
+            _duplicateScan?.Cancel();
+            _duplicateScan = null;
+            _duplicateSource = copies ? clips : null;
+            if (_duplicates.Count != 0) _duplicates = new Dictionary<Guid, string>();
+            if (copies)
+            {
+                _duplicateScan = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+                _ = ScanCopiesAsync(clips, _duplicateScan);
+            }
+        }
         _galleryCount = clips.Count;
         _hasLocalClips = clips.Any(clip => clip.LocalRemovedAt is null);
         var oldGame = GalleryGame.SelectedIndex > 0 ? GalleryGame.SelectedItem as string : null;
@@ -60,6 +101,7 @@ public partial class MainWindow
             1 => filtered.OrderBy(clip => clip.CreatedAt),
             2 => filtered.OrderByDescending(clip => clip.Duration),
             3 => filtered.OrderByDescending(clip => clip.Bytes),
+            4 => filtered.Where(c => _duplicates.ContainsKey(c.Id)).OrderBy(c => _duplicates[c.Id], StringComparer.Ordinal),
             _ => filtered
         };
         var rows = sorted.Select(clip => new ClipRow(clip, _settings.English)).ToArray();
@@ -96,7 +138,9 @@ public partial class MainWindow
             MotionCraft.AnimateNumberPop(LibraryCountBadge);
         }
         GalleryEmpty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        GalleryEmpty.Text = _galleryCount == 0 ? T("Henüz klip yok. Klip al veya bir MP4’ü buraya bırak.", "No clips yet. Capture one or drop an MP4 here.")
+        GalleryEmpty.Text = _duplicateScan is not null ? T("Aynı boyuttaki klipler karşılaştırılıyor…", "Comparing clips of the same size…")
+            : copies ? T("Bu görünümde birebir kopya bulunamadı.", "No exact copies found in this view.")
+            : _galleryCount == 0 ? T("Henüz klip yok. Klip al veya bir MP4’ü buraya bırak.", "No clips yet. Capture one or drop an MP4 here.")
             : T("Bu filtrelerle eşleşen klip yok.", "No clips match these filters.");
         UpdateGallerySelection();
     }

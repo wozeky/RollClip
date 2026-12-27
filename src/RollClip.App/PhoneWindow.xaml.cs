@@ -80,6 +80,11 @@ public partial class PhoneWindow : Window
         catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
         catch (Exception)
         {
+            if (_session is { } failed)
+            {
+                _session = null;
+                await failed.DisposeAsync();
+            }
             Status.Text = T("Paylaşım başlatılamadı. Ağ bağlantını kontrol et.", "Could not start sharing. Check the network connection.");
         }
         finally { Network.IsEnabled = true; }

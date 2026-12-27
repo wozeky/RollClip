@@ -76,6 +76,13 @@
 
 ## Features
 
+### New in source builds after 2.0.0
+
+- **Phone · QR** in the editor prepares the selected range using the current MP4 preset. On a trusted Wi-Fi network, scan the code with your phone. Choose the PC's LAN address if it has multiple adapters. Windows may ask to allow the application on private networks. The transfer sends only the selected file over unencrypted HTTP. Anyone with the private link on the network can download it for five minutes. Closing the window stops active transfers. No cloud upload or phone app is needed.
+- **9:16 · Crop** fills the frame from the center. **9:16 · Fit** keeps the whole view with black padding. MP4 exports support separate main and microphone levels when the recording has a separate mic track. The preview volume is independent of the export mix. PNG and GIF retain the source framing.
+- **Library → Sort → Copies** compares local files of equal recorded size by SHA-256 on demand. Identical files are grouped together. Missing and unreadable files are skipped. Nothing is deleted.
+
+
 <table>
   <tr>
     <td width="50%" valign="top">
@@ -162,7 +169,7 @@ Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256
 
 ## Build From Source
 
-Requires the **.NET 10 SDK**. The core library and 147 unit tests build and pass on both Windows and Linux; the desktop app targets Windows 11 x64.
+Requires the **.NET 10 SDK**. The core library and unit tests build and pass on both Windows and Linux; the desktop app targets Windows 11 x64.
 
 ```powershell
 dotnet restore RollClip.slnx
@@ -181,7 +188,7 @@ For live capture on Windows, bundle the pinned FFmpeg binary into the output `ff
 | --- | --- |
 | [`src/RollClip.App`](src/RollClip.App) | Native .NET 10 WPF app, WGC/GDI/DXGI capture, WASAPI process loopback, Clear Liquid Glass UI, and editor |
 | [`src/RollClip.Core`](src/RollClip.Core) | Rolling replay buffer, MP4/PNG/GIF export, clip store, backup verification, spring physics, and upload queue |
-| [`tests/RollClip.Tests`](tests/RollClip.Tests) | 147 unit tests enforcing ≥ 80% `RollClip.Core` line coverage |
+| [`tests/RollClip.Tests`](tests/RollClip.Tests) | Unit tests enforcing ≥ 80% `RollClip.Core` line coverage |
 | [`tools/`](tools) | FFmpeg installer script (`Install-CaptureEngine.ps1`), benchmark suite (`RollClip.Bench`), and backdrop generator |
 | [`packaging/`](packaging) | Inno Setup per-user Windows installer (`RollClip.iss`) |
 | [`docs/`](docs) | Architecture notes, benchmarks, screenshots, release notes, and [GitHub Pages](https://wozeky.github.io/RollClip/) site |

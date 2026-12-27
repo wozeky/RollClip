@@ -42,6 +42,8 @@ internal sealed class PhoneTransfer : IAsyncDisposable
             throw new IOException("Local network address unavailable.");
         var options = new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory };
         var builder = WebApplication.CreateSlimBuilder(options);
+        // Never inherit extra listener endpoints from host configuration.
+        builder.Configuration.Sources.Clear();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(server =>
         {

@@ -15,8 +15,8 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="QRCoder" Version="1.10.0" GeneratePathProperty="true" />
-    <None Include="$(PkgQRCoder)/license*" Link="licenses/QRCoder-%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
+    <None Include="../../docs/licenses/QRCoder.txt" Link="licenses/QRCoder.txt" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="XamlTemplates.FX.Wpf" Version="1.0.0-preview.5" />
     <Resource Include="Assets/RollClip.ico" />
     <Resource Include="Assets/ChromePoster*.png" />
