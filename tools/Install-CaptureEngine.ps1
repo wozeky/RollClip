@@ -12,12 +12,8 @@ $expected = @{
 $zip = Join-Path ([IO.Path]::GetTempPath()) ("rollclip-engine-" + [Guid]::NewGuid().ToString("N") + ".zip")
 try {
   curl.exe --fail --location --retry 2 --max-time 180 --output $zip $url
-  if ($LASTEXITCODE -ne 0) {
-    # Bootstrap the first 2.0 build before its release assets exist.
-    curl.exe --fail --location --retry 2 --max-time 180 --output $zip "https://github.com/wozeky/RollClip/releases/download/v1.0.0-final/RollClip-win-x64.zip"
-    if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne "93e5b1188aed096521dc795cfa5e946a42623e338591b2404d314c994ec35a08") {
-      throw "Capture engine bootstrap failed."
-    }
+  if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne "92ce132aabde637083353e8755196845228170666a0262eefbb9760e670011cc") {
+    throw "RollClip 2.0 capture engine archive download or verification failed."
   }
   $archive = [IO.Compression.ZipFile]::OpenRead($zip)
   try {
