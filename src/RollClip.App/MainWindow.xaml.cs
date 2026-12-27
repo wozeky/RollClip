@@ -836,7 +836,7 @@ public partial class MainWindow : Window
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(25));
             var id = Guid.NewGuid();
-            var name = (highlight is not null ? $"{_killGame} · {highlight.Count}K · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
+            var name = (highlight is not null ? $"{_killGame} · {highlight.Label} · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
             StatusMessage.Text = T("Klip kaydediliyor…", "Saving clip…");
             var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
@@ -857,7 +857,7 @@ public partial class MainWindow : Window
             else if (!test)
             {
                 ShowSuccessFeedback(highlight is null ? T("Klip kaydedildi.", "Clip saved.")
-                    : $"{highlight.Count}K · " + T("Otomatik klip kaydedildi.", "Auto clip saved."), SaveReplayButton);
+                    : $"{highlight.Label} · " + T("Otomatik klip kaydedildi.", "Auto clip saved."), SaveReplayButton);
             }
             if (test)
                 testClip = saved;
@@ -931,7 +931,7 @@ public partial class MainWindow : Window
         KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
             : _killSession is null ? " · AUTO !"
             : _killStreak.Count > 0 ? $" · {_killStreak.Count}K"
-            : _killLinked && Environment.TickCount64 - _lastSignal < 6000 ? " · AUTO" : " · AUTO …";
+            : _killLinked && Environment.TickCount64 - _lastSignal < 6000 ? $" · AUTO {_sessionKills}K" : " · AUTO …";
         CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");

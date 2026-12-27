@@ -25,7 +25,7 @@ public partial class MainWindow
         var ready = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var received = new List<int>();
         const string token = "rollclip-smoke";
-        var server = KillSources.CounterStrikeAsync(token, (n, _) => received.Add(n), stop.Token, 0, url => ready.TrySetResult(url));
+        var server = KillSources.CounterStrikeAsync(token, pulse => received.Add(pulse.Count), stop.Token, 0, url => ready.TrySetResult(url));
         try
         {
             var url = await ready.Task.WaitAsync(stop.Token) + "/rollclip";

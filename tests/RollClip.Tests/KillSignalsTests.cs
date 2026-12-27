@@ -57,11 +57,109 @@ public sealed class KillSignalsTests
     }
 
     [Fact]
-    public void VisibleRowsMustStabilizeAndDoNotRetrigger()
+    public void ReplaysLicensedCs2SamplesWithHeadshotAndNoSpectatorCredit()
     {
-        var feed = new KillSignals.Feed();
-        int[] rows = [1,1,0,0,1,0,1,1,1,1,2,2,1,1,0,0];
-        Assert.Equal(new[] {0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0}, rows.Select(feed.Observe));
+        using var stream = typeof(KillSignalsTests).Assembly.GetManifestResourceStream("cs2-round.json")!;
+        using var json = JsonDocument.Parse(stream);
+        var tracker = new KillSignals.Counter();
+        int Observe(string name, long ms) => tracker.Observe(KillSignals.CounterStrike(json.RootElement.GetProperty(name)), ms);
+        Assert.Equal(0, Observe("warmup", 0));
+        Assert.Equal(0, Observe("before_kill", 1000));
+        Assert.Equal(1, Observe("after_kill", 3000));
+        Assert.Equal(1, tracker.Headshots);
+        Assert.Equal(0, Observe("before_kill", 3050));
+        Assert.Equal(0, Observe("after_kill", 3200));
+        Assert.Equal(0, Observe("spectating_teammate", 3500));
+        Assert.Equal(0, Observe("before_assist", 4000));
+        Assert.Equal(0, Observe("after_assist", 6000));
+        Assert.Equal(0, Observe("match_end", 8000));
+    }
+
+    [Fact]
+    public void NewMapAndReorderedScoresCannotDoubleCount()
+    {
+        var c = new KillSignals.Counter();
+        Assert.Equal(0, c.Observe(new("a", 4, 1, 4), 1000));
+        Assert.Equal(0, c.Observe(new("a", 6, 2, 0), 2000));
+        Assert.Equal(1, c.Observe(new("a", 7, 2, 0), 2100));
+        Assert.Equal(0, c.Observe(new("a", 6, 2, 0), 2200));
+        Assert.Equal(0, c.Observe(new("a", 7, 2, 0), 2300));
+    }
+
+    [Fact]
+    public void LeagueUsesOnlyConfirmedEventsWithDistinctIds()
+    {
+        var player = new { riotIdGameName = "P", riotIdTagLine = "TR1", scores = new { kills = 2 } };
+        var data = JsonSerializer.SerializeToElement(new
+        {
+            activePlayer = player, allPlayers = new[] { player }, gameData = new { gameTime = 12 },
+            events = new { Events = new[]
+            {
+                new { EventID = 1, EventName = "ChampionKill", KillerName = "P#TR1", EventTime = 10.0 },
+                new { EventID = 2, EventName = "ChampionKill", KillerName = "P#TR1", EventTime = 11.5 },
+                new { EventID = 2, EventName = "ChampionKill", KillerName = "P#TR1", EventTime = 11.5 },
+                new { EventID = 3, EventName = "ChampionKill", KillerName = "P#EU", EventTime = 11.6 },
+                new { EventID = 4, EventName = "Multikill", KillerName = "P#TR1", EventTime = 11.6 }
+            }}
+        });
+        var score = KillSignals.League(data)!.Value;
+        Assert.Equal(new long[] { 8000, 9500 }, KillSignals.LeagueMoments(data, score, 2, 10000));
+        Assert.Null(KillSignals.LeagueMoments(data, score, 3, 10000));
+        Assert.Null(KillSignals.LeagueMoments(data, score, 0, 10000));
+        Assert.Null(KillSignals.LeagueMoments(data, score with { Clock = 22 }, 1, 10000));
+        var streak = new KillStreak();
+        streak.Add(new KillPulse(10000, true, 2, Moments: [8000, 9500]));
+        Assert.Equal(new double[] { 10, 11.5 }, streak.Take(13000, 2, true)!.Markers(15));
+    }
+
+    [Fact]
+    public void FeedRejectsFlickerButRecognizesReplacementsAndReordering()
+    {
+        var tracker = new FeedTracker();
+        int Frame(long now, params string[] victims) => tracker.Observe(victims, now);
+        Assert.Equal(0, Frame(0));
+        Assert.Equal(0, Frame(400));
+        Assert.Equal(0, Frame(800, "A"));
+        Assert.Equal(1, Frame(1200, "A"));
+        Assert.Equal(0, Frame(1600));
+        Assert.Equal(0, Frame(2000, "A"));
+        Assert.Equal(0, Frame(2400, "A"));
+        Assert.Equal(0, Frame(2800, "B"));
+        Assert.Equal(1, Frame(3200, "B"));
+        Assert.Equal(0, Frame(3600, "B", "C"));
+        Assert.Equal(1, Frame(4000, "C", "B"));
+        Assert.Equal(0, Frame(4400, "B", "C"));
+        Assert.Equal(0, Frame(8000, "D"));
+        Assert.Equal(0, Frame(8400, "D"));
+        Assert.Equal(0, Frame(8800, "", ""));
+        Assert.Equal(1, Frame(9200, "", ""));
+    }
+
+    [Theory]
+    [InlineData(1920,1080,599,302,75)]
+    [InlineData(2560,1440,798,403,100)]
+    [InlineData(3440,1440,798,403,100)]
+    public void ScalesHudAndRejectsVictimSide(int width, int height, int w, int h, int top)
+    {
+        Assert.Equal((w,h,top), FeedGeometry.Region(width, height));
+        Assert.True(FeedGeometry.KillerSide(w * 0.5, w));
+        Assert.False(FeedGeometry.KillerSide(w * 0.86, w));
+        Assert.True(FeedGeometry.IsLetter(190, 187, 189));
+        Assert.False(FeedGeometry.IsLetter(245, 120, 110));
+        Assert.False(FeedGeometry.IsLetter(160, 153, 159));
+    }
+
+    [Fact]
+    public void BusyRecorderNeverCombinesDistantFightsOrCountsExpiredKills()
+    {
+        var streak = new KillStreak();
+        streak.Add(new KillPulse(100, true, 2, 1));
+        streak.Add(1, 6000);
+        Assert.Null(streak.Take(9500, 1, false));
+        Assert.Equal("2K · 1HS", streak.Take(9600, 1, true)!.Label);
+        Assert.Equal("1K", streak.Take(9600, 1, true)!.Label);
+        streak.Add(1, 10000);
+        Assert.Null(streak.Take(14500, 1, true, 3));
     }
 
     [Fact]

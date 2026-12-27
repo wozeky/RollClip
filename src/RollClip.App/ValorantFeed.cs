@@ -17,37 +17,38 @@ internal sealed class ValorantFeed
     [DllImport("user32.dll")] private static extern bool GetClientRect(nint hwnd, out Bounds bounds);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(nint hwnd, ref Point point);
 
-    public static async Task WatchAsync(nint hwnd, uint pid, string name, Action<int, bool> signal, CancellationToken token)
+    public static async Task WatchAsync(nint hwnd, uint pid, string name, Action<KillPulse> signal, CancellationToken token)
     {
         var engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? throw new NotSupportedException();
-        var feed = new KillSignals.Feed();
+        var feed = new FeedTracker();
         var scanner = new ValorantFeed();
         var target = Normalize(name);
         while (!token.IsCancellationRequested)
         {
-            int? rows = null;
+            string[]? rows = null;
             if (WindowsCapture.ForegroundWindow == hwnd && WindowsCapture.ProcessId(hwnd) == pid)
             {
                 try { rows = await scanner.ScanAsync(engine, hwnd, target); }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or ExternalException or ArgumentException) { }
             }
             if (rows is null) feed = new();
-            signal(rows is { } count ? feed.Observe(count) : 0, rows.HasValue);
-            await Task.Delay(rows.HasValue ? 400 : 800, token);
+            long now = Environment.TickCount64;
+            signal(new(now, rows is not null, rows is null ? 0 : feed.Observe(rows, now)));
+            await Task.Delay(rows is null ? 800 : 350, token);
         }
     }
 
     private static string Normalize(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
 
-    private async Task<int?> ScanAsync(OcrEngine engine, nint hwnd, string name)
+    private async Task<string[]?> ScanAsync(OcrEngine engine, nint hwnd, string name)
     {
         var origin = new Point();
         if (!GetClientRect(hwnd, out var rect) || !ClientToScreen(hwnd, ref origin) || rect.Bottom < 480) return null;
-        int width = Math.Min(rect.Right, (int)(rect.Bottom * 0.60)), height = (int)(rect.Bottom * 0.28);
+        var (width, height, top) = FeedGeometry.Region(rect.Right, rect.Bottom);
         if (width < 150 || Math.Max(width, height) > OcrEngine.MaxImageDimension) return null;
         using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bitmap))
-            g.CopyFromScreen(origin.X + rect.Right - width, origin.Y + rect.Bottom * 7 / 100, 0, 0, bitmap.Size);
+            g.CopyFromScreen(origin.X + rect.Right - width, origin.Y + top, 0, 0, bitmap.Size);
         if (WindowsCapture.ForegroundWindow != hwnd) return null;
         var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, bitmap.PixelFormat);
         if (_pixels.Length != width * height * 4) _pixels = new byte[width * height * 4];
@@ -70,7 +71,7 @@ internal sealed class ValorantFeed
             return hits > width / 60 && hits > opposite;
         }
         bool Row(int y) => Panel(width / 5, width * 3 / 4, y, true) && Panel(width * 3 / 4, width, y, false);
-        if (!Enumerable.Range(0, height / 5).Any(i => Row(i * 5))) return 0;
+        if (!Enumerable.Range(0, height / 5).Any(i => Row(i * 5))) return [];
 
         // The feed lettering is small and white. Preserve the color buffer for team checks.
         var zoom = width * 2 <= OcrEngine.MaxImageDimension && height * 2 <= OcrEngine.MaxImageDimension ? 2 : 1;
@@ -81,14 +82,15 @@ internal sealed class ValorantFeed
         for (int x = 0; x < width; x++)
         {
             int offset = (y * width + x) * 4;
-            if (pixels[offset] < 214 || pixels[offset+1] < 214 || pixels[offset+2] < 214) continue;
+            if (!FeedGeometry.IsLetter(pixels[offset+2], pixels[offset+1], pixels[offset])) continue;
             int pos = (y * width * zoom + x) * zoom;
             mask[pos] = 0;
             if (zoom == 2) mask[pos+1] = mask[pos+width*2] = mask[pos+width*2+1] = 0;
         }
         using var software = SoftwareBitmap.CreateCopyFromBuffer(mask.AsBuffer(), BitmapPixelFormat.Gray8, width * zoom, height * zoom);
         var result = await engine.RecognizeAsync(software);
-        var rows = new List<int>();
+        var rows = new List<(int Y, string Victim)>();
+        var allWords = result.Lines.SelectMany(line => line.Words).ToArray();
         foreach (var line in result.Lines)
         {
             var words = line.Words.Where(w => w.BoundingRect.Right < width * zoom * 0.78).ToArray();
@@ -101,12 +103,22 @@ internal sealed class ValorantFeed
                     if (part != name) continue;
                     var box = words[i].BoundingRect;
                     int y = Math.Clamp((int)((box.Y + box.Height / 2) / zoom), 0, height - 1);
-                    if (Row(y) && Panel((int)box.X / zoom - width / 14, (int)words[j].BoundingRect.Right / zoom + width / 18, y, true)
-                        && rows.All(other => Math.Abs(other - y) > height / 14))
-                        rows.Add(y);
+                    var right = words[j].BoundingRect.Right;
+                    if (!FeedGeometry.KillerSide((box.X + right) / (2 * zoom), width) ||
+                        !Row(y) || !Panel((int)box.X / zoom - width / 14, (int)right / zoom + width / 18, y, true) ||
+                        rows.Any(other => Math.Abs(other.Y - y) <= height / 14)) continue;
+                    var victim = string.Concat(allWords.Where(w =>
+                    {
+                        var b = w.BoundingRect;
+                        return Math.Abs((b.Y + b.Height / 2) / zoom - y) < height / 18 &&
+                            b.Left / zoom > width * 0.60 &&
+                            Panel((int)b.Left / zoom - width / 20, (int)b.Right / zoom + width / 20, y, false);
+                    }).OrderBy(w => w.BoundingRect.Left).Select(w => Normalize(w.Text)));
+                    string key = string.Concat(victim.Where(char.IsLetterOrDigit));
+                    rows.Add((y, key.Length >= 3 ? key : ""));
                 }
             }
         }
-        return rows.Count;
+        return rows.Select(row => row.Victim).ToArray();
     }
 }
