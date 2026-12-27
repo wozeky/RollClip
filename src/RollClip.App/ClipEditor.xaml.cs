@@ -64,13 +64,18 @@ public partial class ClipEditor : Window
         });
         ExportSizeChoice.SelectedIndex = 0;
         _duration = clip.Duration?.TotalSeconds ?? 0;
-        IncludeMic.Visibility = clip.SeparateMicrophone ? Visibility.Visible : Visibility.Collapsed;
-        MicPanel.Visibility = IncludeMic.Visibility;
+        MicPanel.Visibility = clip.SeparateMicrophone ? Visibility.Visible : Visibility.Collapsed;
+        MoreExport.Content = EnglishUi.Choose(english, "Dışa aktar ▾", "Export ▾");
+        MainMute.ToolTip = EnglishUi.Choose(english, "Çıktıda ana sesi kapat/aç", "Mute or restore main audio in export");
+        MicMute.ToolTip = EnglishUi.Choose(english, "Çıktıda mikrofonu kapat/aç", "Mute or restore microphone in export");
+        System.Windows.Automation.AutomationProperties.SetName(MainMute, (string)MainMute.ToolTip);
+        System.Windows.Automation.AutomationProperties.SetName(MicMute, (string)MicMute.ToolTip);
+        Timeline.ToolTip = EnglishUi.Choose(english, "← → Kare adımı · I / O Kırpma sınırları · B İşaret", "← → Step frame · I / O Trim limits · B Bookmark");
         MainLabel.Text = EnglishUi.Choose(english, "Ana ses", "Main");
         System.Windows.Automation.AutomationProperties.SetName(MainGain, MainLabel.Text);
         FindKills.Content = EnglishUi.Choose(english, "Kill bul", "Find kills");
         FindKills.ToolTip = EnglishUi.Choose(english, "Yalnızca bu MP4’ü yerel olarak tara ve işaretle", "Scan only this MP4 locally and add bookmarks");
-        ScanVideo.Content = EnglishUi.Choose(english, "MP4’ü tara", "Scan MP4");
+        ScanVideo.Content = EnglishUi.Choose(english, "Taramayı başlat", "Start scan");
         ScanName.Text = feedName ?? "";
         DetailedScan.Content = EnglishUi.Choose(english, "Hassas", "Detailed");
         DetailedScan.ToolTip = EnglishUi.Choose(english, "Saniyede 4 kare · Daha yavaş", "4 frames per second · Slower");
@@ -91,7 +96,7 @@ public partial class ClipEditor : Window
             : new[] { "Orijinal kadraj", "9:16 · Kırp", "9:16 · Sığdır" };
         LayoutChoice.SelectionChanged += (_, _) => UpdateViewport();
         LayoutChoice.SelectedIndex = 0;
-        OutputOptions.ToolTip = EnglishUi.Choose(english, "MP4 dışa aktarma ayarları", "MP4 export settings");
+        MoreExport.ToolTip = EnglishUi.Choose(english, "MP4 dışa aktarma ayarları", "MP4 export settings");
         Timeline.Maximum = _duration;
         RefreshBookmarks();
         StartBox.Text = "0";
@@ -140,7 +145,8 @@ public partial class ClipEditor : Window
 
     private void Editor_KeyDown(object sender, KeyEventArgs args)
     {
-        if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider ||
+        if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem ||
+            (Keyboard.FocusedElement is Slider && !Timeline.IsKeyboardFocusWithin) ||
             (args.Key == Key.Space && Keyboard.FocusedElement is Button or CheckBox))
             return;
         var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
@@ -158,10 +164,12 @@ public partial class ClipEditor : Window
                 StepBy(shift ? 1.0 : _timing.FrameSeconds);
                 args.Handled = true;
                 break;
+            case Key.OemOpenBrackets:
             case Key.I:
                 StartBox.Text = Seconds(Timeline.Value);
                 args.Handled = true;
                 break;
+            case Key.OemCloseBrackets:
             case Key.O:
                 EndBox.Text = Seconds(Timeline.Value);
                 args.Handled = true;
@@ -179,8 +187,6 @@ public partial class ClipEditor : Window
             Preview.SpeedRatio = double.Parse(rate, CultureInfo.InvariantCulture);
     }
 
-    private void StepBack_Click(object sender, RoutedEventArgs args) => StepBy(-_timing.FrameSeconds);
-    private void StepForward_Click(object sender, RoutedEventArgs args) => StepBy(_timing.FrameSeconds);
 
     private void StepBy(double deltaSeconds)
     {
@@ -230,7 +236,6 @@ public partial class ClipEditor : Window
             return;
         _timing = step ?? _timing;
         FrameButton.IsEnabled = _export is null;
-        StepBackButton.IsEnabled = StepForwardButton.IsEnabled = true;
         if (_pendingInitialExport)
         {
             _pendingInitialExport = false;
@@ -241,7 +246,7 @@ public partial class ClipEditor : Window
     private void Preview_Failed(object sender, ExceptionRoutedEventArgs args)
     {
         _mediaReady = false;
-        FrameButton.IsEnabled = PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = StepBackButton.IsEnabled = StepForwardButton.IsEnabled = false;
+        FrameButton.IsEnabled = PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = false;
         Feedback.Text = EnglishUi.Choose(_english, "Windows bu videonun önizlemesini açamadı. Saniyeleri girerek dışa aktarmayı deneyebilirsiniz.", "Windows could not preview this video. Enter the time range to try exporting.");
     }
 
@@ -296,7 +301,7 @@ public partial class ClipEditor : Window
 
     private void RemoveBookmark_Click(object sender, RoutedEventArgs args)
     {
-        if (BookmarkChoice.SelectedIndex is var index && index >= 0 && index < _bookmarks.Length)
+        if ((BookmarkChoice.SelectedIndex - 1) is var index && index >= 0 && index < _bookmarks.Length)
             StoreBookmarks([.. _bookmarks.Where((_, item) => item != index)]);
     }
 
@@ -320,15 +325,20 @@ public partial class ClipEditor : Window
 
     private void RefreshBookmarks()
     {
+        BookmarkTools.Visibility = _bookmarks.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _refreshingBookmarks = true;
-        BookmarkChoice.ItemsSource = _bookmarks.Select(FormatPosition).ToArray();
+        var label = EnglishUi.Choose(_english, "İşaretler", "Markers");
+        BookmarkChoice.ItemsSource = _bookmarks.Select(FormatPosition).Prepend($"{label} · {_bookmarks.Length}").ToArray();
+        BookmarkChoice.SelectedIndex = 0;
+        DeleteBookmark.Visibility = Visibility.Collapsed;
         _refreshingBookmarks = false;
         DrawBookmarkRail();
     }
 
     private void Bookmark_Changed(object sender, SelectionChangedEventArgs args)
     {
-        if (!_refreshingBookmarks && BookmarkChoice.SelectedIndex is var index && index >= 0 && index < _bookmarks.Length)
+        DeleteBookmark.Visibility = BookmarkChoice.SelectedIndex > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!_refreshingBookmarks && (BookmarkChoice.SelectedIndex - 1) is var index && index >= 0 && index < _bookmarks.Length)
             Timeline.Value = _bookmarks[index];
     }
 
@@ -453,9 +463,9 @@ public partial class ClipEditor : Window
         FrameButton.IsEnabled = idle && _mediaReady;
         GifButton.IsEnabled = SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = idle;
         ScanOptions.IsEnabled = OutputOptions.IsEnabled = ExportSizeChoice.IsEnabled = idle;
-        IncludeMic.IsEnabled = Mute.IsEnabled = idle;
+        ExportPanel.IsEnabled = MoreExport.IsEnabled = idle;
         ReplaceOriginal.IsEnabled = idle && _clip.CanReplaceLocal;
-        CancelButton.IsEnabled = !idle;
+        CancelButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
         if (idle)
             ExportProgress.Visibility = Visibility.Collapsed;
         else if (_mediaReady)
@@ -476,20 +486,61 @@ public partial class ClipEditor : Window
     private readonly List<double> _suggestions = [];
     private double[] _lastScanAdds = [];
 
+    private void Track_Click(object sender, RoutedEventArgs args)
+    {
+        MainGain.IsEnabled = MainMute.IsChecked != true;
+        MicGain.IsEnabled = MicMute.IsChecked != true;
+    }
+
+    private (ExportMix Mix, bool Mic, bool Silent) AudioPlan()
+    {
+        int main = MainMute.IsChecked == true ? 0 : (int)MainGain.Value;
+        bool mic = _clip.SeparateMicrophone && MicMute.IsChecked != true && MicGain.Value > 0;
+        return (new ExportMix((VideoLayout)LayoutChoice.SelectedIndex, main, (int)MicGain.Value), mic, main == 0 && !mic);
+    }
+
+    private void MoreExport_Click(object sender, RoutedEventArgs args)
+    {
+        if (ScanOptions.Visibility == Visibility.Visible) Feedback.Text = "";
+        ScanOptions.Visibility = Visibility.Collapsed;
+        ExportPanel.Visibility = ExportPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void FindKills_Click(object sender, RoutedEventArgs args)
     {
-        ScanOptions.Visibility = ScanOptions.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-        if (ScanOptions.IsVisible)
-        {
-            Feedback.Text = EnglishUi.Choose(_english,
-                "Beta · CS2 ve Valorant için görünen adını gir. İşaretler onayından sonra kaydedilir.",
-                "Beta · Enter the visible name for CS2 or Valorant. Review markers before saving.");
-        }
+        ExportPanel.Visibility = Visibility.Collapsed;
+        ScanOptions.Visibility = ScanOptions.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        Feedback.Text = "";
+    }
+
+    internal void VerifyCompactEditor()
+    {
+        if (BookmarkTools.Visibility != Visibility.Collapsed || !string.IsNullOrEmpty(Feedback.Text) ||
+            CancelButton.Visibility != Visibility.Collapsed || ScanOptions.Visibility != Visibility.Collapsed ||
+            ExportPanel.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Unexpected editor clutter.");
+        MoreExport_Click(this, new RoutedEventArgs());
+        if (ExportPanel.Visibility != Visibility.Visible) throw new InvalidOperationException("Missing export options.");
     }
 
     internal void VerifyKillReview()
     {
-        ScanOptions.Visibility = Visibility.Visible;
+        var args = new RoutedEventArgs();
+        if (CancelButton.Visibility != Visibility.Collapsed || ScanOptions.Visibility != Visibility.Collapsed ||
+            ExportPanel.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Editor should open compact.");
+        MainMute.IsChecked = true;
+        Track_Click(this, args);
+        if (!AudioPlan().Mic || AudioPlan().Silent || AudioPlan().Mix.MainPercent != 0)
+            throw new InvalidOperationException("Mic-only export failed.");
+        MicMute.IsChecked = true;
+        if (!AudioPlan().Silent) throw new InvalidOperationException("Silent export failed.");
+        MainMute.IsChecked = false;
+        if (AudioPlan().Mic || AudioPlan().Silent) throw new InvalidOperationException("Main-only export failed.");
+        MicMute.IsChecked = false;
+        Track_Click(this, args);
+        MoreExport_Click(this, args);
+        FindKills_Click(this, args);
+        if (ExportPanel.Visibility != Visibility.Collapsed || ScanOptions.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("Panels overlap.");
         DetailedScan.IsChecked = true;
         _suggestions.AddRange([0.25, 1.5]);
         ShowSuggestions();
@@ -500,13 +551,12 @@ public partial class ClipEditor : Window
         UndoScan_Click(this, new RoutedEventArgs());
         _suggestions.AddRange([0.25, 1.5]);
         ShowSuggestions();
-        Feedback.Text = EnglishUi.Choose(_english, "2 öneri · Yanlışları çıkar, kalanları kaydet.",
-            "2 suggestions · Skip false matches and save the rest.");
     }
 
     private void ShowSuggestions(int selected = 0)
     {
-        ReviewPanel.Visibility = _suggestions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ReviewHint.Text = EnglishUi.Choose(_english, "Yanlışları çıkar, kalanları kaydet.", "Skip false matches and save the rest.");
+        ReviewHint.Visibility = ReviewPanel.Visibility = _suggestions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Suggestion.ItemsSource = _suggestions.Select((t, i) => $"{i+1}/{_suggestions.Count}  ·  {FormatPosition(t)}").ToArray();
         Suggestion.SelectedIndex = Math.Min(selected, _suggestions.Count - 1);
     }
@@ -611,9 +661,7 @@ public partial class ClipEditor : Window
             _suggestions.Clear();
             _suggestions.AddRange(markers);
             ShowSuggestions();
-            Feedback.Text = markers.Count > 0
-                ? EnglishUi.Choose(_english, $"{markers.Count} öneri · Yanlışları çıkar, kalanları kaydet.",
-                    $"{markers.Count} suggestions · Skip false matches and save the rest.")
+            Feedback.Text = markers.Count > 0 ? ""
                 : EnglishUi.Choose(_english, "Yeni kill işareti bulunamadı.", "No new kill bookmarks found.");
         }
         catch (Exception ex)
@@ -660,6 +708,7 @@ public partial class ClipEditor : Window
 
             _lastExportPath = destination;
             OpenCopyButton.IsEnabled = true;
+            OpenCopyButton.Visibility = Visibility.Visible;
             Feedback.Text = await TrySetClipboardFileAsync(destination)
                 ? EnglishUi.Choose(_english, $"{format} kaydedildi ve panoya kopyalandı.", $"{format} saved and copied to the clipboard.")
                 : EnglishUi.Choose(_english, $"{format} kaydedildi ancak panoya kopyalanamadı.", $"{format} saved but could not be copied.");
@@ -689,13 +738,15 @@ public partial class ClipEditor : Window
 
     private async void Phone_Click(object sender, RoutedEventArgs args) => await ExportAsync(true, phone: true);
 
-    private async Task ExportAsync(bool discord, Uri? webhook = null, bool openDiscord = false, bool phone = false)
+    private async void Replace_Click(object sender, RoutedEventArgs args) => await ExportAsync(false, replace: true);
+
+    private async Task ExportAsync(bool discord, Uri? webhook = null, bool openDiscord = false, bool phone = false, bool replace = false)
     {
         if (_export is not null)
             return;
         if (!TryReadRange(out var start, out var end))
             return;
-        var replace = !discord && ReplaceOriginal.IsEnabled && ReplaceOriginal.IsChecked == true;
+        if (replace && (discord || !_clip.CanReplaceLocal)) return;
         if (replace && MessageBox.Show(this,
                 EnglishUi.Choose(_english, "Yerel orijinal bu düzenlemeyle değiştirilsin mi?", "Replace the local original with this edit?"),
                 "RollClip", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -710,9 +761,9 @@ public partial class ClipEditor : Window
             var selectedPreset = (ExportSizeChoice.SelectedItem as ComboBoxItem)?.Tag as long? ?? ClipExport.DiscordBytes;
             var limit = ClipExport.ShareLimit(selectedPreset, webhook is not null);
             var sizeConstrained = discord && limit.HasValue;
-            var mix = new ExportMix((VideoLayout)LayoutChoice.SelectedIndex, (int)MainGain.Value, (int)MicGain.Value);
+            var (mix, includeMic, silent) = AudioPlan();
             var copy = mix == ExportMix.Original && discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
-                !_clip.SeparateMicrophone && Mute.IsChecked != true && (limit is null || source.Length <= limit.Value);
+                !_clip.SeparateMicrophone && !silent && (limit is null || source.Length <= limit.Value);
             var filePrefix = discord
                 ? EnglishUi.Choose(_english, "Paylaşım", "Share")
                 : EnglishUi.Choose(_english, "Kırpılmış klip", "Trimmed clip");
@@ -723,13 +774,14 @@ public partial class ClipEditor : Window
                 Directory.CreateDirectory(_folder);
                 var progress = StartProgress(cancellation);
                 await ClipExport.CreateAsync(Ffmpeg, _clip.FilePath, destination, start, end,
-                    sizeConstrained, _clip.SeparateMicrophone && IncludeMic.IsChecked == true, Mute.IsChecked == true, cancellation.Token,
+                    sizeConstrained, includeMic, silent, cancellation.Token,
                     maxBytes: limit, progress: progress, copyWholeClip: true, mix: mix);
             }
             if (discord)
             {
                 _lastExportPath = destination;
                 OpenCopyButton.IsEnabled = true;
+                OpenCopyButton.Visibility = Visibility.Visible;
                 if (phone)
                 {
                     ExportProgress.Visibility = Visibility.Collapsed;
