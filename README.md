@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/logo.svg" alt="RollClip logo" width="84" height="84" />
+<img src="docs/logo.png" alt="RollClip logo" width="88" height="88" />
 
 <h1>RollClip</h1>
 

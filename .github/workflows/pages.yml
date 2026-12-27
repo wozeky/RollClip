@@ -6,7 +6,7 @@ on:
     paths:
       - 'docs/index.html'
       - 'docs/site.css'
-      - 'docs/logo.svg'
+      - 'docs/logo.png'
       - 'docs/favicon.ico'
       - 'docs/screenshots/**'
       - '.github/workflows/pages.yml'
@@ -33,7 +33,7 @@ jobs:
           stage="$RUNNER_TEMP/site"
           rm -rf "$stage"
           mkdir -p "$stage/screenshots"
-          cp docs/index.html docs/site.css docs/logo.svg docs/favicon.ico "$stage/"
+          cp docs/index.html docs/site.css docs/logo.png docs/favicon.ico "$stage/"
           cp docs/screenshots/*.png "$stage/screenshots/"
           touch "$stage/.nojekyll"
       - name: Push changes to gh-pages
