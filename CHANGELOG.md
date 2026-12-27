@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Share an edited clip over a five-minute LAN link with a QR code.
+- Preview and export vertical MP4 clips with center cropping or padding, and adjust main and separate microphone levels.
+- Group byte-identical local clips on demand, debounce search and skip redundant library saves.
+
 ## 2.0.0 · RollClip Final 2.0
 
 - Show the filmstrip R icon in the custom title bar, matching the installer and tray.

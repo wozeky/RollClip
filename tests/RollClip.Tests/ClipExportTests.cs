@@ -5,6 +5,25 @@ namespace RollClip.Tests;
 
 public sealed class ClipExportTests
 {
+    [Theory]
+    [InlineData(480, "468:832")]
+    [InlineData(720, "720:1280")]
+    [InlineData(1080, "1080:1920")]
+    [InlineData(2160, "1080:1920")]
+    public void PortraitOutputUsesExactEvenFrames(int height, string size)
+    {
+        var mix = new ExportMix(VideoLayout.PortraitCrop, 75, 25);
+        mix.Validate();
+        Assert.Contains("crop=" + size, mix.VideoFilter(height));
+        Assert.Contains("pad=" + size, (mix with { Layout = VideoLayout.PortraitFit }).VideoFilter(height));
+        Assert.DoesNotContain("crop=", ExportMix.Original.VideoFilter(height));
+        Assert.Equal("volume=0.75", mix.AudioFilter(false));
+        Assert.Contains("volume=0.25", mix.AudioFilter(true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => (mix with { MainPercent = -1 }).Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => (mix with { MicPercent = 151 }).Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => (mix with { Layout = (VideoLayout)99 }).Validate());
+    }
+
     [Fact]
     public void VideoBudgetReservesSpaceForAudioAndMp4()
     {

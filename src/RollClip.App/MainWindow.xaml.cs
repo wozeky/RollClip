@@ -1358,7 +1358,7 @@ public partial class MainWindow : Window
                 T("Tüm yüklemeler", "All uploads"), T("Yerel", "Local"), T("Sırada", "Queued"),
                 T("Yükleniyor", "Uploading"), T("Yüklendi", "Uploaded"), T("Başarısız", "Failed"), T("İptal", "Cancelled")
             };
-            GallerySort.ItemsSource = new[] { T("En yeni", "Newest"), T("En eski", "Oldest"), T("En uzun", "Longest"), T("En büyük", "Largest") };
+            GallerySort.ItemsSource = new[] { T("En yeni", "Newest"), T("En eski", "Oldest"), T("En uzun", "Longest"), T("En büyük", "Largest"), T("Kopyalar", "Copies") };
             GalleryDate.SelectedIndex = dateIndex;
             GalleryUpload.SelectedIndex = uploadIndex;
             GallerySort.SelectedIndex = sortIndex;

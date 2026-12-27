@@ -102,6 +102,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Share export failed." }
           & $ffmpeg -v error -xerror -i $output -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Share MP4 did not decode with video and audio." }
+          foreach ($layout in "PortraitCrop", "PortraitFit") {
+            & $ffmpeg -v error -xerror -i (Join-Path $directory "share.$layout.mp4") -map 0:v -map 0:a -f null -
+            if ($LASTEXITCODE -ne 0) { throw "Invalid portrait video or audio: $layout" }
+          }
       - name: Measure synthetic recording and archive operations
         shell: pwsh
         run: |

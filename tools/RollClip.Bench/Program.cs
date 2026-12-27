@@ -54,6 +54,14 @@ if (args is ["export-smoke", var ffmpeg, var source, var output])
         throw new InvalidDataException("Share export did not meet the size or trim target.");
     Console.WriteLine($"Share MP4 validated: {new FileInfo(output).Length} bytes.");
 
+    foreach (var layout in new[] { VideoLayout.PortraitCrop, VideoLayout.PortraitFit })
+    {
+        var portrait = Path.ChangeExtension(output, layout + ".mp4");
+        await ClipExport.CreateAsync(ffmpeg, source, portrait, 0.25, 1.75, true, true, false, stop.Token,
+            OperatingSystem.IsWindows() ? "h264_mf" : "libx264", maxBytes: 450000, mix: new ExportMix(layout, 80, 40));
+        if (new FileInfo(portrait).Length > 450000)
+            throw new InvalidDataException("Portrait video exceeded the sharing budget.");
+    }
     var frame = Path.ChangeExtension(output, ".png");
     var animation = Path.ChangeExtension(output, ".gif");
     var gifProgress = new ExportProbe();

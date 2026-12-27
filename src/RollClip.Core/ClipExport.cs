@@ -4,6 +4,39 @@ using System.Globalization;
 
 namespace RollClip.Core;
 
+public enum VideoLayout { Original, PortraitCrop, PortraitFit }
+
+public readonly record struct ExportMix(VideoLayout Layout, int MainPercent, int MicPercent)
+{
+    public static ExportMix Original => new(VideoLayout.Original, 100, 100);
+    internal void Validate()
+    {
+        if (!Enum.IsDefined(Layout) || MainPercent is < 0 or > 150 || MicPercent is < 0 or > 150)
+            throw new ArgumentOutOfRangeException(nameof(ExportMix));
+    }
+
+    internal string VideoFilter(int height)
+    {
+        if (Layout == VideoLayout.Original)
+        {
+            int width = (height * 16 / 9) & ~1;
+            return $"scale=w='min(iw,{width})':h='min(ih,{height})':force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p";
+        }
+        var (w, h) = height switch { <= 480 => (468, 832), <= 720 => (720, 1280), _ => (1080, 1920) };
+        var frame = Layout == VideoLayout.PortraitCrop
+            ? $"increase:force_divisible_by=2,crop={w}:{h}"
+            : $"decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black";
+        return $"scale={w}:{h}:force_original_aspect_ratio={frame},setsar=1,format=yuv420p";
+    }
+
+    internal string AudioFilter(bool mic)
+    {
+        var main = FormattableString.Invariant($"volume={MainPercent / 100.0:F2}");
+        if (!mic) return main;
+        return FormattableString.Invariant($"[0:a:0]{main}[main];[0:a:1]volume={MicPercent / 100.0:F2}[mic];[main][mic]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.98:level=0:latency=1[a]");
+    }
+}
+
 public static class ClipExport
 {
     public const long DiscordBytes = 19_000_000;
@@ -31,8 +64,10 @@ public static class ClipExport
 
     public static async Task<string> CreateAsync(string ffmpeg, string source, string destination, double start, double end,
         bool discord, bool mixMicrophone, bool mute, CancellationToken cancellationToken, string encoder = "h264_mf", long? maxBytes = null, IProgress<double>? progress = null,
-        bool copyWholeClip = false)
+        bool copyWholeClip = false, ExportMix? mix = null)
     {
+        var settings = mix ?? ExportMix.Original;
+        settings.Validate();
         if (!double.IsFinite(start) || start < 0 || !double.IsFinite(end) || end - start < 0.25)
             throw new ArgumentException("Select a range of at least 0.25 seconds.");
         if (string.IsNullOrWhiteSpace(encoder) || encoder.StartsWith('-'))
@@ -50,7 +85,7 @@ public static class ClipExport
         var temporary = destinationPath + "." + Guid.NewGuid().ToString("N") + ".partial";
         try
         {
-            if (copyWholeClip && !discord && !mixMicrophone && start == 0 &&
+            if (settings == ExportMix.Original && copyWholeClip && !discord && !mixMicrophone && start == 0 &&
                 Mp4.ReadDuration(sourcePath) is { } sourceDuration && Math.Abs(sourceDuration.TotalSeconds - end) <= 0.005)
             {
                 var copyArgs = new List<string> { "-protocol_whitelist", "file", "-f", "mov", "-i", sourcePath, "-map", "0:v:0" };
@@ -68,10 +103,9 @@ public static class ClipExport
             for (var attempt = 0; attempt < 3 && rate >= MinimumVideoRate; attempt++)
             {
                 var height = discord ? rate switch { < 1_100_000 => 480, < 2_800_000 => 720, _ => 1080 } : 2160;
-                var width = (height * 16 / 9) & ~1;
                 var args = new List<string> { "-ss",
                     FormattableString.Invariant($"{start:F3}"), "-protocol_whitelist", "file", "-f", "mov", "-i", sourcePath, "-t", FormattableString.Invariant($"{seconds:F3}"),
-                    "-map", "0:v:0", "-vf", $"scale=w='min(iw,{width})':h='min(ih,{height})':force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
+                    "-map", "0:v:0", "-vf", settings.VideoFilter(height),
                     "-c:v", encoder, "-b:v", rate.ToString(CultureInfo.InvariantCulture), "-threads", "2" };
                 if (encoder == "h264_mf")
                     args.AddRange(["-hw_encoding", "0"]);
@@ -82,9 +116,13 @@ public static class ClipExport
                 else
                 {
                     if (mixMicrophone)
-                        args.AddRange(["-filter_complex", "[0:a:0][0:a:1]amix=inputs=2:duration=first:normalize=0[a]", "-map", "[a]"]);
+                        args.AddRange(["-filter_complex", settings.AudioFilter(true), "-map", "[a]"]);
                     else
+                    {
                         args.AddRange(["-map", "0:a:0?"]);
+                        if (settings.MainPercent != 100)
+                            args.AddRange(["-af", settings.AudioFilter(false)]);
+                    }
                     args.AddRange(["-c:a", "aac", "-b:a", discord ? "96k" : "160k"]);
                 }
                 args.AddRange(["-movflags", "+faststart", "-f", "mp4", temporary]);

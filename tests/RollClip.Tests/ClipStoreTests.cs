@@ -6,6 +6,26 @@ namespace RollClip.Tests;
 public sealed class ClipStoreTests
 {
     [Fact]
+    public void UnchangedClipKeepsCachedSnapshotAndPersistedIndex()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "library.json");
+            var store = new ClipStore(path);
+            var clip = new Clip(Guid.NewGuid(), "a.mp4", "A", DateTimeOffset.UtcNow, 8, null);
+            store.Add(clip);
+            var before = store.Snapshot();
+            Assert.Equal(clip, store.Change(clip.Id, c => c with { Favorite = false }));
+            Assert.Same(before, store.Snapshot());
+            store.Change(clip.Id, c => c with { Favorite = true });
+            Assert.NotSame(before, store.Snapshot());
+            Assert.True(new ClipStore(path).Find(clip.Id)!.Favorite);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public void PendingArchiveFolderSurvivesRestartAndUploadUpdates()
     {
         var root = Directory.CreateTempSubdirectory();
