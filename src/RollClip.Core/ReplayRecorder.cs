@@ -22,7 +22,22 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private readonly int _seconds;
     private BufferSnapshot? _buffer;
     private int _disposed;
-    private sealed record BufferSnapshot(long UpdatedAt, TimeSpan Duration);
+    private sealed record BufferSnapshot(long UpdatedAt, TimeSpan Duration, string Path, double Length);
+
+    // Only the newest finalized, validated segment is eligible. A slow
+    // consumer skips older entries instead of accumulating capture work.
+    public sealed record ReplaySample(string Path, long StartMs);
+    public ReplaySample? LatestSample
+    {
+        get
+        {
+            var frame = Volatile.Read(ref _buffer);
+            if (frame is null || Volatile.Read(ref _disposed) != 0) return null;
+            var age = Stopwatch.GetElapsedTime(frame.UpdatedAt).TotalMilliseconds;
+            if (age > 1500 || frame.Length is <= 0 or > 2) return null;
+            return new(frame.Path, Environment.TickCount64 - (long)(age + frame.Length * 1000));
+        }
+    }
 
     public TimeSpan? LatestSegmentAge => Volatile.Read(ref _buffer) is { } snapshot
         ? Stopwatch.GetElapsedTime(snapshot.UpdatedAt) : null;
@@ -101,7 +116,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
                             (toDelete ??= []).Add(first.File);
                     }
                     Volatile.Write(ref _buffer, new BufferSnapshot(Stopwatch.GetTimestamp(),
-                        TimeSpan.FromSeconds(segment.End - _segments.Peek().Start)));
+                        TimeSpan.FromSeconds(segment.End - _segments.Peek().Start),
+                        Path.Combine(_directory, segment.File), segment.End - segment.Start));
                 }
                 finally { _gate.Release(); }
 

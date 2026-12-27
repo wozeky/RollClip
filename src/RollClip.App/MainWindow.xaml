@@ -664,7 +664,6 @@
             </Grid>
             <TextBlock Text="{DynamicResource Str_KillSetup}" TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
             <DockPanel>
-             <Button DockPanel.Dock="Right" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_KillCs}" Click="InstallCs_Click" Margin="10,0,0,0"/>
              <TextBox x:Name="KillName" MaxLength="32" Tag="{DynamicResource Str_KillName}" AutomationProperties.Name="{DynamicResource Str_KillName}"/>
             </DockPanel>
             <TextBlock x:Name="KillStatus" Style="{StaticResource Caption}" Margin="0,5,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>

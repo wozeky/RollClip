@@ -212,4 +212,62 @@ public sealed class KillSignalsTests
         Assert.Equal(1, s.Take(36000, 1, true)?.Count);
         Assert.Equal(1, s.Count);
     }
+
+    [Fact]
+    public void KdaNeedsAStableBaselineAndConfirmsOnlyNewKills()
+    {
+        var s = new RecordedKda();
+        Assert.Equal(0, s.Observe("10:21  5 / 0 / 4", 0));
+        Assert.Equal(0, s.Observe("5/0/4", 500));
+        Assert.Equal(0, s.Observe("8/0/4", 1000));
+        Assert.Equal(0, s.Observe("5/0/4", 1500));
+        Assert.Equal(0, s.Observe("7/0/5", 2000));
+        Assert.Equal(2, s.Observe("7/0/5", 2500));
+        Assert.Equal(0, s.Observe("7/0/5", 3000));
+        Assert.Equal(0, s.Observe("9/0/5", 7200));
+        Assert.Equal(0, s.Observe("9/0/5", 8200));
+    }
+
+    [Theory]
+    [InlineData("2/3")]
+    [InlineData("2/3/4 7/7/7")]
+    [InlineData("22:34")]
+    [InlineData("5/0/3/4")]
+    public void KdaRejectsAmbiguousText(string sample)
+    {
+        var s = new RecordedKda();
+        s.Observe("1/0/0", 0);
+        s.Observe("1/0/0", 500);
+        Assert.Equal(0, s.Observe(sample, 1000));
+        Assert.Equal(0, s.Observe(sample, 1500));
+    }
+
+    [Theory]
+    [InlineData("LoL", "", true)]
+    [InlineData("CS2", "AA", false)]
+    [InlineData("VALORANT", "!!!", false)]
+    [InlineData("CS2", "Joe", true)]
+    [InlineData("VALORANT", "J03", true)]
+    [InlineData("desktop", "Player", false)]
+    public void RestrictsVideoProfiles(string game, string name, bool allowed) =>
+        Assert.Equal(allowed, RecordedHud.CanScan(game, name));
+
+    [Fact]
+    public void NameMaskRequiresTeamColor()
+    {
+        Assert.True(RecordedHud.IsCsName(234,196,85,true));
+        Assert.True(RecordedHud.IsCsName(110,177,240,false));
+        Assert.False(RecordedHud.IsCsName(251,251,251,true));
+        Assert.False(RecordedHud.IsCsName(251,251,251,false));
+    }
+
+    [Fact]
+    public void VideoMarkersPreserveExistingAndNeverOverflow()
+    {
+        double[] hits = [-1, 0, 1.1, 2, 2, 5, double.NaN];
+        var merged = RecordedHud.MergeMarkers([1, 4.5], hits, 5);
+        Assert.Equal(new[] { 0d, 1, 2, 4.5 }, merged);
+        Assert.Equal(merged, RecordedHud.MergeMarkers(merged, hits, 5));
+        Assert.Equal(100, RecordedHud.MergeMarkers([150], Enumerable.Range(0, 120).Select(i => (double)i), 160).Length);
+    }
 }

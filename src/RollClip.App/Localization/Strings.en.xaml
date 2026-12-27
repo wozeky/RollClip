@@ -230,17 +230,17 @@
  <sys:String x:Key="Str_SettingsTabArchive">BACKUP &amp; SYSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB TARGET</sys:String>
  <sys:String x:Key="Str_TrimRange">TRIM</sys:String>
- <sys:String x:Key="Str_AutoKills">Auto kill clips</sys:String>
- <sys:String x:Key="Str_KillHint">Capture your kills while recording. Nearby kills share one clip. Manual shortcuts and clipboard stay unchanged.</sys:String>
+ <sys:String x:Key="Str_AutoKills">Video-only auto clips · Beta</sys:String>
+ <sys:String x:Key="Str_KillHint">Off by default. Uses completed WGC video segments only. For saved MP4s, use Find kills in the editor.</sys:String>
  <sys:String x:Key="Str_KillEvery">Every kill</sys:String>
  <sys:String x:Key="Str_KillDouble">2+ kills</sys:String>
  <sys:String x:Key="Str_KillTriple">3+ kills</sys:String>
  <sys:String x:Key="Str_KillLength">Clip length</sys:String>
  <sys:String x:Key="Str_Kill15">Up to 15 s</sys:String>
  <sys:String x:Key="Str_Kill30">Up to 30 s</sys:String>
- <sys:String x:Key="Str_KillSetup">LoL connects automatically. Set up CS2 once. For Valorant (beta), enter your feed name without the tag for local OCR. Save settings and start capturing the game window.</sys:String>
- <sys:String x:Key="Str_KillCs">Set up CS2</sys:String>
- <sys:String x:Key="Str_KillName">Valorant name (optional)</sys:String>
+ <sys:String x:Key="Str_KillSetup">Keep the game in front. CS2 and Valorant need your visible feed name without the tag. LoL reads the K/D/A counter.</sys:String>
+
+ <sys:String x:Key="Str_KillName">CS2 / Valorant player name</sys:String>
  <sys:String x:Key="Str_KillGapTip">Maximum time between kills in the same clip</sys:String>
  <sys:String x:Key="Str_KillGap3">Streak gap · 3 s</sys:String>
  <sys:String x:Key="Str_KillGap5">Streak gap · 5 s</sys:String>

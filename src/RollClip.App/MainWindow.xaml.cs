@@ -843,7 +843,7 @@ public partial class MainWindow : Window
             var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
             _diagnostics.Mp4Ready(id, saveStartedAt, Stopwatch.GetTimestamp());
             mp4Ready = true;
-            NotifyClipSaved(test);
+            if (highlight is null) NotifyClipSaved(test);
             var saved = await AddClipAsync(path, name, id, _activeGameLabel,
                 allowUpload: highlight is null && !test && !copyToClipboard, separateMicrophone: capture.SeparateMicrophone,
                 highlight: highlight, selectInLibrary: highlight is null);
@@ -931,8 +931,7 @@ public partial class MainWindow : Window
             : T("Yeni görüntü gelmiyor", "No new frames");
         KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
             : _killSession is null ? " · AUTO !"
-            : _killStreak.Count > 0 ? $" · {_killStreak.Count}K"
-            : _killLinked && Environment.TickCount64 - _lastSignal < 6000 ? $" · AUTO {_sessionKills}K" : " · AUTO …";
+            : _lastSignal > 0 && Environment.TickCount64 - _lastSignal < 5000 ? " · OCR" : " · OCR …";
         CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");
@@ -1710,7 +1709,7 @@ public partial class MainWindow : Window
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
-        bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3)
+        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback

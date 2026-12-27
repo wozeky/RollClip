@@ -64,3 +64,60 @@ public sealed class FeedTracker
         return kills;
     }
 }
+
+// The recorded scoreboard shows personal K/D/A. Ignore team totals, timers and
+// ambiguous OCR. Establish a fresh baseline after cuts or prolonged gaps.
+public sealed class RecordedKda
+{
+    private static readonly System.Text.RegularExpressions.Regex Score = new(
+        @"(?<![0-9/])([0-9]{1,2})\s*/\s*[0-9]{1,2}\s*/\s*[0-9]{1,2}(?![0-9/])",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private int? _last, _candidate;
+    private long _since, _seen;
+
+    public int Observe(string text, long ms)
+    {
+        if (ms < _seen || ms - _seen > 2500) _last = _candidate = null;
+        var matches = Score.Matches(text);
+        if (matches.Count != 1)
+        {
+            _candidate = null;
+            return 0;
+        }
+        _seen = ms;
+        int kills = int.Parse(matches[0].Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        if (_candidate != kills)
+        {
+            _candidate = kills;
+            _since = ms;
+            return 0;
+        }
+        if (ms - _since < 300) return 0;
+        int delta = kills - (_last ?? kills);
+        _last = kills;
+        return delta is >= 1 and <= 5 ? delta : 0;
+    }
+}
+
+public static class RecordedHud
+{
+    public const int Width = 640, Height = 360;
+
+    public static bool CanScan(string game, string alias) =>
+        game == "LoL" || (game is "CS2" or "VALORANT" && alias.Count(char.IsLetterOrDigit) >= 3);
+
+    public static bool IsCsName(int r, int g, int b, bool gold) => gold
+        ? r > 155 && g > 120 && b + 38 < r && b + 16 < g
+        : b > 160 && g > 110 && r + 32 < b;
+
+    public static double[] MergeMarkers(IEnumerable<double> saved, IEnumerable<double> found, double duration)
+    {
+        var result = saved.ToList();
+        foreach (double time in found)
+        {
+            if (result.Count >= 100) break;
+            if (time >= 0 && time < duration && result.All(x => Math.Abs(x - time) >= 0.25)) result.Add(time);
+        }
+        return [.. result.Order()];
+    }
+}

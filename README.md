@@ -76,17 +76,23 @@
 
 ## Features
 
-### Automatic kill clips (source builds)
+### Video-only kill detection (beta, source builds)
 
-Open **Settings → Capture → Auto kill clips**, choose every kill, 2+ or 3+, then save. Capture the actual game window and keep it in the foreground. Existing automatic game profiles can start the recorder for you. The detector is off by default.
+For the least interaction with a running game, leave auto clips and game auto-start off. Close the game, open a saved MP4 in the editor and choose **Find kills → Scan MP4**. The scan reads just the selected recording. Review the suggested timeline bookmarks. Cancelling discards the scan and existing bookmarks are preserved. The original video is unchanged.
 
-| Game | Setup |
+**Optional automatic clips** are off by default, including on upgrades from the previous implementation. In **Settings → Capture**, enable video-only auto clips and save. Use Windows Graphics Capture (WGC) on a supported game window and keep it in front. GDI fallback and desktop capture do not run the detector. Choose 1+, 2+ or 3+ kills, a 3/5/7 second gap and up to 15 or 30 seconds within your replay buffer. The manual shortcut remains available.
+
+| Recorded HUD | What to use |
 | --- | --- |
-| League of Legends | Capture the match window, not the launcher. RollClip reads your own score via the local Live Client API during play. |
-| Counter-Strike 2 | Select **Set up CS2** and point it to the game's `game/csgo/cfg` directory. Restart CS2. The button installs `gamestate_integration_rollclip.cfg` for local GSI on 127.0.0.1:37383. Delete that file to uninstall the integration. Only live games with matching player and provider IDs qualify. For headshot labels such as `3K · 2HS`, run setup again if you installed the earlier config without `player_state`. |
-| Valorant (experimental) | Enter your exact displayed feed name without the tag (at least three letters or digits). Use borderless windowed mode, standard team colors and a Windows OCR language. The top-right feed is read locally while the game is foreground. Frames are never written by the detector. Hidden names, spectator views, unusual scaling, small text or rapidly changing rows can cause misses or false detections. |
+| Valorant | Standard green/red feed and your exact visible name without the tag (at least three letters or digits). |
+| Counter-Strike 2 | Enter your visible name. The scanner checks the order and colors of opposing names in the kill feed. Headshot labels are unavailable. |
+| League of Legends | Keep the personal K/D/A visible at the top right. No name needed. |
 
-**AUTO …** waits for data, **AUTO 4K** shows four kills detected during this capture session, **AUTO !** means setup needs attention. Hover for details. Choose a 3, 5 or 7 second streak gap. A continuous streak is split around nine seconds so the first kill stays in the buffer. The 15 or 30 second selection includes the ending and is limited by the available replay buffer. Approximate kill markers are aligned to the latest completed recording segment. League uses match event times when they agree with your score. The Valorant detector processes names in memory and discards them after tracking. See [source credits and MIT notices](docs/licenses/AutoKills.txt). Automatic clips respect configured folder backups and skip upload and clipboard actions. Manual shortcuts stay available. No game injection, memory access or remote detection service is used.
+Both paths use local Windows OCR on the upper right of the recording. The editor samples twice per second. During recording, only a keyframe of the most recent finalized video segment is sampled, about once per second. Audio, direct screen reads, game APIs, configuration writes and local listeners are not part of detection. No second screen capture or live kill counter. Automatic clips skip uploads, clipboard and sound alerts. Configured folder backups still apply.
+
+This is experimental. A Windows OCR language is required. A visible baseline and repeated detections are needed. Hidden names, unusual HUDs, spectators, cuts and short events can produce misses or false positives. Markers and streak timing are approximate. No anti-cheat approval or guarantee is implied. Check applicable game and tournament rules. [Source credits](docs/licenses/AutoKills.txt).
+
+**Earlier CS2 setup** — If you used the former setup button, close CS2 and remove only the RollClip-generated `game/csgo/cfg/gamestate_integration_rollclip.cfg` before restarting. The new build does not access the game directory. The old local `cs2-gsi.token` is unused.
 
 ### New in source builds after 2.0.0
 

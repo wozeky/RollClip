@@ -19,46 +19,33 @@ namespace RollClip.App;
 
 public partial class MainWindow
 {
-    private static async Task VerifyKillIntegrationAsync()
+    private static async Task VerifyRecordedHudAsync(string replay)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-        var ready = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var received = new List<int>();
-        const string token = "rollclip-smoke";
-        var server = KillSources.CounterStrikeAsync(token, pulse => received.Add(pulse.Count), stop.Token, 0, url => ready.TrySetResult(url));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        int count = 0;
+        await foreach (var frame in KillSources.FramesAsync(replay, false, stop.Token))
+        {
+            if (frame.Length != RecordedHud.Width * RecordedHud.Height * 4)
+                throw new InvalidOperationException("Unexpected video crop size.");
+            if (++count == 2) break;
+        }
+        if (count < 2) throw new InvalidOperationException("Could not read saved video.");
+        var ts = Path.Combine(Path.GetDirectoryName(replay)!, "rollclip-hud-" + Guid.NewGuid().ToString("N") + ".ts");
         try
         {
-            var url = await ready.Task.WaitAsync(stop.Token) + "/rollclip";
-            using var client = new HttpClient(new HttpClientHandler { UseProxy = false });
-            async Task Post(string authToken, int score, string player, int expected)
+            var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe"))
             {
-                var payload = new
-                {
-                    auth = new { token = authToken },
-                    provider = new { steamid = "100", appid = 730, timestamp = 1234 },
-                    player = new { steamid = player, activity = "playing", match_stats = new { kills = score } },
-                    map = new { name = "de_nuke", phase = "live" }
-                };
-                using var body = System.Net.Http.Json.JsonContent.Create(payload);
-                using var response = await client.PostAsync(url, body, stop.Token);
-                if ((int)response.StatusCode != expected)
-                    throw new InvalidOperationException("Unexpected GSI response " + response.StatusCode);
-            }
-            await Post("invalid", 0, "100", 403);
-            await Post(token, 3, "100", 200);
-            await Post(token, 4, "100", 200);
-            await Post(token, 4, "100", 200);
-            await Post(token, 6, "100", 200);
-            await Post(token, 9, "200", 200);
-            if (!received.SequenceEqual(new[] { 0, 1, 0, 2, 0 }))
-                throw new InvalidOperationException("Kill detection did not filter old, repeated or spectator scores.");
+                CreateNoWindow = true, UseShellExecute = false,
+                ArgumentList = { "-nostdin", "-loglevel", "error", "-i", replay, "-map", "0:v:0", "-t", "1", "-c", "copy", "-f", "mpegts", ts }
+            };
+            using var mux = Process.Start(info)!;
+            await mux.WaitForExitAsync(stop.Token);
+            if (mux.ExitCode != 0) throw new IOException("Replay fixture remux failed.");
+            count = 0;
+            await foreach (var frame in KillSources.FramesAsync(ts, true, stop.Token)) count++;
+            if (count != 1) throw new InvalidOperationException("Expected one sample per replay segment.");
         }
-        finally
-        {
-            stop.Cancel();
-            try { await server; }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-        }
+        finally { File.Delete(ts); }
     }
 
     private async void OnSmokeRendered(object? sender, EventArgs args)
@@ -175,7 +162,8 @@ public partial class MainWindow
             UiSounds.VerifyWaves();
             SettingsNav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             ExportPng("settings");
-            await VerifyKillIntegrationAsync();
+            if (JsonSerializer.Deserialize<ClipSettings>("""{"AutoKills":true}""")?.AutoKills != false)
+                throw new InvalidOperationException("Old settings must not enable video analysis.");
             if (AutoKills.IsChecked == true || KillOptions.IsVisible)
                 throw new InvalidOperationException("Auto detection must be opt-in.");
             AutoKills.IsChecked = true;
@@ -370,6 +358,7 @@ public partial class MainWindow
             }
             if (File.Exists(firstReplay))
             {
+                await VerifyRecordedHudAsync(firstReplay);
                 var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
                     new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true, SeparateMicrophone: true, Bookmarks: [0.8, 2.0]);
                 await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { }), "editor");
@@ -404,7 +393,7 @@ public partial class MainWindow
             Closing -= CheckClose;
             if (!closing)
                 throw new InvalidOperationException("The close control did not raise Closing.");
-            File.WriteAllText(_smokeMarker!, "PASS: CS2 GSI loopback, auto kill preferences, native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts with Turkish glyph coverage.");
+            File.WriteAllText(_smokeMarker!, "PASS: recorded video reader, opt-in migration, auto kill preferences, native WPF home/settings/library, 3 window ratios, disabled actions, motion isolation, persisted profile and shortcut, diagnostics clipboard, Fluent icons, window controls UI sound preferences and bundled Outfit, DM Sans and IBM Plex Mono fonts with Turkish glyph coverage.");
             Application.Current.Shutdown();
         }
         catch (Exception error)

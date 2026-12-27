@@ -1,124 +1,111 @@
-using System.Drawing;
-using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using RollClip.Core;
+using static RollClip.Core.RecordedHud;
 
 namespace RollClip.App;
 
-internal sealed class ValorantFeed
+// Both the editor and the replay buffer supply the same top-right video crop.
+internal sealed class RecordedFeed(string game, string alias)
 {
-    private byte[] _pixels = [];
-    private byte[] _mask = [];
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Bounds { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll")] private static extern bool GetClientRect(nint hwnd, out Bounds bounds);
-    [DllImport("user32.dll")] private static extern bool ClientToScreen(nint hwnd, ref Point point);
-
-    public static async Task WatchAsync(nint hwnd, uint pid, string name, Action<KillPulse> signal, CancellationToken token)
-    {
-        var engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? throw new NotSupportedException();
-        var feed = new FeedTracker();
-        var scanner = new ValorantFeed();
-        var target = Normalize(name);
-        while (!token.IsCancellationRequested)
-        {
-            string[]? rows = null;
-            if (WindowsCapture.ForegroundWindow == hwnd && WindowsCapture.ProcessId(hwnd) == pid)
-            {
-                try { rows = await scanner.ScanAsync(engine, hwnd, target); }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or ExternalException or ArgumentException) { }
-            }
-            if (rows is null) feed = new();
-            long now = Environment.TickCount64;
-            signal(new(now, rows is not null, rows is null ? 0 : feed.Observe(rows, now)));
-            await Task.Delay(rows is null ? 800 : 350, token);
-        }
-    }
+    private readonly OcrEngine _engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? throw new NotSupportedException();
+    private readonly FeedTracker _feed = new();
+    private readonly RecordedKda _score = new();
+    private readonly string _name = Normalize(alias);
+    private readonly byte[] _mask = new byte[Width * Height * 4];
 
     private static string Normalize(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
 
-    private async Task<string[]?> ScanAsync(OcrEngine engine, nint hwnd, string name)
+    public async Task<int> ObserveAsync(byte[] pixels, long ms)
     {
-        var origin = new Point();
-        if (!GetClientRect(hwnd, out var rect) || !ClientToScreen(hwnd, ref origin) || rect.Bottom < 480) return null;
-        var (width, height, top) = FeedGeometry.Region(rect.Right, rect.Bottom);
-        if (width < 150 || Math.Max(width, height) > OcrEngine.MaxImageDimension) return null;
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-        using (var g = Graphics.FromImage(bitmap))
-            g.CopyFromScreen(origin.X + rect.Right - width, origin.Y + top, 0, 0, bitmap.Size);
-        if (WindowsCapture.ForegroundWindow != hwnd) return null;
-        var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, bitmap.PixelFormat);
-        if (_pixels.Length != width * height * 4) _pixels = new byte[width * height * 4];
-        var pixels = _pixels;
-        try { Marshal.Copy(data.Scan0, pixels, 0, pixels.Length); }
-        finally { bitmap.UnlockBits(data); }
-        // Look for ally/enemy panels before invoking Windows OCR. Never write frames to disk.
+        bool cs = game == "CS2", league = game == "LoL";
+        int height = league ? 54 : Height;
+        int zoom = OcrEngine.MaxImageDimension >= Width * 2 ? 2 : 1;
+
         bool Panel(int left, int right, int y, bool ally)
         {
             int hits = 0, opposite = 0;
-            for (int x = Math.Max(0, left); x < Math.Min(width, right); x += 3)
+            for (int x = Math.Max(0, left); x < Math.Min(Width, right); x += 3)
             {
-                int i = (y * width + x) * 4;
-                int b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
+                int i = (y * Width + x) * 4;
+                int b = pixels[i], g = pixels[i+1], r = pixels[i+2];
                 bool green = g > r + 24 && g > b - 15;
                 bool red = r > g + 35 && r > b + 20;
                 if (ally ? green : red) hits++;
                 if (ally ? red : green) opposite++;
             }
-            return hits > width / 60 && hits > opposite;
+            return hits > Width / 60 && hits > opposite;
         }
-        bool Row(int y) => Panel(width / 5, width * 3 / 4, y, true) && Panel(width * 3 / 4, width, y, false);
-        if (!Enumerable.Range(0, height / 5).Any(i => Row(i * 5))) return [];
+        bool Row(int y) => Panel(Width / 5, Width * 3 / 4, y, true) && Panel(Width * 3 / 4, Width, y, false);
+        if (!league && !cs && !Enumerable.Range(0, height / 5).Any(i => Row(i * 5))) return _feed.Observe([], ms);
 
-        // The feed lettering is small and white. Preserve the color buffer for team checks.
-        var zoom = width * 2 <= OcrEngine.MaxImageDimension && height * 2 <= OcrEngine.MaxImageDimension ? 2 : 1;
-        if (_mask.Length != width * height * zoom * zoom) _mask = new byte[width * height * zoom * zoom];
-        var mask = _mask;
-        Array.Fill(mask, (byte)255);
+        Array.Fill(_mask, (byte)255);
         for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
+        for (int x = 0; x < Width; x++)
         {
-            int offset = (y * width + x) * 4;
-            if (!FeedGeometry.IsLetter(pixels[offset+2], pixels[offset+1], pixels[offset])) continue;
-            int pos = (y * width * zoom + x) * zoom;
-            mask[pos] = 0;
-            if (zoom == 2) mask[pos+1] = mask[pos+width*2] = mask[pos+width*2+1] = 0;
+            int offset = (y * Width + x) * 4;
+            int r = pixels[offset+2], g = pixels[offset+1], b = pixels[offset];
+            if (cs ? !IsCsName(r,g,b,true) && !IsCsName(r,g,b,false) : !FeedGeometry.IsLetter(r,g,b)) continue;
+            int pos = (y * Width * zoom + x) * zoom;
+            _mask[pos] = 0;
+            if (zoom == 2) _mask[pos+1] = _mask[pos+Width*2] = _mask[pos+Width*2+1] = 0;
         }
-        using var software = SoftwareBitmap.CreateCopyFromBuffer(mask.AsBuffer(), BitmapPixelFormat.Gray8, width * zoom, height * zoom);
-        var result = await engine.RecognizeAsync(software);
+        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(_mask.AsBuffer(0, Width * height * zoom * zoom),
+            BitmapPixelFormat.Gray8, Width * zoom, height * zoom);
+        var result = await _engine.RecognizeAsync(bitmap);
+        if (league) return _score.Observe(result.Text, ms);
+
+        int Team(OcrWord word)
+        {
+            var box = word.BoundingRect;
+            int gold = 0, blue = 0;
+            for (int y = Math.Max(0, (int)(box.Top / zoom)); y < Math.Min(Height, box.Bottom / zoom); y++)
+            for (int x = Math.Max(0, (int)(box.Left / zoom)); x < Math.Min(Width, box.Right / zoom); x++)
+            {
+                int i = (y * Width + x) * 4;
+                if (IsCsName(pixels[i+2], pixels[i+1], pixels[i], true)) gold++;
+                if (IsCsName(pixels[i+2], pixels[i+1], pixels[i], false)) blue++;
+            }
+            return gold > Math.Max(8, blue * 2) ? 1 : blue > Math.Max(8, gold * 2) ? -1 : 0;
+        }
+
         var rows = new List<(int Y, string Victim)>();
-        var allWords = result.Lines.SelectMany(line => line.Words).ToArray();
+        var allWords = result.Lines.SelectMany(line => line.Words).OrderBy(w => w.BoundingRect.Left).ToArray();
         foreach (var line in result.Lines)
         {
-            var words = line.Words.Where(w => w.BoundingRect.Right < width * zoom * 0.78).ToArray();
+            var words = line.Words.Where(w => w.BoundingRect.Right < Width * zoom * (cs ? 0.92 : 0.80)).ToArray();
             for (int i = 0; i < words.Length; i++)
             {
                 string part = "";
-                for (int j = i; j < words.Length && part.Length < name.Length; j++)
+                for (int j = i; j < words.Length && part.Length < _name.Length; j++)
                 {
                     part += Normalize(words[j].Text);
-                    if (part != name) continue;
+                    if (part != _name) continue;
                     var box = words[i].BoundingRect;
                     int y = Math.Clamp((int)((box.Y + box.Height / 2) / zoom), 0, height - 1);
                     var right = words[j].BoundingRect.Right;
-                    if (!FeedGeometry.KillerSide((box.X + right) / (2 * zoom), width) ||
-                        !Row(y) || !Panel((int)box.X / zoom - width / 14, (int)right / zoom + width / 18, y, true) ||
-                        rows.Any(other => Math.Abs(other.Y - y) <= height / 14)) continue;
-                    var victim = string.Concat(allWords.Where(w =>
+                    if (rows.Any(other => Math.Abs(other.Y - y) <= 16)) continue;
+                    bool SameLine(OcrWord w) => Math.Abs((w.BoundingRect.Y + w.BoundingRect.Height / 2) / zoom - y) <= 12;
+                    if (cs)
                     {
-                        var b = w.BoundingRect;
-                        return Math.Abs((b.Y + b.Height / 2) / zoom - y) < height / 18 &&
-                            b.Left / zoom > width * 0.60 && (b.X + b.Width / 2) / zoom < width * 0.89 &&
-                            Panel((int)b.Left / zoom - width / 20, (int)b.Right / zoom + width / 20, y, false);
-                    }).OrderBy(w => w.BoundingRect.Left).Select(w => Normalize(w.Text)));
-                    string key = string.Concat(victim.Where(char.IsLetterOrDigit));
+                        int team = Team(words[i]);
+                        if (team == 0 || allWords.Any(w => SameLine(w) && w.BoundingRect.Right < box.Left && Team(w) != 0)) continue;
+                        var victim = string.Concat(allWords.Where(w => SameLine(w) &&
+                            w.BoundingRect.Left >= right + 28 * zoom && Team(w) == -team).Select(w => Normalize(w.Text)));
+                        if (victim.Length > 0) rows.Add((y, victim));
+                        continue;
+                    }
+                    if (!FeedGeometry.KillerSide((box.X + right) / (2 * zoom), Width) ||
+                        !Row(y) || !Panel((int)box.X / zoom - 46, (int)right / zoom + 12, y, true)) continue;
+                    var key = string.Concat(allWords.Where(w => SameLine(w) &&
+                        w.BoundingRect.Left / zoom > Width * 0.60 && (w.BoundingRect.X + w.BoundingRect.Width / 2) / zoom < Width * 0.9 &&
+                        Panel((int)w.BoundingRect.Left / zoom - 32, (int)w.BoundingRect.Right / zoom + 32, y, false))
+                        .Select(w => Normalize(w.Text)));
                     rows.Add((y, key.Length >= 3 ? key : ""));
                 }
             }
         }
-        return rows.Select(row => row.Victim).ToArray();
+        return _feed.Observe(rows.Select(row => row.Victim), ms);
     }
 }

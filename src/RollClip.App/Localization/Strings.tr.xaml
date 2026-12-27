@@ -230,17 +230,17 @@
  <sys:String x:Key="Str_SettingsTabArchive">ARŞİV VE SİSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB HEDEF</sys:String>
  <sys:String x:Key="Str_TrimRange">KIRPMA</sys:String>
- <sys:String x:Key="Str_AutoKills">Otomatik kill klipleri</sys:String>
- <sys:String x:Key="Str_KillHint">Kayıt açıkken kendi kill’lerini yakala. Yakın kill’ler tek klipte birleşir. Kısayol ve pano ayarların değişmez.</sys:String>
+ <sys:String x:Key="Str_AutoKills">Videodan otomatik klip · Beta</sys:String>
+ <sys:String x:Key="Str_KillHint">Varsayılan olarak kapalı. Yalnızca tamamlanmış WGC kayıt parçaları taranır. Kayıtlı MP4 için editörde Kill bul’u kullan.</sys:String>
  <sys:String x:Key="Str_KillEvery">Her kill</sys:String>
  <sys:String x:Key="Str_KillDouble">2+ kill</sys:String>
  <sys:String x:Key="Str_KillTriple">3+ kill</sys:String>
  <sys:String x:Key="Str_KillLength">Klip süresi</sys:String>
  <sys:String x:Key="Str_Kill15">En fazla 15 sn</sys:String>
  <sys:String x:Key="Str_Kill30">En fazla 30 sn</sys:String>
- <sys:String x:Key="Str_KillSetup">LoL otomatik bağlanır. CS2 için bağlantıyı bir kez kur. Valorant (beta) için kill akışında görünen adını etiketsiz gir. Yerel OCR kullanılır. Ayarları kaydet ve oyun kaydını başlat.</sys:String>
- <sys:String x:Key="Str_KillCs">CS2 bağlantısı kur</sys:String>
- <sys:String x:Key="Str_KillName">Valorant adı (isteğe bağlı)</sys:String>
+ <sys:String x:Key="Str_KillSetup">Oyunu ön planda tut. CS2 ve Valorant için kill akışındaki adını etiketsiz gir. LoL’de K/D/A sayacı okunur.</sys:String>
+
+ <sys:String x:Key="Str_KillName">CS2 / Valorant oyuncu adı</sys:String>
  <sys:String x:Key="Str_KillGapTip">Aynı klipte birleştirilecek kill’ler arasındaki en uzun süre</sys:String>
  <sys:String x:Key="Str_KillGap3">Seri aralığı · 3 sn</sys:String>
  <sys:String x:Key="Str_KillGap5">Seri aralığı · 5 sn</sys:String>
