@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional Git tag to publish as a GitHub release (e.g. v1.0.0-final)'
+        description: 'Optional Git tag to publish as a GitHub release (must match the built version, e.g. v1.4.1)'
         required: false
         type: string
       release_title:
@@ -439,12 +439,14 @@ jobs:
           DISPATCH_TAG: ${{ inputs.release_tag }}
           DISPATCH_TITLE: ${{ inputs.release_title }}
         run: |
+          $app = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path "release/win-x64/RollClip.dll"))
+          $tag = "v$($app.FileMajorPart).$($app.FileMinorPart).$($app.FileBuildPart)"
           if ($env:DISPATCH_TAG) {
-            $tag = $env:DISPATCH_TAG
+            if ($env:DISPATCH_TAG -cne $tag) {
+              throw "Release tag must match the built application version ($tag)."
+            }
             $isPreview = $false
           } else {
-            $app = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path "release/win-x64/RollClip.dll"))
-            $tag = "v$($app.FileMajorPart).$($app.FileMinorPart).$($app.FileBuildPart)"
             $event = Get-Content -Raw $env:GITHUB_EVENT_PATH | ConvertFrom-Json
             $message = $event.head_commit.message
             $isPreview = $message.Contains("[release $tag preview]") -or $tag.Contains('-')
@@ -479,7 +481,7 @@ jobs:
             Copy-Item -LiteralPath './release/screenshots/rollclip-window.editor.png' -Destination 'RollClip-Editor.png' -ErrorAction Stop
             $releaseAssets.Add('RollClip-Editor.png')
           }
-          $title = if ($env:DISPATCH_TITLE) { $env:DISPATCH_TITLE } elseif ($isPreview) { "RollClip $tag · Windows 11 x64 Preview" } else { "RollClip $tag · Premium Typography" }
+          $title = if ($env:DISPATCH_TITLE) { $env:DISPATCH_TITLE } elseif ($isPreview) { "RollClip $tag · Windows 11 x64 Preview" } else { "RollClip $tag · Windows 11 x64" }
           $ghArgs = @('release', 'create', $tag) + $releaseAssets + @('--target', $env:GITHUB_SHA, '--title', $title, '--notes-file', $notesFile)
           if ($isPreview) { $ghArgs += '--prerelease' } else { $ghArgs += '--latest' }
           & gh @ghArgs

@@ -1,6 +1,6 @@
 # Release Validation Checklist
 
-Last published release baseline: **v1.4.0** (December 2026 · Windows 11 x64).
+Release baseline: **1.4.0** (GitHub tag `v1.0.0-final`) (December 2026 · Windows 11 x64).
 
 ## Completed Automated Checks (v1.4.0 Baseline)
 
@@ -9,8 +9,10 @@ Last published release baseline: **v1.4.0** (December 2026 · Windows 11 x64).
 - [x] Synthetic rolling replay buffer, MP4 video/audio decoding, size-limited share export, and PNG/GIF export.
 - [x] Hosted Windows WPF rendering, typography, clipboard copy, animated chrome lifecycle, motion demo, and native window capture (`--capture-smoke`).
 - [x] Silent installer/uninstaller smoke test, ZIP/EXE packaging, and SHA-256 checksum generation.
-- [x] [v1.4.0 release assets](https://github.com/wozeky/RollClip/releases/tag/v1.4.0) published and verified.
-- [x] [Product website](https://wozeky.github.io/RollClip/) and release download links aligned to `v1.4.0`.
+- [x] [v1.4.0 release assets](https://github.com/wozeky/RollClip/releases/tag/v1.0.0-final) published and verified.
+- [x] [Product website](https://wozeky.github.io/RollClip/) and release download links aligned to `v1.0.0-final`.
+
+Use `vMAJOR.MINOR.PATCH` matching the application version for new stable releases. Older clients interpret `v1.0.0-final` as a preview of 1.0.0 and can miss the 1.4.0 update.
 
 > **Code Signing Note:** Signing steps emit a warning and skip cleanly when `SIGN_PFX_BASE64` is not configured. Unless a certificate is configured in CI, releases must **not** be advertised as Authenticode-signed. SHA-256 checksums verify file integrity against the GitHub release asset, not publisher identity.
 
