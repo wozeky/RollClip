@@ -147,7 +147,9 @@ internal static class KillSources
             info.RedirectStandardInput = true;
             foreach (var arg in new[] { "-nostdin", "-hide_banner", "-loglevel", "error",
                 "-protocol_whitelist", "pipe", "-threads", "1", "-filter_threads", "1",
-                "-analyzeduration", "1", "-probesize", "8192", "-skip_frame", "nokey",
+                // The recorder writes no B frames. Do not wait for the next
+                // segment to release this keyframe or estimate frame rate.
+                "-flags", "+low_delay", "-fpsprobesize", "0", "-analyzeduration", "1", "-probesize", "8192", "-skip_frame", "nokey",
                 "-f", "mpegts", "-i", "pipe:0", "-map", "0:v:0", "-an", "-sn", "-dn",
                 "-vf", Crop, "-pix_fmt", "bgra", "-threads", "1", "-fps_mode", "passthrough",
                 "-flush_packets", "1", "-f", "rawvideo", "pipe:1" })

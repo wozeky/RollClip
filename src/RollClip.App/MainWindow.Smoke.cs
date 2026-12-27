@@ -31,40 +31,50 @@ public partial class MainWindow
             if (++count == 2) break;
         }
         if (count < 2) throw new InvalidOperationException("Could not read saved video.");
+        int detailed = 0;
+        await foreach (var frame in KillSources.FramesAsync(replay, false, stop.Token, new ScanWindow(0, 1, 2, true)))
+            detailed++;
+        if (detailed != 8) throw new InvalidOperationException("Unexpected 4 fps sample count.");
+
+        // The bench MP4 is MPEG-2 on Windows. Encode two distinct seconds
+        // with the app's software H.264 path to exercise the actual stream.
         var ts = Path.Combine(Path.GetDirectoryName(replay)!, "rollclip-hud-" + Guid.NewGuid().ToString("N") + ".ts");
-        try
+        await using var reader = new KillSources.SegmentReader();
+        int? id = null;
+        byte[]? previous = null;
+        for (int i = 0; i < 2; i++)
         {
-            var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe"))
+            try
             {
-                CreateNoWindow = true, UseShellExecute = false,
-                ArgumentList = { "-nostdin", "-loglevel", "error", "-i", replay, "-map", "0:v:0", "-t", "1", "-c", "copy", "-f", "mpegts", ts }
-            };
-            using var mux = Process.Start(info)!;
-            await mux.WaitForExitAsync(stop.Token);
-            if (mux.ExitCode != 0) throw new IOException("Replay fixture remux failed.");
-            count = 0;
-            byte[]? direct = null;
-            await foreach (var frame in KillSources.FramesAsync(ts, true, stop.Token))
-            {
-                count++;
-                direct = frame;
+                var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe"))
+                {
+                    CreateNoWindow = true, UseShellExecute = false,
+                    ArgumentList = { "-nostdin", "-loglevel", "error", "-ss", i.ToString(CultureInfo.InvariantCulture),
+                        "-i", replay, "-map", "0:v:0", "-map", "0:a:0", "-t", "1", "-vf", "scale=1280:720,format=nv12",
+                        "-c:v", "h264_mf", "-hw_encoding", "0", "-b:v", "4M", "-bf", "0", "-g", "30",
+                        "-c:a", "aac", "-f", "mpegts", ts }
+                };
+                using var mux = Process.Start(info)!;
+                using var abort = stop.Token.Register(() =>
+                {
+                    try { if (!mux.HasExited) mux.Kill(); }
+                    catch (Exception e) when (e is Win32Exception or InvalidOperationException) { }
+                });
+                await mux.WaitForExitAsync(stop.Token);
+                if (mux.ExitCode != 0) throw new IOException("H.264 replay fixture failed.");
+                byte[]? direct = null;
+                await foreach (var frame in KillSources.FramesAsync(ts, true, stop.Token)) direct = frame;
+                var pixels = await reader.ReadAsync(ts, stop.Token);
+                if (direct is null || !pixels.SequenceEqual(direct) || (previous is not null && previous.SequenceEqual(pixels)))
+                    throw new InvalidOperationException("Segment reader changed or repeated a frame.");
+                previous = direct;
+                if (reader.DecoderId is null || (i != 0 && reader.DecoderId != id))
+                    throw new InvalidOperationException("H.264 segments did not share one decoder.");
+                id = reader.DecoderId;
             }
-            await using var reader = new KillSources.SegmentReader();
-            var first = await reader.ReadAsync(ts, stop.Token);
-            if (direct is null || !first.SequenceEqual(direct))
-                throw new InvalidOperationException("Segment reader changed the first frame.");
-            var id = reader.DecoderId;
-            var second = await reader.ReadAsync(ts, stop.Token);
-            if (!second.SequenceEqual(direct) || reader.DecoderId != id)
-                throw new InvalidOperationException("Sequential segment reads diverged.");
-            _smokeDecoder = id.HasValue ? "reused" : "isolated";
-            int detailed = 0;
-            await foreach (var frame in KillSources.FramesAsync(replay, false, stop.Token, new ScanWindow(0, 1, 2, true)))
-                detailed++;
-            if (detailed != 8) throw new InvalidOperationException("Unexpected 4 fps sample count.");
-            if (count != 1) throw new InvalidOperationException("Expected one sample per replay segment.");
+            finally { File.Delete(ts); }
         }
-        finally { File.Delete(ts); }
+        _smokeDecoder = "reused H.264";
     }
 
     private async void OnSmokeRendered(object? sender, EventArgs args)
