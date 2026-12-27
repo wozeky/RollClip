@@ -928,8 +928,10 @@ public partial class MainWindow : Window
         var status = !_armed ? T("Kayıt kapalı", "Capture off") : buffered is { } duration
             ? T($"Hazır · Tampon: {Math.Floor(duration.TotalSeconds):0} sn", $"Ready · Buffer: {Math.Floor(duration.TotalSeconds):0} s")
             : T("Yeni görüntü gelmiyor", "No new frames");
-        if (_killSession is not null && _killLinked && Environment.TickCount64 - _lastSignal < 6000)
-            status += _killStreak.Count > 0 ? $" · {_killStreak.Count}K" : " · AUTO";
+        KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
+            : _killSession is null ? " · AUTO !"
+            : _killStreak.Count > 0 ? $" · {_killStreak.Count}K"
+            : _killLinked && Environment.TickCount64 - _lastSignal < 6000 ? " · AUTO" : " · AUTO …";
         CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");

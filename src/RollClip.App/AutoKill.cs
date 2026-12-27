@@ -93,7 +93,7 @@ public partial class MainWindow
             return;
         }
         var game = _killGame;
-        var alias = _settings.KillAlias?.Trim() ?? "";
+        var alias = (_settings.KillAlias ?? "").Split('#', 2)[0].Trim();
         if (game == "VALORANT" && alias.Count(char.IsLetterOrDigit) < 3)
         {
             KillStatus.Text = T("Valorant için oyun içi adını gir ve kaydet.", "Enter and save the name shown in the Valorant feed.");
@@ -158,12 +158,17 @@ public partial class MainWindow
     private void TickKills()
     {
         if (_killSession is null || !_armed) return;
+        if (WindowsCapture.ForegroundWindow != _activeCaptureWindow)
+        {
+            if (_killStreak.Count != 0) _killStreak = new();
+            KillStatus.Text = _killGame + T(" · Oyun arka planda", " · Game in background");
+            return;
+        }
         var now = Environment.TickCount64;
         var linked = _killLinked && now - _lastSignal < 6000;
         var batch = _killStreak.Take(now, _settings.KillMinimum,
             !_captureBusy && _pendingReplays.Count == 0 && _capture?.BufferedDuration is not null &&
-            WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid &&
-            WindowsCapture.ForegroundWindow == _activeCaptureWindow);
+            WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid);
         var label = _killStreak.Count > 0 ? $"{_killStreak.Count}K · " + T("Klip hazırlanıyor", "Collecting highlight")
             : linked ? T("Algılama açık", "Listening") : T("Oyun verisi bekleniyor", "Waiting for game data");
         KillStatus.Text = _killGame + " · " + label;

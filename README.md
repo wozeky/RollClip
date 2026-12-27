@@ -76,6 +76,18 @@
 
 ## Features
 
+### Automatic kill clips (source builds)
+
+Open **Settings → Capture → Auto kill clips**, choose every kill, 2+ or 3+, then save. Capture the actual game window and keep it in the foreground. Existing automatic game profiles can start the recorder for you. The detector is off by default.
+
+| Game | Setup |
+| --- | --- |
+| League of Legends | Capture the match window, not the launcher. RollClip reads your own score via the local Live Client API during play. |
+| Counter-Strike 2 | Select **Set up CS2** and point it to the game's `game/csgo/cfg` directory. Restart CS2. The button installs `gamestate_integration_rollclip.cfg` for local GSI on 127.0.0.1:37383. Delete that file to uninstall the integration. Only live games with matching player and provider IDs qualify. |
+| Valorant (experimental) | Enter your exact displayed feed name without the tag (at least three letters or digits). Use borderless windowed mode, standard team colors and a Windows OCR language. The top-right feed is read locally while the game is foreground. Frames are never written by the detector. Hidden names, spectator views, unusual scaling, small text or rapidly changing rows can cause misses or false detections. |
+
+**AUTO …** waits for data, **AUTO** indicates an active source, **AUTO !** means setup needs attention. Hover for details. A streak is grouped until roughly three quiet seconds, capped around nine seconds. The 15 or 30 second selection includes the ending and is limited by the available replay buffer. Approximate kill markers appear in the editor. Automatic clips respect configured folder backups and skip upload and clipboard actions. Manual shortcuts stay available. No game injection, memory access or remote detection service is used.
+
 ### New in source builds after 2.0.0
 
 - **Phone · QR** in the editor prepares the selected range using the current MP4 preset. On a trusted Wi-Fi network, scan the code with your phone. Choose the PC's LAN address if it has multiple adapters. Windows may ask to allow the application on private networks. The transfer sends only the selected file over unencrypted HTTP. Anyone with the private link on the network can download it for five minutes. Closing the window stops active transfers. No cloud upload or phone app is needed.

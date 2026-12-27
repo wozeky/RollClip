@@ -329,6 +329,8 @@
                   local:MotionCraft.ShimmerText="True"/>
        <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
        <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
+       <TextBlock x:Name="KillBadge" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#C4EBDB"
+                  ToolTip="{Binding Text, ElementName=KillStatus}"/>
       </StackPanel>
       <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="40"
                  Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" HorizontalAlignment="Center" Margin="0,6,0,0"/>

@@ -22,7 +22,10 @@ internal static class KillSources
             "buffer" "0.1"
             "throttle" "0.2"
             "heartbeat" "2.0"
-            "auth" { "token" "{{token}}" }
+            "auth"
+            {
+                "token" "{{token}}"
+            }
             "data"
             {
                 "provider" "1"
