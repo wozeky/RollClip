@@ -65,6 +65,16 @@ public partial class ClipEditor : Window
         ExportSizeChoice.SelectedIndex = 0;
         _duration = clip.Duration?.TotalSeconds ?? 0;
         IncludeMic.Visibility = clip.SeparateMicrophone ? Visibility.Visible : Visibility.Collapsed;
+        MicPanel.Visibility = IncludeMic.Visibility;
+        MainLabel.Text = EnglishUi.Choose(english, "Ana ses", "Main");
+        System.Windows.Automation.AutomationProperties.SetName(MainGain, MainLabel.Text);
+        PhoneButton.Content = EnglishUi.Choose(english, "Telefona · QR", "Phone · QR");
+        PhoneButton.ToolTip = EnglishUi.Choose(english, "Seçili süre ve boyutla 5 dakika paylaş", "Share selected range and size for 5 minutes");
+        LayoutChoice.ItemsSource = english ? new[] { "Original frame", "9:16 · Crop", "9:16 · Fit" }
+            : new[] { "Orijinal kadraj", "9:16 · Kırp", "9:16 · Sığdır" };
+        LayoutChoice.SelectionChanged += (_, _) => UpdateViewport();
+        LayoutChoice.SelectedIndex = 0;
+        OutputOptions.ToolTip = EnglishUi.Choose(english, "MP4 dışa aktarma ayarları", "MP4 export settings");
         Timeline.Maximum = _duration;
         RefreshBookmarks();
         StartBox.Text = "0";
@@ -113,7 +123,7 @@ public partial class ClipEditor : Window
 
     private void Editor_KeyDown(object sender, KeyEventArgs args)
     {
-        if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem ||
+        if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider ||
             (args.Key == Key.Space && Keyboard.FocusedElement is Button or CheckBox))
             return;
         var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
@@ -421,6 +431,7 @@ public partial class ClipEditor : Window
         var idle = cancellation is null;
         FrameButton.IsEnabled = idle && _mediaReady;
         GifButton.IsEnabled = SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = idle;
+        OutputOptions.IsEnabled = ExportSizeChoice.IsEnabled = idle;
         CancelButton.IsEnabled = !idle;
         if (idle)
             ExportProgress.Visibility = Visibility.Collapsed;
@@ -487,7 +498,21 @@ public partial class ClipEditor : Window
         finally { SetExportState(null); }
     }
 
-    private async Task ExportAsync(bool discord, Uri? webhook = null, bool openDiscord = false)
+    private void VideoArea_Changed(object sender, SizeChangedEventArgs args) => UpdateViewport();
+
+    private void UpdateViewport()
+    {
+        if (Preview is null || LayoutChoice is null) return;
+        var portrait = LayoutChoice.SelectedIndex > 0;
+        Preview.Width = portrait ? Math.Min(VideoArea.ActualWidth, VideoArea.ActualHeight * 9 / 16) : double.NaN;
+        Preview.Height = portrait ? Preview.Width * 16 / 9 : double.NaN;
+        Preview.Stretch = LayoutChoice.SelectedIndex == 1 ? Stretch.UniformToFill : Stretch.Uniform;
+        Preview.ClipToBounds = true;
+    }
+
+    private async void Phone_Click(object sender, RoutedEventArgs args) => await ExportAsync(true, phone: true);
+
+    private async Task ExportAsync(bool discord, Uri? webhook = null, bool openDiscord = false, bool phone = false)
     {
         if (_export is not null)
             return;
@@ -508,7 +533,8 @@ public partial class ClipEditor : Window
             var selectedPreset = (ExportSizeChoice.SelectedItem as ComboBoxItem)?.Tag as long? ?? ClipExport.DiscordBytes;
             var limit = ClipExport.ShareLimit(selectedPreset, webhook is not null);
             var sizeConstrained = discord && limit.HasValue;
-            var copy = discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
+            var mix = new ExportMix((VideoLayout)LayoutChoice.SelectedIndex, (int)MainGain.Value, (int)MicGain.Value);
+            var copy = mix == ExportMix.Original && discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
                 !_clip.SeparateMicrophone && Mute.IsChecked != true && (limit is null || source.Length <= limit.Value);
             var filePrefix = discord
                 ? EnglishUi.Choose(_english, "Paylaşım", "Share")
@@ -521,13 +547,28 @@ public partial class ClipEditor : Window
                 var progress = StartProgress(cancellation);
                 await ClipExport.CreateAsync(Ffmpeg, _clip.FilePath, destination, start, end,
                     sizeConstrained, _clip.SeparateMicrophone && IncludeMic.IsChecked == true, Mute.IsChecked == true, cancellation.Token,
-                    maxBytes: limit, progress: progress, copyWholeClip: true);
+                    maxBytes: limit, progress: progress, copyWholeClip: true, mix: mix);
             }
             if (discord)
             {
                 _lastExportPath = destination;
                 OpenCopyButton.IsEnabled = true;
-                if (webhook is not null)
+                if (phone)
+                {
+                    ExportProgress.Visibility = Visibility.Collapsed;
+                    try
+                    {
+                        var window = new PhoneWindow(destination, _english) { Owner = this };
+                        try { window.ShowDialog(); }
+                        finally { await window.StopAsync(); }
+                        Feedback.Text = EnglishUi.Choose(_english, "Telefon paylaşımı kapatıldı.", "Phone sharing stopped.");
+                    }
+                    catch (Exception error)
+                    {
+                        Feedback.Text = EnglishUi.Choose(_english, "Paylaşım hatası. ", "Sharing error. ") + error.Message;
+                    }
+                }
+                else if (webhook is not null)
                 {
                     _discordMessage = null;
                     OpenDiscordMessage.Visibility = Visibility.Collapsed;

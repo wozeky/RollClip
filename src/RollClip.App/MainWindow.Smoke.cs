@@ -232,6 +232,24 @@ public partial class MainWindow
             {
                 if (!await TryCopySavedClipAsync(firstReplay) || !Clipboard.GetFileDropList().Contains(firstReplay))
                     throw new InvalidOperationException("The clipboard did not contain the MP4 file.");
+                await using (var transfer = await PhoneTransfer.StartAsync(System.Net.IPAddress.Loopback, firstReplay, _shutdown.Token))
+                {
+                    if (PhoneWindow.RenderCode(transfer.Url).PixelWidth < 100)
+                        throw new InvalidOperationException("Missing transfer QR.");
+                    using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(8) };
+                    using var denied = await client.GetAsync(new Uri(new Uri(transfer.Url), "/RollClip.mp4"));
+                    if (denied.StatusCode != System.Net.HttpStatusCode.NotFound)
+                        throw new InvalidOperationException("Transfer requires a private link.");
+                    using var request = new HttpRequestMessage(HttpMethod.Get, transfer.Url);
+                    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 127);
+                    using var response = await client.SendAsync(request);
+                    var bytes = await response.Content.ReadAsByteArrayAsync();
+                    var expected = new byte[128];
+                    using var input = File.OpenRead(firstReplay);
+                    input.ReadExactly(expected);
+                    if (response.StatusCode != System.Net.HttpStatusCode.PartialContent || !bytes.SequenceEqual(expected))
+                        throw new InvalidOperationException("Transfer range mismatch.");
+                }
                 var first = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
                     new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true);
                 var second = new Clip(Guid.NewGuid(), secondReplay, "Match replay", first.CreatedAt.AddMinutes(-2),

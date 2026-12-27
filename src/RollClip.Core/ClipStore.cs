@@ -136,6 +136,8 @@ public sealed class ClipStore
         {
             if (!_clips.TryGetValue(id, out var existing) || update(existing) is not { } clip)
                 return null;
+            if (existing == clip)
+                return existing;
             Save(new Dictionary<Guid, Clip>(_clips) { [id] = clip });
             return clip;
         }
@@ -305,7 +307,7 @@ public sealed class ClipStore
 
     private void Save(Dictionary<Guid, Clip> updated)
     {
-        AtomicJson.Write(_path, updated.Values.ToArray());
+        AtomicJson.Write(_path, updated.Values);
         _clips = updated;
         _snapshot = null;
     }

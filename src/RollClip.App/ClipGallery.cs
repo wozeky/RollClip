@@ -19,8 +19,12 @@ public partial class MainWindow
     private MediaElement? _galleryPreview;
     private CancellationTokenSource? _galleryPreviewDelay;
 
+    private readonly System.Windows.Threading.DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(160) };
+
     private void InitializeGallery()
     {
+        _searchDelay.Tick += (_, _) => { _searchDelay.Stop(); RefreshLibrary(); };
+        Closed += (_, _) => _searchDelay.Stop();
         Deactivated += (_, _) => StopGalleryPreview();
         Closed += (_, _) => StopGalleryPreview();
         Library.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => StopGalleryPreview()));
@@ -35,6 +39,7 @@ public partial class MainWindow
 
     private void RefreshLibrary(Guid? select = null)
     {
+        _searchDelay.Stop();
         var clips = _store?.Snapshot() ?? [];
         _galleryCount = clips.Count;
         _hasLocalClips = clips.Any(clip => clip.LocalRemovedAt is null);
@@ -100,8 +105,14 @@ public partial class MainWindow
 
     private void GalleryFilter_Changed(object sender, RoutedEventArgs args)
     {
-        if (!_refreshingLibrary && _store is not null)
-            RefreshLibrary();
+        if (_refreshingLibrary || _store is null) return;
+        if (sender == GallerySearch && GallerySearch.IsKeyboardFocusWithin && GallerySearch.Text.Length > 0)
+        {
+            _searchDelay.Stop();
+            _searchDelay.Start();
+            return;
+        }
+        RefreshLibrary();
     }
 
     private void Library_SelectionChanged(object sender, RoutedEventArgs args)
