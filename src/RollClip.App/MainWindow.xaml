@@ -619,6 +619,47 @@
                     AutomationProperties.Name="{DynamicResource Str_GameLabel}"/>
           </StackPanel>
          </Grid>
+         <Border CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
+                 Background="#08FFFFFF" Padding="14,10" Margin="0,14,0,0">
+          <StackPanel>
+           <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="CS2   /   LoL   /   VAL" FontFamily="{StaticResource MonoFont}"
+                       FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+            <CheckBox x:Name="AutoKills" Style="{StaticResource AnimatedCheckBox}" Content="{DynamicResource Str_AutoKills}"/>
+           </DockPanel>
+           <TextBlock Text="{DynamicResource Str_KillHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+           <StackPanel x:Name="KillOptions">
+            <StackPanel.Style>
+             <Style TargetType="StackPanel">
+              <Setter Property="Visibility" Value="Collapsed"/>
+              <Style.Triggers>
+               <DataTrigger Binding="{Binding IsChecked, ElementName=AutoKills}" Value="True">
+                <Setter Property="Visibility" Value="Visible"/>
+               </DataTrigger>
+              </Style.Triggers>
+             </Style>
+            </StackPanel.Style>
+            <Grid Margin="0,10,0,8">
+             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+             <ComboBox x:Name="KillThreshold" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_AutoKills}">
+              <ComboBoxItem Content="{DynamicResource Str_KillEvery}"/>
+              <ComboBoxItem Content="{DynamicResource Str_KillDouble}"/>
+              <ComboBoxItem Content="{DynamicResource Str_KillTriple}"/>
+             </ComboBox>
+             <ComboBox x:Name="KillLength" Grid.Column="2" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_KillLength}">
+              <ComboBoxItem Content="{DynamicResource Str_Kill15}"/>
+              <ComboBoxItem Content="{DynamicResource Str_Kill30}"/>
+             </ComboBox>
+            </Grid>
+            <TextBlock Text="{DynamicResource Str_KillSetup}" TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+            <DockPanel>
+             <Button DockPanel.Dock="Right" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_KillCs}" Click="InstallCs_Click" Margin="10,0,0,0"/>
+             <TextBox x:Name="KillName" MaxLength="32" Tag="{DynamicResource Str_KillName}" AutomationProperties.Name="{DynamicResource Str_KillName}"/>
+            </DockPanel>
+            <TextBlock x:Name="KillStatus" Style="{StaticResource Caption}" Margin="0,5,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+           </StackPanel>
+          </StackPanel>
+         </Border>
         </StackPanel>
 
         <Separator Margin="0,18"/>

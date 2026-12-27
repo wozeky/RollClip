@@ -105,7 +105,7 @@ public partial class MainWindow : Window
                 : _motionDemo ? OnMotionDemoRendered
                 : OnSmokeRendered;
         }
-        _bufferTimer.Tick += (_, _) => RefreshCaptureStatus();
+        _bufferTimer.Tick += (_, _) => { TickKills(); RefreshCaptureStatus(); };
         SourceInitialized += (_, _) =>
         {
             ApplyWindowCorners();
@@ -582,6 +582,10 @@ public partial class MainWindow : Window
             Microphone.IsChecked = _settings.Microphone;
             GameOnlyAudio.IsChecked = _settings.GameOnlyAudio;
             AutoGame.IsChecked = _settings.AutoGame;
+            AutoKills.IsChecked = _settings.AutoKills;
+            KillThreshold.SelectedIndex = Math.Clamp(_settings.KillMinimum, 1, 3) - 1;
+            KillLength.SelectedIndex = _settings.KillLong ? 1 : 0;
+            KillName.Text = _settings.KillAlias ?? "";
             UpdateImportFolderLabel();
             CaptureMethodChoice.SelectedIndex = Enum.IsDefined(_settings.Method) ? (int)_settings.Method : 0;
             SaveSound.IsChecked = _settings.SaveSound;
@@ -803,7 +807,7 @@ public partial class MainWindow : Window
 
     private async void SaveReplay_Click(object sender, RoutedEventArgs args) => await SaveReplayAsync();
 
-    private async Task SaveReplayAsync(bool viaHotkey = false, bool test = false, int? requestedSeconds = null)
+    private async Task SaveReplayAsync(bool viaHotkey = false, bool test = false, int? requestedSeconds = null, KillHighlight? highlight = null)
     {
         if (_captureBusy)
         {
@@ -821,7 +825,7 @@ public partial class MainWindow : Window
         }
         if (!_armed || _store is null || _capture is not { } capture)
             return;
-        var copyToClipboard = !test && _settings.CopySavedClip;
+        var copyToClipboard = highlight is null && !test && _settings.CopySavedClip;
         var saveStartedAt = Stopwatch.GetTimestamp();
         _diagnostics.BeginSave(viaHotkey, ReplayKeyLabel);
         var mp4Ready = false;
@@ -832,7 +836,7 @@ public partial class MainWindow : Window
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(25));
             var id = Guid.NewGuid();
-            var name = (test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
+            var name = (highlight is not null ? $"{_killGame} · {highlight.Count}K · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
             StatusMessage.Text = T("Klip kaydediliyor…", "Saving clip…");
             var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
@@ -840,7 +844,8 @@ public partial class MainWindow : Window
             mp4Ready = true;
             NotifyClipSaved(test);
             var saved = await AddClipAsync(path, name, id, _activeGameLabel,
-                allowUpload: !test && !copyToClipboard, separateMicrophone: capture.SeparateMicrophone);
+                allowUpload: highlight is null && !test && !copyToClipboard, separateMicrophone: capture.SeparateMicrophone,
+                highlight: highlight, selectInLibrary: highlight is null);
             if (copyToClipboard)
             {
                 var copied = await TryCopySavedClipAsync(saved.FilePath);
@@ -851,7 +856,8 @@ public partial class MainWindow : Window
             }
             else if (!test)
             {
-                ShowSuccessFeedback(T("Klip kaydedildi.", "Clip saved."), SaveReplayButton);
+                ShowSuccessFeedback(highlight is null ? T("Klip kaydedildi.", "Clip saved.")
+                    : $"{highlight.Count}K · " + T("Otomatik klip kaydedildi.", "Auto clip saved."), SaveReplayButton);
             }
             if (test)
                 testClip = saved;
@@ -877,6 +883,7 @@ public partial class MainWindow : Window
     private void SetReplayArmed(bool armed)
     {
         _armed = armed;
+        RestartKillMonitor();
         MotionCraft.CaptureActive = armed;
         ReplayLength.IsEnabled = !armed;
         UpdateReplayKeyLabel();
@@ -921,6 +928,9 @@ public partial class MainWindow : Window
         var status = !_armed ? T("Kayıt kapalı", "Capture off") : buffered is { } duration
             ? T($"Hazır · Tampon: {Math.Floor(duration.TotalSeconds):0} sn", $"Ready · Buffer: {Math.Floor(duration.TotalSeconds):0} s")
             : T("Yeni görüntü gelmiyor", "No new frames");
+        if (_killSession is not null && _killLinked && Environment.TickCount64 - _lastSignal < 6000)
+            status += _killStreak.Count > 0 ? $" · {_killStreak.Count}K" : " · AUTO";
+        CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");
         if (_armed)
@@ -1000,7 +1010,7 @@ public partial class MainWindow : Window
 
     private async Task<Clip> AddClipAsync(string path, string name, Guid id, string? game = null,
         bool allowUpload = true, bool separateMicrophone = false, string? importKey = null, double[]? bookmarks = null,
-        bool selectInLibrary = true)
+        bool selectInLibrary = true, KillHighlight? highlight = null)
     {
         var settings = _settings;
         var upload = allowUpload && settings.AutoUpload;
@@ -1011,7 +1021,7 @@ public partial class MainWindow : Window
             var saved = new Clip(id, path, name, DateTimeOffset.UtcNow, new FileInfo(path).Length, duration,
                 Game: game, Provider: settings.Provider, State: upload ? UploadState.Queued : UploadState.Local,
                 FallbackProvider: settings.FallbackProvider, PendingArchiveFolder: settings.ArchiveFolder,
-                SeparateMicrophone: separateMicrophone, ImportKey: importKey, Bookmarks: bookmarks);
+                SeparateMicrophone: separateMicrophone, ImportKey: importKey, Bookmarks: highlight?.Markers(duration.TotalSeconds) ?? bookmarks);
             store.Add(saved);
             return saved;
         }, _shutdown.Token);
@@ -1275,12 +1285,16 @@ public partial class MainWindow : Window
                 AutoCleanup.IsChecked == true, KeepUnshared.IsChecked == true,
                 AutoUpdates.IsChecked == true, IncludePreviews.IsChecked == true, InterfaceSounds.IsChecked == true,
                 CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true,
-                SelectedGlassStyle, ReduceTransparency.IsChecked == true);
+                SelectedGlassStyle, ReduceTransparency.IsChecked == true,
+                AutoKills.IsChecked == true, KillThreshold.SelectedIndex + 1, KillLength.SelectedIndex == 1, KillName.Text.Trim());
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
             var languageChanged = _settings.English != settings.English;
+            var restartKills = settings.AutoKills != _settings.AutoKills || settings.KillAlias != _settings.KillAlias ||
+                settings.English != _settings.English;
             Volatile.Write(ref _settings, settings);
+            if (_armed && restartKills) RestartKillMonitor();
             SyncMotionCraft();
             SyncGlassStyle();
             UiSounds.Enabled = settings.InterfaceSounds;
@@ -1691,7 +1705,8 @@ public partial class MainWindow : Window
         bool AutoGame = false, string? AutoGameProcess = null, CaptureMethod Method = CaptureMethod.Auto,
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
-        bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false)
+        bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
+        bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback
