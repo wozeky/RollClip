@@ -68,6 +68,14 @@ public partial class ClipEditor : Window
         MicPanel.Visibility = IncludeMic.Visibility;
         MainLabel.Text = EnglishUi.Choose(english, "Ana ses", "Main");
         System.Windows.Automation.AutomationProperties.SetName(MainGain, MainLabel.Text);
+        FindKills.Content = EnglishUi.Choose(english, "Kill bul", "Find kills");
+        FindKills.ToolTip = EnglishUi.Choose(english, "Yalnızca bu MP4’ü yerel olarak tara ve işaretle", "Scan only this MP4 locally and add bookmarks");
+        ScanVideo.Content = EnglishUi.Choose(english, "MP4’ü tara", "Scan MP4");
+        ScanGame.SelectionChanged += (_, _) => ScanName.IsEnabled = ScanGame.SelectedIndex != 2;
+        ScanGame.SelectedIndex = clip.Game?.ToLowerInvariant() switch
+        {
+            "cs2" or "counter-strike 2" => 1, "league of legends" or "lol" => 2, _ => 0
+        };
         PhoneButton.Content = EnglishUi.Choose(english, "Telefona · QR", "Phone · QR");
         PhoneButton.ToolTip = EnglishUi.Choose(english, "Seçili süre ve boyutla 5 dakika paylaş", "Share selected range and size for 5 minutes");
         LayoutChoice.ItemsSource = english ? new[] { "Original frame", "9:16 · Crop", "9:16 · Fit" }
@@ -431,7 +439,7 @@ public partial class ClipEditor : Window
         var idle = cancellation is null;
         FrameButton.IsEnabled = idle && _mediaReady;
         GifButton.IsEnabled = SendDiscordButton.IsEnabled = DiscordButton.IsEnabled = SaveButton.IsEnabled = idle;
-        OutputOptions.IsEnabled = ExportSizeChoice.IsEnabled = idle;
+        ScanOptions.IsEnabled = OutputOptions.IsEnabled = ExportSizeChoice.IsEnabled = idle;
         IncludeMic.IsEnabled = Mute.IsEnabled = idle;
         ReplaceOriginal.IsEnabled = idle && _clip.CanReplaceLocal;
         CancelButton.IsEnabled = !idle;
@@ -450,6 +458,70 @@ public partial class ClipEditor : Window
             if (_export == cancellation)
                 ExportProgress.Value = fraction * 100;
         });
+    }
+
+    private void FindKills_Click(object sender, RoutedEventArgs args)
+    {
+        ScanOptions.Visibility = ScanOptions.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+        if (ScanOptions.IsVisible) Feedback.Text = EnglishUi.Choose(_english,
+            "Beta · CS2 ve Valorant için görünen adını gir. Yalnızca bu video taranır. İşaretleri kontrol et.",
+            "Beta · Enter the visible name for CS2 or Valorant. Only this video is scanned. Review the markers.");
+    }
+
+    private async void ScanVideo_Click(object sender, RoutedEventArgs args)
+    {
+        if (_export is not null) return;
+        string game = ScanGame.SelectedIndex switch { 1 => "CS2", 2 => "LoL", _ => "VALORANT" };
+        string name = ScanName.Text.Split('#', 2)[0].Trim();
+        if (!RecordedHud.CanScan(game, name))
+        {
+            Feedback.Text = EnglishUi.Choose(_english, "En az 3 harf veya rakam gir.", "Enter at least three letters or digits.");
+            return;
+        }
+        if (_duration <= 0 || _bookmarks.Length >= 100)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, "Video hazır değil veya 100 işaret sınırına ulaşıldı.", "Video unavailable or 100 bookmarks reached.");
+            return;
+        }
+        using var stop = new CancellationTokenSource();
+        SetExportState(stop);
+        var progress = StartProgress(stop);
+        var duration = _duration;
+        Feedback.Text = EnglishUi.Choose(_english, "Video yerel olarak taranıyor…", "Scanning video locally…");
+        try
+        {
+            var markers = await Task.Run(async () =>
+            {
+                var scanner = new RecordedFeed(game, name);
+                var found = new List<double>();
+                long ms = 0;
+                await foreach (var frame in KillSources.FramesAsync(_clip.FilePath, false, stop.Token))
+                {
+                    if (await scanner.ObserveAsync(frame, ms) > 0)
+                        found.Add(Math.Max(0, ms - 500) / 1000d);
+                    ms += 500;
+                    progress.Report(Math.Min(1, ms / (duration * 1000)));
+                    if (found.Count >= 100) break;
+                }
+                return found;
+            }, stop.Token);
+            stop.Token.ThrowIfCancellationRequested();
+            var merged = RecordedHud.MergeMarkers(_bookmarks, markers, duration);
+            int added = merged.Length - _bookmarks.Length;
+            Feedback.Text = added > 0
+                ? EnglishUi.Choose(_english, $"{added} yeni kill işareti eklendi.", $"Added {added} kill bookmarks.")
+                : EnglishUi.Choose(_english, "Yeni kill işareti bulunamadı.", "No new kill bookmarks found.");
+            if (added > 0) StoreBookmarks(merged);
+        }
+        catch (Exception ex)
+        {
+            Feedback.Text = stop.IsCancellationRequested
+                ? EnglishUi.Choose(_english, "Tarama iptal edildi.", "Scan cancelled.")
+                : ex is NotSupportedException
+                    ? EnglishUi.Choose(_english, "Windows OCR dili bulunamadı.", "Install a Windows OCR language.")
+                    : EnglishUi.Choose(_english, "Yerel MP4 taranamadı.", "Could not scan the local MP4.");
+        }
+        finally { SetExportState(null); }
     }
 
     private async void Frame_Click(object sender, RoutedEventArgs args) => await SaveImageAsync(gif: false);

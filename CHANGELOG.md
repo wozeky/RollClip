@@ -2,9 +2,8 @@
 
 ## Unreleased
 
-- Track CS2 headshots and round resets, refine League markers with event times and distinguish Valorant feed replacements. Add 3/5/7 second streak grouping, session counts and segment-aware timing.
-
-- Add opt-in automatic kill clips for CS2, League of Legends and experimental Valorant OCR. Group close kills and mark the timeline without changing the clipboard.
+- Added an editor-only setting to lock capture and window discovery without deleting game profiles.
+- Scan recorded MP4s for kill bookmarks in the editor. Optional auto clips now analyze only completed WGC video segments, with fresh opt-in required. Removed CS2 configuration writes and listener, League API polling, direct screen OCR, headshot labels and live kill counts. See the README for older CS2 setup cleanup.
 
 - Share an edited clip over a five-minute LAN link with a QR code.
 - Preview and export vertical MP4 clips with center cropping or padding, and adjust main and separate microphone levels.

@@ -1,122 +1,68 @@
+using System.Diagnostics;
 using System.IO;
-using System.Net;
-using System.Net.Http;
-using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
+using System.Runtime.CompilerServices;
 using RollClip.Core;
 
 namespace RollClip.App;
 
+// Inputs are a closed recorder segment or a user-selected MP4. No capture
+// devices, audio, network protocols, frame dumps or game-specific services.
 internal static class KillSources
 {
-    internal const int Port = 37383;
-    internal const string FileName = "gamestate_integration_rollclip.cfg";
-    internal static string Config(string token) => $$"""
-        "RollClip"
+    internal static async IAsyncEnumerable<byte[]> FramesAsync(string path, bool segment,
+        [EnumeratorCancellation] CancellationToken token)
+    {
+        if (!Path.IsPathFullyQualified(path) || new Uri(path).IsUnc ||
+            !Path.GetExtension(path).Equals(segment ? ".ts" : ".mp4", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Expected a local replay.");
+        token.ThrowIfCancellationRequested();
+        var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe"))
         {
-            "uri" "http://127.0.0.1:{{Port}}/rollclip"
-            "timeout" "3.0"
-            "buffer" "0.1"
-            "throttle" "0.2"
-            "heartbeat" "2.0"
-            "auth"
-            {
-                "token" "{{token}}"
-            }
-            "data"
-            {
-                "provider" "1"
-                "map" "1"
-                "player_id" "1"
-                "player_state" "1"
-                "player_match_stats" "1"
-            }
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+        };
+        void Add(params string[] args)
+        {
+            foreach (var arg in args) info.ArgumentList.Add(arg);
         }
-        """;
-
-    internal static async Task CounterStrikeAsync(string token, Action<KillPulse> signal, CancellationToken stop,
-        int port = Port, Action<string>? started = null)
-    {
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
-        builder.Configuration.Sources.Clear();
-        builder.Logging.ClearProviders();
-        builder.WebHost.ConfigureKestrel(server =>
+        Add("-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
+            "-threads", "1", "-filter_threads", "1");
+        // The encoder forces one keyframe per second. Avoid decoding the whole
+        // game stream during capture. Saved MP4s may have much longer GOPs.
+        if (segment) Add("-skip_frame", "nokey");
+        Add("-f", segment ? "mpegts" : "mov", "-i", path, "-map", "0:v:0", "-an", "-sn", "-dn");
+        if (segment) Add("-frames:v", "1");
+        var crop = "crop=iw/3:ih/3:iw-ow:0,scale=640:360:flags=bilinear";
+        Add("-vf", segment ? crop : "fps=2," + crop, "-pix_fmt", "bgra", "-threads", "1", "-f", "rawvideo", "pipe:1");
+        using var decoder = Process.Start(info) ?? throw new IOException("Cannot start video decoder.");
+        try { decoder.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        using var stop = token.Register(() =>
         {
-            server.AddServerHeader = false;
-            server.Limits.MaxRequestBodySize = 65536;
-            server.Limits.MaxConcurrentConnections = 4;
-            server.Listen(IPAddress.Loopback, port);
+            try { decoder.Kill(); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
         });
-        await using var app = builder.Build();
-        var counter = new KillSignals.Counter();
-        app.Run(async ctx =>
+        var errors = decoder.StandardError.BaseStream.CopyToAsync(Stream.Null);
+        try
         {
-            if (ctx.Request.Path != "/rollclip" || !HttpMethods.IsPost(ctx.Request.Method))
+            var pixels = new byte[RecordedHud.Width * RecordedHud.Height * 4];
+            var output = decoder.StandardOutput.BaseStream;
+            bool any = false;
+            while (await output.ReadAsync(pixels.AsMemory(0, 1), token) != 0)
             {
-                ctx.Response.StatusCode = 404;
-                return;
+                await output.ReadExactlyAsync(pixels.AsMemory(1), token);
+                any = true;
+                yield return pixels; // Consumed synchronously before the next read.
             }
-            try
-            {
-                using var json = await JsonDocument.ParseAsync(ctx.Request.Body, cancellationToken: ctx.RequestAborted);
-                var root = json.RootElement;
-                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("auth", out var auth)
-                    || auth.ValueKind != JsonValueKind.Object || !auth.TryGetProperty("token", out var secret)
-                    || secret.ValueKind != JsonValueKind.String || secret.GetString() != token)
-                {
-                    ctx.Response.StatusCode = 403;
-                    return;
-                }
-                var score = KillSignals.CounterStrike(root);
-                lock (counter)
-                {
-                    long now = Environment.TickCount64;
-                    int count = counter.Observe(score, now);
-                    signal(new(now, score.HasValue, count, counter.Headshots));
-                }
-                ctx.Response.StatusCode = 200;
-            }
-            catch (JsonException) { ctx.Response.StatusCode = 400; }
-        });
-        await app.StartAsync(stop);
-        started?.Invoke(app.Urls.Single());
-        try { await Task.Delay(Timeout.Infinite, stop); }
-        finally { await app.StopAsync(CancellationToken.None); }
-    }
-
-    internal static async Task LeagueAsync(Action<KillPulse> signal, CancellationToken stop)
-    {
-        // The Live Client uses local TLS. No redirects, system proxy, cookies or remote requests.
-        var uri = new Uri("https://127.0.0.1:2999/liveclientdata/allgamedata");
-        using var http = new HttpClient(new HttpClientHandler
+            await decoder.WaitForExitAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (!any || decoder.ExitCode != 0) throw new InvalidDataException("No readable video frames.");
+        }
+        finally
         {
-            UseProxy = false, AllowAutoRedirect = false, UseCookies = false,
-            ServerCertificateCustomValidationCallback = (request, cert, _, _) =>
-                cert is not null && request.RequestUri == uri
-        }) { Timeout = TimeSpan.FromSeconds(2), MaxResponseContentBufferSize = 2_000_000 };
-        var counter = new KillSignals.Counter();
-        while (!stop.IsCancellationRequested)
-        {
-            KillScore? score = null;
-            try
-            {
-                using var json = JsonDocument.Parse(await http.GetByteArrayAsync(uri, stop));
-                score = KillSignals.League(json.RootElement);
-                long now = Environment.TickCount64;
-                int delta = counter.Observe(score, now);
-                long[]? times = delta > 0 && score is { } player
-                    ? KillSignals.LeagueMoments(json.RootElement, player, delta, now) : null;
-                signal(new(now, score.HasValue, delta, Moments: times));
-            }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
-            {
-                // Keep the last verified score for a short timeout. Counter drops longer gaps.
-                signal(new(Environment.TickCount64, false));
-            }
-            await Task.Delay(score.HasValue ? 900 : 1800, stop);
+            try { if (!decoder.HasExited) decoder.Kill(); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            await decoder.WaitForExitAsync();
+            await errors;
         }
     }
 }

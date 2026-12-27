@@ -234,6 +234,15 @@
        <TextBlock Text="{Binding ElementName=MicGain, Path=Value, StringFormat={}{0:0}%}" Width="39" VerticalAlignment="Center"/>
       </StackPanel>
       <Button x:Name="PhoneButton" Style="{StaticResource GlassButton}" Click="Phone_Click" Padding="12,5" MinHeight="32"/>
+      <Button x:Name="FindKills" Style="{StaticResource GlassButton}" Click="FindKills_Click" Padding="12,5" MinHeight="32" Margin="8,0,0,0"/>
+     </WrapPanel>
+     <WrapPanel x:Name="ScanOptions" Visibility="Collapsed" Margin="0,8,0,0">
+      <ComboBox x:Name="ScanGame" SelectedIndex="0" Width="128" MinHeight="32" AutomationProperties.Name="Game">
+       <ComboBoxItem Content="Valorant"/><ComboBoxItem Content="CS2"/><ComboBoxItem Content="LoL"/>
+      </ComboBox>
+      <TextBox x:Name="ScanName" Width="220" MaxLength="32" Margin="8,0" MinHeight="32"
+               AutomationProperties.Name="{DynamicResource Str_KillName}" Tag="{DynamicResource Str_KillName}"/>
+      <Button x:Name="ScanVideo" Style="{StaticResource GlassButton}" Click="ScanVideo_Click" Padding="12,5" MinHeight="32"/>
      </WrapPanel>
 
      <!-- Subrow 4: Subtle Export Progress & Editorial Hint/Feedback -->

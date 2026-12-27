@@ -545,6 +545,7 @@ public partial class MainWindow : Window
                 throw new IOException("Windows Videos folder could not be found.");
             Directory.CreateDirectory(_clipsPath);
             _settings = AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) ?? new ClipSettings();
+            _capturePreferencesLoaded = true;
             _loadedAudio = _settings.Audio ?? new CaptureAudio();
             SystemGain.Value = Math.Clamp(_loadedAudio.SystemPercent, 0, 200);
             MicrophoneGain.Value = Math.Clamp(_loadedAudio.MicrophonePercent, 0, 200);
@@ -582,7 +583,9 @@ public partial class MainWindow : Window
             Microphone.IsChecked = _settings.Microphone;
             GameOnlyAudio.IsChecked = _settings.GameOnlyAudio;
             AutoGame.IsChecked = _settings.AutoGame;
-            AutoKills.IsChecked = _settings.AutoKills;
+            EditorOnly.IsChecked = _settings.EditorOnly;
+            AutoKills.IsChecked = !_settings.EditorOnly && _settings.AutoKills;
+            ApplyEditorLock();
             KillThreshold.SelectedIndex = Math.Clamp(_settings.KillMinimum, 1, 3) - 1;
             KillLength.SelectedIndex = _settings.KillLong ? 1 : 0;
             KillGap.SelectedIndex = _settings.KillGapSeconds switch { 5 => 1, 7 => 2, _ => 0 };
@@ -691,8 +694,29 @@ public partial class MainWindow : Window
         return 0;
     }
 
+    private void EditorOnly_Checked(object sender, RoutedEventArgs args)
+    {
+        if (AutoKills is null) return;
+        AutoKills.IsEnabled = EditorOnly.IsChecked != true;
+        if (!AutoKills.IsEnabled) AutoKills.IsChecked = false;
+    }
+
+    private void ApplyEditorLock()
+    {
+        bool locked = _settings.EditorOnly;
+        ArmButton.IsEnabled = !locked && !_captureBusy && !_recovering;
+        CaptureTarget.IsEnabled = ChooseCaptureWindow.IsEnabled = !locked;
+        if (locked) CaptureTarget.ItemsSource = null;
+        if (!_armed)
+        {
+            CaptureStatus.Text = locked ? T("Yalnızca editör", "Editor only") : T("Kayıt kapalı", "Capture off");
+            ArmButton.ToolTip = locked ? T("Ayarlar → Kayıt → Yalnızca editör", "Settings → Capture → Editor only") : null;
+        }
+    }
+
     private void RefreshWindows_Click(object sender, RoutedEventArgs args)
     {
+        if (_settings.EditorOnly) return;
         var previous = (CaptureTarget.SelectedItem as WindowsCapture.CaptureWindow)?.Handle;
         var windows = WindowsCapture.Windows(_windowSource?.Handle ?? 0);
         CaptureTarget.ItemsSource = windows;
@@ -707,8 +731,13 @@ public partial class MainWindow : Window
 
     private async Task ToggleCaptureAsync(bool automatic = false, CaptureProfile? resumeProfile = null)
     {
-        if (_captureBusy || _recovering || _store is null)
+        if (_settings.EditorOnly || _captureBusy || _recovering || _store is null)
             return;
+        if (_capture is null && EditorOnly.IsChecked == true)
+        {
+            if (!automatic) StatusMessage.Text = T("Önce Yalnızca editör ayarını kaydet veya kaldır.", "Save or uncheck Editor only first.");
+            return;
+        }
         if (_capture is { } active)
         {
             _capture = null;
@@ -843,7 +872,7 @@ public partial class MainWindow : Window
             var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
             _diagnostics.Mp4Ready(id, saveStartedAt, Stopwatch.GetTimestamp());
             mp4Ready = true;
-            NotifyClipSaved(test);
+            if (highlight is null) NotifyClipSaved(test);
             var saved = await AddClipAsync(path, name, id, _activeGameLabel,
                 allowUpload: highlight is null && !test && !copyToClipboard, separateMicrophone: capture.SeparateMicrophone,
                 highlight: highlight, selectInLibrary: highlight is null);
@@ -926,13 +955,13 @@ public partial class MainWindow : Window
     private void RefreshCaptureStatus()
     {
         var buffered = _armed ? _capture?.BufferedDuration : null;
-        var status = !_armed ? T("Kayıt kapalı", "Capture off") : buffered is { } duration
+        var status = _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
+            : !_armed ? T("Kayıt kapalı", "Capture off") : buffered is { } duration
             ? T($"Hazır · Tampon: {Math.Floor(duration.TotalSeconds):0} sn", $"Ready · Buffer: {Math.Floor(duration.TotalSeconds):0} s")
             : T("Yeni görüntü gelmiyor", "No new frames");
         KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
             : _killSession is null ? " · AUTO !"
-            : _killStreak.Count > 0 ? $" · {_killStreak.Count}K"
-            : _killLinked && Environment.TickCount64 - _lastSignal < 6000 ? $" · AUTO {_sessionKills}K" : " · AUTO …";
+            : _lastSignal > 0 && Environment.TickCount64 - _lastSignal < 5000 ? " · OCR" : " · OCR …";
         CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");
@@ -956,7 +985,7 @@ public partial class MainWindow : Window
             StopInterfaceMotion();
         }
         UpdateInterfaceMotion();
-        ArmButton.IsEnabled = !busy;
+        ArmButton.IsEnabled = !busy && !_settings.EditorOnly;
         TestClipButton.IsEnabled = SaveReplayButton.IsEnabled = !busy && _armed;
         if (!busy && _exit && _shutdown.IsCancellationRequested)
             _ = Dispatcher.InvokeAsync(Close);
@@ -1227,6 +1256,12 @@ public partial class MainWindow : Window
 
     private bool SaveSettings()
     {
+        var lockCapture = EditorOnly.IsChecked == true;
+        if (lockCapture && (_armed || _captureBusy))
+        {
+            ShowErrorFeedback(T("Önce kaydı durdur.", "Stop capture first."), EditorOnly);
+            return false;
+        }
         if (!int.TryParse(SpeedLimit.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) ||
             limit is < 0 or > 100000)
         {
@@ -1270,7 +1305,7 @@ public partial class MainWindow : Window
         {
             var seconds = ReplayLength.SelectedItem as int? ?? ReplayDurations.Default;
             var game = GameName.Text.Trim();
-            var selectedProcess = WindowsCapture.ProcessName((CaptureTarget.SelectedItem as WindowsCapture.CaptureWindow)?.Handle ?? 0);
+            var selectedProcess = lockCapture ? null : WindowsCapture.ProcessName((CaptureTarget.SelectedItem as WindowsCapture.CaptureWindow)?.Handle ?? 0);
             var autoGameProcess = AutoGame.IsChecked == true && selectedProcess is not null && !CaptureTargets.IsExcluded(selectedProcess)
                 ? selectedProcess
                 : _settings.AutoGameProcess;
@@ -1289,15 +1324,22 @@ public partial class MainWindow : Window
                 AutoUpdates.IsChecked == true, IncludePreviews.IsChecked == true, InterfaceSounds.IsChecked == true,
                 CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true,
                 SelectedGlassStyle, ReduceTransparency.IsChecked == true,
-                AutoKills.IsChecked == true, KillThreshold.SelectedIndex + 1, KillLength.SelectedIndex == 1, KillName.Text.Trim(),
-                KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 });
+                !lockCapture && AutoKills.IsChecked == true, KillThreshold.SelectedIndex + 1, KillLength.SelectedIndex == 1, KillName.Text.Trim(),
+                KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
+            var lockChanged = _settings.EditorOnly != lockCapture;
             var languageChanged = _settings.English != settings.English;
             var restartKills = settings.AutoKills != _settings.AutoKills || settings.KillAlias != _settings.KillAlias ||
                 settings.English != _settings.English;
             Volatile.Write(ref _settings, settings);
+            if (lockChanged || languageChanged)
+            {
+                ApplyEditorLock();
+                if (lockChanged && !lockCapture && _smokeMarker is null)
+                    RefreshWindows_Click(this, new RoutedEventArgs());
+            }
             if (_armed && restartKills) RestartKillMonitor();
             SyncMotionCraft();
             SyncGlassStyle();
@@ -1503,7 +1545,7 @@ public partial class MainWindow : Window
         finally
         {
             _busy = _recovering = false;
-            ArmButton.IsEnabled = true;
+            ArmButton.IsEnabled = !_settings.EditorOnly;
             RecoverClipsButton.IsEnabled = true;
         }
     }
@@ -1710,7 +1752,7 @@ public partial class MainWindow : Window
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
-        bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3)
+        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback

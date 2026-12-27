@@ -31,6 +31,7 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     {
         await await Task.WhenAny(failures.Prepend(recorder));
     }
+    public ReplayRecorder.ReplaySample? LatestSample => _recorder?.LatestSample;
     public TimeSpan? LatestSegmentAge => _recorder?.LatestSegmentAge;
     public TimeSpan? BufferedDuration => _recorder?.BufferedDuration;
 

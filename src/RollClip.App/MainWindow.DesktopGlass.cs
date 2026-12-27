@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     private const double WindowGlassCornerRadius = 18.0;
 
+    private bool _capturePreferencesLoaded;
     private bool _glassObserversAttached;
     private bool DesktopGlassFaulted => _desktopGlassFailure is not null;
     private string? _desktopGlassFailure;
@@ -56,6 +57,10 @@ public partial class MainWindow
 
     private bool ShouldRunLiveDesktopGlass(DesktopGlassProfile profile)
     {
+        // SourceInitialized runs before persisted preferences are loaded.
+        // Never start the decorative desktop sampler even briefly in editor-only mode.
+        if (!_capturePreferencesLoaded || _settings.EditorOnly || (_settings.AutoKills && (_armed || _captureBusy)))
+            return false;
         if (DesktopGlassFaulted || _captureSmoke || _materialSmoke || !profile.EnableLiveDesktopGlass)
             return false;
 

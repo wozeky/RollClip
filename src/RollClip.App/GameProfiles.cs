@@ -14,7 +14,8 @@ public partial class MainWindow
     private string GameProfilesPath => Path.Combine(_root, "game-profiles.json");
     private CaptureMethod SelectedCaptureMethod => CaptureMethodChoice.SelectedIndex is >= 0 and <= 3
         ? (CaptureMethod)CaptureMethodChoice.SelectedIndex : CaptureMethod.Auto;
-    private bool HasAutomaticGame => _settings.AutoGame || _gameProfiles.Values.Any(profile => profile.AutoStart);
+    private bool HasAutomaticGame => !_settings.EditorOnly && EditorOnly.IsChecked != true &&
+        (_settings.AutoGame || _gameProfiles.Values.Any(profile => profile.AutoStart));
 
     private void LoadGameProfiles()
     {
