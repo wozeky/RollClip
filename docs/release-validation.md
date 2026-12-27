@@ -1,20 +1,18 @@
 # Release Validation Checklist
 
-Last published release baseline: **v0.5.0** (November 29, 2026 · Windows 11 x64 preview).
+Last published release baseline: **v1.4.0** (December 2026 · Windows 11 x64).
 
-## Completed Automated Checks (v0.5.0 Baseline)
+## Completed Automated Checks (v1.4.0 Baseline)
 
-Source: [main Windows CI & release run #46305317469](https://github.com/wozeky/RollClip/actions/runs/46305317469).
-
-- [x] Release build and unit tests (48 tests in v0.5.0; expanded to 98 tests with ≥ 80% `RollClip.Core` coverage on `main`).
-- [x] Direct and transitive NuGet dependency vulnerability audit (known advisories at run time).
-- [x] Synthetic rolling replay buffer, MP4 video/audio decoding, and size-limited share export.
-- [x] Hosted Windows WPF rendering, clipboard copy, animated chrome lifecycle, and native window capture (`--capture-smoke`).
+- [x] Release build and unit tests (147 tests with ≥ 80% `RollClip.Core` line coverage on `main`).
+- [x] Direct and transitive NuGet dependency vulnerability audit (0 known advisories).
+- [x] Synthetic rolling replay buffer, MP4 video/audio decoding, size-limited share export, and PNG/GIF export.
+- [x] Hosted Windows WPF rendering, typography, clipboard copy, animated chrome lifecycle, motion demo, and native window capture (`--capture-smoke`).
 - [x] Silent installer/uninstaller smoke test, ZIP/EXE packaging, and SHA-256 checksum generation.
-- [x] [v0.5.0 release assets](https://github.com/wozeky/RollClip/releases/tag/v0.5.0) published and verified.
-- [x] [Product website](https://wozeky.github.io/RollClip/) and release download links verified reachable.
+- [x] [v1.4.0 release assets](https://github.com/wozeky/RollClip/releases/tag/v1.4.0) published and verified.
+- [x] [Product website](https://wozeky.github.io/RollClip/) and release download links aligned to `v1.4.0`.
 
-> **Code Signing Note:** Signing steps emit a warning and skip cleanly when `SIGN_PFX_BASE64` is not configured. Because v0.5.0 ran without a configured certificate, v0.5.0 must **not** be advertised as Authenticode-signed. SHA-256 checksums verify file integrity against the GitHub release asset, not publisher identity.
+> **Code Signing Note:** Signing steps emit a warning and skip cleanly when `SIGN_PFX_BASE64` is not configured. Unless a certificate is configured in CI, releases must **not** be advertised as Authenticode-signed. SHA-256 checksums verify file integrity against the GitHub release asset, not publisher identity.
 
 ## Physical Windows 11 Hardware Tests (Pending)
 
