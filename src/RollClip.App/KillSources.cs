@@ -10,7 +10,7 @@ namespace RollClip.App;
 internal static class KillSources
 {
     internal static async IAsyncEnumerable<byte[]> FramesAsync(string path, bool segment,
-        [EnumeratorCancellation] CancellationToken token, ScanWindow? plan = null)
+        [EnumeratorCancellation] CancellationToken token, ScanWindow? plan = null, bool ace = false)
     {
         Validate(path, segment);
         token.ThrowIfCancellationRequested();
@@ -30,7 +30,7 @@ internal static class KillSources
         if (segment) Add("-frames:v", "1");
         if (plan is { } scan)
             Add("-t", scan.Length.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
-        Add("-vf", segment ? Crop : $"fps={plan?.Fps ?? 2}:start_time=0," + Crop, "-pix_fmt", "bgra", "-threads", "1", "-f", "rawvideo", "pipe:1");
+        Add("-vf", segment ? (ace ? AceCrop : Crop) : $"fps={plan?.Fps ?? 2}:start_time=0," + Crop, "-pix_fmt", "bgra", "-threads", "1", "-f", "rawvideo", "pipe:1");
         using var decoder = Launch(info);
         using var stop = token.Register(() =>
         {
@@ -40,7 +40,7 @@ internal static class KillSources
         var errors = decoder.StandardError.BaseStream.CopyToAsync(Stream.Null);
         try
         {
-            var pixels = new byte[RecordedHud.Width * RecordedHud.Height * 4];
+            var pixels = new byte[(ace ? 1280 * 432 : RecordedHud.Width * RecordedHud.Height) * 4];
             var output = decoder.StandardOutput.BaseStream;
             bool any = false;
             while (await output.ReadAsync(pixels.AsMemory(0, 1), token) != 0)
@@ -62,6 +62,7 @@ internal static class KillSources
         }
     }
 
+    private const string AceCrop = "crop=iw*2/3:ih*2/5:iw-ow:0,scale=1280:432:flags=bilinear";
     private const string Crop = "crop=iw/3:ih/3:iw-ow:0,scale=640:360:flags=bilinear";
 
     private static void Validate(string path, bool segment)
@@ -86,12 +87,12 @@ internal static class KillSources
 
     // One process per active capture, one request in flight. Any ambiguity
     // drops back to the independent file reader for the rest of the session.
-    internal sealed class SegmentReader : IAsyncDisposable
+    internal sealed class SegmentReader(bool ace = false) : IAsyncDisposable
     {
         private Process? _decoder;
         private Task _errors = Task.CompletedTask;
         private byte[] _input = [];
-        private readonly byte[] _output = new byte[RecordedHud.Width * RecordedHud.Height * 4];
+        private readonly byte[] _output = new byte[(ace ? 1280 * 432 : RecordedHud.Width * RecordedHud.Height) * 4];
         private bool _standalone;
         internal int? DecoderId => _decoder?.Id;
 
@@ -126,7 +127,7 @@ internal static class KillSources
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             byte[]? sample = null;
-            await foreach (var pixels in FramesAsync(path, true, timeout.Token)) sample = pixels;
+            await foreach (var pixels in FramesAsync(path, true, timeout.Token, ace: ace)) sample = pixels;
             return sample ?? throw new InvalidDataException("No keyframe.");
         }
 
@@ -151,7 +152,7 @@ internal static class KillSources
                 // segment to release this keyframe or estimate frame rate.
                 "-flags", "+low_delay", "-fpsprobesize", "0", "-analyzeduration", "1", "-probesize", "8192", "-skip_frame", "nokey",
                 "-f", "mpegts", "-i", "pipe:0", "-map", "0:v:0", "-an", "-sn", "-dn",
-                "-vf", Crop, "-pix_fmt", "bgra", "-threads", "1", "-fps_mode", "passthrough",
+                "-vf", ace ? AceCrop : Crop, "-pix_fmt", "bgra", "-threads", "1", "-fps_mode", "passthrough",
                 "-flush_packets", "1", "-f", "rawvideo", "pipe:1" })
                 info.ArgumentList.Add(arg);
             var process = Launch(info);

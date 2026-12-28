@@ -143,7 +143,7 @@ public sealed class ClipStore
         }
     }
 
-    public Clip? ReplaceLocal(Guid id, string prepared, string managedFolder, double[] bookmarks, string? archiveFolder)
+    public Clip? ReplaceLocal(Guid id, string prepared, string managedFolder, double[] bookmarks, string? archiveFolder, KillCue[]? cues = null)
     {
         var preparedPath = Path.GetFullPath(prepared);
         var bookmarksCopy = bookmarks.Length == 0 ? Array.Empty<double>() : bookmarks.ToArray();
@@ -161,6 +161,7 @@ public sealed class ClipStore
                 Bytes = new FileInfo(preparedPath).Length,
                 Duration = duration,
                 Bookmarks = bookmarksCopy,
+                KillCues = cues?.ToArray(),
                 SeparateMicrophone = false,
                 PendingArchiveFolder = archiveFolder
             };

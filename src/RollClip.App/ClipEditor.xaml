@@ -94,6 +94,16 @@
       </Grid.ColumnDefinitions>
 
       <StackPanel VerticalAlignment="Center">
+       <StackPanel.Resources>
+        <ControlTemplate x:Key="KillMarkerTemplate" TargetType="Button">
+         <Border Background="Transparent" CornerRadius="4" x:Name="Hit">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hit" Property="Background" Value="#44FFFFFF"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </StackPanel.Resources>
        <Canvas x:Name="BookmarkRail" Height="7" Background="Transparent" SizeChanged="BookmarkRail_Resized"
                AutomationProperties.Name="{DynamicResource Str_TimelineBookmarks}"/>
        <Slider x:Name="Timeline" Style="{StaticResource TickTimelineSlider}" Minimum="0" IsMoveToPointEnabled="True"

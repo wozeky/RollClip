@@ -23,7 +23,7 @@ public sealed record Clip(
     string? ShareUrl = null, string? Error = null, int Attempts = 0, DateTimeOffset? NextAttempt = null,
     UploadTiming? Timing = null, Provider? FallbackProvider = null, string? PendingArchiveFolder = null,
     DateTimeOffset? LinkExpiresAt = null, bool SeparateMicrophone = false, string? ImportKey = null, double[]? Bookmarks = null,
-    bool Favorite = false, DateTimeOffset? BackupCopiedAt = null, string? BackupFolder = null, DateTimeOffset? LocalRemovedAt = null)
+    bool Favorite = false, DateTimeOffset? BackupCopiedAt = null, string? BackupFolder = null, DateTimeOffset? LocalRemovedAt = null, KillCue[]? KillCues = null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public bool CanReplaceLocal => LocalRemovedAt is null &&

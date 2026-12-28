@@ -41,6 +41,8 @@ public partial class ClipEditor : Window
     private readonly Action<double[]> _storeBookmarks;
     private readonly bool _english;
     private double[] _bookmarks;
+    private KillCue[] _cues;
+    internal KillCue[] SavedCues { get; private set; } = [];
     private bool _refreshingBookmarks;
 
     internal ClipEditor(Clip clip, string folder, string dataRoot, bool english, Action<double[]> storeBookmarks, string? feedName = null)
@@ -52,6 +54,7 @@ public partial class ClipEditor : Window
         _dataRoot = dataRoot;
         _english = english;
         _storeBookmarks = storeBookmarks;
+        _cues = clip.KillCues ?? [];
         _bookmarks = clip.Bookmarks ?? [];
         EnglishUi.ApplyLanguage(_english);
         PositionText.Text = FormatPosition(0);
@@ -311,6 +314,7 @@ public partial class ClipEditor : Window
         {
             _storeBookmarks(bookmarks);
             _bookmarks = bookmarks;
+            _cues = _cues.Where(c => bookmarks.Contains(c.Time)).ToArray();
             _lastScanAdds = _lastScanAdds.Intersect(bookmarks).ToArray();
             if (_lastScanAdds.Length == 0) UndoScan.Visibility = Visibility.Collapsed;
             RefreshBookmarks();
@@ -323,12 +327,21 @@ public partial class ClipEditor : Window
         }
     }
 
+    private string MarkerText(double time)
+    {
+        var cue = _cues.FirstOrDefault(c => c.Time == time);
+        if (cue is null) return FormatPosition(time);
+        string label = cue.Ace ? (_english ? "ACE" : "BELA") : "";
+        if (cue.Kills > 0) label += (cue.Ace ? " · " : "") + (cue.Kills == 1 ? "Kill" : $"{cue.Kills}K");
+        return $"{label} · {FormatPosition(time)}";
+    }
+
     private void RefreshBookmarks()
     {
         BookmarkTools.Visibility = _bookmarks.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _refreshingBookmarks = true;
         var label = EnglishUi.Choose(_english, "İşaretler", "Markers");
-        BookmarkChoice.ItemsSource = _bookmarks.Select(FormatPosition).Prepend($"{label} · {_bookmarks.Length}").ToArray();
+        BookmarkChoice.ItemsSource = _bookmarks.Select(MarkerText).Prepend($"{label} · {_bookmarks.Length}").ToArray();
         BookmarkChoice.SelectedIndex = 0;
         DeleteBookmark.Visibility = Visibility.Collapsed;
         _refreshingBookmarks = false;
@@ -351,17 +364,29 @@ public partial class ClipEditor : Window
     private void DrawBookmarkRail()
     {
         BookmarkRail.Children.Clear();
+        BookmarkRail.Height = _cues.Length > 0 ? 16 : 7;
         if (_duration <= 0)
             return;
         var bookmarkBrush = TryFindResource("AccentBrush") as Brush ?? Brushes.White;
         foreach (var time in _bookmarks)
         {
-            var mark = new Button { Width = 3.5, Height = 7, Padding = new Thickness(0), Background = bookmarkBrush,
+            var cue = _cues.FirstOrDefault(c => c.Time == time);
+            string? symbol = cue is null ? null : cue.Ace ? (_english ? "ACE" : "BELA") : cue.Kills > 1 ? $"{cue.Kills}K" : "◆";
+            var mark = new Button { Width = cue is null ? 3.5 : cue.Ace ? 36 : 19, Height = cue is null ? 7 : 16,
+                Padding = new Thickness(0), Background = cue is null ? bookmarkBrush : Brushes.Transparent,
+                Content = symbol, FontSize = 10, FontWeight = FontWeights.Bold,
+                Foreground = cue?.Ace == true ? Brushes.Gold : Brushes.Turquoise,
                 BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(0), MinHeight = 7,
-                ToolTip = FormatPosition(time), Focusable = false };
+                ToolTip = MarkerText(time), Focusable = false };
+            System.Windows.Automation.AutomationProperties.SetName(mark, MarkerText(time));
+            if (cue is not null)
+            {
+                mark.Template = (ControlTemplate)BookmarkRail.FindResource("KillMarkerTemplate");
+                Panel.SetZIndex(mark, cue.Ace ? 2 : 1);
+            }
             UiSounds.SetCue(mark, "editor/bookmark/" + time.ToString("R", CultureInfo.InvariantCulture));
             mark.Click += (_, _) => Timeline.Value = time;
-            Canvas.SetLeft(mark, Math.Clamp(time / _duration, 0, 1) * Math.Max(0, BookmarkRail.ActualWidth - mark.Width));
+            Canvas.SetLeft(mark, Math.Clamp(time / _duration * BookmarkRail.ActualWidth - mark.Width / 2, 0, Math.Max(0, BookmarkRail.ActualWidth - mark.Width)));
             BookmarkRail.Children.Add(mark);
         }
     }
@@ -824,6 +849,7 @@ public partial class ClipEditor : Window
                 ReplaceRequested = replace;
                 SavedPath = destination;
                 SavedId = id;
+                SavedCues = [.. _cues.Where(c => c.Time >= start && c.Time <= end).Select(c => c with { Time = c.Time - start })];
                 SavedBookmarks = [.. _bookmarks.Where(value => value >= start && value <= end).Select(value => value - start)];
                 Feedback.Text = EnglishUi.Choose(_english, "Kırpılmış kopya kaydedildi.", "Trimmed copy saved.");
             }

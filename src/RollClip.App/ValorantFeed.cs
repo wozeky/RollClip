@@ -21,6 +21,39 @@ internal sealed class RecordedFeed(string game, string alias)
 
     private static string Normalize(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
 
+    private byte[]? _feedPixels;
+    public async Task<(int Count, bool Ace)> ObserveAceAsync(byte[] pixels, long ms)
+    {
+        // One decoded keyframe. Left half holds the round banner, right half the feed.
+        _feedPixels ??= new byte[Width * Height * 4];
+        for (int y = 0; y < Height; y++)
+            Buffer.BlockCopy(pixels, (y * 1280 + 640) * 4, _feedPixels, y * Width * 4, Width * 4);
+        int count = await ObserveAsync(_feedPixels, ms);
+        const int top = 120, height = 312;
+        for (int y = 0; y < height; y++)
+            Buffer.BlockCopy(pixels, (y + top) * 1280 * 4, _feedPixels, y * Width * 4, Width * 4);
+        using var banner = SoftwareBitmap.CreateCopyFromBuffer(_feedPixels.AsBuffer(0, Width * height * 4),
+            BitmapPixelFormat.Bgra8, Width, height);
+        var lines = (await _engine.RecognizeAsync(banner)).Lines;
+        foreach (var title in lines)
+        {
+            if (title.Words.Count == 0) continue;
+            var box = title.Words[0].BoundingRect;
+            var center = (box.Left + title.Words[^1].BoundingRect.Right) / 2;
+            if (box.Height < 30 || Math.Abs(center - 320) > 65) continue;
+            foreach (var player in lines)
+            {
+                if (player.Words.Count == 0) continue;
+                var first = player.Words[0].BoundingRect;
+                var mid = (first.Left + player.Words[^1].BoundingRect.Right) / 2;
+                if (first.Top >= box.Bottom - 4 && first.Top < box.Bottom + 105 &&
+                    Math.Abs(mid - 320) <= 80 && AceTracker.Matches(title.Text, player.Text, _name))
+                    return (count, true);
+            }
+        }
+        return (count, false);
+    }
+
     public async Task<int> ObserveAsync(byte[] pixels, long ms)
     {
         bool cs = game == "CS2", league = game == "LoL";

@@ -120,11 +120,18 @@ public static class KillSignals
     }
 }
 
-public sealed record KillHighlight(int Count, double[] Ages, int Headshots = 0)
+public sealed record KillHighlight(int Count, double[] Ages, int Headshots = 0, double? AceAge = null)
 {
-    public string Label => Headshots > 0 ? $"{Count}K · {Headshots}HS" : $"{Count}K";
-    public double[] Markers(double duration) => Ages.Select(age => Math.Round(duration - age, 2))
-        .Where(t => t >= 0 && t < duration).Distinct().Order().ToArray();
+    public string Label => AceAge.HasValue ? "ACE" : Headshots > 0 ? $"{Count}K · {Headshots}HS" : $"{Count}K";
+    public KillCue[] Cues(double duration)
+    {
+        double? ace = AceAge is double age ? Math.Round(duration - age, 2) : null;
+        var times = Ages.Select(a => Math.Round(duration - a, 2)).ToList();
+        if (ace.HasValue) times.Add(ace.Value);
+        return times.Where(t => t >= 0 && t < duration).GroupBy(t => t).OrderBy(g => g.Key)
+            .Select(g => new KillCue(g.Key, g.Count() - (g.Key == ace ? 1 : 0), g.Key == ace)).ToArray();
+    }
+    public double[] Markers(double duration) => Cues(duration).Select(c => c.Time).ToArray();
 }
 
 // Monotonic timestamps survive UI stalls. Never join two distant fights just because a save was busy.
@@ -165,5 +172,43 @@ public sealed class KillStreak
                 return new(count, batch.Select(t => (videoEnd - t.Time) / 1000d).ToArray(), batch.Count(t => t.Headshot));
         }
         return null;
+    }
+}
+
+public sealed record KillCue(double Time, int Kills, bool Ace = false);
+
+// Only the game can adjudicate an ace (revives, team aces, etc.).
+public sealed class AceTracker
+{
+    private readonly List<long> _kills = [];
+    private long? _banner, _last;
+
+    public static bool Matches(string title, string player, string alias)
+    {
+        static string Key(string value) => string.Concat(value.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
+        var name = Key(alias.Split('#')[0]);
+        return name.Length >= 3 && Key(title) is "ACE" or "BELA" or "BELÂ" &&
+               Key(player.Split('#')[0]) == name;
+    }
+
+    public void Observe(long frame, int kills, long eventTime, bool personalAce)
+    {
+        _kills.RemoveAll(t => t < frame - 30000);
+        for (int i = 0; i < Math.Clamp(kills, 0, 5); i++)
+            _kills.Add(Math.Min(frame, eventTime));
+        if (personalAce && (_last is null || frame - _last >= 15000))
+            _banner = _last = frame;
+    }
+
+    public KillHighlight? Take(long end, int seconds, bool ready)
+    {
+        if (!ready || _banner is not long banner || end - banner < 2000) return null;
+        _banner = null;
+        long start = end - Math.Clamp(seconds, 0, 30) * 1000L;
+        if (banner < start) return null;
+        var ages = _kills.Where(t => t >= start && t <= banner)
+            .Select(t => (end - t) / 1000d).ToArray();
+        _kills.Clear();
+        return new(ages.Length, ages, AceAge: (end - banner) / 1000d);
     }
 }

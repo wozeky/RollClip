@@ -8,14 +8,21 @@ public partial class MainWindow
     private CancellationTokenSource? _killSession;
     private Task _killWorker = Task.CompletedTask;
     private KillStreak _killStreak = new();
+    private AceTracker _ace = new();
     private long _lastSignal;
     private string _killGame = "";
+
+    private void KillModeChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (KillGap is not null) KillGap.IsEnabled = KillThreshold.SelectedIndex != 3;
+    }
 
     private void RestartKillMonitor()
     {
         _killSession?.Cancel();
         _killSession = null;
         _killStreak = new();
+        _ace = new();
         _killGame = "";
         _lastSignal = 0;
         KillStatus.Text = "";
@@ -36,6 +43,12 @@ public partial class MainWindow
             return;
         }
         var game = _killGame;
+        bool aceOnly = _settings.AceOnly;
+        if (aceOnly && game != "VALORANT")
+        {
+            KillStatus.Text = T("Bela yalnızca VALORANT için geçerli.", "Ace requires VALORANT.");
+            return;
+        }
         var alias = (_settings.KillAlias ?? "").Split('#', 2)[0].Trim();
         if (!RecordedHud.CanScan(game, alias))
         {
@@ -55,7 +68,7 @@ public partial class MainWindow
             try
             {
                 await previous;
-                await using var reader = new KillSources.SegmentReader();
+                await using var reader = new KillSources.SegmentReader(aceOnly);
                 RecordedFeed? scanner = null;
                 string? last = null;
                 int failures = 0;
@@ -73,10 +86,12 @@ public partial class MainWindow
                     last = frame.Path;
                     scanner ??= new(game, alias);
                     int count = 0;
+                    bool personalAce = false;
                     try
                     {
                         var pixels = await reader.ReadAsync(frame.Path, token);
-                        count = await scanner.ObserveAsync(pixels, frame.StartMs);
+                        if (aceOnly) (count, personalAce) = await scanner.ObserveAceAsync(pixels, frame.StartMs);
+                        else count = await scanner.ObserveAsync(pixels, frame.StartMs);
                         failures = 0;
                     }
                     catch (Exception e) when (!token.IsCancellationRequested &&
@@ -92,7 +107,8 @@ public partial class MainWindow
                             Environment.TickCount64 - frame.StartMs > 4000) return;
                         _lastSignal = Environment.TickCount64;
                         // Two matching samples confirm a change. Mark its first appearance.
-                        if (count > 0 && capture.BufferedDuration is not null)
+                        if (aceOnly) _ace.Observe(frame.StartMs, count, scanner.EventTime, personalAce);
+                        else if (count > 0 && capture.BufferedDuration is not null)
                             _killStreak.Add(count, scanner.EventTime);
                     });
                 }
@@ -126,18 +142,23 @@ public partial class MainWindow
         if (WindowsCapture.ForegroundWindow != _activeCaptureWindow)
         {
             if (_killStreak.Count != 0) _killStreak = new();
+            _ace = new();
             KillStatus.Text = T("Analiz duraklatıldı", "Analysis paused");
             return;
         }
         var now = Environment.TickCount64;
         KillStatus.Text = _killGame + (_lastSignal > 0 && now - _lastSignal < 5000
             ? T(" · Yerel video analizi", " · Local video analysis") : T(" · Video bekleniyor", " · Waiting for video"));
-        var batch = _killStreak.Take(now, _settings.KillMinimum,
+        int length = Math.Min(_activeDefaultDuration, _settings.KillLong ? 30 : 15);
+        bool ready =
             !_captureBusy && _pendingReplays.Count == 0 && _capture?.BufferedDuration is not null &&
-            WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid,
-            (int)Math.Ceiling(_capture?.BufferedDuration?.TotalSeconds ?? 0), _settings.KillGapSeconds,
-            (long)(_capture?.LatestSegmentAge?.TotalMilliseconds ?? 0));
+            WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid;
+        int buffered = (int)Math.Ceiling(_capture?.BufferedDuration?.TotalSeconds ?? 0);
+        long age = (long)(_capture?.LatestSegmentAge?.TotalMilliseconds ?? 0);
+        var batch = _settings.AceOnly
+            ? _ace.Take(now - age, Math.Min(buffered, length), ready)
+            : _killStreak.Take(now, _settings.KillMinimum, ready, buffered, _settings.KillGapSeconds, age);
         if (batch is not null)
-            _ = SaveReplayAsync(requestedSeconds: Math.Min(_activeDefaultDuration, _settings.KillLong ? 30 : 15), highlight: batch);
+            _ = SaveReplayAsync(requestedSeconds: length, highlight: batch);
     }
 }
