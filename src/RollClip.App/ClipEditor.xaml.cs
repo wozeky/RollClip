@@ -331,8 +331,9 @@ public partial class ClipEditor : Window
     {
         var cue = _cues.FirstOrDefault(c => c.Time == time);
         if (cue is null) return FormatPosition(time);
-        string label = cue.Ace ? (_english ? "ACE" : "BELA") : "";
-        if (cue.Kills > 0) label += (cue.Ace ? " · " : "") + (cue.Kills == 1 ? "Kill" : $"{cue.Kills}K");
+        string label = cue.Clutch ? "CLUTCH" : cue.Ace ? (_english ? "ACE" : "BELA") : "";
+        if (cue.Kills > 0) label += (cue.Ace || cue.Clutch ? " · " : "") + (cue.Kills == 1 ? "Kill" : $"{cue.Kills}K");
+        if (cue.Headshot) label += " · HS?";
         return $"{label} · {FormatPosition(time)}";
     }
 
@@ -364,31 +365,44 @@ public partial class ClipEditor : Window
     private void DrawBookmarkRail()
     {
         BookmarkRail.Children.Clear();
-        BookmarkRail.Height = _cues.Length > 0 ? 16 : 7;
+        double railHeight = _cues.Length > 0 ? 16 : 7;
+        var lanes = new List<double>();
+        if (_duration <= 0) BookmarkRail.Height = railHeight;
         if (_duration <= 0)
             return;
         var bookmarkBrush = TryFindResource("AccentBrush") as Brush ?? Brushes.White;
         foreach (var time in _bookmarks)
         {
             var cue = _cues.FirstOrDefault(c => c.Time == time);
-            string? symbol = cue is null ? null : cue.Ace ? (_english ? "ACE" : "BELA") : cue.Kills > 1 ? $"{cue.Kills}K" : "◆";
-            var mark = new Button { Width = cue is null ? 3.5 : cue.Ace ? 36 : 19, Height = cue is null ? 7 : 16,
+            string? symbol = cue is null ? null : cue.Clutch ? "CLUTCH" : cue.Ace ? (_english ? "ACE" : "BELA") : cue.Kills > 1 ? $"{cue.Kills}K" : cue.Headshot ? "HS?" : "◆";
+            var mark = new Button { Width = cue is null ? 3.5 : cue.Clutch ? 52 : cue.Ace ? 36 : cue.Headshot ? 25 : 19, Height = cue is null ? 7 : 16,
                 Padding = new Thickness(0), Background = cue is null ? bookmarkBrush : Brushes.Transparent,
                 Content = symbol, FontSize = 10, FontWeight = FontWeights.Bold,
-                Foreground = cue?.Ace == true ? Brushes.Gold : Brushes.Turquoise,
+                Foreground = cue is { Ace: true } or { Clutch: true } ? Brushes.Gold : Brushes.Turquoise,
                 BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(0), MinHeight = 7,
                 ToolTip = MarkerText(time), Focusable = false };
             System.Windows.Automation.AutomationProperties.SetName(mark, MarkerText(time));
             if (cue is not null)
             {
                 mark.Template = (ControlTemplate)BookmarkRail.FindResource("KillMarkerTemplate");
-                Panel.SetZIndex(mark, cue.Ace ? 2 : 1);
+                Panel.SetZIndex(mark, cue.Ace || cue.Clutch ? 2 : 1);
             }
             UiSounds.SetCue(mark, "editor/bookmark/" + time.ToString("R", CultureInfo.InvariantCulture));
             mark.Click += (_, _) => Timeline.Value = time;
-            Canvas.SetLeft(mark, Math.Clamp(time / _duration * BookmarkRail.ActualWidth - mark.Width / 2, 0, Math.Max(0, BookmarkRail.ActualWidth - mark.Width)));
+            double left = Math.Clamp(time / _duration * BookmarkRail.ActualWidth - mark.Width / 2, 0, Math.Max(0, BookmarkRail.ActualWidth - mark.Width));
+            Canvas.SetLeft(mark, left);
+            if (cue is not null && BookmarkRail.ActualWidth > 0)
+            {
+                int lane = lanes.FindIndex(right => right <= left);
+                if (lane < 0 && lanes.Count < 3) { lane = lanes.Count; lanes.Add(0); }
+                if (lane < 0) lane = 2;
+                lanes[lane] = left + mark.Width + 1;
+                Canvas.SetTop(mark, 16 * lane);
+                railHeight = Math.Max(railHeight, 16 * (lane + 1));
+            }
             BookmarkRail.Children.Add(mark);
         }
+        BookmarkRail.Height = railHeight;
     }
 
     private void SetStart_Click(object sender, RoutedEventArgs args) => StartBox.Text = Seconds(Timeline.Value);

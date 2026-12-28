@@ -21,6 +21,21 @@ public partial class MainWindow
 {
     private static async Task VerifyAceOcrAsync()
     {
+        var portrait = new RecordedFeed("VALORANT", "");
+        byte[] crop = new byte[640 * 360 * 4];
+        await portrait.ObserveAsync(crop, 0);
+        await portrait.ObserveAsync(crop, 1000);
+        for (int y = 86; y <= 116; y++)
+        for (int x = 250; x <= 565; x++)
+        {
+            int p = (640 * y + x) * 4;
+            if (x < 300 && (y == 86 || y == 116)) crop[p+1] = crop[p+2] = 245;
+            else if (x < 460) crop[p+1] = 192;
+            else crop[p+2] = 210;
+        }
+        if (await portrait.ObserveAsync(crop, 2000) != 0 || await portrait.ObserveAsync(crop, 3000) != 1 ||
+            await portrait.ObserveAsync(crop, 4000) != 0)
+            throw new InvalidOperationException("Expected a single confirmed portrait kill.");
         if (global::Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages.Count == 0) return;
         var detector = new RecordedFeed("VALORANT", "RollClip");
         foreach (var title in new[] { "ACE", "BELA", "TEAM ACE" })
@@ -231,8 +246,11 @@ public partial class MainWindow
                 throw new InvalidOperationException("Auto detection must be opt-in.");
             AutoKills.IsChecked = true;
             KillThreshold.SelectedIndex = 3;
-            if (KillGap.IsEnabled || !SaveSettings() || !_settings.AceOnly)
+            if (KillGap.IsEnabled || KillLength.SelectedIndex != 2 || !SaveSettings() || !_settings.AceOnly || !_settings.DynamicRound)
                 throw new InvalidOperationException("Ace mode was not saved.");
+            KillThreshold.SelectedIndex = 4;
+            if (!SaveSettings() || !_settings.ClutchOnly || _settings.AceOnly)
+                throw new InvalidOperationException("Clutch mode was not saved.");
             KillThreshold.SelectedIndex = 1;
             KillLength.SelectedIndex = 1;
             KillGap.SelectedIndex = 2;

@@ -406,3 +406,95 @@ public sealed class AceTests
         Assert.Null(tracker.Take(49000, 15, true));
     }
 }
+
+public sealed class RoundHighlightTests
+{
+    [Fact]
+    public void RoundKeepsSeparatedKillsAndWaitsForPostRoll()
+    {
+        var t = new AceTracker();
+        t.Observe(1000, 1, 500, false);
+        t.BuyPhase(6000);
+        foreach (long ms in new long[] { 12000, 28000, 47000, 65000, 89000 })
+            t.Observe(ms + 1000, 1, ms, false, headshots: ms == 28000 ? 1 : 0);
+        t.Observe(90000, 0, 90000, true);
+        Assert.Null(t.Take(94000, 90, true, true));
+        Assert.Equal(88, t.Window(95000, 120));
+        Assert.Equal(60, t.Window(95000, 60));
+        var clip = Assert.IsType<KillHighlight>(t.Take(95000, 88, true, true));
+        Assert.Equal(5, clip.Count);
+        Assert.Equal(new double[] { 5, 21, 40, 58, 82, 83 }, clip.Markers(88));
+        Assert.True(clip.Cues(88)[1].Headshot);
+        Assert.True(clip.Cues(88)[5].Ace);
+        Assert.Equal(0, t.Window(96000, 120));
+    }
+
+    [Fact]
+    public void ClutchHasSeparateIdentityAndCanHaveNoKills()
+    {
+        Assert.True(AceTracker.IsBuyPhase("SATIN ALMA EVRESİ"));
+        Assert.True(AceTracker.IsBuyPhase("Buy Phase"));
+        Assert.True(AceTracker.Matches("CLUTCH", "Me123", "Me123", true));
+        Assert.False(AceTracker.Matches("CLUTCH", "Me123", "Me123"));
+        Assert.False(AceTracker.Matches("ACE", "Me123", "Me123", true));
+        Assert.False(AceTracker.Matches("CLUTCH", "Other", "Me123", true));
+        var t = new AceTracker();
+        t.BuyPhase(5000);
+        t.Observe(75000, 0, 75000, true, true);
+        Assert.Equal(75, t.Window(80000, 180));
+        var clip = Assert.IsType<KillHighlight>(t.Take(80000, 75, true, true));
+        Assert.Equal("CLUTCH", clip.Label);
+        Assert.True(Assert.Single(clip.Cues(75)).Clutch);
+    }
+
+    [Fact]
+    public void LateConfirmationAndNoBuyPhaseAreBounded()
+    {
+        var t = new AceTracker();
+        t.Observe(100000, 0, 100000, true);
+        t.Observe(101000, 1, 100000, true);
+        Assert.Equal(35, t.Window(105000, 180));
+        Assert.Equal(1, t.Take(105000, 35, true, true)!.Count);
+        Assert.True(RecordedHud.CanScan("VALORANT", ""));
+        Assert.False(RecordedHud.CanScan("CS2", ""));
+    }
+
+    [Fact]
+    public void PortraitRequiresOpposingTeamAndRejectsSelfRevive()
+    {
+        byte[] p = new byte[640 * 360 * 4];
+        Assert.Empty(ValorantVision.PersonalRows([]));
+        for (int y = 90; y <= 120; y++)
+        for (int x = 250; x <= 565; x++)
+        {
+            int i = (640 * y + x) * 4;
+            if (x < 300 && (y == 90 || y == 120)) p[i+1] = p[i+2] = 230;
+            else if (x < 460) p[i+1] = 180;
+        }
+        Assert.Empty(ValorantVision.PersonalRows(p));
+        for (int y = 90; y <= 120; y++)
+        for (int x = 465; x <= 555; x++) p[(640*y+x)*4+2] = 200;
+        Assert.Equal(105, Assert.Single(ValorantVision.PersonalRows(p)));
+        Assert.False(ValorantVision.Headshot(p, 105));
+        for (int y = 90; y <= 120; y++)
+        for (int x = 595; x <= 620; x++) p[(640*y+x)*4+1] = p[(640*y+x)*4+2] = 245;
+        Assert.Empty(ValorantVision.PersonalRows(p));
+    }
+
+    [Fact]
+    public void GlyphNeedsBothArmsAndRedContext()
+    {
+        byte[] p = new byte[640 * 360 * 4];
+        for (int y = -10; y <= 10; y++)
+        for (int x = -10; x <= 10; x++)
+        {
+            int a = Math.Min(Math.Abs(x), Math.Abs(y)), b = Math.Max(Math.Abs(x), Math.Abs(y));
+            if (!(a == 0 && b >= 4 || a >= 4 && a + b is >= 10 and <= 12)) continue;
+            int i = ((105+y)*640 + 440+x)*4;
+            p[i] = p[i+1] = p[i+2] = 255;
+        }
+        Assert.False(ValorantVision.Headshot(p, 105));
+        for (int x = 460; x < 540; x++) p[(105*640+x)*4+2] = 245;
+        Assert.True(ValorantVision.Headshot(p, 105));
+    }
+}

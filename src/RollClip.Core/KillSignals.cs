@@ -120,16 +120,17 @@ public static class KillSignals
     }
 }
 
-public sealed record KillHighlight(int Count, double[] Ages, int Headshots = 0, double? AceAge = null)
+public sealed record KillHighlight(int Count, double[] Ages, int Headshots = 0, double? AceAge = null, bool Clutch = false, double[]? HeadshotAges = null)
 {
-    public string Label => AceAge.HasValue ? "ACE" : Headshots > 0 ? $"{Count}K · {Headshots}HS" : $"{Count}K";
+    public string Label => Clutch ? "CLUTCH" : AceAge.HasValue ? "ACE" : Headshots > 0 ? $"{Count}K · {Headshots}HS" : $"{Count}K";
     public KillCue[] Cues(double duration)
     {
         double? ace = AceAge is double age ? Math.Round(duration - age, 2) : null;
         var times = Ages.Select(a => Math.Round(duration - a, 2)).ToList();
         if (ace.HasValue) times.Add(ace.Value);
         return times.Where(t => t >= 0 && t < duration).GroupBy(t => t).OrderBy(g => g.Key)
-            .Select(g => new KillCue(g.Key, g.Count() - (g.Key == ace ? 1 : 0), g.Key == ace)).ToArray();
+            .Select(g => new KillCue(g.Key, g.Count() - (g.Key == ace ? 1 : 0), g.Key == ace && !Clutch,
+                g.Key == ace && Clutch, HeadshotAges?.Any(a => Math.Round(duration - a, 2) == g.Key) == true)).ToArray();
     }
     public double[] Markers(double duration) => Cues(duration).Select(c => c.Time).ToArray();
 }
@@ -169,46 +170,78 @@ public sealed class KillStreak
             var batch = _events.GetRange(0, count);
             _events.RemoveRange(0, count);
             if (count >= Math.Clamp(minimum, 1, 3))
-                return new(count, batch.Select(t => (videoEnd - t.Time) / 1000d).ToArray(), batch.Count(t => t.Headshot));
+                return new(count, batch.Select(t => (videoEnd - t.Time) / 1000d).ToArray(), batch.Count(t => t.Headshot),
+                    HeadshotAges: batch.Where(t => t.Headshot).Select(t => (videoEnd - t.Time) / 1000d).ToArray());
         }
         return null;
     }
 }
 
-public sealed record KillCue(double Time, int Kills, bool Ace = false);
+public sealed record KillCue(double Time, int Kills, bool Ace = false, bool Clutch = false, bool Headshot = false);
 
 // Only the game can adjudicate an ace (revives, team aces, etc.).
 public sealed class AceTracker
 {
-    private readonly List<long> _kills = [];
+    public const int RoundSeconds = 180;
+    private readonly List<(long Time, bool Headshot)> _kills = [];
+    private bool _clutch;
+    private long? _roundStart;
+    public void BuyPhase(long frame)
+    {
+        if (_banner.HasValue) return;
+        _roundStart = frame;
+        _kills.Clear();
+    }
+
+    public static bool IsBuyPhase(string title) => Key(title) is "BUYPHASE" or "SATINALMAEVRESİ" or "SATINALMAEVRESI";
+    private static string Key(string value) => string.Concat(value.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
+    public static bool IsClutch(string title) => Key(title) == "CLUTCH";
     private long? _banner, _last;
 
-    public static bool Matches(string title, string player, string alias)
+    public static bool Matches(string title, string player, string alias, bool clutch = false)
     {
-        static string Key(string value) => string.Concat(value.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
         var name = Key(alias.Split('#')[0]);
-        return name.Length >= 3 && Key(title) is "ACE" or "BELA" or "BELÂ" &&
+        return name.Length >= 3 && (clutch ? IsClutch(title) : Key(title) is "ACE" or "BELA" or "BELÂ") &&
                Key(player.Split('#')[0]) == name;
     }
 
-    public void Observe(long frame, int kills, long eventTime, bool personalAce)
+    public void Observe(long frame, int kills, long eventTime, bool personalAce, bool clutch = false, int headshots = 0)
     {
-        _kills.RemoveAll(t => t < frame - 30000);
+        _kills.RemoveAll(t => t.Time < frame - RoundSeconds * 1000L);
+        if (_banner is long pending && (eventTime > pending || frame - pending > 2500)) return;
         for (int i = 0; i < Math.Clamp(kills, 0, 5); i++)
-            _kills.Add(Math.Min(frame, eventTime));
+            if (eventTime >= (_roundStart ?? long.MinValue)) _kills.Add((Math.Min(frame, eventTime), i < headshots));
         if (personalAce && (_last is null || frame - _last >= 15000))
+        {
             _banner = _last = frame;
+            _clutch = clutch;
+        }
     }
 
-    public KillHighlight? Take(long end, int seconds, bool ready)
+    public int Window(long end, int buffered)
     {
-        if (!ready || _banner is not long banner || end - banner < 2000) return null;
+        if (_banner is not long banner) return 0;
+        // Use the beginning of the round if the feed was incomplete.
+        long first = _kills.Where(t => t.Time <= banner).Select(t => t.Time).DefaultIfEmpty(banner).Min();
+        long start = first - 5000;
+        if (_roundStart is long buy)
+            start = _kills.Count < (_clutch ? 1 : 5) ? buy : Math.Max(buy, start);
+        else if (_kills.Count < (_clutch ? 1 : 5))
+            start = Math.Min(start, banner - 30000);
+        return Math.Clamp((int)Math.Ceiling((end - start) / 1000d), 0, Math.Clamp(buffered, 0, RoundSeconds));
+    }
+
+    public KillHighlight? Take(long end, int seconds, bool ready, bool dynamicLength = false)
+    {
+        if (!ready || _banner is not long banner || end - banner < (dynamicLength ? 5000 : 2000)) return null;
         _banner = null;
-        long start = end - Math.Clamp(seconds, 0, 30) * 1000L;
+        long start = end - Math.Clamp(seconds, 0, RoundSeconds) * 1000L;
         if (banner < start) return null;
-        var ages = _kills.Where(t => t >= start && t <= banner)
-            .Select(t => (end - t) / 1000d).ToArray();
+        var captured = _kills.Where(t => t.Time >= start && t.Time <= banner).ToArray();
+        var ages = captured.Select(t => (end - t.Time) / 1000d).ToArray();
+        var shots = captured.Where(t => t.Headshot).Select(t => (end - t.Time) / 1000d).ToArray();
         _kills.Clear();
-        return new(ages.Length, ages, AceAge: (end - banner) / 1000d);
+        _roundStart = null;
+        return new(ages.Length, ages, shots.Length, (end - banner) / 1000d, _clutch, shots);
     }
 }
