@@ -285,7 +285,7 @@ public partial class MainWindow
             ShowWindow();
             var shareDir = Path.Combine(_clipsPath, T("Paylaşım", "Share"));
             var editor = new ClipEditor(clip, shareDir, _root, _settings.English,
-                bookmarks => _store?.Change(clip.Id, current => current with { Bookmarks = bookmarks }), _settings.KillAlias) { Owner = this };
+                bookmarks => _store?.Change(clip.Id, current => current with { Bookmarks = bookmarks, KillCues = current.KillCues?.Where(c => bookmarks.Contains(c.Time)).ToArray() }), _settings.KillAlias) { Owner = this };
             if (prepareDiscord)
                 editor.PrepareDiscordOnOpen();
             if (editor.ShowDialog() == true && editor.SavedPath is { } path)
@@ -295,7 +295,7 @@ public partial class MainWindow
                     try
                     {
                         var replaced = await Task.Run(() => store.ReplaceLocal(clip.Id, path, _clipsPath, editor.SavedBookmarks,
-                            _settings.ArchiveFolder));
+                            _settings.ArchiveFolder, editor.SavedCues));
                         if (replaced is not null)
                         {
                             RefreshLibrary(replaced.Id);
@@ -309,7 +309,7 @@ public partial class MainWindow
                 }
                 var destination = Path.Combine(_clipsPath, $"{T("Kırpılmış klip", "Trimmed clip")}-{editor.SavedId:N}.mp4");
                 File.Move(path, destination);
-                await AddClipAsync(destination, clip.Name + T(" · Kırpılmış", " · Trimmed"), editor.SavedId, clip.Game, allowUpload: false, bookmarks: editor.SavedBookmarks);
+                await AddClipAsync(destination, clip.Name + T(" · Kırpılmış", " · Trimmed"), editor.SavedId, clip.Game, allowUpload: false, bookmarks: editor.SavedBookmarks, cues: editor.SavedCues);
                 if (editor.ReplaceRequested)
                     StatusMessage.Text = T("Orijinal kullanımda veya korumalı. Düzenleme ayrı klip olarak kaydedildi.",
                         "The original is busy or protected. The edit was saved as a separate clip.");

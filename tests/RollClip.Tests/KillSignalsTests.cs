@@ -365,3 +365,44 @@ public sealed class KillSignalsTests
         Assert.False(ReplayTransport.HasSingleVideoStart(ts));
     }
 }
+
+public sealed class AceTests
+{
+    [Theory]
+    [InlineData("B E L A", "Roll Clip", true)]
+    [InlineData("ACE", "rollclip#123", true)]
+    [InlineData("TEAM ACE", "RollClip", false)]
+    [InlineData("ACE", "Other", false)]
+    [InlineData("ACE", "RollClip2", false)]
+    [InlineData("WON", "RollClip", false)]
+    public void OnlyPersonalBanner(string title, string name, bool expected) =>
+        Assert.Equal(expected, AceTracker.Matches(title, name, "RollClip"));
+
+    [Fact]
+    public void AceNeedsBannerAndKeepsDistantKillsWithinVideo()
+    {
+        var tracker = new AceTracker();
+        tracker.Observe(1000, 2, 0, false);
+        tracker.Observe(16000, 3, 15000, false);
+        Assert.Null(tracker.Take(19000, 30, true));
+        tracker.Observe(20000, 0, 0, true);
+        tracker.Observe(21000, 0, 0, true);
+        Assert.Null(tracker.Take(21000, 30, true));
+        Assert.Null(tracker.Take(22000, 30, false));
+        var ace = Assert.IsType<KillHighlight>(tracker.Take(23000, 30, true));
+        Assert.Equal("ACE", ace.Label);
+        Assert.Equal(new KillCue[] { new(7, 2), new(22, 3), new(27, 0, true) }, ace.Cues(30));
+        Assert.Equal(new double[] { 7, 12 }, ace.Markers(15));
+        Assert.Null(tracker.Take(24000, 30, true));
+    }
+
+    [Fact]
+    public void CoincidentKillAndBannerRemainOneButton()
+    {
+        var tracker = new AceTracker();
+        tracker.Observe(6000, 1, 6000, true);
+        Assert.Equal(new KillCue(13, 1, true), Assert.Single(tracker.Take(8000, 15, true)!.Cues(15)));
+        tracker.Observe(30000, 0, 0, true);
+        Assert.Null(tracker.Take(49000, 15, true));
+    }
+}

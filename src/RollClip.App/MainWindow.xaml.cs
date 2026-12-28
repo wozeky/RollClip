@@ -586,7 +586,7 @@ public partial class MainWindow : Window
             EditorOnly.IsChecked = _settings.EditorOnly;
             AutoKills.IsChecked = !_settings.EditorOnly && _settings.AutoKills;
             ApplyEditorLock();
-            KillThreshold.SelectedIndex = Math.Clamp(_settings.KillMinimum, 1, 3) - 1;
+            KillThreshold.SelectedIndex = _settings.AceOnly ? 3 : Math.Clamp(_settings.KillMinimum, 1, 3) - 1;
             KillLength.SelectedIndex = _settings.KillLong ? 1 : 0;
             KillGap.SelectedIndex = _settings.KillGapSeconds switch { 5 => 1, 7 => 2, _ => 0 };
             KillName.Text = _settings.KillAlias ?? "";
@@ -1042,7 +1042,7 @@ public partial class MainWindow : Window
 
     private async Task<Clip> AddClipAsync(string path, string name, Guid id, string? game = null,
         bool allowUpload = true, bool separateMicrophone = false, string? importKey = null, double[]? bookmarks = null,
-        bool selectInLibrary = true, KillHighlight? highlight = null)
+        bool selectInLibrary = true, KillHighlight? highlight = null, KillCue[]? cues = null)
     {
         var settings = _settings;
         var upload = allowUpload && settings.AutoUpload;
@@ -1053,7 +1053,8 @@ public partial class MainWindow : Window
             var saved = new Clip(id, path, name, DateTimeOffset.UtcNow, new FileInfo(path).Length, duration,
                 Game: game, Provider: settings.Provider, State: upload ? UploadState.Queued : UploadState.Local,
                 FallbackProvider: settings.FallbackProvider, PendingArchiveFolder: settings.ArchiveFolder,
-                SeparateMicrophone: separateMicrophone, ImportKey: importKey, Bookmarks: highlight?.Markers(duration.TotalSeconds) ?? bookmarks);
+                SeparateMicrophone: separateMicrophone, ImportKey: importKey, Bookmarks: highlight?.Markers(duration.TotalSeconds) ?? bookmarks,
+                KillCues: highlight?.Cues(duration.TotalSeconds) ?? cues);
             store.Add(saved);
             return saved;
         }, _shutdown.Token);
@@ -1324,14 +1325,14 @@ public partial class MainWindow : Window
                 AutoUpdates.IsChecked == true, IncludePreviews.IsChecked == true, InterfaceSounds.IsChecked == true,
                 CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true,
                 SelectedGlassStyle, ReduceTransparency.IsChecked == true,
-                !lockCapture && AutoKills.IsChecked == true, KillThreshold.SelectedIndex + 1, KillLength.SelectedIndex == 1, KillName.Text.Trim(),
-                KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture);
+                !lockCapture && AutoKills.IsChecked == true, Math.Min(3, KillThreshold.SelectedIndex + 1), KillLength.SelectedIndex == 1, KillName.Text.Trim(),
+                KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture, KillThreshold.SelectedIndex == 3);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
             var lockChanged = _settings.EditorOnly != lockCapture;
             var languageChanged = _settings.English != settings.English;
-            var restartKills = settings.AutoKills != _settings.AutoKills || settings.KillAlias != _settings.KillAlias ||
+            var restartKills = settings.AceOnly != _settings.AceOnly || settings.AutoKills != _settings.AutoKills || settings.KillAlias != _settings.KillAlias ||
                 settings.English != _settings.English;
             Volatile.Write(ref _settings, settings);
             if (lockChanged || languageChanged)
@@ -1752,7 +1753,7 @@ public partial class MainWindow : Window
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
-        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false)
+        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback

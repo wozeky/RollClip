@@ -19,6 +19,34 @@ namespace RollClip.App;
 
 public partial class MainWindow
 {
+    private static async Task VerifyAceOcrAsync()
+    {
+        if (global::Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages.Count == 0) return;
+        var detector = new RecordedFeed("VALORANT", "RollClip");
+        foreach (var title in new[] { "ACE", "BELA", "TEAM ACE" })
+        {
+            var canvas = new DrawingVisual();
+            using (var dc = canvas.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 1280, 432));
+                void Center(string text, double size, double y)
+                {
+                    var line = new FormattedText(text, CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
+                        new Typeface("Arial"), size, Brushes.White, 1.0);
+                    dc.DrawText(line, new Point(320 - line.Width / 2, y));
+                }
+                Center(title, 80, 155);
+                Center("RollClip", 32, 270);
+            }
+            var bitmap = new RenderTargetBitmap(1280, 432, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(canvas);
+            var pixels = new byte[1280 * 432 * 4];
+            bitmap.CopyPixels(pixels, 1280 * 4, 0);
+            var result = await detector.ObserveAceAsync(pixels, 1000);
+            if (result.Ace != (title != "TEAM ACE")) throw new InvalidOperationException($"Unexpected OCR for {title}");
+        }
+    }
+
     private static string _smokeDecoder = "untested";
     private static async Task VerifyRecordedHudAsync(string replay)
     {
@@ -64,6 +92,12 @@ public partial class MainWindow
                 if (mux.ExitCode != 0) throw new IOException("H.264 replay fixture failed.");
                 byte[]? direct = null;
                 await foreach (var frame in KillSources.FramesAsync(ts, true, stop.Token)) direct = frame;
+                if (i == 0)
+                {
+                    await using var wide = new KillSources.SegmentReader(true);
+                    var banner = await wide.ReadAsync(ts, stop.Token);
+                    if (banner.Length != 1280 * 432 * 4) throw new InvalidOperationException("Invalid banner crop.");
+                }
                 var pixels = await reader.ReadAsync(ts, stop.Token);
                 if (direct is null || !pixels.SequenceEqual(direct) || (previous is not null && previous.SequenceEqual(pixels)))
                     throw new InvalidOperationException("Segment reader changed or repeated a frame.");
@@ -196,6 +230,9 @@ public partial class MainWindow
             if (AutoKills.IsChecked == true || KillOptions.IsVisible)
                 throw new InvalidOperationException("Auto detection must be opt-in.");
             AutoKills.IsChecked = true;
+            KillThreshold.SelectedIndex = 3;
+            if (KillGap.IsEnabled || !SaveSettings() || !_settings.AceOnly)
+                throw new InvalidOperationException("Ace mode was not saved.");
             KillThreshold.SelectedIndex = 1;
             KillLength.SelectedIndex = 1;
             KillGap.SelectedIndex = 2;
@@ -401,10 +438,12 @@ public partial class MainWindow
             }
             if (File.Exists(firstReplay))
             {
+                await VerifyAceOcrAsync();
                 await VerifyRecordedHudAsync(firstReplay);
                 var editorSample = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
                     new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true, SeparateMicrophone: true, Bookmarks: [0.8, 2.0]);
-                await ExportWindowPngAsync(new ClipEditor(editorSample, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { }), "editor");
+                var aceSample = editorSample with { KillCues = [new(0.8, 2), new(2, 0, true)] };
+                await ExportWindowPngAsync(new ClipEditor(aceSample, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { }), "editor");
                 var compact = new ClipEditor(editorSample with { Bookmarks = [] }, Path.Combine(_root, "share-smoke"), _root, _settings.English, _ => { });
                 compact.VerifyCompactEditor();
                 await ExportWindowPngAsync(compact, "editor-export");

@@ -649,10 +649,11 @@
               <ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/>
               <ColumnDefinition Width="10"/><ColumnDefinition Width="*"/>
              </Grid.ColumnDefinitions>
-             <ComboBox x:Name="KillThreshold" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_AutoKills}">
+             <ComboBox x:Name="KillThreshold" SelectionChanged="KillModeChanged" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_AutoKills}">
               <ComboBoxItem Content="{DynamicResource Str_KillEvery}"/>
               <ComboBoxItem Content="{DynamicResource Str_KillDouble}"/>
               <ComboBoxItem Content="{DynamicResource Str_KillTriple}"/>
+              <ComboBoxItem x:Name="AceOption" Content="{DynamicResource Str_Ace}"/>
              </ComboBox>
              <ComboBox x:Name="KillLength" Grid.Column="2" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_KillLength}">
               <ComboBoxItem Content="{DynamicResource Str_Kill15}"/>
