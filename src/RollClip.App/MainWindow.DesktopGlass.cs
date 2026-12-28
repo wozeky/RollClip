@@ -55,11 +55,16 @@ public partial class MainWindow
             ShouldRunLiveDesktopGlass(DesktopGlassProfile.Resolve(_settings.GlassStyle, _settings.ReduceTransparency)));
     }
 
+    private int _captureCleanupCount;
+    private static bool CanSampleDesktop(bool armed, bool busy, bool hasCapture, bool visible, bool minimized)
+        => visible && !minimized && !armed && !busy && !hasCapture;
+
     private bool ShouldRunLiveDesktopGlass(DesktopGlassProfile profile)
     {
         // SourceInitialized runs before persisted preferences are loaded.
         // Never start the decorative desktop sampler even briefly in editor-only mode.
-        if (!_capturePreferencesLoaded || _settings.EditorOnly || (_settings.AutoKills && (_armed || _captureBusy)))
+        if (!_capturePreferencesLoaded || _settings.EditorOnly || _shutdown.IsCancellationRequested ||
+            _captureCleanupCount > 0 || !CanSampleDesktop(_armed, _captureBusy, _capture is not null, IsVisible, WindowState == WindowState.Minimized))
             return false;
         if (DesktopGlassFaulted || _captureSmoke || _materialSmoke || !profile.EnableLiveDesktopGlass)
             return false;

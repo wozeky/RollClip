@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
+
+- Pause decorative desktop sampling during all recording modes, startup, teardown and hidden or minimized window states.
+- Add optional VALORANT Ace and Clutch clips with dynamic replay length, portrait detection and experimental HS? markers.
+- Simplify the editor with separate track mute controls and collapsible export and scan options.
 
 - Review suggested kill markers before saving, preview or skip individual events and undo the latest batch. Scan a trim range at 2 or 4 fps.
 - Reuse the local video decoder for compatible segments, confirm overlapping rows independently and ignore transient OCR score drops.
 
 - Added an editor-only setting to lock capture and window discovery without deleting game profiles.
-- Scan recorded MP4s for kill bookmarks in the editor. Optional auto clips now analyze only completed WGC video segments, with fresh opt-in required. Removed CS2 configuration writes and listener, League API polling, direct screen OCR, headshot labels and live kill counts. See the README for older CS2 setup cleanup.
+- Scan recorded MP4s for kill bookmarks in the editor. Optional auto clips now analyze only completed WGC video segments, with fresh opt-in required. Removed CS2 configuration writes and listener, League API polling, direct screen OCR and live kill counts. See the README for older CS2 setup cleanup.
 
 - Share an edited clip over a five-minute LAN link with a QR code.
 - Preview and export vertical MP4 clips with center cropping or padding, and adjust main and separate microphone levels.

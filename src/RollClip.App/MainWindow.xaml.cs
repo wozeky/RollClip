@@ -740,9 +740,9 @@ public partial class MainWindow : Window
         }
         if (_capture is { } active)
         {
+            SetCaptureBusy(true);
             _capture = null;
             SetReplayArmed(false);
-            SetCaptureBusy(true);
             try
             {
                 await active.DisposeAsync();
@@ -826,12 +826,18 @@ public partial class MainWindow : Window
         {
             if (_capture != capture)
                 return;
+            _captureCleanupCount++;
             _capture = null;
             _diagnostics.CaptureFailed(error);
             SetReplayArmed(false);
             ShowReplayStatus(T("Pencere kaydı durdu. ", "Window capture stopped. ") + ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
             try { await capture.DisposeAsync(); }
             catch (Exception cleanupError) when (IsReplayError(cleanupError)) { }
+            finally
+            {
+                _captureCleanupCount--;
+                if (!_shutdown.IsCancellationRequested) SyncDesktopGlass();
+            }
         }
     }
 

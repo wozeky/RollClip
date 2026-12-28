@@ -185,6 +185,13 @@ public partial class MainWindow
             }
             VerifySwitch(ArmButton, "ArmTrack", "Led", false);
             VerifySwitch(AutoUpload, "Track", "Knob", false);
+            if (!CanSampleDesktop(false, false, false, true, false) ||
+                CanSampleDesktop(true, false, false, true, false) ||
+                CanSampleDesktop(false, true, false, true, false) ||
+                CanSampleDesktop(false, false, true, true, false) ||
+                CanSampleDesktop(false, false, false, false, false) ||
+                CanSampleDesktop(false, false, false, true, true))
+                throw new InvalidOperationException("Unexpected desktop glass capture state.");
             SetReplayArmed(true);
             AutoUpload.IsChecked = true;
             VerifySwitch(ArmButton, "ArmTrack", "Led", true);

@@ -10,8 +10,8 @@
 </p>
 
 <p>
-  <a href="https://github.com/wozeky/RollClip/releases/download/v2.0.0/RollClip-Setup-win-x64.exe"><img src="https://img.shields.io/badge/Download_Installer-v2.0.0-ffffff?style=for-the-badge&logo=windows11&logoColor=07080b" alt="Download Installer v2.0.0" /></a>
-  <a href="https://github.com/wozeky/RollClip/releases/download/v2.0.0/RollClip-win-x64.zip"><img src="https://img.shields.io/badge/Portable_ZIP-win--x64-161b26?style=for-the-badge" alt="Portable ZIP" /></a>
+  <a href="https://github.com/wozeky/RollClip/releases/download/v2.1.0/RollClip-Setup-win-x64.exe"><img src="https://img.shields.io/badge/Download_Installer-v2.1.0-ffffff?style=for-the-badge&logo=windows11&logoColor=07080b" alt="Download Installer v2.1.0" /></a>
+  <a href="https://github.com/wozeky/RollClip/releases/download/v2.1.0/RollClip-win-x64.zip"><img src="https://img.shields.io/badge/Portable_ZIP-win--x64-161b26?style=for-the-badge" alt="Portable ZIP" /></a>
   <a href="https://wozeky.github.io/RollClip/"><img src="https://img.shields.io/badge/Website-RollClip-0f1724?style=for-the-badge&color=132230&labelColor=0b0e14" alt="RollClip Website" /></a>
 </p>
 
@@ -76,9 +76,9 @@
 
 ## Features
 
-### Video-only kill detection (beta, source builds)
+### Video-only kill detection (beta)
 
-For the least interaction with a running game, select **Settings → Capture → Editor only** and save with recording stopped. This blocks the window picker, manual recording and automatic profile capture across restarts. Leaving the mode restores existing game profiles but keeps automatic kill detection off. Live desktop glass is disabled in this mode and new imports skip automatic uploads. Existing uploads, configured folder backups and explicit sharing are unaffected. Close the game, import a saved MP4, open it in the editor and choose **Find kills → Scan MP4**. The scan reads just the selected recording. Select **Trim range** to scan only the current in/out selection with a little surrounding context. **Detailed** samples four times per second for short or crowded events. Results are drafts. Select a suggestion, use **Preview** to see three seconds before and two seconds after it, **Skip** false matches, then **Save markers**. **Undo** removes only the last batch during this edit. Cancelling a scan preserves existing bookmarks and the previous suggestions. The original video is unchanged.
+For the least interaction with a running game, select **Settings → Capture → Editor only** and save with recording stopped. This blocks the window picker, manual recording and automatic profile capture across restarts. Leaving the mode restores existing game profiles but keeps automatic kill detection off. Live desktop glass is disabled in this mode and new imports skip automatic uploads. Existing uploads, configured folder backups and explicit sharing are unaffected. Close the game, import a saved MP4, open it in the editor and choose **Find kills → Start scan**. The scan reads just the selected recording. Select **Trim range** to scan only the current in/out selection with a little surrounding context. **Detailed** samples four times per second for short or crowded events. Results are drafts. Select a suggestion, use **Preview** to see three seconds before and two seconds after it, **Skip** false matches, then **Save markers**. **Undo** removes only the last batch during this edit. Cancelling a scan preserves existing bookmarks and the previous suggestions. The original video is unchanged.
 
 **Optional automatic clips** are off by default, including on upgrades from the previous implementation. In **Settings → Capture**, enable video-only auto clips and save. Use Windows Graphics Capture (WGC) on a supported game window and keep it in front. GDI fallback and desktop capture do not run the detector. Choose 1+, 2+ or 3+ kills, a 3/5/7 second gap and up to 15 or 30 seconds within your replay buffer. The manual shortcut remains available.
 
@@ -98,7 +98,9 @@ This is experimental. A Windows OCR language is required for text recognition. A
 
 **Earlier CS2 setup** — If you used the former setup button, close CS2 and remove only the RollClip-generated `game/csgo/cfg/gamestate_integration_rollclip.cfg` before restarting. The new build does not access the game directory. The old local `cs2-gsi.token` is unused.
 
-### New in source builds after 2.0.0
+### New in 2.1.0
+
+- Live desktop glass pauses during recording, while capture starts or stops, and when the window is hidden or minimized. The selected recording source keeps working.
 
 - **Phone · QR** in the editor prepares the selected range using the current MP4 preset. On a trusted Wi-Fi network, scan the code with your phone. Choose the PC's LAN address if it has multiple adapters. Windows may ask to allow the application on private networks. The transfer sends only the selected file over unencrypted HTTP. Anyone with the private link on the network can download it for five minutes. Closing the window stops active transfers. No cloud upload or phone app is needed.
 - **9:16 · Crop** fills the frame from the center. **9:16 · Fit** keeps the whole view with black padding. MP4 exports support separate main and microphone levels when the recording has a separate mic track. The preview volume is independent of the export mix. PNG and GIF retain the source framing.
@@ -140,15 +142,15 @@ This is experimental. A Windows OCR language is required for text recognition. A
 
 ## Install
 
-**RollClip Final 2.0** is published under the GitHub release tag `v2.0.0`.
+**RollClip 2.1.0** is published under the GitHub release tag `v2.1.0`.
 
 Requires **Windows 11 x64 (build 22000 or newer)**. Both downloads are self-contained and bundle the .NET 10 runtime and pinned FFmpeg binary.
 
 | Package | Link | Notes |
 | --- | --- | --- |
-| **Windows Installer** | [`RollClip-Setup-win-x64.exe`](https://github.com/wozeky/RollClip/releases/download/v2.0.0/RollClip-Setup-win-x64.exe) | Per-user install, Start Menu shortcut, English &amp; Turkish wizard |
-| **Portable ZIP** | [`RollClip-win-x64.zip`](https://github.com/wozeky/RollClip/releases/download/v2.0.0/RollClip-win-x64.zip) | Extract to any folder and launch `RollClip.exe` |
-| **Checksums** | [`v2.0.0 Release`](https://github.com/wozeky/RollClip/releases/tag/v2.0.0) | `.sha256` files for verifying download integrity |
+| **Windows Installer** | [`RollClip-Setup-win-x64.exe`](https://github.com/wozeky/RollClip/releases/download/v2.1.0/RollClip-Setup-win-x64.exe) | Per-user install, Start Menu shortcut, English &amp; Turkish wizard |
+| **Portable ZIP** | [`RollClip-win-x64.zip`](https://github.com/wozeky/RollClip/releases/download/v2.1.0/RollClip-win-x64.zip) | Extract to any folder and launch `RollClip.exe` |
+| **Checksums** | [`v2.1.0 Release`](https://github.com/wozeky/RollClip/releases/tag/v2.1.0) | `.sha256` files for verifying download integrity |
 
 ```powershell
 Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256
