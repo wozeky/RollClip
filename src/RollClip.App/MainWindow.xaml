@@ -654,10 +654,12 @@
               <ComboBoxItem Content="{DynamicResource Str_KillDouble}"/>
               <ComboBoxItem Content="{DynamicResource Str_KillTriple}"/>
               <ComboBoxItem x:Name="AceOption" Content="{DynamicResource Str_Ace}"/>
+              <ComboBoxItem Content="Clutch · VAL"/>
              </ComboBox>
              <ComboBox x:Name="KillLength" Grid.Column="2" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Str_KillLength}">
               <ComboBoxItem Content="{DynamicResource Str_Kill15}"/>
               <ComboBoxItem Content="{DynamicResource Str_Kill30}"/>
+              <ComboBoxItem x:Name="RoundLength" Visibility="Collapsed" Content="{DynamicResource Str_RoundLength}"/>
              </ComboBox>
              <ComboBox x:Name="KillGap" Grid.Column="4" SelectedIndex="0" ToolTip="{DynamicResource Str_KillGapTip}"
                        AutomationProperties.Name="{DynamicResource Str_KillGapTip}">

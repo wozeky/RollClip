@@ -233,15 +233,16 @@
  <sys:String x:Key="Str_EditorOnly">Editor only</sys:String>
  <sys:String x:Key="Str_EditorOnlyHint">Blocks window discovery, recording and live desktop glass. Imports skip automatic upload. Open an MP4 after play and use Find kills.</sys:String>
  <sys:String x:Key="Str_AutoKills">Auto clips during play · Beta</sys:String>
- <sys:String x:Key="Str_KillHint">Kills appear on the timeline. Ace checks the round-end ACE or BELA banner and your player name.</sys:String>
+ <sys:String x:Key="Str_KillHint">Choose Ace or Clutch and enter your visible VALORANT name. Dynamic length buffers up to 180 seconds on disk.</sys:String>
  <sys:String x:Key="Str_KillEvery">Every kill</sys:String>
  <sys:String x:Key="Str_KillDouble">2+ kills</sys:String>
  <sys:String x:Key="Str_Ace">Ace · VAL</sys:String>
+ <sys:String x:Key="Str_RoundLength">Dynamic · 180 s</sys:String>
  <sys:String x:Key="Str_KillTriple">3+ kills</sys:String>
  <sys:String x:Key="Str_KillLength">Clip length</sys:String>
  <sys:String x:Key="Str_Kill15">Up to 15 s</sys:String>
  <sys:String x:Key="Str_Kill30">Up to 30 s</sys:String>
- <sys:String x:Key="Str_KillSetup">Keep the game in front. CS2 and Valorant need your visible feed name without the tag. LoL reads the K/D/A counter.</sys:String>
+ <sys:String x:Key="Str_KillSetup">Keep the game in front. Ordinary VALORANT kills can use the portrait alone. CS2 requires a name. HS? indicates a possible headshot.</sys:String>
 
  <sys:String x:Key="Str_KillName">CS2 / Valorant player name</sys:String>
  <sys:String x:Key="Str_KillGapTip">Maximum time between kills in the same clip</sys:String>

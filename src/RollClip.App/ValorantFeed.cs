@@ -9,7 +9,8 @@ namespace RollClip.App;
 // Both the editor and the replay buffer supply the same top-right video crop.
 internal sealed class RecordedFeed(string game, string alias)
 {
-    private readonly OcrEngine _engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? throw new NotSupportedException();
+    private OcrEngine? _engine;
+    private OcrEngine Engine => _engine ??= OcrEngine.TryCreateFromUserProfileLanguages() ?? throw new NotSupportedException();
     private readonly FeedTracker _feed = new();
     private readonly RecordedKda _score = new();
     private readonly string _name = Normalize(alias);
@@ -22,7 +23,9 @@ internal sealed class RecordedFeed(string game, string alias)
     private static string Normalize(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
 
     private byte[]? _feedPixels;
-    public async Task<(int Count, bool Ace)> ObserveAceAsync(byte[] pixels, long ms)
+    public bool BuyPhase { get; private set; }
+    public int Headshots { get; private set; }
+    public async Task<(int Count, bool Ace)> ObserveAceAsync(byte[] pixels, long ms, bool clutch = false)
     {
         // One decoded keyframe. Left half holds the round banner, right half the feed.
         _feedPixels ??= new byte[Width * Height * 4];
@@ -34,20 +37,22 @@ internal sealed class RecordedFeed(string game, string alias)
             Buffer.BlockCopy(pixels, (y + top) * 1280 * 4, _feedPixels, y * Width * 4, Width * 4);
         using var banner = SoftwareBitmap.CreateCopyFromBuffer(_feedPixels.AsBuffer(0, Width * height * 4),
             BitmapPixelFormat.Bgra8, Width, height);
-        var lines = (await _engine.RecognizeAsync(banner)).Lines;
+        var lines = (await Engine.RecognizeAsync(banner)).Lines;
+        BuyPhase = false;
         foreach (var title in lines)
         {
             if (title.Words.Count == 0) continue;
             var box = title.Words[0].BoundingRect;
             var center = (box.Left + title.Words[^1].BoundingRect.Right) / 2;
             if (box.Height < 30 || Math.Abs(center - 320) > 65) continue;
+            if (AceTracker.IsBuyPhase(title.Text)) { BuyPhase = true; continue; }
             foreach (var player in lines)
             {
                 if (player.Words.Count == 0) continue;
                 var first = player.Words[0].BoundingRect;
                 var mid = (first.Left + player.Words[^1].BoundingRect.Right) / 2;
                 if (first.Top >= box.Bottom - 4 && first.Top < box.Bottom + 105 &&
-                    Math.Abs(mid - 320) <= 80 && AceTracker.Matches(title.Text, player.Text, _name))
+                    Math.Abs(mid - 320) <= 80 && AceTracker.Matches(title.Text, player.Text, _name, clutch))
                     return (count, true);
             }
         }
@@ -56,6 +61,7 @@ internal sealed class RecordedFeed(string game, string alias)
 
     public async Task<int> ObserveAsync(byte[] pixels, long ms)
     {
+        Headshots = 0;
         bool cs = game == "CS2", league = game == "LoL";
         int height = league ? 54 : Height;
         int zoom = OcrEngine.MaxImageDimension >= Width * 2 ? 2 : 1;
@@ -75,7 +81,14 @@ internal sealed class RecordedFeed(string game, string alias)
             return hits > Width / 60 && hits > opposite;
         }
         bool Row(int y) => Panel(Width / 5, Width * 3 / 4, y, true) && Panel(Width * 3 / 4, Width, y, false);
-        if (!league && !cs && !Enumerable.Range(0, height / 5).Any(i => Row(i * 5))) return _feed.Observe([], ms);
+        var portraits = !league && !cs ? ValorantVision.PersonalRows(pixels) : [];
+        if (!league && !cs && _name.Length == 0)
+        {
+            int hits = _feed.Observe(portraits.Select(_ => ""), ms);
+            if (hits > 0) Headshots = portraits.TakeLast(hits).Count(y => ValorantVision.Headshot(pixels, y));
+            return hits;
+        }
+        if (!league && !cs && portraits.Count == 0 && !Enumerable.Range(0, height / 5).Any(i => Row(i * 5))) return _feed.Observe([], ms);
 
         int size = Width * height * zoom * zoom;
         Array.Fill(_mask, (byte)255, 0, size);
@@ -104,7 +117,7 @@ internal sealed class RecordedFeed(string game, string alias)
         {
             using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(_mask.AsBuffer(0, size),
                 BitmapPixelFormat.Gray8, Width * zoom, height * zoom);
-            _lastResult = await _engine.RecognizeAsync(bitmap);
+            _lastResult = await Engine.RecognizeAsync(bitmap);
             Array.Copy(_mask, _previousMask, size);
         }
         var result = _lastResult;
@@ -160,6 +173,13 @@ internal sealed class RecordedFeed(string game, string alias)
                 }
             }
         }
-        return _feed.Observe(rows.Select(row => row.Victim), ms);
+        foreach (var y in portraits)
+            if (!rows.Any(row => Math.Abs(row.Y - y) <= 16))
+                rows.Add((y, ""));
+        rows.Sort((a, b) => a.Y.CompareTo(b.Y));
+        int confirmed = _feed.Observe(rows.Select(row => row.Victim), ms);
+        if (!cs && confirmed > 0)
+            Headshots = rows.TakeLast(confirmed).Count(row => ValorantVision.Headshot(pixels, row.Y));
+        return confirmed;
     }
 }

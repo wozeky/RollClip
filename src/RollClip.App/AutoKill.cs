@@ -14,12 +14,18 @@ public partial class MainWindow
 
     private void KillModeChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (KillGap is not null) KillGap.IsEnabled = KillThreshold.SelectedIndex != 3;
+        if (KillGap is null || RoundLength is null) return;
+        bool round = KillThreshold.SelectedIndex >= 3;
+        KillGap.IsEnabled = !round;
+        RoundLength.Visibility = round ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        if (round && KillLength.SelectedIndex != 2) KillLength.SelectedIndex = 2;
+        else if (!round && KillLength.SelectedIndex == 2) KillLength.SelectedIndex = 0;
     }
 
     private void RestartKillMonitor()
     {
         _killSession?.Cancel();
+        _capture?.SetRoundBuffer(false);
         _killSession = null;
         _killStreak = new();
         _ace = new();
@@ -43,19 +49,21 @@ public partial class MainWindow
             return;
         }
         var game = _killGame;
-        bool aceOnly = _settings.AceOnly;
+        bool clutch = _settings.ClutchOnly;
+        bool aceOnly = _settings.AceOnly || clutch;
         if (aceOnly && game != "VALORANT")
         {
-            KillStatus.Text = T("Bela yalnızca VALORANT için geçerli.", "Ace requires VALORANT.");
+            KillStatus.Text = T("Bela ve Clutch yalnızca VALORANT için geçerli.", "Ace and Clutch require VALORANT.");
             return;
         }
         var alias = (_settings.KillAlias ?? "").Split('#', 2)[0].Trim();
-        if (!RecordedHud.CanScan(game, alias))
+        if (!RecordedHud.CanScan(game, alias) || (aceOnly && alias.Length == 0))
         {
             KillStatus.Text = T("Kill akışındaki adını gir ve kaydet (en az 3 harf veya rakam).",
                 "Save your feed name (at least 3 letters or digits).");
             return;
         }
+        capture.SetRoundBuffer(aceOnly && _settings.DynamicRound);
         var source = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         _killSession = source;
         var previous = _killWorker;
@@ -90,7 +98,7 @@ public partial class MainWindow
                     try
                     {
                         var pixels = await reader.ReadAsync(frame.Path, token);
-                        if (aceOnly) (count, personalAce) = await scanner.ObserveAceAsync(pixels, frame.StartMs);
+                        if (aceOnly) (count, personalAce) = await scanner.ObserveAceAsync(pixels, frame.StartMs, clutch);
                         else count = await scanner.ObserveAsync(pixels, frame.StartMs);
                         failures = 0;
                     }
@@ -107,9 +115,13 @@ public partial class MainWindow
                             Environment.TickCount64 - frame.StartMs > 4000) return;
                         _lastSignal = Environment.TickCount64;
                         // Two matching samples confirm a change. Mark its first appearance.
-                        if (aceOnly) _ace.Observe(frame.StartMs, count, scanner.EventTime, personalAce);
+                        if (aceOnly)
+                        {
+                            if (scanner.BuyPhase) _ace.BuyPhase(frame.StartMs);
+                            else _ace.Observe(frame.StartMs, count, scanner.EventTime, personalAce, clutch, scanner.Headshots);
+                        }
                         else if (count > 0 && capture.BufferedDuration is not null)
-                            _killStreak.Add(count, scanner.EventTime);
+                            _killStreak.Add(new KillPulse(scanner.EventTime, true, count, scanner.Headshots));
                     });
                 }
             }
@@ -120,6 +132,7 @@ public partial class MainWindow
                 {
                     if (source != _killSession || token.IsCancellationRequested) return;
                     _killSession = null;
+                    capture.SetRoundBuffer(false);
                     KillStatus.Text = ex is NotSupportedException
                         ? T("Windows OCR dili bulunamadı.", "Install a Windows OCR language.")
                         : T("Video analizi durdu. Manuel klip açık.", "Video analysis stopped. Manual clips remain available.");
@@ -155,8 +168,10 @@ public partial class MainWindow
             WindowsCapture.ProcessId(_activeCaptureWindow) == _activeCapturePid;
         int buffered = (int)Math.Ceiling(_capture?.BufferedDuration?.TotalSeconds ?? 0);
         long age = (long)(_capture?.LatestSegmentAge?.TotalMilliseconds ?? 0);
-        var batch = _settings.AceOnly
-            ? _ace.Take(now - age, Math.Min(buffered, length), ready)
+        bool round = _settings.AceOnly || _settings.ClutchOnly;
+        if (round && _settings.DynamicRound) length = _ace.Window(now - age, buffered);
+        var batch = round
+            ? _ace.Take(now - age, Math.Min(buffered, length), ready, _settings.DynamicRound)
             : _killStreak.Take(now, _settings.KillMinimum, ready, buffered, _settings.KillGapSeconds, age);
         if (batch is not null)
             _ = SaveReplayAsync(requestedSeconds: length, highlight: batch);

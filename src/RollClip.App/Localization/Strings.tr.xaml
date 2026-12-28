@@ -233,15 +233,16 @@
  <sys:String x:Key="Str_EditorOnly">Yalnızca editör</sys:String>
  <sys:String x:Key="Str_EditorOnlyHint">Pencere taramasını, kaydı ve canlı cam efektini kapatır. İçe aktarılan videolar otomatik yüklenmez. Maçtan sonra MP4’ü açıp Kill bul’u kullan.</sys:String>
  <sys:String x:Key="Str_AutoKills">Oynarken otomatik klip · Beta</sys:String>
- <sys:String x:Key="Str_KillHint">Kill anları klipte işaretlenir. Bela için tur sonundaki BELA veya ACE yazısı ve oyuncu adın okunur.</sys:String>
+ <sys:String x:Key="Str_KillHint">VALORANT için Bela veya Clutch seçip görünen adını gir. Dinamik süre, geçici kayıtta en fazla 180 sn tutar.</sys:String>
  <sys:String x:Key="Str_KillEvery">Her kill</sys:String>
  <sys:String x:Key="Str_KillDouble">2+ kill</sys:String>
  <sys:String x:Key="Str_Ace">Bela · VAL</sys:String>
+ <sys:String x:Key="Str_RoundLength">Dinamik · 180 sn</sys:String>
  <sys:String x:Key="Str_KillTriple">3+ kill</sys:String>
  <sys:String x:Key="Str_KillLength">Klip süresi</sys:String>
  <sys:String x:Key="Str_Kill15">En fazla 15 sn</sys:String>
  <sys:String x:Key="Str_Kill30">En fazla 30 sn</sys:String>
- <sys:String x:Key="Str_KillSetup">Oyunu ön planda tut. CS2 ve Valorant için kill akışındaki adını etiketsiz gir. LoL’de K/D/A sayacı okunur.</sys:String>
+ <sys:String x:Key="Str_KillSetup">Oyunu ön planda tut. Normal VALORANT kill’lerinde adı boş bırakabilirsin. CS2 için ad gerekli. HS? olası kafa vuruşudur.</sys:String>
 
  <sys:String x:Key="Str_KillName">CS2 / Valorant oyuncu adı</sys:String>
  <sys:String x:Key="Str_KillGapTip">Aynı klipte birleştirilecek kill’ler arasındaki en uzun süre</sys:String>

@@ -586,8 +586,8 @@ public partial class MainWindow : Window
             EditorOnly.IsChecked = _settings.EditorOnly;
             AutoKills.IsChecked = !_settings.EditorOnly && _settings.AutoKills;
             ApplyEditorLock();
-            KillThreshold.SelectedIndex = _settings.AceOnly ? 3 : Math.Clamp(_settings.KillMinimum, 1, 3) - 1;
-            KillLength.SelectedIndex = _settings.KillLong ? 1 : 0;
+            KillThreshold.SelectedIndex = _settings.ClutchOnly ? 4 : _settings.AceOnly ? 3 : Math.Clamp(_settings.KillMinimum, 1, 3) - 1;
+            KillLength.SelectedIndex = _settings.DynamicRound && KillThreshold.SelectedIndex >= 3 ? 2 : _settings.KillLong ? 1 : 0;
             KillGap.SelectedIndex = _settings.KillGapSeconds switch { 5 => 1, 7 => 2, _ => 0 };
             KillName.Text = _settings.KillAlias ?? "";
             UpdateImportFolderLabel();
@@ -1326,13 +1326,15 @@ public partial class MainWindow : Window
                 CopySavedClip.IsChecked == true, SmoothTransitions.IsChecked == true,
                 SelectedGlassStyle, ReduceTransparency.IsChecked == true,
                 !lockCapture && AutoKills.IsChecked == true, Math.Min(3, KillThreshold.SelectedIndex + 1), KillLength.SelectedIndex == 1, KillName.Text.Trim(),
-                KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture, KillThreshold.SelectedIndex == 3);
+                KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture, KillThreshold.SelectedIndex == 3,
+                KillThreshold.SelectedIndex == 4, KillThreshold.SelectedIndex >= 3 && KillLength.SelectedIndex == 2);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
             var lockChanged = _settings.EditorOnly != lockCapture;
             var languageChanged = _settings.English != settings.English;
-            var restartKills = settings.AceOnly != _settings.AceOnly || settings.AutoKills != _settings.AutoKills || settings.KillAlias != _settings.KillAlias ||
+            var restartKills = settings.ClutchOnly != _settings.ClutchOnly || settings.DynamicRound != _settings.DynamicRound ||
+                settings.AceOnly != _settings.AceOnly || settings.AutoKills != _settings.AutoKills || settings.KillAlias != _settings.KillAlias ||
                 settings.English != _settings.English;
             Volatile.Write(ref _settings, settings);
             if (lockChanged || languageChanged)
@@ -1753,7 +1755,7 @@ public partial class MainWindow : Window
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
-        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false)
+        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false, bool ClutchOnly = false, bool DynamicRound = false)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback

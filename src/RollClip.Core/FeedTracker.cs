@@ -145,7 +145,7 @@ public static class RecordedHud
     public const int Width = 640, Height = 360;
 
     public static bool CanScan(string game, string alias) =>
-        game == "LoL" || (game is "CS2" or "VALORANT" && alias.Count(char.IsLetterOrDigit) >= 3);
+        game == "LoL" || (game == "VALORANT" && string.IsNullOrWhiteSpace(alias)) || (game is "CS2" or "VALORANT" && alias.Count(char.IsLetterOrDigit) >= 3);
 
     public static bool IsCsName(int r, int g, int b, bool gold) => gold
         ? r > 155 && g > 120 && b + 38 < r && b + 16 < g

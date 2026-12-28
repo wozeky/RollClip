@@ -20,6 +20,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private readonly Task _readSegments;
     private readonly Task<string> _errors;
     private readonly int _seconds;
+    private volatile bool _roundBuffer;
+    public void SetRoundBuffer(bool enabled) => _roundBuffer = enabled;
+    private int Retention => _roundBuffer ? Math.Max(_seconds, AceTracker.RoundSeconds) : _seconds;
     private BufferSnapshot? _buffer;
     private int _disposed;
     private sealed record BufferSnapshot(long UpdatedAt, TimeSpan Duration, string Path, double Length);
@@ -107,7 +110,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                     if (Volatile.Read(ref _disposed) != 0)
                         break;
                     _segments.Enqueue(segment);
-                    while (_segments.Count > 1 && _segments.TryPeek(out var first) && first.End <= segment.End - _seconds + 0.05)
+                    while (_segments.Count > 1 && _segments.TryPeek(out var first) && first.End <= segment.End - Retention + 0.05)
                     {
                         _segments.Dequeue();
                         if (_pinnedSegments.ContainsKey(first.File))
@@ -156,7 +159,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 throw new CaptureException("Wait for the first replay segment to finish.");
             if (BufferedDuration is null)
                 throw new CaptureException("No new frames from the window. Restore the window.");
-            selected = SelectSegments(_segments, _seconds, requestedSeconds).ToList();
+            selected = SelectSegments(_segments, Retention, requestedSeconds ?? _seconds).ToList();
             if (selected.Count == 0)
                 throw new CaptureException("Wait for the first replay segment to finish.");
             foreach (var part in selected)
