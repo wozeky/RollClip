@@ -217,9 +217,10 @@ public sealed class ReplayRecorderTests
                     Directory.Delete(Path, recursive: true);
                     return;
                 }
-                catch (Exception error) when (attempt < 4 && error is IOException or UnauthorizedAccessException)
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
-                    Thread.Sleep(100);
+                    if (attempt < 4)
+                        Thread.Sleep(100);
                 }
             }
         }
