@@ -3,34 +3,30 @@ using RollClip.Core;
 
 namespace RollClip.Tests;
 
+[Collection("ReplayRecorder")]
 public sealed class RamReplayBufferTests
 {
     private static string? FindFfmpeg()
     {
-        var candidates = OperatingSystem.IsWindows()
-            ? new[] { "ffmpeg.exe" }
-            : new[] { "/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg", "ffmpeg" };
-        foreach (var candidate in candidates)
+        var name = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+        if (!OperatingSystem.IsWindows())
         {
-            if (Path.IsPathRooted(candidate) && File.Exists(candidate))
-                return candidate;
+            foreach (var rooted in new[] { "/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg" })
+                if (File.Exists(rooted))
+                    return rooted;
+        }
+        var pathEnv = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrWhiteSpace(pathEnv))
+            return null;
+        foreach (var dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
             try
             {
-                using var process = Process.Start(new ProcessStartInfo(candidate, "-version")
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                });
-                if (process is not null)
-                {
-                    process.WaitForExit(3000);
-                    if (process.ExitCode == 0)
-                        return candidate;
-                }
+                var candidate = Path.Combine(dir, name);
+                if (File.Exists(candidate))
+                    return candidate;
             }
-            catch { }
+            catch (ArgumentException) { }
         }
         return null;
     }
@@ -658,7 +654,7 @@ public sealed class RamReplayBufferTests
         File.WriteAllBytes(outputPath, BuildMinimalMp4(durationSeconds));
         onBytes(188);
         var info = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("cmd.exe", "/c findstr \"^\" >nul&exit /b 0")
+            ? new ProcessStartInfo("cmd.exe", "/c exit /b 0")
             : new ProcessStartInfo("/bin/sh", "-c \"cat >/dev/null\"");
         info.WorkingDirectory = workDir;
         info.UseShellExecute = false;
