@@ -47,7 +47,8 @@ internal sealed class RawAudioClient : IDisposable
         if (pAudioClient == IntPtr.Zero)
             throw new InvalidOperationException("IAudioClient pointer is null.");
         _pAudioClient = pAudioClient;
-        CacheVtable();
+        try { CacheVtable(); }
+        catch { Dispose(); throw; }
     }
 
     /// <summary>
@@ -145,12 +146,16 @@ internal sealed class RawCaptureClient : IDisposable
         if (pCaptureClient == IntPtr.Zero)
             throw new InvalidOperationException("IAudioCaptureClient pointer is null.");
         _pCaptureClient = pCaptureClient;
-        IntPtr vtable = Marshal.ReadIntPtr(pCaptureClient);
-        if (vtable == IntPtr.Zero)
-            throw new InvalidOperationException("IAudioCaptureClient vtable pointer is null.");
-        _getBuffer = GetDelegate<GetBufferDelegate>(vtable, 3);
-        _releaseBuffer = GetDelegate<ReleaseBufferDelegate>(vtable, 4);
-        _getNextPacketSize = GetDelegate<GetNextPacketSizeDelegate>(vtable, 5);
+        try
+        {
+            IntPtr vtable = Marshal.ReadIntPtr(pCaptureClient);
+            if (vtable == IntPtr.Zero)
+                throw new InvalidOperationException("IAudioCaptureClient vtable pointer is null.");
+            _getBuffer = GetDelegate<GetBufferDelegate>(vtable, 3);
+            _releaseBuffer = GetDelegate<ReleaseBufferDelegate>(vtable, 4);
+            _getNextPacketSize = GetDelegate<GetNextPacketSizeDelegate>(vtable, 5);
+        }
+        catch { Dispose(); throw; }
     }
 
     private static T GetDelegate<T>(IntPtr vtable, int slot) where T : Delegate

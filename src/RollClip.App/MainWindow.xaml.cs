@@ -669,11 +669,12 @@ public partial class MainWindow : Window
 
     private async Task RunQueueAsync(UploadQueue queue)
     {
-        try { await Task.Run(() => queue.RunAsync(_shutdown.Token)); }
+        try { await Task.Run(() => queue.RunAsync(_shutdown.Token)).ConfigureAwait(false); }
         catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException && _shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            StatusMessage.Text = T("Yükleme kuyruğu arşivi güncelleyemedi. ", "Upload queue could not update the library. ") + error.Message;
+            _ = Dispatcher.InvokeAsync(() =>
+                StatusMessage.Text = T("Yükleme kuyruğu arşivi güncelleyemedi. ", "Upload queue could not update the library. ") + error.Message);
         }
     }
 

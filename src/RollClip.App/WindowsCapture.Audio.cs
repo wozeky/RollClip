@@ -14,7 +14,7 @@ internal sealed partial class WindowsCapture
 {
     private sealed class AudioFeed : IAsyncDisposable, IMMNotificationClient
     {
-        private IWaveIn _capture;
+        private volatile IWaveIn _capture;
         private readonly Func<IWaveIn>? _reopen;
         private readonly DataFlow? _defaultFlow;
         private readonly MMDeviceEnumerator? _endpoints;
