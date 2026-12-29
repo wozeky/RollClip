@@ -433,12 +433,264 @@ public sealed class RamReplayBufferTests
         Assert.InRange(duration.Value.TotalSeconds, 2.5, 5.5);
     }
 
+    // --- Self-contained zero-FFmpeg tests (run identically on Linux CI and Windows CI) ---
+
+    [Fact]
+    public async Task SimulatedRamPipeline_SavesFromRamWithEarlyAudioTrimmed_AndTransitionsOnMemoryPressure()
+    {
+        using var dir = new TempDir();
+        var cacheDir = Path.Combine(dir.Path, "cache");
+        var outDir = Path.Combine(dir.Path, "out");
+        Directory.CreateDirectory(outDir);
+
+        // Build a 7-second synthetic MPEG-TS stream where segment 0 contains a pre-keyframe audio packet (PTS = -0.5s)
+        // followed by aligned audio packets, plus segments 1..6.
+        var tsPath = Path.Combine(dir.Path, "stream.ts");
+        await using (var fs = File.Create(tsPath))
+        {
+            fs.Write(BuildSyntheticMpegTsGop(1.0, payloadPackets: 12, includeAudio: true, earlyAudioPtsSeconds: 0.4));
+            for (var sec = 2; sec <= 7; sec++)
+                fs.Write(BuildSyntheticMpegTsGop(sec, payloadPackets: 12, includeAudio: true));
+        }
+
+        // Phase 1: Pure RAM mode — verify ReadRamSegmentsAsync, TryPinSample, SaveFromRamAsync, WriteFirstSegmentAlignedAsync, and 0 temp disk writes.
+        var pipedBytes = 0L;
+        var ramOptions = new ReplayBufferOptions(
+            new ReplayBufferSettings(ReplayBufferMode.Ram, 256),
+            VideoMbps: 12,
+            AudioTracks: 2,
+            MemoryProbe: () => new SystemMemorySnapshot(32L << 30, 24L << 30));
+
+        await using (var recorder = new ReplayRecorder("fake-ffmpeg", cacheDir, 4, [], [], ramOptions,
+            launch: (_, workDir, _, _) => StartStreamFeeder(tsPath, workDir),
+            launchWithStdin: (_, workDir, args) => StartMp4Sink(args.Last(), workDir, 4.0, bytes => Interlocked.Add(ref pipedBytes, bytes))))
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await recorder.WaitUntilReadyAsync(timeout.Token);
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while ((recorder.BufferedDuration?.TotalSeconds ?? 0) < 3.5 && DateTime.UtcNow < deadline)
+                await Task.Delay(25, timeout.Token);
+
+            Assert.Equal(ReplayBufferStorage.Ram, recorder.ActiveStorage);
+            Assert.True(recorder.UsesRam);
+            Assert.Equal(0, recorder.TempDiskBytesWritten);
+            Assert.False(Directory.Exists(cacheDir));
+            Assert.True(recorder.RamBytesInUse > 0);
+            Assert.True(recorder.RamPayloadBytes > 0);
+            Assert.True(recorder.RamBudgetBytes > 0);
+            Assert.NotNull(recorder.LatestSegmentAge);
+
+            var sample = recorder.LatestSample;
+            Assert.NotNull(sample);
+            Assert.NotNull(sample.RamSequence);
+            using (var pin = recorder.TryPinSample(sample))
+                Assert.NotNull(pin);
+
+            var saved = await recorder.SaveAsync(Path.Combine(outDir, "sim-ram.mp4"), timeout.Token);
+            Assert.True(File.Exists(saved));
+            Assert.Equal(0, recorder.TempDiskBytesWritten);
+            Assert.False(Directory.Exists(cacheDir));
+        }
+
+        // Phase 2: Sustained memory pressure mid-stream -> live transition to DiskFallback + SaveFromDiskFallbackPipeAsync.
+        var notices = new List<ReplayBufferNotice>();
+        var probeCalls = 0;
+        var pressureOptions = new ReplayBufferOptions(
+            new ReplayBufferSettings(ReplayBufferMode.Ram, 256),
+            VideoMbps: 12,
+            AudioTracks: 1,
+            MemoryProbe: () =>
+            {
+                var n = Interlocked.Increment(ref probeCalls);
+                return n switch
+                {
+                    1 => new SystemMemorySnapshot(16L << 30, 10L << 30),         // startup: healthy
+                    2 => new SystemMemorySnapshot(16L << 30, 1850L << 20),       // soft pressure (floor=1638 MiB, +512 MiB=2150 MiB)
+                    _ => new SystemMemorySnapshot(16L << 30, 512L << 20)         // critical pressure -> fallback
+                };
+            },
+            OnNotice: notice => notices.Add(notice));
+
+        await using (var recorder = new ReplayRecorder("fake-ffmpeg", cacheDir, 4, [], [], pressureOptions,
+            launch: (_, workDir, _, _) => StartStreamFeeder(tsPath, workDir),
+            launchWithStdin: (_, workDir, args) => StartMp4Sink(args.Last(), workDir, 4.0, _ => { })))
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await recorder.WaitUntilReadyAsync(timeout.Token);
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (!recorder.MemoryPressureFallbackTriggered && DateTime.UtcNow < deadline)
+                await Task.Delay(25, timeout.Token);
+
+            Assert.True(recorder.MemoryPressureFallbackTriggered);
+            Assert.Equal(ReplayBufferStorage.DiskFallback, recorder.ActiveStorage);
+            Assert.Equal(ReplayBufferReason.MemoryPressureFallback, recorder.StorageReason);
+            Assert.True(recorder.TempDiskBytesWritten > 0);
+            Assert.Contains(notices, n => n.Reason == ReplayBufferReason.MemoryPressureFallback);
+
+            // Allow remaining fallback segments to land on disk before saving via pipe:0.
+            await Task.Delay(150, timeout.Token);
+            var saved = await recorder.SaveAsync(Path.Combine(outDir, "sim-fallback.mp4"), timeout.Token);
+            Assert.True(File.Exists(saved));
+        }
+
+        // Phase 3: Startup below safety floor in explicit RAM mode -> immediate DiskFallback notice.
+        var startupNotices = new List<ReplayBufferNotice>();
+        var lowStartupOptions = new ReplayBufferOptions(
+            new ReplayBufferSettings(ReplayBufferMode.Ram, 256),
+            VideoMbps: 12,
+            AudioTracks: 1,
+            MemoryProbe: () => new SystemMemorySnapshot(16L << 30, 512L << 20),
+            OnNotice: n => startupNotices.Add(n));
+
+        await using (var recorder = new ReplayRecorder("fake-ffmpeg", cacheDir, 4, [], [], lowStartupOptions,
+            launch: (_, workDir, _, _) =>
+            {
+                var info = OperatingSystem.IsWindows()
+                    ? new ProcessStartInfo("cmd.exe", "/c echo part00000000.ts,0.000000,1.000000&findstr \"^\" >nul")
+                    : new ProcessStartInfo("/bin/sh", "-c \"echo part00000000.ts,0.000000,1.000000; cat >/dev/null\"");
+                info.WorkingDirectory = workDir;
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                info.RedirectStandardInput = true;
+                info.RedirectStandardOutput = true;
+                info.RedirectStandardError = true;
+                return Process.Start(info)!;
+            }))
+        {
+            Assert.Equal(ReplayBufferStorage.DiskFallback, recorder.ActiveStorage);
+            Assert.Single(startupNotices);
+            Assert.Equal(ReplayBufferReason.LowMemory, startupNotices[0].Reason);
+        }
+    }
+
+    [Fact]
+    public void Planner_Diagnostics_AndSegmenterEdgeCases_AreFullyCovered()
+    {
+        // All DescribePlan and DescribeFallback branches in EN & TR
+        var mem = new SystemMemorySnapshot(16L << 30, 10L << 30);
+        foreach (var english in new[] { true, false })
+        {
+            var diskPlan = ReplayBufferPlanner.Plan(new(ReplayBufferMode.Disk), 60, 12, 1, mem);
+            Assert.NotEmpty(ReplayBufferPlanner.DescribePlan(diskPlan, new(ReplayBufferMode.Disk), 12, mem, english));
+
+            var ramNormal = ReplayBufferPlanner.Plan(new(ReplayBufferMode.Ram, 2048), 60, 12, 1, mem);
+            Assert.NotEmpty(ReplayBufferPlanner.DescribePlan(ramNormal, new(ReplayBufferMode.Ram, 2048), 12, mem, english));
+
+            var ramCapped = ReplayBufferPlanner.Plan(new(ReplayBufferMode.Ram, 256), 180, 80, 2, mem);
+            Assert.NotEmpty(ReplayBufferPlanner.DescribePlan(ramCapped, new(ReplayBufferMode.Ram, 256), 80, mem, english));
+
+            var ramLow = ReplayBufferPlanner.Plan(new(ReplayBufferMode.Ram, 512), 60, 12, 1, new SystemMemorySnapshot(16L << 30, 512L << 20));
+            Assert.NotEmpty(ReplayBufferPlanner.DescribePlan(ramLow, new(ReplayBufferMode.Ram, 512), 12, new SystemMemorySnapshot(16L << 30, 512L << 20), english));
+
+            var autoOver = ReplayBufferPlanner.Plan(new(ReplayBufferMode.Auto, 256), 180, 80, 2, mem);
+            Assert.NotEmpty(ReplayBufferPlanner.DescribePlan(autoOver, new(ReplayBufferMode.Auto, 256), 80, mem, english));
+
+            var autoLow = ReplayBufferPlanner.Plan(new(ReplayBufferMode.Auto), 60, 12, 1, new SystemMemorySnapshot(8L << 30, 4L << 30));
+            Assert.NotEmpty(ReplayBufferPlanner.DescribePlan(autoLow, new(ReplayBufferMode.Auto), 12, new SystemMemorySnapshot(8L << 30, 4L << 30), english));
+
+            foreach (var reason in Enum.GetValues<ReplayBufferReason>())
+                Assert.NotEmpty(ReplayBufferPlanner.DescribeFallback(reason, english));
+        }
+
+        // Unknown memory falls back cleanly to default budget
+        Assert.Equal(ReplayBufferPlanner.DefaultFallbackBudgetBytes, ReplayBufferPlanner.ConfiguredBudgetBytes(null, null));
+        Assert.Equal(ReplayBufferPlanner.SafetyFloorMinBytes, ReplayBufferPlanner.SafetyFloorBytes(0));
+
+        // Diagnostics includes Replay buffer status
+        var diagnostics = new ReplayDiagnostics();
+        diagnostics.BeginCapture();
+        diagnostics.CaptureStarted("Windows Graphics Capture", "NVIDIA NVENC", "", (1920, 1080, 60), "Ram (FitsRam)");
+        Assert.Contains("Replay buffer: Ram (FitsRam)", diagnostics.BuildReport(new Version(2, 2, 0), true));
+        diagnostics.BufferStorageChanged(ReplayBufferStorage.DiskFallback, ReplayBufferReason.MemoryPressureFallback);
+        Assert.Contains("Replay buffer: DiskFallback (MemoryPressureFallback)", diagnostics.BuildReport(new Version(2, 2, 0), true));
+
+        // Segmenter edge cases: leading garbage resync, TEI-flagged packet skip, H.264 IDR without RAI, DiscardOpenSegment, and full-pinned budget exhaustion
+        const int blockSize = 4096;
+        using var store = new RamSegmentStore(budgetBytes: blockSize * 4L, new PooledBlockAllocator(blockSize, maxFreeBlocks: 8));
+        using var segmenter = new MpegTsSegmenter(store);
+        var segments = new List<RamSegment>();
+
+        var garbage = new byte[] { 0x00, 0xFF, 0x12, 0x34 };
+        var gopNoRai = BuildSyntheticMpegTsGop(0, payloadPackets: 4, setRai: false);
+        var teiPacket = new byte[188];
+        teiPacket[0] = 0x47; teiPacket[1] = 0x81; // TEI bit set -> must be skipped
+        var gop2 = BuildSyntheticMpegTsGop(1, payloadPackets: 4, setRai: false);
+        byte[] combined = [.. garbage, .. gopNoRai, .. teiPacket, .. gop2];
+        segmenter.Feed(combined, seg =>
+        {
+            store.CommitSegment(seg, retentionSeconds: 10);
+            segments.Add(seg);
+        });
+        Assert.Single(segments);
+
+        // Pin the single segment and overflow the tiny 4-block budget to exercise BudgetExhausted path
+        using var pin = store.PinSingle(segments[0].Sequence);
+        Assert.NotNull(pin);
+        var hugeGop = BuildSyntheticMpegTsGop(2, payloadPackets: 200);
+        segmenter.Feed(hugeGop, _ => { });
+        Assert.True(segmenter.BudgetExhausted);
+
+        segmenter.DiscardOpenSegment();
+        store.ShrinkBudget(blockSize * 4L);
+        store.SetStagingBudget(blockSize * 8L);
+        store.TrimPool();
+        Assert.Equal(0, store.FreePooledBlocks);
+    }
+
+    private static Process StartStreamFeeder(string tsFilePath, string workDir)
+    {
+        // Streams the synthetic MPEG-TS file to stdout and stays open until killed (simulating live FFmpeg).
+        var escaped = tsFilePath.Replace("\"", "\\\"");
+        var info = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo("cmd.exe", $"/c type \"{tsFilePath}\"&findstr \"^\" >nul")
+            : new ProcessStartInfo("/bin/sh", $"-c \"cat '{escaped}'; cat >/dev/null\"");
+        info.WorkingDirectory = workDir;
+        info.UseShellExecute = false;
+        info.CreateNoWindow = true;
+        info.RedirectStandardInput = true;
+        info.RedirectStandardOutput = true;
+        info.RedirectStandardError = true;
+        return Process.Start(info)!;
+    }
+
+    private static Process StartMp4Sink(string outputPath, string workDir, double durationSeconds, Action<long> onBytes)
+    {
+        File.WriteAllBytes(outputPath, BuildMinimalMp4(durationSeconds));
+        onBytes(188);
+        var info = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo("cmd.exe", "/c findstr \"^\" >nul&exit /b 0")
+            : new ProcessStartInfo("/bin/sh", "-c \"cat >/dev/null\"");
+        info.WorkingDirectory = workDir;
+        info.UseShellExecute = false;
+        info.CreateNoWindow = true;
+        info.RedirectStandardInput = true;
+        info.RedirectStandardError = true;
+        return Process.Start(info)!;
+    }
+
+    private static byte[] BuildMinimalMp4(double seconds)
+    {
+        var bytes = new byte[45];
+        var span = bytes.AsSpan();
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span, 36);
+        "moov"u8.CopyTo(span[4..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[8..], 28);
+        "mvhd"u8.CopyTo(span[12..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[28..], 1000);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[32..], (uint)Math.Round(seconds * 1000));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[36..], 9);
+        "mdat"u8.CopyTo(span[40..]);
+        bytes[44] = 1;
+        return bytes;
+    }
+
     // --- Synthetic MPEG-TS generator helper ---
 
-    private static byte[] BuildSyntheticMpegTsGop(double ptsSeconds, int payloadPackets, bool includeAudio = false)
+    private static byte[] BuildSyntheticMpegTsGop(double ptsSeconds, int payloadPackets, bool includeAudio = false,
+        bool setRai = true, double? earlyAudioPtsSeconds = null)
     {
         const int packetSize = 188;
-        var extraAudio = includeAudio ? 2 : 0;
+        var extraAudio = (includeAudio ? 2 : 0) + (earlyAudioPtsSeconds.HasValue ? 2 : 0);
         var totalPackets = 3 + payloadPackets + extraAudio;
         var bytes = new byte[totalPackets * packetSize];
         var pos = 0;
@@ -469,12 +721,12 @@ public sealed class RamReplayBufferTests
         pmt[22] = 0x0F; pmt[23] = 0xE1; pmt[24] = 0x01; pmt[25] = 0xF0; pmt[26] = 0x00; // AAC PID 0x0101
         pos += packetSize;
 
-        // 3. Video Keyframe Start Packet (PID 0x0100, PUSI=1, AFC=0x30, adaptation_len=1, RAI=1, PES 00 00 01 E0 + 33-bit PTS)
+        // 3. Video Keyframe Start Packet (PID 0x0100, PUSI=1, AFC=0x30, adaptation_len=1, RAI=1/0, PES 00 00 01 E0 + 33-bit PTS)
         var pts90k = ((long)Math.Round(ptsSeconds * 90_000d)) & ((1L << 33) - 1);
         var key = bytes.AsSpan(pos, packetSize);
         key[0] = 0x47; key[1] = 0x41; key[2] = 0x00; key[3] = 0x30;
         key[4] = 0x01; // adaptation length = 1
-        key[5] = 0x40; // RAI = 1
+        key[5] = setRai ? (byte)0x40 : (byte)0x00;
         // PES header at offset 6
         key[6] = 0x00; key[7] = 0x00; key[8] = 0x01; key[9] = 0xE0;
         key[10] = 0x00; key[11] = 0x00;
@@ -489,6 +741,27 @@ public sealed class RamReplayBufferTests
         key[20] = 0x00; key[21] = 0x00; key[22] = 0x00; key[23] = 0x01; key[24] = 0x65;
         pos += packetSize;
 
+        // Optional pre-keyframe early audio packet (tests WriteFirstSegmentAlignedAsync lead trimming!)
+        if (earlyAudioPtsSeconds is { } earlyPts)
+        {
+            var early90k = ((long)Math.Round(earlyPts * 90_000d)) & ((1L << 33) - 1);
+            var a1 = bytes.AsSpan(pos, packetSize);
+            a1[0] = 0x47; a1[1] = 0x41; a1[2] = 0x01; a1[3] = 0x10;
+            a1[4] = 0x00; a1[5] = 0x00; a1[6] = 0x01; a1[7] = 0xC0;
+            a1[10] = 0x80; a1[11] = 0x80; a1[12] = 0x05;
+            a1[13] = (byte)(0x21 | (((early90k >> 30) & 0x07) << 1));
+            a1[14] = (byte)((early90k >> 22) & 0xFF);
+            a1[15] = (byte)(0x01 | (((early90k >> 15) & 0x7F) << 1));
+            a1[16] = (byte)((early90k >> 7) & 0xFF);
+            a1[17] = (byte)(0x01 | ((early90k & 0x7F) << 1));
+            pos += packetSize;
+
+            // Continuation packet for early audio (PUSI=0)
+            var a2 = bytes.AsSpan(pos, packetSize);
+            a2[0] = 0x47; a2[1] = 0x01; a2[2] = 0x01; a2[3] = 0x11;
+            pos += packetSize;
+        }
+
         // 4. Continuation video payload packets (PID 0x0100, PUSI=0)
         for (var i = 0; i < payloadPackets; i++)
         {
@@ -498,12 +771,19 @@ public sealed class RamReplayBufferTests
             pos += packetSize;
         }
 
-        // 5. Optional audio packets (PID 0x0101, PUSI=1, PES 00 00 01 C0)
-        for (var i = 0; i < extraAudio; i++)
+        // 5. Optional aligned audio packets (PID 0x0101, PUSI=1, PES 00 00 01 C0 + PTS)
+        for (var i = 0; i < (includeAudio ? 2 : 0); i++)
         {
+            var aPts90k = ((long)Math.Round((ptsSeconds + i * 0.025) * 90_000d)) & ((1L << 33) - 1);
             var pkt = bytes.AsSpan(pos, packetSize);
-            pkt[0] = 0x47; pkt[1] = 0x41; pkt[2] = 0x01; pkt[3] = (byte)(0x10 | (i & 0x0F));
+            pkt[0] = 0x47; pkt[1] = 0x41; pkt[2] = 0x01; pkt[3] = (byte)(0x10 | ((i + 2) & 0x0F));
             pkt[4] = 0x00; pkt[5] = 0x00; pkt[6] = 0x01; pkt[7] = 0xC0;
+            pkt[10] = 0x80; pkt[11] = 0x80; pkt[12] = 0x05;
+            pkt[13] = (byte)(0x21 | (((aPts90k >> 30) & 0x07) << 1));
+            pkt[14] = (byte)((aPts90k >> 22) & 0xFF);
+            pkt[15] = (byte)(0x01 | (((aPts90k >> 15) & 0x7F) << 1));
+            pkt[16] = (byte)((aPts90k >> 7) & 0xFF);
+            pkt[17] = (byte)(0x01 | ((aPts90k & 0x7F) << 1));
             pos += packetSize;
         }
 

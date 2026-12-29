@@ -35,6 +35,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
     public void SetRoundBuffer(bool enabled) => _roundBuffer = enabled;
     private int Retention => _roundBuffer ? Math.Max(_seconds, AceTracker.RoundSeconds) : _seconds;
     private readonly Func<string, string, IEnumerable<string>, bool, Process> _launch;
+    private readonly Func<string, string, IEnumerable<string>, Process> _launchWithStdin;
     private readonly RamSegmentStore? _ramStore;
     private readonly Func<SystemMemorySnapshot?>? _memoryProbe;
     private readonly Action<ReplayBufferNotice>? _onNotice;
@@ -89,31 +90,33 @@ public sealed class ReplayRecorder : IAsyncDisposable
 
     public ReplayRecorder(string ffmpeg, string cache, int seconds, IEnumerable<string> inputs,
         IEnumerable<string> encoding)
-        : this(ffmpeg, cache, seconds, inputs, encoding, bufferOptions: null, launch: null)
+        : this(ffmpeg, cache, seconds, inputs, encoding, bufferOptions: null, launch: null, launchWithStdin: null)
     {
     }
 
     public ReplayRecorder(string ffmpeg, string cache, int seconds, IEnumerable<string> inputs,
         IEnumerable<string> encoding, ReplayBufferOptions bufferOptions)
-        : this(ffmpeg, cache, seconds, inputs, encoding, bufferOptions, launch: null)
+        : this(ffmpeg, cache, seconds, inputs, encoding, bufferOptions, launch: null, launchWithStdin: null)
     {
     }
 
     internal ReplayRecorder(string ffmpeg, string cache, int seconds, IEnumerable<string> inputs,
         IEnumerable<string> encoding, Func<string, string, IEnumerable<string>, bool, Process>? launch)
-        : this(ffmpeg, cache, seconds, inputs, encoding, bufferOptions: null, launch: launch)
+        : this(ffmpeg, cache, seconds, inputs, encoding, bufferOptions: null, launch: launch, launchWithStdin: null)
     {
     }
 
     internal ReplayRecorder(string ffmpeg, string cache, int seconds, IEnumerable<string> inputs,
         IEnumerable<string> encoding, ReplayBufferOptions? bufferOptions,
-        Func<string, string, IEnumerable<string>, bool, Process>? launch)
+        Func<string, string, IEnumerable<string>, bool, Process>? launch,
+        Func<string, string, IEnumerable<string>, Process>? launchWithStdin = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seconds);
         _ffmpeg = ffmpeg;
         _cacheRoot = cache;
         _seconds = seconds;
         _launch = launch ?? Launch;
+        _launchWithStdin = launchWithStdin ?? LaunchWithStdin;
         _memoryProbe = bufferOptions?.MemoryProbe ?? (bufferOptions is not null ? SystemMemory.Query : null);
         _onNotice = bufferOptions?.OnNotice;
 
@@ -579,7 +582,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
             using (new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
             temporaryClaimed = true;
 
-            using var mux = LaunchWithStdin(_ffmpeg, diskDir,
+            using var mux = _launchWithStdin(_ffmpeg, diskDir,
                 ["-hide_banner", "-loglevel", "error", "-y", "-xerror", "-f", "mpegts", "-i", "pipe:0",
                 "-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero",
                 "-movflags", "+faststart", "-f", "mp4", temporary]);
@@ -658,7 +661,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
             temporaryClaimed = true;
 
             var workDir = Path.GetDirectoryName(outputPath) ?? Environment.CurrentDirectory;
-            using var mux = LaunchWithStdin(_ffmpeg, workDir,
+            using var mux = _launchWithStdin(_ffmpeg, workDir,
                 ["-hide_banner", "-loglevel", "error", "-y", "-xerror", "-f", "mpegts", "-i", "pipe:0",
                 "-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero",
                 "-movflags", "+faststart", "-f", "mp4", temporary]);
