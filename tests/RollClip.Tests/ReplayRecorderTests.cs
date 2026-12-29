@@ -151,7 +151,7 @@ public sealed class ReplayRecorderTests
                 var output = args.Last();
                 File.WriteAllBytes(output, BuildMp4(1.0));
                 var muxInfo = OperatingSystem.IsWindows()
-                    ? new ProcessStartInfo("cmd.exe", "/c findstr \"^\" >nul")
+                    ? new ProcessStartInfo("cmd.exe", "/c findstr \"^\" >nul&exit /b 0")
                     : new ProcessStartInfo("/bin/sh", "-c \"cat >/dev/null\"");
                 muxInfo.WorkingDirectory = workDir;
                 muxInfo.UseShellExecute = false;
