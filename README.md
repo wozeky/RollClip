@@ -10,8 +10,8 @@
 </p>
 
 <p>
-  <a href="https://github.com/wozeky/RollClip/releases/download/v2.1.1/RollClip-Setup-win-x64.exe"><img src="https://img.shields.io/badge/Download_Installer-v2.1.1-ffffff?style=for-the-badge&logo=windows11&logoColor=07080b" alt="Download Installer v2.1.1" /></a>
-  <a href="https://github.com/wozeky/RollClip/releases/download/v2.1.1/RollClip-win-x64.zip"><img src="https://img.shields.io/badge/Portable_ZIP-win--x64-161b26?style=for-the-badge" alt="Portable ZIP" /></a>
+  <a href="https://github.com/wozeky/RollClip/releases/download/v2.2.0/RollClip-Setup-win-x64.exe"><img src="https://img.shields.io/badge/Download_Installer-v2.2.0-ffffff?style=for-the-badge&logo=windows11&logoColor=07080b" alt="Download Installer v2.2.0" /></a>
+  <a href="https://github.com/wozeky/RollClip/releases/download/v2.2.0/RollClip-win-x64.zip"><img src="https://img.shields.io/badge/Portable_ZIP-win--x64-161b26?style=for-the-badge" alt="Portable ZIP" /></a>
   <a href="https://wozeky.github.io/RollClip/"><img src="https://img.shields.io/badge/Website-RollClip-0f1724?style=for-the-badge&color=132230&labelColor=0b0e14" alt="RollClip Website" /></a>
 </p>
 
@@ -134,23 +134,24 @@ This is experimental. A Windows OCR language is required for text recognition. A
 
 | Preset | Output | Bitrate | Encoder Priority |
 | --- | --- | --- | --- |
-| **High** | `1080p` · `60 fps` | `12 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation (720p30)` |
-| **Balanced** | `1080p` · `30 fps` | `8 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation (720p30)` |
-| **Light** | `720p` · `30 fps` | `4 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation (720p30)` |
+| **High** *(default)* | `1080p` · `60 fps` | `12 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation` → `OpenH264` |
+| **Balanced** | `1080p` · `30 fps` | `8 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation` → `OpenH264` |
+| **Light** | `720p` · `30 fps` | `4 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation` → `OpenH264` |
+| **Custom** | `720p / 1080p / 1440p / 4K / Native` · `30 / 60 / 120 / 144 fps` | Auto or `2–150 Mbps` H.264 | `NVENC` → `AMF` → `QSV` → `Media Foundation` → `OpenH264` (no silent downgrade) |
 
 ---
 
 ## Install
 
-**RollClip 2.1.1** is published under the GitHub release tag `v2.1.1`.
+**RollClip 2.2.0** is published under the GitHub release tag `v2.2.0`.
 
 Requires **Windows 11 x64 (build 22000 or newer)**. Both downloads are self-contained and bundle the .NET 10 runtime and pinned FFmpeg binary.
 
 | Package | Link | Notes |
 | --- | --- | --- |
-| **Windows Installer** | [`RollClip-Setup-win-x64.exe`](https://github.com/wozeky/RollClip/releases/download/v2.1.1/RollClip-Setup-win-x64.exe) | Per-user install, Start Menu shortcut, English &amp; Turkish wizard |
-| **Portable ZIP** | [`RollClip-win-x64.zip`](https://github.com/wozeky/RollClip/releases/download/v2.1.1/RollClip-win-x64.zip) | Extract to any folder and launch `RollClip.exe` |
-| **Checksums** | [`v2.1.1 Release`](https://github.com/wozeky/RollClip/releases/tag/v2.1.1) | `.sha256` files for verifying download integrity |
+| **Windows Installer** | [`RollClip-Setup-win-x64.exe`](https://github.com/wozeky/RollClip/releases/download/v2.2.0/RollClip-Setup-win-x64.exe) | Per-user install, Start Menu shortcut, English &amp; Turkish wizard |
+| **Portable ZIP** | [`RollClip-win-x64.zip`](https://github.com/wozeky/RollClip/releases/download/v2.2.0/RollClip-win-x64.zip) | Extract to any folder and launch `RollClip.exe` |
+| **Checksums** | [`v2.2.0 Release`](https://github.com/wozeky/RollClip/releases/tag/v2.2.0) | `.sha256` files for verifying download integrity |
 
 ```powershell
 Get-FileHash .\RollClip-Setup-win-x64.exe -Algorithm SHA256

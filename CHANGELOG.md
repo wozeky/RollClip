@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+
+- Added **1440p**, **4K**, **Native**, and **Custom** recording profiles (`720p / 1080p / 1440p / 4K / Native`, `30 / 60 / 120 / 144 FPS`, Auto or manual `2–150 Mbps` H.264 bitrate) while preserving Light, Balanced, and High presets and keeping `1080p60` as default.
+- Preserved source aspect ratios (including ultrawide) without upscaling above capture source dimensions, removed artificial GPU-model feature locks, and replaced silent quality downgrades with explicit English/Turkish errors and alternatives.
+- Optimized WGC, DXGI, and QSV capture pipelines with GPU-first zero-copy surface paths (`scale_cuda` / `scale_d3d11` / `vpp_qsv`) and same-quality `hwdownload` fallbacks.
+- Removed the 12 Mbps Clip Editor export cap, enabled keyframe-aligned stream copy for unmodified original-quality exports, and added hardware H.264 encoder fallback chains (`NVENC → AMF → QSV → Media Foundation → OpenH264`) for trimmed or filtered exports.
+- Expanded `RollClip.Core` tests to 240 passing tests and added 4K stream-copy/GPU-fallback and bundled FFmpeg filter checks to Windows CI.
+
 ## 2.1.1
 
 - Hardened replay recorder shutdown to wait for in-flight clip saves before removing temporary buffer directories, and fixed UI-thread shutdown deadlocks in the upload queue and auto-kill worker.
