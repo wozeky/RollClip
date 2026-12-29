@@ -38,6 +38,21 @@ public sealed class CaptureProfileTests
         var json = System.Text.Json.JsonSerializer.Serialize(profile);
         var restored = System.Text.Json.JsonSerializer.Deserialize<CaptureProfile>(json);
         Assert.Equal(profile, restored);
+
+        var legacyJson = """{"Quality":0,"Seconds":60,"DesktopAudio":true,"Microphone":false,"GameOnlyAudio":true,"Method":1,"Label":"Valorant","AutoStart":true}""";
+        var legacy = System.Text.Json.JsonSerializer.Deserialize<CaptureProfile>(legacyJson);
+        Assert.NotNull(legacy);
+        Assert.Equal(RecordingQuality.High, legacy.Quality);
+        Assert.Null(legacy.Custom);
+
+        var customProfile = profile with
+        {
+            Quality = RecordingQuality.Custom,
+            Custom = new CustomRecordingSettings(RecordingResolution.P2160, 144, 65)
+        };
+        var customRestored = System.Text.Json.JsonSerializer.Deserialize<CaptureProfile>(
+            System.Text.Json.JsonSerializer.Serialize(customProfile));
+        Assert.Equal(customProfile, customRestored);
     }
 
     [Fact]

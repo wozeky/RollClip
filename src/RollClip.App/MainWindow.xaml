@@ -519,7 +519,7 @@
 
        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <local:TickBar x:Name="BufferTickBar" Width="88" Height="12" Count="20" Progress="0.6" VerticalAlignment="Center"/>
-        <TextBlock Text="{Binding SelectedItem.Content, ElementName=RecordingQualityChoice}" FontFamily="{StaticResource MonoFont}"
+        <TextBlock x:Name="QualitySpecReadout" Text="High · 1080p60" FontFamily="{StaticResource MonoFont}"
                    FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
         <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#525660" VerticalAlignment="Center"/>
         <TextBlock Text="{DynamicResource Str_TargetSpec}" FontFamily="{StaticResource MonoFont}" FontSize="10"
@@ -593,10 +593,12 @@
           <StackPanel>
            <TextBlock Text="{DynamicResource Str_RecordingQuality}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
            <ComboBox x:Name="RecordingQualityChoice" AutomationProperties.Name="{DynamicResource Str_RecordingQuality}"
+                     SelectionChanged="RecordingQuality_Changed"
                      ToolTip="{DynamicResource Str_RecordingQualityTip}">
             <ComboBoxItem Content="{DynamicResource Str_QualityHigh}"/>
             <ComboBoxItem Content="{DynamicResource Str_QualityBalanced}"/>
             <ComboBoxItem Content="{DynamicResource Str_QualityLight}"/>
+            <ComboBoxItem Content="{DynamicResource Str_QualityCustom}"/>
            </ComboBox>
           </StackPanel>
 
@@ -621,6 +623,58 @@
                     AutomationProperties.Name="{DynamicResource Str_GameLabel}"/>
           </StackPanel>
          </Grid>
+         <Border x:Name="CustomQualityPanel" Visibility="Collapsed" CornerRadius="15" BorderThickness="1"
+                 BorderBrush="{StaticResource GlassRim}" Background="#08FFFFFF" Padding="14,10" Margin="0,12,0,0">
+          <StackPanel>
+           <Grid>
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition Width="*"/>
+             <ColumnDefinition Width="16"/>
+             <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+             <RowDefinition Height="Auto"/>
+             <RowDefinition Height="10"/>
+             <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel>
+             <TextBlock Text="{DynamicResource Str_CustomResolution}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+             <ComboBox x:Name="CustomResolutionChoice" SelectionChanged="CustomQuality_Changed"
+                       AutomationProperties.Name="{DynamicResource Str_CustomResolution}">
+              <ComboBoxItem Content="720p"/>
+              <ComboBoxItem Content="1080p"/>
+              <ComboBoxItem Content="1440p"/>
+              <ComboBoxItem Content="4K · 2160p"/>
+              <ComboBoxItem Content="{DynamicResource Str_ResolutionNative}"/>
+             </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+             <TextBlock Text="{DynamicResource Str_CustomFps}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+             <ComboBox x:Name="CustomFpsChoice" SelectionChanged="CustomQuality_Changed"
+                       AutomationProperties.Name="{DynamicResource Str_CustomFps}">
+              <ComboBoxItem Content="30 FPS"/>
+              <ComboBoxItem Content="60 FPS"/>
+              <ComboBoxItem Content="120 FPS"/>
+              <ComboBoxItem Content="144 FPS"/>
+             </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Row="2">
+             <TextBlock Text="{DynamicResource Str_CustomBitrate}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+             <ComboBox x:Name="CustomBitrateMode" SelectionChanged="CustomQuality_Changed"
+                       AutomationProperties.Name="{DynamicResource Str_CustomBitrate}">
+              <ComboBoxItem Content="{DynamicResource Str_BitrateAuto}"/>
+              <ComboBoxItem Content="{DynamicResource Str_BitrateManual}"/>
+             </ComboBox>
+            </StackPanel>
+            <StackPanel x:Name="CustomBitrateManualPanel" Grid.Row="2" Grid.Column="2" Visibility="Collapsed">
+             <TextBlock Text="{DynamicResource Str_BitrateManualLabel}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+             <TextBox x:Name="CustomBitrateBox" MaxLength="3" FontFamily="{StaticResource MonoFont}"
+                      TextChanged="CustomBitrate_Changed" AutomationProperties.Name="{DynamicResource Str_BitrateManualAria}"/>
+            </StackPanel>
+           </Grid>
+           <TextBlock x:Name="CustomQualityHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+          </StackPanel>
+         </Border>
          <Border CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
                  Background="#08FFFFFF" Padding="14,10" Margin="0,14,0,0">
           <StackPanel>

@@ -75,6 +75,54 @@ if (args is ["export-smoke", var ffmpeg, var source, var output])
         !gifProgress.SawEncoding || gifProgress.Last != 1)
         throw new InvalidDataException("Frame or looping GIF export failed.");
     Console.WriteLine("PNG frame and looping GIF validated.");
+
+    // Synthetic 4K (3840x2160) export check: verifies keyframe-aligned stream copy,
+    // hardware->software encoder fallback chain, 4K resolution preservation, and A/V duration alignment.
+    var dir = Path.GetDirectoryName(Path.GetFullPath(output))!;
+    var source4k = Path.Combine(dir, "source-4k.mp4");
+    var copy4k = Path.ChangeExtension(output, ".4k-copy.mp4");
+    var exact4k = Path.ChangeExtension(output, ".4k-exact.mp4");
+    using (var gen = Process.Start(new ProcessStartInfo(ffmpeg)
+    {
+        UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true,
+        ArgumentList =
+        {
+            "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+            "-f", "lavfi", "-i", "testsrc2=size=3840x2160:rate=15:duration=2",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-f", "lavfi", "-i", "sine=frequency=880:duration=2",
+            "-map", "0:v:0", "-map", "1:a:0", "-map", "2:a:0",
+            "-c:v", OperatingSystem.IsWindows() ? "h264_mf" : "libx264",
+            "-b:v", "16M", "-g", "15", "-bf", "0", "-force_key_frames", "expr:gte(t,n_forced)",
+            "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", source4k
+        }
+    }) ?? throw new InvalidDataException("Could not start FFmpeg to synthesize 4K clip."))
+    {
+        var genErr = await gen.StandardError.ReadToEndAsync(stop.Token);
+        await gen.WaitForExitAsync(stop.Token);
+        if (gen.ExitCode != 0)
+            throw new InvalidDataException("Synthetic 4K clip generation failed: " + genErr);
+    }
+    var info4k = Mp4.ReadVideoInfo(source4k) ?? throw new InvalidDataException("Could not read synthetic 4K video info.");
+    if (info4k.Width != 3840 || info4k.Height != 2160 || !info4k.IsKeyframeAligned(1.0))
+        throw new InvalidDataException($"Unexpected synthetic 4K metadata: {info4k.Width}x{info4k.Height}, hasEditList={info4k.HasEditList}, keyframes=[{string.Join(",", info4k.KeyframeSeconds ?? [])}].");
+
+    await ClipExport.CreateAsync(ffmpeg, source4k, copy4k, 1.0, 2.0, discord: false,
+        mixMicrophone: false, mute: false, stop.Token, encoder: "unused-for-stream-copy", copyWholeClip: true);
+    var copyInfo = Mp4.ReadVideoInfo(copy4k) ?? throw new InvalidDataException("4K stream-copy clip unreadable.");
+    if (copyInfo.Width != 3840 || copyInfo.Height != 2160 || Math.Abs(copyInfo.Duration.TotalSeconds - 1.0) > 0.15)
+        throw new InvalidDataException($"4K stream-copy mismatch: {copyInfo.Width}x{copyInfo.Height} {copyInfo.Duration.TotalSeconds:F2}s.");
+
+    using var exactStop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    var fallbackChain = OperatingSystem.IsWindows()
+        ? ClipExport.HardwareFallbackEncoders
+        : Array.AsReadOnly(["nonexistent_gpu_encoder", "libx264"]);
+    await ClipExport.CreateAsync(ffmpeg, source4k, exact4k, 0.35, 1.65, discord: false,
+        mixMicrophone: true, mute: false, exactStop.Token, copyWholeClip: true, encoders: fallbackChain);
+    var exactInfo = Mp4.ReadVideoInfo(exact4k) ?? throw new InvalidDataException("4K exact export unreadable.");
+    if (exactInfo.Width != 3840 || exactInfo.Height != 2160 || Math.Abs(exactInfo.Duration.TotalSeconds - 1.30) > 0.20)
+        throw new InvalidDataException($"4K exact export mismatch: {exactInfo.Width}x{exactInfo.Height} {exactInfo.Duration.TotalSeconds:F2}s.");
+    Console.WriteLine($"4K stream-copy ({copyInfo.Duration.TotalSeconds:F2}s) and fallback re-encode ({exactInfo.Width}x{exactInfo.Height}, {exactInfo.Duration.TotalSeconds:F2}s) validated.");
     return 0;
 }
 

@@ -210,8 +210,19 @@ public sealed class ReplayRecorderTests
         public string Path { get; } = Directory.CreateTempSubdirectory("rollclip-recorder-").FullName;
         public void Dispose()
         {
-            if (Directory.Exists(Path))
-                Directory.Delete(Path, recursive: true);
+            for (var attempt = 0; attempt < 5 && Directory.Exists(Path); attempt++)
+            {
+                try
+                {
+                    Directory.Delete(Path, recursive: true);
+                    return;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt < 4)
+                        Thread.Sleep(100);
+                }
+            }
         }
     }
 }

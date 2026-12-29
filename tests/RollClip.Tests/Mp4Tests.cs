@@ -137,4 +137,92 @@ public sealed class Mp4Tests
         }
         finally { File.Delete(file); }
     }
+
+    [Fact]
+    public void ReadsVideoInfoDimensionsKeyframesAndEditListFlag()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            byte[] Box(string type, byte[] payload)
+            {
+                var buffer = new byte[8 + payload.Length];
+                BinaryPrimitives.WriteUInt32BigEndian(buffer, (uint)buffer.Length);
+                System.Text.Encoding.ASCII.GetBytes(type).CopyTo(buffer.AsSpan(4));
+                payload.CopyTo(buffer.AsSpan(8));
+                return buffer;
+            }
+
+            var mvhd = new byte[20];
+            BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(12), 1000);
+            BinaryPrimitives.WriteUInt32BigEndian(mvhd.AsSpan(16), 5000);
+
+            var tkhd = new byte[84];
+            BinaryPrimitives.WriteUInt32BigEndian(tkhd.AsSpan(76), 3440u << 16);
+            BinaryPrimitives.WriteUInt32BigEndian(tkhd.AsSpan(80), 1440u << 16);
+
+            var hdlr = new byte[12];
+            "vide"u8.CopyTo(hdlr.AsSpan(8));
+
+            var mdhd = new byte[16];
+            BinaryPrimitives.WriteUInt32BigEndian(mdhd.AsSpan(12), 60); // timescale = 60 ticks/s
+
+            // stts: 300 frames, delta = 1 tick (60 fps)
+            var stts = new byte[16];
+            BinaryPrimitives.WriteUInt32BigEndian(stts.AsSpan(4), 1);
+            BinaryPrimitives.WriteUInt32BigEndian(stts.AsSpan(8), 300);
+            BinaryPrimitives.WriteUInt32BigEndian(stts.AsSpan(12), 1);
+
+            // stss: keyframes at sample 1 (0s), 61 (1s), 121 (2s)
+            var stss = new byte[20];
+            BinaryPrimitives.WriteUInt32BigEndian(stss.AsSpan(4), 3);
+            BinaryPrimitives.WriteUInt32BigEndian(stss.AsSpan(8), 1);
+            BinaryPrimitives.WriteUInt32BigEndian(stss.AsSpan(12), 61);
+            BinaryPrimitives.WriteUInt32BigEndian(stss.AsSpan(16), 121);
+
+            var stbl = Box("stbl", [.. Box("stts", stts), .. Box("stss", stss)]);
+            var minf = Box("minf", stbl);
+            var mdia = Box("mdia", [.. Box("mdhd", mdhd), .. Box("hdlr", hdlr), .. minf]);
+            var trak = Box("trak", [.. Box("tkhd", tkhd), .. mdia]);
+            var moov = Box("moov", [.. Box("mvhd", mvhd), .. trak]);
+            var mdat = Box("mdat", [1, 2, 3, 4]);
+
+            File.WriteAllBytes(file, [.. moov, .. mdat]);
+            var info = Mp4.ReadVideoInfo(file);
+            Assert.NotNull(info);
+            Assert.Equal(TimeSpan.FromSeconds(5), info.Duration);
+            Assert.Equal(3440, info.Width);
+            Assert.Equal(1440, info.Height);
+            Assert.False(info.HasEditList);
+            Assert.NotNull(info.KeyframeSeconds);
+            Assert.Equal([0.0, 1.0, 2.0], info.KeyframeSeconds);
+            Assert.True(info.IsKeyframeAligned(0.0));
+            Assert.True(info.IsKeyframeAligned(1.004));
+            Assert.False(info.IsKeyframeAligned(1.5));
+
+            // Identity edit list (media_time=0, rate=1.0, as written by FFmpeg) keeps stream-copy alignment enabled.
+            var identityElst = new byte[20];
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(4), 1);
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(8), 5000);
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(12), 0);
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(16), 0x00010000u);
+            var trakIdentityEdts = Box("trak", [.. Box("tkhd", tkhd), .. Box("edts", Box("elst", identityElst)), .. mdia]);
+            File.WriteAllBytes(file, [.. Box("moov", [.. Box("mvhd", mvhd), .. trakIdentityEdts]), .. mdat]);
+            var identityInfo = Mp4.ReadVideoInfo(file);
+            Assert.NotNull(identityInfo);
+            Assert.False(identityInfo.HasEditList);
+            Assert.True(identityInfo.IsKeyframeAligned(1.0));
+
+            // Non-zero edit-list offset disables stream-copy alignment.
+            var offsetElst = (byte[])identityElst.Clone();
+            BinaryPrimitives.WriteUInt32BigEndian(offsetElst.AsSpan(12), 1000);
+            var trakWithEdts = Box("trak", [.. Box("tkhd", tkhd), .. Box("edts", Box("elst", offsetElst)), .. mdia]);
+            File.WriteAllBytes(file, [.. Box("moov", [.. Box("mvhd", mvhd), .. trakWithEdts]), .. mdat]);
+            var editedInfo = Mp4.ReadVideoInfo(file);
+            Assert.NotNull(editedInfo);
+            Assert.True(editedInfo.HasEditList);
+            Assert.False(editedInfo.IsKeyframeAligned(1.0));
+        }
+        finally { File.Delete(file); }
+    }
 }

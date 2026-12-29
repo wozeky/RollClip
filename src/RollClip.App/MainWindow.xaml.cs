@@ -605,6 +605,7 @@ public partial class MainWindow : Window
             ArchiveFolderBox.Text = _settings.ArchiveFolder ?? "";
             RefreshArchiveControls();
             RecordingQualityChoice.SelectedIndex = Enum.IsDefined(_settings.Quality) ? (int)_settings.Quality : 0;
+            ApplyCustomQualityControls(_settings.CustomQuality);
             ReplayKeyChoice.ItemsSource = Enumerable.Range(6, 7).Select(key => $"F{key}").ToArray();
             ReplayKeyChoice.SelectedIndex = _settings.ReplayKey is >= 6 and <= 12 ? _settings.ReplayKey - 6 : 2;
             InitializeShortcuts();
@@ -789,7 +790,8 @@ public partial class MainWindow : Window
             var bufferSeconds = Math.Max(profile.Seconds, (_settings.Shortcuts ?? []).Select(item => item.Seconds).DefaultIfEmpty().Max());
             var targetPid = WindowsCapture.ProcessId(target.Handle);
             await capture.StartAsync(target.Handle, Path.Combine(_root, "replay"), bufferSeconds,
-                profile.DesktopAudio, profile.Microphone, _shutdown.Token, profile.Quality, profile.GameOnlyAudio, profile.Method, profile.Audio);
+                profile.DesktopAudio, profile.Microphone, _shutdown.Token, profile.Quality, profile.GameOnlyAudio,
+                profile.Method, profile.Audio, profile.Custom, _settings.English);
             if (targetPid == 0 || targetPid != WindowsCapture.ProcessId(target.Handle))
             {
                 await capture.DisposeAsync();
@@ -875,7 +877,7 @@ public partial class MainWindow : Window
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(25));
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
             var id = Guid.NewGuid();
             var name = (highlight is not null ? $"{_killGame} · {highlight.Label} · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
@@ -1321,6 +1323,17 @@ public partial class MainWindow : Window
                 "Older non-favorite clips with a verified local backup may be deleted when over the limit. Enable?"),
                 "RollClip", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             AutoCleanup.IsChecked = false;
+        var selectedQuality = SelectedRecordingQuality;
+        if (selectedQuality == RecordingQuality.Custom && CustomBitrateMode.SelectedIndex == 1 &&
+            (!int.TryParse(CustomBitrateBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var manualMbps) ||
+             manualMbps is < CustomRecordingSettings.MinManualMbps or > CustomRecordingSettings.MaxManualMbps))
+        {
+            ShowErrorFeedback(T(
+                $"Bit hızı için {CustomRecordingSettings.MinManualMbps}–{CustomRecordingSettings.MaxManualMbps} Mbps arasında bir sayı girin.",
+                $"Enter a bitrate between {CustomRecordingSettings.MinManualMbps} and {CustomRecordingSettings.MaxManualMbps} Mbps."),
+                CustomBitrateBox);
+            return false;
+        }
         try
         {
             var seconds = ReplayLength.SelectedItem as int? ?? ReplayDurations.Default;
@@ -1329,12 +1342,14 @@ public partial class MainWindow : Window
             var autoGameProcess = AutoGame.IsChecked == true && selectedProcess is not null && !CaptureTargets.IsExcluded(selectedProcess)
                 ? selectedProcess
                 : _settings.AutoGameProcess;
+            var customQuality = selectedQuality == RecordingQuality.Custom
+                ? ReadCustomRecordingSettings()
+                : _settings.CustomQuality;
             var settings = new ClipSettings(ProviderChoice.SelectedIndex switch { 1 => Provider.Gofile, 2 => Provider.Catbox, _ => Provider.Litterbox },
                 AutoUpload.IsChecked == true && CopySavedClip.IsChecked != true, AutoCopy.IsChecked == true, limit, seconds,
                 game.Length == 0 ? null : game, AutoFallback.IsChecked == true, DesktopAudio.IsChecked == true,
                 Microphone.IsChecked == true, MotionEnabled.IsChecked == true,
-                RecordingQualityChoice.SelectedIndex is >= 0 and <= 2
-                    ? (RecordingQuality)RecordingQualityChoice.SelectedIndex : RecordingQuality.High,
+                selectedQuality,
                 primaryKey,
                 archiveFolder,
                 _pendingImportFolder, _pendingImportSince, GameOnlyAudio.IsChecked == true, AutoGame.IsChecked == true,
@@ -1346,7 +1361,8 @@ public partial class MainWindow : Window
                 SelectedGlassStyle, ReduceTransparency.IsChecked == true,
                 !lockCapture && AutoKills.IsChecked == true, Math.Min(3, KillThreshold.SelectedIndex + 1), KillLength.SelectedIndex == 1, KillName.Text.Trim(),
                 KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture, KillThreshold.SelectedIndex == 3,
-                KillThreshold.SelectedIndex == 4, KillThreshold.SelectedIndex >= 3 && KillLength.SelectedIndex == 2);
+                KillThreshold.SelectedIndex == 4, KillThreshold.SelectedIndex >= 3 && KillLength.SelectedIndex == 2,
+                customQuality);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
@@ -1400,6 +1416,7 @@ public partial class MainWindow : Window
     {
         ArmButton.Content = _armed ? T("Kaydı durdur", "Stop capture") : T("Kaydı başlat", "Start capture");
         UpdateReplayKeyLabel();
+        UpdateQualitySummary();
         RefreshCaptureStatus();
         RefreshArchiveControls();
         UpdateImportFolderLabel();
@@ -1782,7 +1799,8 @@ public partial class MainWindow : Window
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
-        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false, bool ClutchOnly = false, bool DynamicRound = false)
+        [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false, bool ClutchOnly = false, bool DynamicRound = false,
+        CustomRecordingSettings? CustomQuality = null)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback
