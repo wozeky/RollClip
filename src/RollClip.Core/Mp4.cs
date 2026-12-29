@@ -159,7 +159,7 @@ public static class Mp4
                     continue;
 
                 var (width, height) = ReadTrackDimensions(Find(track, "tkhd"u8));
-                var hasEditList = Find(track, "edts"u8).Size > 0;
+                var hasEditList = ReadHasNonZeroEditList(Find(track, "edts"u8));
                 var (frameSeconds, keyframes) = ReadTimingAndKeyframes(media);
                 return new Mp4VideoInfo(duration, width, height, hasEditList, frameSeconds, keyframes);
             }
@@ -219,6 +219,34 @@ public static class Mp4
             var width = (int)(ReadUInt32(tkhd.Start + widthOffset) >> 16);
             var height = (int)(ReadUInt32(tkhd.Start + widthOffset + 4) >> 16);
             return width > 0 && height > 0 ? (width, height) : (0, 0);
+        }
+
+        private bool ReadHasNonZeroEditList(Box edts)
+        {
+            if (edts.Size <= 0)
+                return false;
+            var elst = Find(edts, "elst"u8);
+            if (elst.Size < 8)
+                return true;
+            var version = ReadUInt32(elst.Start) >> 24;
+            var entryCount = ReadUInt32(elst.Start + 4);
+            if (entryCount == 0)
+                return false;
+            if (entryCount != 1)
+                return true;
+            if (version == 0 && elst.Size >= 20)
+            {
+                var mediaTime = unchecked((int)ReadUInt32(elst.Start + 12));
+                var rate = ReadUInt32(elst.Start + 16);
+                return !(mediaTime == 0 && rate == 0x00010000u);
+            }
+            if (version == 1 && elst.Size >= 28)
+            {
+                var mediaTime = unchecked((long)ReadUInt64(elst.Start + 16));
+                var rate = ReadUInt32(elst.Start + 24);
+                return !(mediaTime == 0 && rate == 0x00010000u);
+            }
+            return true;
         }
 
         private (double? FrameSeconds, double[]? Keyframes) ReadTimingAndKeyframes(Box media)
@@ -343,6 +371,15 @@ public static class Mp4
                 stream.Position = offset;
             stream.ReadExactly(bytes);
             return BinaryPrimitives.ReadUInt32BigEndian(bytes);
+        }
+
+        private ulong ReadUInt64(long offset)
+        {
+            Span<byte> bytes = stackalloc byte[8];
+            if (stream.Position != offset)
+                stream.Position = offset;
+            stream.ReadExactly(bytes);
+            return BinaryPrimitives.ReadUInt64BigEndian(bytes);
         }
     }
 }

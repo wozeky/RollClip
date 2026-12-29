@@ -105,7 +105,7 @@ if (args is ["export-smoke", var ffmpeg, var source, var output])
     }
     var info4k = Mp4.ReadVideoInfo(source4k) ?? throw new InvalidDataException("Could not read synthetic 4K video info.");
     if (info4k.Width != 3840 || info4k.Height != 2160 || !info4k.IsKeyframeAligned(1.0))
-        throw new InvalidDataException($"Unexpected synthetic 4K metadata: {info4k.Width}x{info4k.Height}, keyframes={info4k.KeyframeSeconds?.Length ?? 0}.");
+        throw new InvalidDataException($"Unexpected synthetic 4K metadata: {info4k.Width}x{info4k.Height}, hasEditList={info4k.HasEditList}, keyframes=[{string.Join(",", info4k.KeyframeSeconds ?? [])}].");
 
     await ClipExport.CreateAsync(ffmpeg, source4k, copy4k, 1.0, 2.0, discord: false,
         mixMicrophone: false, mute: false, stop.Token, encoder: "unused-for-stream-copy", copyWholeClip: true);

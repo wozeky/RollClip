@@ -200,8 +200,23 @@ public sealed class Mp4Tests
             Assert.True(info.IsKeyframeAligned(1.004));
             Assert.False(info.IsKeyframeAligned(1.5));
 
-            // Adding an edit list disables stream-copy alignment.
-            var trakWithEdts = Box("trak", [.. Box("tkhd", tkhd), .. Box("edts", [0, 0, 0, 0]), .. mdia]);
+            // Identity edit list (media_time=0, rate=1.0, as written by FFmpeg) keeps stream-copy alignment enabled.
+            var identityElst = new byte[20];
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(4), 1);
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(8), 5000);
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(12), 0);
+            BinaryPrimitives.WriteUInt32BigEndian(identityElst.AsSpan(16), 0x00010000u);
+            var trakIdentityEdts = Box("trak", [.. Box("tkhd", tkhd), .. Box("edts", Box("elst", identityElst)), .. mdia]);
+            File.WriteAllBytes(file, [.. Box("moov", [.. Box("mvhd", mvhd), .. trakIdentityEdts]), .. mdat]);
+            var identityInfo = Mp4.ReadVideoInfo(file);
+            Assert.NotNull(identityInfo);
+            Assert.False(identityInfo.HasEditList);
+            Assert.True(identityInfo.IsKeyframeAligned(1.0));
+
+            // Non-zero edit-list offset disables stream-copy alignment.
+            var offsetElst = (byte[])identityElst.Clone();
+            BinaryPrimitives.WriteUInt32BigEndian(offsetElst.AsSpan(12), 1000);
+            var trakWithEdts = Box("trak", [.. Box("tkhd", tkhd), .. Box("edts", Box("elst", offsetElst)), .. mdia]);
             File.WriteAllBytes(file, [.. Box("moov", [.. Box("mvhd", mvhd), .. trakWithEdts]), .. mdat]);
             var editedInfo = Mp4.ReadVideoInfo(file);
             Assert.NotNull(editedInfo);
