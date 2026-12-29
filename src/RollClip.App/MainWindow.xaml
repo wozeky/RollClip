@@ -675,6 +675,45 @@
            <TextBlock x:Name="CustomQualityHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
           </StackPanel>
          </Border>
+         <Border x:Name="ReplayBufferPanel" CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
+                 Background="#08FFFFFF" Padding="14,10" Margin="0,12,0,0">
+          <StackPanel>
+           <Grid>
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition Width="*"/>
+             <ColumnDefinition Width="16"/>
+             <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+             <RowDefinition Height="Auto"/>
+             <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel>
+             <TextBlock Text="{DynamicResource Str_BufferMode}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+             <ComboBox x:Name="ReplayBufferModeChoice" SelectionChanged="ReplayBuffer_Changed"
+                       AutomationProperties.Name="{DynamicResource Str_BufferMode}">
+              <ComboBoxItem Content="{DynamicResource Str_BufferModeAuto}"/>
+              <ComboBoxItem Content="{DynamicResource Str_BufferModeRam}"/>
+              <ComboBoxItem Content="{DynamicResource Str_BufferModeDisk}"/>
+             </ComboBox>
+            </StackPanel>
+            <StackPanel x:Name="RamLimitModePanel" Grid.Column="2">
+             <TextBlock Text="{DynamicResource Str_RamLimit}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+             <ComboBox x:Name="RamLimitModeChoice" SelectionChanged="ReplayBuffer_Changed"
+                       AutomationProperties.Name="{DynamicResource Str_RamLimit}">
+              <ComboBoxItem Content="{DynamicResource Str_RamLimitAuto}"/>
+              <ComboBoxItem Content="{DynamicResource Str_RamLimitManual}"/>
+             </ComboBox>
+            </StackPanel>
+            <StackPanel x:Name="ManualRamLimitPanel" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,10,0,0">
+             <TextBlock Text="{DynamicResource Str_RamLimitManualLabel}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+             <TextBox x:Name="ManualRamLimitBox" MaxLength="5" FontFamily="{StaticResource MonoFont}"
+                      TextChanged="ManualRamLimit_Changed" AutomationProperties.Name="{DynamicResource Str_RamLimitManualAria}"/>
+            </StackPanel>
+           </Grid>
+           <TextBlock x:Name="ReplayBufferEstimateText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+          </StackPanel>
+         </Border>
          <Border CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
                  Background="#08FFFFFF" Padding="14,10" Margin="0,14,0,0">
           <StackPanel>

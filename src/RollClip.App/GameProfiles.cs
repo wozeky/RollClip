@@ -77,6 +77,77 @@ public partial class MainWindow
     private void CustomBitrate_Changed(object sender, System.Windows.Controls.TextChangedEventArgs args) =>
         UpdateQualitySummary();
 
+    private void ReplayBuffer_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs args) =>
+        UpdateReplayBufferSummary();
+
+    private void ManualRamLimit_Changed(object sender, System.Windows.Controls.TextChangedEventArgs args) =>
+        UpdateReplayBufferSummary();
+
+    private ReplayBufferSettings ReadReplayBufferSettings()
+    {
+        var mode = ReplayBufferModeChoice.SelectedIndex is >= 0 and <= 2
+            ? (ReplayBufferMode)ReplayBufferModeChoice.SelectedIndex
+            : ReplayBufferMode.Auto;
+        int? manualMb = null;
+        if (mode != ReplayBufferMode.Disk && RamLimitModeChoice.SelectedIndex == 1 &&
+            int.TryParse(ManualRamLimitBox.Text, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsed) &&
+            parsed is >= ReplayBufferSettings.MinManualRamLimitMb and <= ReplayBufferSettings.MaxManualRamLimitMb)
+        {
+            manualMb = parsed;
+        }
+        return new ReplayBufferSettings(mode, manualMb);
+    }
+
+    private void ApplyReplayBufferControls(ReplayBufferMode mode, int? manualRamLimitMb)
+    {
+        var normalized = new ReplayBufferSettings(mode, manualRamLimitMb).Normalize();
+        ReplayBufferModeChoice.SelectedIndex = (int)normalized.Mode;
+        if (normalized.ManualRamLimitMb is { } manual)
+        {
+            RamLimitModeChoice.SelectedIndex = 1;
+            ManualRamLimitBox.Text = manual.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            RamLimitModeChoice.SelectedIndex = 0;
+            var dynamicMb = (int)(ReplayBufferPlanner.ConfiguredBudgetBytes(ReplayBufferSettings.Default, SystemMemory.Query()) >> 20);
+            ManualRamLimitBox.Text = dynamicMb.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        UpdateReplayBufferSummary();
+    }
+
+    private void UpdateReplayBufferSummary()
+    {
+        if (ReplayBufferModeChoice is null || RamLimitModeChoice is null || ReplayBufferEstimateText is null)
+            return;
+        var mode = ReplayBufferModeChoice.SelectedIndex is >= 0 and <= 2
+            ? (ReplayBufferMode)ReplayBufferModeChoice.SelectedIndex
+            : ReplayBufferMode.Auto;
+        var usesRam = mode != ReplayBufferMode.Disk;
+        if (RamLimitModePanel is not null)
+            RamLimitModePanel.IsEnabled = usesRam;
+        var isManual = usesRam && RamLimitModeChoice.SelectedIndex == 1;
+        if (ManualRamLimitPanel is not null)
+            ManualRamLimitPanel.Visibility = isManual ? Visibility.Visible : Visibility.Collapsed;
+        ManualRamLimitBox.IsEnabled = isManual;
+
+        var quality = SelectedRecordingQuality;
+        var custom = quality == RecordingQuality.Custom ? ReadCustomRecordingSettings() : null;
+        var format = RecordingFormat.Resolve(quality, custom);
+        var seconds = ReplayLength?.SelectedItem as int? ?? _settings.ReplaySeconds;
+        var maxShortcut = (_settings.Shortcuts ?? []).Select(item => item.Seconds).DefaultIfEmpty().Max();
+        var retention = Math.Max(seconds, maxShortcut);
+        if (AutoKills?.IsChecked == true && KillThreshold?.SelectedIndex >= 3 && KillLength?.SelectedIndex == 2)
+            retention = Math.Max(retention, AceTracker.RoundSeconds);
+        var audioTracks = (DesktopAudio?.IsChecked == true || GameOnlyAudio?.IsChecked == true ? 1 : 0) +
+            (Microphone?.IsChecked == true ? 1 : 0);
+        var bufferSettings = ReadReplayBufferSettings();
+        var memory = SystemMemory.Query();
+        var plan = ReplayBufferPlanner.Plan(bufferSettings, retention, format.Mbps, audioTracks, memory);
+        ReplayBufferEstimateText.Text = ReplayBufferPlanner.DescribePlan(plan, bufferSettings, format.Mbps, memory, _settings.English);
+    }
+
     private void UpdateQualitySummary()
     {
         if (RecordingQualityChoice is null || CustomQualityPanel is null || QualitySpecReadout is null)
@@ -91,6 +162,7 @@ public partial class MainWindow
 
         var custom = isCustom ? ReadCustomRecordingSettings() : null;
         QualitySpecReadout.Text = RecordingFormat.FormatSummary(quality, custom, _settings.English);
+        UpdateReplayBufferSummary();
         if (!isCustom || CustomQualityHint is null)
             return;
         var resolved = RecordingFormat.Resolve(RecordingQuality.Custom, custom);

@@ -34,13 +34,19 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     }
     public void SetRoundBuffer(bool enabled) => _recorder?.SetRoundBuffer(enabled);
     public ReplayRecorder.ReplaySample? LatestSample => _recorder?.LatestSample;
+    public RamSegmentPin? TryPinSample(ReplayRecorder.ReplaySample sample) => _recorder?.TryPinSample(sample);
     public TimeSpan? LatestSegmentAge => _recorder?.LatestSegmentAge;
     public TimeSpan? BufferedDuration => _recorder?.BufferedDuration;
+    public ReplayBufferStorage BufferStorage => _recorder?.ActiveStorage ?? ReplayBufferStorage.Disk;
+    public ReplayBufferReason BufferReason => _recorder?.StorageReason ?? ReplayBufferReason.DiskChosen;
+    public long RamBytesInUse => _recorder?.RamBytesInUse ?? 0;
+    public long RamBudgetBytes => _recorder?.RamBudgetBytes ?? 0;
 
     public async Task StartAsync(nint window, string cache, int seconds, bool desktopAudio, bool microphone,
         CancellationToken cancellationToken, RecordingQuality quality = RecordingQuality.High, bool gameOnlyAudio = false,
         CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null,
-        CustomRecordingSettings? custom = null, bool english = true)
+        CustomRecordingSettings? custom = null, bool english = true,
+        ReplayBufferSettings? bufferSettings = null, Action<ReplayBufferNotice>? onBufferNotice = null)
     {
         var executable = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
         if (!File.Exists(executable))
@@ -139,7 +145,12 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                     args.AddRange(["-c:a", "aac", "-b:a", "160k", "-ar", "48000"]);
                 SeparateMicrophone = _audio.Count == 2;
 
-                _recorder = new ReplayRecorder(executable, cache, seconds, inputs, args);
+                var bufferOptions = new ReplayBufferOptions(
+                    (bufferSettings ?? ReplayBufferSettings.Default).Normalize(),
+                    format.Mbps,
+                    _audio.Count,
+                    OnNotice: onBufferNotice);
+                _recorder = new ReplayRecorder(executable, cache, seconds, inputs, args, bufferOptions);
                 await _recorder.WaitUntilReadyAsync(startup.Token);
                 Source = wgc ? "Windows Graphics Capture" : dxgi ? "DXGI · Output 0" : "Windows GDI";
                 var actualWidth = format.Width > 0 ? format.Width : sourceSize?.Width ?? 0;

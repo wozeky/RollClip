@@ -314,23 +314,32 @@ public partial class MainWindow
             CustomFpsChoice.SelectedIndex = 2; // 120 FPS
             CustomBitrateMode.SelectedIndex = 1; // Manual
             CustomBitrateBox.Text = "45";
+            ReplayBufferModeChoice.SelectedIndex = (int)ReplayBufferMode.Ram;
+            RamLimitModeChoice.SelectedIndex = 1; // Manual
+            ManualRamLimitBox.Text = "1024";
             UpdateLayout();
-            if (!CustomQualityPanel.IsVisible || !CustomBitrateBox.IsVisible)
-                throw new InvalidOperationException("Custom quality panel did not expand.");
+            if (!CustomQualityPanel.IsVisible || !CustomBitrateBox.IsVisible || !ReplayBufferPanel.IsVisible || !ManualRamLimitBox.IsVisible)
+                throw new InvalidOperationException("Custom quality or replay buffer panel did not expand.");
             foreach (FrameworkElement control in new FrameworkElement[]
-                     { CustomQualityPanel, CustomResolutionChoice, CustomFpsChoice, CustomBitrateMode, CustomBitrateBox, CustomQualityHint })
+                     { CustomQualityPanel, CustomResolutionChoice, CustomFpsChoice, CustomBitrateMode, CustomBitrateBox, CustomQualityHint,
+                       ReplayBufferPanel, ReplayBufferModeChoice, RamLimitModeChoice, ManualRamLimitBox, ReplayBufferEstimateText })
             {
                 if (control.ActualWidth <= 0 || control.ActualHeight <= 0)
-                    throw new InvalidOperationException($"Custom quality control did not measure: {control.Name}");
+                    throw new InvalidOperationException($"Settings control did not measure: {control.Name}");
                 var rightEdge = control.TransformToAncestor(SettingsCaptureSection).Transform(new Point(control.ActualWidth, 0)).X;
                 if (rightEdge > SettingsCaptureSection.ActualWidth + 1.0)
-                    throw new InvalidOperationException($"Custom quality control overflowed horizontally: {control.Name}");
+                    throw new InvalidOperationException($"Settings control overflowed horizontally: {control.Name}");
             }
+            if (string.IsNullOrWhiteSpace(ReplayBufferEstimateText.Text))
+                throw new InvalidOperationException("Replay buffer memory estimate did not populate.");
             ExportPng("settings-custom");
             if (!SaveSettings() ||
                 AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
-                    { Quality: RecordingQuality.Custom, CustomQuality: { Resolution: RecordingResolution.P1440, Fps: 120, BitrateMbps: 45 } })
-                throw new InvalidOperationException("Custom recording quality settings did not persist.");
+                    { Quality: RecordingQuality.Custom, CustomQuality: { Resolution: RecordingResolution.P1440, Fps: 120, BitrateMbps: 45 },
+                      BufferMode: ReplayBufferMode.Ram, ManualRamLimitMb: 1024 })
+                throw new InvalidOperationException("Custom recording quality or replay buffer settings did not persist.");
+            ReplayBufferModeChoice.SelectedIndex = (int)ReplayBufferMode.Auto;
+            RamLimitModeChoice.SelectedIndex = 0;
             RecordingQualityChoice.SelectedIndex = (int)RecordingQuality.Light;
             var backupFolder = Path.Combine(_root, "backup");
             ArchiveFolderBox.Text = backupFolder;

@@ -100,6 +100,12 @@ jobs:
         run: |
           $ffmpeg = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin/ffmpeg.exe).Path
           dotnet run --project tools/RollClip.Bench -c Release --no-build -- replay-smoke $ffmpeg (Join-Path $env:RUNNER_TEMP "rollclip-replay")
+          if ($LASTEXITCODE -ne 0) { throw "Disk replay smoke failed." }
+          $ramDir = Join-Path $env:RUNNER_TEMP "rollclip-ram-replay"
+          dotnet run --project tools/RollClip.Bench -c Release --no-build -- ram-replay-smoke $ffmpeg $ramDir
+          if ($LASTEXITCODE -ne 0) { throw "RAM replay smoke failed." }
+          & $ffmpeg -v error -xerror -i (Join-Path $ramDir "ram-out/ram-smoke.mp4") -map 0:v -map 0:a -f null -
+          if ($LASTEXITCODE -ne 0) { throw "RAM replay MP4 did not decode with video and audio." }
       - name: Verify trimmed share MP4
         shell: pwsh
         run: |
@@ -119,15 +125,20 @@ jobs:
             & $ffmpeg -v error -xerror -i $path -map 0:v -map 0:a -f null -
             if ($LASTEXITCODE -ne 0) { throw "Invalid 4K video or audio: $suffix" }
           }
-      - name: Measure synthetic recording and archive operations
+      - name: Measure synthetic recording, RAM vs Disk buffer, and archive operations
         shell: pwsh
         run: |
           $ffmpeg = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin/ffmpeg.exe).Path
           dotnet run --project tools/RollClip.Bench -c Release --no-build -- perf $ffmpeg (Join-Path $env:RUNNER_TEMP "rollclip-performance")
+          if ($LASTEXITCODE -ne 0) { throw "Performance probe failed." }
+          dotnet run --project tools/RollClip.Bench -c Release --no-build -- buffer-bench $ffmpeg (Join-Path $env:RUNNER_TEMP "rollclip-performance")
+          if ($LASTEXITCODE -ne 0) { throw "Buffer benchmark failed." }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: RollClip-performance
-          path: ${{ runner.temp }}/rollclip-performance/performance.json
+          path: |
+            ${{ runner.temp }}/rollclip-performance/performance.json
+            ${{ runner.temp }}/rollclip-performance/buffer-benchmark.json
           if-no-files-found: error
       - name: Verify WPF startup and diagnostics clipboard
         id: wpf_smoke

@@ -7,6 +7,12 @@ using RollClip.Core;
 if (args is ["perf", var perfFfmpeg, var perfDirectory])
     return await PerformanceProbe.RunAsync(perfFfmpeg, perfDirectory);
 
+if (args is ["buffer-bench", var benchFfmpeg, var benchDirectory])
+    return await BufferBenchmark.RunAsync(benchFfmpeg, benchDirectory);
+
+if (args is ["ram-replay-smoke", var ramFfmpeg, var ramDirectory])
+    return await BufferBenchmark.RunSmokeAsync(ramFfmpeg, ramDirectory);
+
 if (args is ["replay-smoke", var executable, var outputDirectory])
 {
     Directory.CreateDirectory(outputDirectory);

@@ -59,6 +59,15 @@
  <sys:String x:Key="Str_BitrateManual">Manual</sys:String>
  <sys:String x:Key="Str_BitrateManualLabel">Target bitrate (Mbps)</sys:String>
  <sys:String x:Key="Str_BitrateManualAria">Manual bitrate in Mbps</sys:String>
+ <sys:String x:Key="Str_BufferMode">Replay buffer</sys:String>
+ <sys:String x:Key="Str_BufferModeAuto">Auto · RAM when available</sys:String>
+ <sys:String x:Key="Str_BufferModeRam">RAM · Zero temp disk writes</sys:String>
+ <sys:String x:Key="Str_BufferModeDisk">Disk · Temporary files</sys:String>
+ <sys:String x:Key="Str_RamLimit">RAM limit</sys:String>
+ <sys:String x:Key="Str_RamLimitAuto">Auto (dynamic)</sys:String>
+ <sys:String x:Key="Str_RamLimitManual">Manual</sys:String>
+ <sys:String x:Key="Str_RamLimitManualLabel">Manual RAM limit (MB)</sys:String>
+ <sys:String x:Key="Str_RamLimitManualAria">Manual RAM limit in megabytes</sys:String>
  <sys:String x:Key="Str_CaptureMethod">Capture method</sys:String>
  <sys:String x:Key="Str_MethodAuto">Auto · WGC → GDI</sys:String>
  <sys:String x:Key="Str_MethodWgc">WGC · Window</sys:String>
