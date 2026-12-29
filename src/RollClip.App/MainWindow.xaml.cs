@@ -53,6 +53,7 @@ public partial class MainWindow : Window
     private readonly SemaphoreSlim _archiveGate = new(1, 1);
     private bool _archiveBulkRunning;
     private UploadQueue? _queue;
+    private Task _queueTask = Task.CompletedTask;
     private Forms.NotifyIcon? _tray;
     private System.Drawing.Icon? _trayIcon;
     private ClipSettings _settings = new();
@@ -347,7 +348,7 @@ public partial class MainWindow : Window
             return;
 
         if (ReplayLength.Template.FindName("DurationScroll", ReplayLength) is System.Windows.Controls.ScrollViewer scroll)
-            scroll.ScrollToVerticalOffset(36 * index);
+            scroll.ScrollToVerticalOffset(36.0 * index);
 
         double centerX;
         if (ReplayLength.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement container && container.ActualWidth > 0)
@@ -645,7 +646,7 @@ public partial class MainWindow : Window
             _windowSource = PresentationSource.FromVisual(this) as HwndSource;
             _windowSource?.AddHook(WindowMessage);
             RefreshWindows_Click(this, new RoutedEventArgs());
-            _ = RunQueueAsync(_queue);
+            _queueTask = RunQueueAsync(_queue);
             _backgroundTimer.Tick += BackgroundTick;
             _backgroundTimer.Start();
             if (_settings.ArchiveFolder is { } archiveFolder)
@@ -668,11 +669,12 @@ public partial class MainWindow : Window
 
     private async Task RunQueueAsync(UploadQueue queue)
     {
-        try { await Task.Run(() => queue.RunAsync(_shutdown.Token)); }
-        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
+        try { await Task.Run(() => queue.RunAsync(_shutdown.Token)).ConfigureAwait(false); }
+        catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException && _shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            StatusMessage.Text = T("Yükleme kuyruğu arşivi güncelleyemedi. ", "Upload queue could not update the library. ") + error.Message;
+            _ = Dispatcher.InvokeAsync(() =>
+                StatusMessage.Text = T("Yükleme kuyruğu arşivi güncelleyemedi. ", "Upload queue could not update the library. ") + error.Message);
         }
     }
 
@@ -812,6 +814,9 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (IsReplayError(error))
         {
+            if (_capture != capture)
+                try { await capture.DisposeAsync(); }
+                catch (Exception cleanupError) when (IsReplayError(cleanupError)) { }
             _diagnostics.CaptureFailed(error, capture.FallbackDetails);
             if (!_shutdown.IsCancellationRequested)
                 ShowReplayStatus(ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
@@ -978,6 +983,8 @@ public partial class MainWindow : Window
         if (_capture is { } current && AudioDeviceStatus.Text != current.AudioStatus)
             AudioDeviceStatus.Text = current.AudioStatus;
         var trayText = "RollClip · " + status;
+        if (trayText.Length > 127)
+            trayText = trayText[..127];
         if (_tray is not null && _tray.Text != trayText)
             _tray.Text = trayText;
     }
@@ -1235,9 +1242,15 @@ public partial class MainWindow : Window
                     StatusMessage.Text = T("Bazı klipler yedeklenemedi. Ayarlardan yeniden deneyebilirsiniz.",
                         "Some clips could not be backed up. You can retry from Settings.");
             }
-            finally { _archiveGate.Release(); }
+            finally { ReleaseArchiveGate(); }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void ReleaseArchiveGate()
+    {
+        try { _archiveGate.Release(); }
+        catch (ObjectDisposedException) { }
     }
 
     private void InterfaceSounds_Click(object sender, RoutedEventArgs args)
@@ -1437,16 +1450,21 @@ public partial class MainWindow : Window
 
     private static bool ReadAndMigrateStartup()
     {
-        using var startup = Registry.CurrentUser.OpenSubKey(StartupKey, writable: true);
-        if (startup is null)
+        using var readOnly = Registry.CurrentUser.OpenSubKey(StartupKey, writable: false);
+        if (readOnly is null)
             return false;
-        if (startup.GetValue(LegacyProductName) is string)
+        if (readOnly.GetValue(LegacyProductName) is string)
         {
-            if (startup.GetValue(ProductName) is not string)
-                SetStartupCommand(startup);
-            startup.DeleteValue(LegacyProductName, throwOnMissingValue: false);
+            using var startup = Registry.CurrentUser.OpenSubKey(StartupKey, writable: true);
+            if (startup is not null)
+            {
+                if (startup.GetValue(ProductName) is not string)
+                    SetStartupCommand(startup);
+                startup.DeleteValue(LegacyProductName, throwOnMissingValue: false);
+                return startup.GetValue(ProductName) is string;
+            }
         }
-        return startup.GetValue(ProductName) is string;
+        return readOnly.GetValue(ProductName) is string;
     }
 
     private static void SaveStartupPreference(bool enabled)
@@ -1721,6 +1739,7 @@ public partial class MainWindow : Window
         ChromeMovie.Close();
         _bufferTimer.Stop();
         _backgroundTimer.Stop();
+        _toastTimer?.Stop();
         _shutdown.Cancel();
         foreach (var request in _thumbnailRequests.Values.ToArray())
             try { request.Cancel(); }
@@ -1733,6 +1752,8 @@ public partial class MainWindow : Window
             try { Task.Run(async () => await capture.DisposeAsync()).GetAwaiter().GetResult(); }
             catch (Exception error) when (IsReplayError(error)) { }
         }
+        try { Task.Run(() => Task.WhenAll(_queueTask, _killWorker)).Wait(TimeSpan.FromSeconds(2)); }
+        catch (Exception error) when (error is AggregateException or OperationCanceledException) { }
         if (_tray is not null)
         {
             _tray.Visible = false;

@@ -23,6 +23,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private volatile bool _roundBuffer;
     public void SetRoundBuffer(bool enabled) => _roundBuffer = enabled;
     private int Retention => _roundBuffer ? Math.Max(_seconds, AceTracker.RoundSeconds) : _seconds;
+    private readonly Func<string, string, IEnumerable<string>, bool, Process> _launch;
+    private int _activeSaves;
+    private readonly TaskCompletionSource _savesDrained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private BufferSnapshot? _buffer;
     private int _disposed;
     private sealed record BufferSnapshot(long UpdatedAt, TimeSpan Duration, string Path, double Length);
@@ -52,18 +55,25 @@ public sealed class ReplayRecorder : IAsyncDisposable
 
     public ReplayRecorder(string ffmpeg, string cache, int seconds, IEnumerable<string> inputs,
         IEnumerable<string> encoding)
+        : this(ffmpeg, cache, seconds, inputs, encoding, launch: null)
+    {
+    }
+
+    internal ReplayRecorder(string ffmpeg, string cache, int seconds, IEnumerable<string> inputs,
+        IEnumerable<string> encoding, Func<string, string, IEnumerable<string>, bool, Process>? launch)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seconds);
         _ffmpeg = ffmpeg;
         _seconds = seconds;
+        _launch = launch ?? Launch;
         _directory = Directory.CreateDirectory(Path.Combine(cache, Guid.NewGuid().ToString("N"))).FullName;
         try
         {
-            _process = Launch(ffmpeg, _directory,
+            _process = _launch(ffmpeg, _directory,
                 ["-hide_banner", "-loglevel", "error", "-nostdin", ..inputs, ..encoding,
                 "-f", "segment", "-segment_format", "mpegts", "-segment_time", "1", "-segment_time_delta", "0.009",
                 "-reset_timestamps", "1", "-segment_list", "pipe:1", "-segment_list_type", "csv", "part%08d.ts"],
-                stdout: true);
+                true);
         }
         catch
         {
@@ -164,6 +174,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 throw new CaptureException("Wait for the first replay segment to finish.");
             foreach (var part in selected)
                 _pinnedSegments[part.File] = _pinnedSegments.GetValueOrDefault(part.File) + 1;
+            _activeSaves++;
             manifestPath = Path.Combine(_directory, $"clip-{Guid.NewGuid():N}.ffconcat");
         }
         finally { _gate.Release(); }
@@ -185,10 +196,10 @@ public sealed class ReplayRecorder : IAsyncDisposable
             using (new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
             temporaryClaimed = true;
 
-            using var mux = Launch(_ffmpeg, _directory,
+            using var mux = _launch(_ffmpeg, _directory,
                 ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-xerror", "-f", "concat", "-safe", "1",
                 "-i", Path.GetFileName(manifestPath), "-map", "0:v:0", "-map", "0:a?", "-c", "copy",
-                "-movflags", "+faststart", "-f", "mp4", temporary], stdout: false);
+                "-movflags", "+faststart", "-f", "mp4", temporary], false);
             if (OperatingSystem.IsWindows())
             {
                 // Stream copy is short-lived, but it can compete with the game during MP4 finalization.
@@ -243,6 +254,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
                     else
                         _pinnedSegments[part.File] = count - 1;
                 }
+                if (--_activeSaves == 0 && Volatile.Read(ref _disposed) != 0)
+                    _savesDrained.TrySetResult();
             }
             finally { _gate.Release(); }
         }
@@ -279,6 +292,15 @@ public sealed class ReplayRecorder : IAsyncDisposable
         try { await _ready.Task; }
         catch (Exception error) when (error is not OutOfMemoryException) { }
         _process.Dispose();
+        bool waitForSaves;
+        await _gate.WaitAsync();
+        try { waitForSaves = _activeSaves > 0; }
+        finally { _gate.Release(); }
+        if (waitForSaves)
+        {
+            try { await _savesDrained.Task.WaitAsync(TimeSpan.FromSeconds(30)); }
+            catch (TimeoutException) { }
+        }
         await _gate.WaitAsync();
         try { TryDeleteDirectory(_directory); }
         finally { _gate.Release(); }
@@ -339,7 +361,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
     }
 
-    internal static async Task<string> ReadErrorsAsync(Process process)
+    public static async Task<string> ReadErrorsAsync(Process process)
     {
         var messages = new Queue<string>();
         while (await process.StandardError.ReadLineAsync() is { } line)

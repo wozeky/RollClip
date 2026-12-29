@@ -305,7 +305,7 @@ public partial class MainWindow
                             return;
                         }
                     }
-                    finally { _archiveGate.Release(); }
+                    finally { ReleaseArchiveGate(); }
                 }
                 var destination = Path.Combine(_clipsPath, $"{T("Kırpılmış klip", "Trimmed clip")}-{editor.SavedId:N}.mp4");
                 File.Move(path, destination);

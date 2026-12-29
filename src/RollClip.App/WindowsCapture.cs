@@ -198,7 +198,8 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         }
     }
 
-    public (TimeSpan CpuTime, long WorkingSetBytes) SampleRecorderUsage() => _recorder!.SampleProcessUsage();
+    public (TimeSpan CpuTime, long WorkingSetBytes) SampleRecorderUsage() =>
+        _recorder is { } recorder ? recorder.SampleProcessUsage() : (TimeSpan.Zero, 0);
 
     public Task<string> SaveAsync(string destination, CancellationToken cancellationToken, int? requestedSeconds = null) =>
         _recorder!.SaveAsync(destination, cancellationToken, requestedSeconds);
@@ -224,14 +225,14 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     public static IReadOnlyList<CaptureWindow> Windows(nint excluded)
     {
         var windows = new List<CaptureWindow>();
+        var buffer = new char[512];
         EnumWindows((handle, _) =>
         {
             if (handle == excluded || !IsWindowVisible(handle) || IsIconic(handle))
                 return true;
-            var title = new StringBuilder(512);
-            if (GetWindowText(handle, title, title.Capacity) > 0 &&
-                !CaptureTargets.IsExcluded(ProcessName(handle)))
-                windows.Add(new CaptureWindow(handle, title.ToString()));
+            var length = GetWindowText(handle, buffer, buffer.Length);
+            if (length > 0 && !CaptureTargets.IsExcluded(ProcessName(handle)))
+                windows.Add(new CaptureWindow(handle, new string(buffer, 0, length)));
             return true;
         }, 0);
         return windows.OrderBy(window => window.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
@@ -239,11 +240,8 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
 
     internal sealed record CaptureWindow(nint Handle, string Title);
 
-    internal static uint ProcessId(nint window)
-    {
-        GetWindowThreadProcessId(window, out var processId);
-        return processId;
-    }
+    internal static uint ProcessId(nint window) =>
+        GetWindowThreadProcessId(window, out var processId) == 0 ? 0u : processId;
 
     public static nint ForegroundWindow => GetForegroundWindow();
 
@@ -274,5 +272,5 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(nint window, StringBuilder text, int capacity);
+    private static extern int GetWindowText(nint window, [Out] char[] text, int capacity);
 }

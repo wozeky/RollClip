@@ -176,7 +176,7 @@ public partial class MainWindow
         finally
         {
             _galleryMutating = false;
-            _archiveGate.Release();
+            ReleaseArchiveGate();
             RefreshButtons();
         }
     }

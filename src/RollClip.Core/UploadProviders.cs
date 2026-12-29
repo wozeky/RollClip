@@ -37,7 +37,7 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
             Provider.Litterbox => "https://litterbox.catbox.moe/resources/internals/api.php",
             Provider.Catbox => "https://catbox.moe/user/api.php",
             Provider.Gofile => "https://upload.gofile.io/uploadfile",
-            _ => throw new ArgumentOutOfRangeException(nameof(provider))
+            _ => throw new ArgumentOutOfRangeException(null, Id, "Unsupported upload provider.")
         };
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -59,7 +59,8 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
         video.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
         multipart.Add(video, (isLitterbox || isCatbox) ? "fileToUpload" : "file", "rollclip.mp4");
 
-        using var response = await http.PostAsync(endpoint, multipart, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = multipart };
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             int status = (int)response.StatusCode;
@@ -75,7 +76,7 @@ public sealed class FreeUploadProvider(HttpClient http, Provider provider) : IUp
             Provider.Litterbox => ParseLitterbox(body),
             Provider.Catbox => ParseCatbox(body),
             Provider.Gofile => ParseGofile(body),
-            _ => throw new ArgumentOutOfRangeException(nameof(provider))
+            _ => throw new ArgumentOutOfRangeException(null, Id, "Unsupported upload provider.")
         };
         return new UploadResult(link, new UploadTiming(video.BodyWrittenAt ?? watch.Elapsed, watch.Elapsed));
     }

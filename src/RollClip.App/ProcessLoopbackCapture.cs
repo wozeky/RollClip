@@ -12,6 +12,7 @@ internal sealed class ProcessLoopbackCapture(uint processId) : IWaveIn, IProcess
     private readonly TaskCompletionSource<RawAudioClient?> _activation = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _stop = new();
+    private readonly object _startGate = new();
     private Task? _worker;
     private const int BlockAlign = 8;
 
@@ -25,8 +26,11 @@ internal sealed class ProcessLoopbackCapture(uint processId) : IWaveIn, IProcess
 
     public void StartRecording()
     {
-        if (_worker is null)
-            _worker = Task.Run(Capture);
+        lock (_startGate)
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            _worker ??= Task.Run(Capture);
+        }
         _started.Task.GetAwaiter().GetResult();
     }
 
@@ -124,13 +128,21 @@ internal sealed class ProcessLoopbackCapture(uint processId) : IWaveIn, IProcess
         {
             operation.GetActivateResult(out var status, out var instance);
             Marshal.ThrowExceptionForHR(status);
+            RawAudioClient? client = null;
             try
             {
-                var client = RawAudioClient.FromActivatedObject(instance);
-                if (!_activation.TrySetResult(client))
-                    client.Dispose();
+                if (instance is null)
+                    throw new InvalidOperationException("Audio interface activation returned null.");
+                client = RawAudioClient.FromActivatedObject(instance);
+                if (_activation.TrySetResult(client))
+                    client = null;
             }
-            finally { Marshal.ReleaseComObject(instance); }
+            finally
+            {
+                client?.Dispose();
+                if (instance is not null)
+                    Marshal.ReleaseComObject(instance);
+            }
         }
         catch (Exception error) { _activation.TrySetException(error); }
     }

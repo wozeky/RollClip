@@ -103,4 +103,38 @@ public sealed class Mp4Tests
         }
         finally { File.Delete(file); }
     }
+
+    [Fact]
+    public void RejectsExcessiveBoxCountAndOutOfRangeVersion1Duration()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            // More than 4096 empty 8-byte 'free' boxes must bail out safely.
+            const int count = 4100;
+            var flood = new byte[count * 8];
+            for (var i = 0; i < count; i++)
+            {
+                var offset = i * 8;
+                BinaryPrimitives.WriteUInt32BigEndian(flood.AsSpan(offset), 8);
+                "free"u8.CopyTo(flood.AsSpan(offset + 4));
+            }
+            File.WriteAllBytes(file, flood);
+            Assert.Null(Mp4.ReadDuration(file));
+
+            // Version-1 mvhd with ticks near TimeSpan.MaxValue must return null instead of throwing.
+            var moov = new byte[48];
+            BinaryPrimitives.WriteUInt32BigEndian(moov, (uint)moov.Length);
+            "moov"u8.CopyTo(moov.AsSpan(4));
+            BinaryPrimitives.WriteUInt32BigEndian(moov.AsSpan(8), (uint)moov.Length - 8);
+            "mvhd"u8.CopyTo(moov.AsSpan(12));
+            moov[16] = 1; // version 1
+            BinaryPrimitives.WriteUInt32BigEndian(moov.AsSpan(36), 1); // scale = 1
+            BinaryPrimitives.WriteUInt64BigEndian(moov.AsSpan(40), (ulong)TimeSpan.MaxValue.TotalSeconds);
+            byte[] media = [0, 0, 0, 10, (byte)'m', (byte)'d', (byte)'a', (byte)'t', 0, 1];
+            File.WriteAllBytes(file, [.. moov, .. media]);
+            Assert.Null(Mp4.ReadDuration(file));
+        }
+        finally { File.Delete(file); }
+    }
 }

@@ -25,6 +25,7 @@ internal static class PerformanceProbe
 
     public static async Task<int> RunAsync(string ffmpeg, string directory)
     {
+        directory = Path.GetFullPath(directory);
         Directory.CreateDirectory(directory);
         var archive = new List<object>();
         foreach (var count in new[] { 100, 1000, 5000 })
@@ -111,7 +112,11 @@ internal static class PerformanceProbe
             scope = "Synthetic 720p30 + two generated audio tracks; software H.264. No physical microphone, Discord, real game, GPU or WPF hover measurements. Archive timings include durable disk flushes. Shared runner, no baseline comparison.",
             archive, recording, saves, exports };
         var result = JsonSerializer.Serialize(report, Json);
-        await File.WriteAllTextAsync(Path.Combine(directory, "performance.json"), result);
+        var reportPath = Path.GetFullPath(Path.Combine(directory, "performance.json"));
+        var directoryPrefix = Path.TrimEndingDirectorySeparator(directory) + Path.DirectorySeparatorChar;
+        if (!reportPath.StartsWith(directoryPrefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new IOException("Report path escapes the benchmark directory.");
+        await File.WriteAllTextAsync(reportPath, result);
         Console.WriteLine(result);
         return 0;
     }

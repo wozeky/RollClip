@@ -10,6 +10,7 @@ namespace RollClip.Core;
 public static partial class DiscordWebhook
 {
     private const long MaxBytes = 20 * 1024 * 1024;
+    private const int MaxResponseBytes = 256 * 1024;
 
     [GeneratedRegex(@"\Ahttps://discord\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_-]{20,200}/?\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -37,7 +38,8 @@ public static partial class DiscordWebhook
         if (video.Length is <= 0 or > MaxBytes)
             throw new IOException("Attachment must be between 1 byte and 20 MiB.");
 
-        using var metadata = await client.GetAsync(address, cancellationToken);
+        using var metadataRequest = new HttpRequestMessage(HttpMethod.Get, address);
+        using var metadata = await client.SendAsync(metadataRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         EnsureSuccess(metadata);
         using var webhook = await ParseJsonAsync(metadata.Content, cancellationToken);
         if (webhook.RootElement.ValueKind != JsonValueKind.Object ||
@@ -50,7 +52,8 @@ public static partial class DiscordWebhook
         file.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
         form.Add(file, "files[0]", "rollclip.mp4");
         form.Add(new StringContent("""{"allowed_mentions":{"parse":[]}}""", Encoding.UTF8, "application/json"), "payload_json");
-        using var response = await client.PostAsync(new UriBuilder(address!) { Query = "wait=true" }.Uri, form, cancellationToken);
+        using var uploadRequest = new HttpRequestMessage(HttpMethod.Post, new UriBuilder(address!) { Query = "wait=true" }.Uri) { Content = form };
+        using var response = await client.SendAsync(uploadRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         EnsureSuccess(response);
         using var result = await ParseJsonAsync(response.Content, cancellationToken);
         var root = result.RootElement;
@@ -65,7 +68,17 @@ public static partial class DiscordWebhook
         try
         {
             await using var body = await content.ReadAsStreamAsync(cancellationToken);
-            return await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[4096];
+            int read;
+            while ((read = await body.ReadAsync(chunk, cancellationToken)) > 0)
+            {
+                if (buffer.Length + read > MaxResponseBytes)
+                    throw new IOException("Webhook service returned an unreadable response.");
+                buffer.Write(chunk, 0, read);
+            }
+            buffer.Position = 0;
+            return await JsonDocument.ParseAsync(buffer, cancellationToken: cancellationToken);
         }
         catch (JsonException)
         {

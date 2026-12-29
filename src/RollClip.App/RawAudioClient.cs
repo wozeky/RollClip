@@ -44,8 +44,11 @@ internal sealed class RawAudioClient : IDisposable
 
     private RawAudioClient(IntPtr pAudioClient)
     {
+        if (pAudioClient == IntPtr.Zero)
+            throw new InvalidOperationException("IAudioClient pointer is null.");
         _pAudioClient = pAudioClient;
-        CacheVtable();
+        try { CacheVtable(); }
+        catch { Dispose(); throw; }
     }
 
     /// <summary>
@@ -61,6 +64,8 @@ internal sealed class RawAudioClient : IDisposable
             int hr = Marshal.QueryInterface(pUnk, in iid, out IntPtr pAudioClient);
             if (hr != 0)
                 throw new COMException($"QueryInterface for IAudioClient failed: 0x{hr:X8}", hr);
+            if (pAudioClient == IntPtr.Zero)
+                throw new InvalidOperationException("QueryInterface returned a null IAudioClient pointer.");
             // pAudioClient has an extra ref from QI — that's our ref, don't release it
             return new RawAudioClient(pAudioClient);
         }
@@ -73,6 +78,8 @@ internal sealed class RawAudioClient : IDisposable
     private void CacheVtable()
     {
         IntPtr vtable = Marshal.ReadIntPtr(_pAudioClient);
+        if (vtable == IntPtr.Zero)
+            throw new InvalidOperationException("IAudioClient vtable pointer is null.");
         _initialize = GetDelegate<InitializeDelegate>(vtable, 3);
         _start = GetDelegate<StartDelegate>(vtable, 10);
         _stop = GetDelegate<StopDelegate>(vtable, 11);
@@ -82,6 +89,8 @@ internal sealed class RawAudioClient : IDisposable
     private static T GetDelegate<T>(IntPtr vtable, int slot) where T : Delegate
     {
         IntPtr funcPtr = Marshal.ReadIntPtr(vtable, slot * IntPtr.Size);
+        if (funcPtr == IntPtr.Zero)
+            throw new InvalidOperationException($"COM vtable slot {slot} is null.");
         return Marshal.GetDelegateForFunctionPointer<T>(funcPtr);
     }
 
@@ -100,11 +109,9 @@ internal sealed class RawAudioClient : IDisposable
 
     public void Dispose()
     {
-        if (_pAudioClient != IntPtr.Zero)
-        {
-            Marshal.Release(_pAudioClient);
-            _pAudioClient = IntPtr.Zero;
-        }
+        var ptr = Interlocked.Exchange(ref _pAudioClient, IntPtr.Zero);
+        if (ptr != IntPtr.Zero)
+            Marshal.Release(ptr);
     }
 }
 
@@ -130,42 +137,50 @@ internal sealed class RawCaptureClient : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int GetNextPacketSizeDelegate(IntPtr @this, out uint pNumFramesInNextPacket);
 
-    private GetBufferDelegate? _getBuffer;
-    private ReleaseBufferDelegate? _releaseBuffer;
-    private GetNextPacketSizeDelegate? _getNextPacketSize;
+    private readonly GetBufferDelegate _getBuffer;
+    private readonly ReleaseBufferDelegate _releaseBuffer;
+    private readonly GetNextPacketSizeDelegate _getNextPacketSize;
 
     public RawCaptureClient(IntPtr pCaptureClient)
     {
+        if (pCaptureClient == IntPtr.Zero)
+            throw new InvalidOperationException("IAudioCaptureClient pointer is null.");
         _pCaptureClient = pCaptureClient;
-        IntPtr vtable = Marshal.ReadIntPtr(pCaptureClient);
-        _getBuffer = GetDelegate<GetBufferDelegate>(vtable, 3);
-        _releaseBuffer = GetDelegate<ReleaseBufferDelegate>(vtable, 4);
-        _getNextPacketSize = GetDelegate<GetNextPacketSizeDelegate>(vtable, 5);
+        try
+        {
+            IntPtr vtable = Marshal.ReadIntPtr(pCaptureClient);
+            if (vtable == IntPtr.Zero)
+                throw new InvalidOperationException("IAudioCaptureClient vtable pointer is null.");
+            _getBuffer = GetDelegate<GetBufferDelegate>(vtable, 3);
+            _releaseBuffer = GetDelegate<ReleaseBufferDelegate>(vtable, 4);
+            _getNextPacketSize = GetDelegate<GetNextPacketSizeDelegate>(vtable, 5);
+        }
+        catch { Dispose(); throw; }
     }
 
     private static T GetDelegate<T>(IntPtr vtable, int slot) where T : Delegate
     {
         IntPtr funcPtr = Marshal.ReadIntPtr(vtable, slot * IntPtr.Size);
+        if (funcPtr == IntPtr.Zero)
+            throw new InvalidOperationException($"COM vtable slot {slot} is null.");
         return Marshal.GetDelegateForFunctionPointer<T>(funcPtr);
     }
 
     public int GetBuffer(out IntPtr ppData, out uint numFramesToRead,
         out uint flags, out ulong devicePosition, out ulong qpcPosition)
-        => _getBuffer!(_pCaptureClient, out ppData, out numFramesToRead,
+        => _getBuffer(_pCaptureClient, out ppData, out numFramesToRead,
             out flags, out devicePosition, out qpcPosition);
 
     public int ReleaseBuffer(uint numFramesRead)
-        => _releaseBuffer!(_pCaptureClient, numFramesRead);
+        => _releaseBuffer(_pCaptureClient, numFramesRead);
 
     public int GetNextPacketSize(out uint numFramesInNextPacket)
-        => _getNextPacketSize!(_pCaptureClient, out numFramesInNextPacket);
+        => _getNextPacketSize(_pCaptureClient, out numFramesInNextPacket);
 
     public void Dispose()
     {
-        if (_pCaptureClient != IntPtr.Zero)
-        {
-            Marshal.Release(_pCaptureClient);
-            _pCaptureClient = IntPtr.Zero;
-        }
+        var ptr = Interlocked.Exchange(ref _pCaptureClient, IntPtr.Zero);
+        if (ptr != IntPtr.Zero)
+            Marshal.Release(ptr);
     }
 }

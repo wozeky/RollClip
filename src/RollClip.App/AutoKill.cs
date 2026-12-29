@@ -122,7 +122,7 @@ public partial class MainWindow
                         }
                         else if (count > 0 && capture.BufferedDuration is not null)
                             _killStreak.Add(new KillPulse(scanner.EventTime, true, count, scanner.Headshots));
-                    });
+                    }, System.Windows.Threading.DispatcherPriority.Normal, token);
                 }
             }
             catch (Exception ex)

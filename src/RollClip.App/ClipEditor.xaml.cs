@@ -36,8 +36,10 @@ public partial class ClipEditor : Window
     private static readonly Uri DiscordHome = new("https://discord.com/channels/@me");
     private static readonly HttpClient DiscordClient = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
-        Timeout = TimeSpan.FromMinutes(3)
+        Timeout = TimeSpan.FromMinutes(3),
+        MaxResponseContentBufferSize = 256 * 1024
     };
+    private HwndSource? _windowSource;
     private readonly Action<double[]> _storeBookmarks;
     private readonly bool _english;
     private double[] _bookmarks;
@@ -138,7 +140,10 @@ public partial class ClipEditor : Window
         base.OnSourceInitialized(args);
         WindowBackdrop.Apply(this, enableSystemBackdrop: false);
         if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            _windowSource = source;
             source.AddHook(PlayCaptionSound);
+        }
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs args) => WindowState = WindowState.Minimized;
@@ -397,8 +402,8 @@ public partial class ClipEditor : Window
                 if (lane < 0 && lanes.Count < 3) { lane = lanes.Count; lanes.Add(0); }
                 if (lane < 0) lane = 2;
                 lanes[lane] = left + mark.Width + 1;
-                Canvas.SetTop(mark, 16 * lane);
-                railHeight = Math.Max(railHeight, 16 * (lane + 1));
+                Canvas.SetTop(mark, 16.0 * lane);
+                railHeight = Math.Max(railHeight, 16.0 * (lane + 1));
             }
             BookmarkRail.Children.Add(mark);
         }
@@ -411,7 +416,7 @@ public partial class ClipEditor : Window
     {
         if (_lastExportPath is null)
             return;
-        try { Process.Start(new ProcessStartInfo(_lastExportPath) { UseShellExecute = true }); }
+        try { using var shell = Process.Start(new ProcessStartInfo(_lastExportPath) { UseShellExecute = true }); }
         catch (Exception error) when (error is IOException or Win32Exception)
         {
             Feedback.Text = EnglishUi.Choose(_english, "Dosya açılamadı. ", "Could not open file. ") + error.Message;
@@ -439,7 +444,9 @@ public partial class ClipEditor : Window
 
     private void OpenDiscord(Uri url)
     {
-        try { Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }); }
+        if (url.Scheme != Uri.UriSchemeHttps || !string.Equals(url.Host, "discord.com", StringComparison.OrdinalIgnoreCase))
+            return;
+        try { using var shell = Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }); }
         catch (Win32Exception)
         {
             Feedback.Text = EnglishUi.Choose(_english, "Sohbet bağlantısı açılamadı.", "Chat link could not be opened.");
@@ -903,6 +910,8 @@ public partial class ClipEditor : Window
     {
         _mediaReady = false;
         _timer.Stop();
+        _windowSource?.RemoveHook(PlayCaptionSound);
+        _windowSource = null;
         Preview.Close();
         base.OnClosed(args);
     }

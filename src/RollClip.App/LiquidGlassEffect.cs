@@ -421,7 +421,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
         nuint GetBufferSize();
     }
 
-    [DllImport("d3dcompiler_47.dll", CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
+    [DllImport("d3dcompiler_47.dll", CallingConvention = CallingConvention.StdCall, ExactSpelling = true, BestFitMapping = false, ThrowOnUnmappableChar = true)]
     private static extern int D3DCompile(
         byte[] pSrcData,
         nuint srcDataSize,

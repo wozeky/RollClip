@@ -33,4 +33,34 @@ public sealed class DuplicateClipsTests
         }
         finally { root.Delete(true); }
     }
+
+    [Fact]
+    public async Task SkipsFilesUnderSymbolicLinkAncestors()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var real = Directory.CreateDirectory(Path.Combine(root.FullName, "real"));
+            var link = Path.Combine(root.FullName, "link");
+            try { Directory.CreateSymbolicLink(link, real.FullName); }
+            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows()) { return; }
+            catch (IOException error) when (OperatingSystem.IsWindows() && error.HResult == unchecked((int)0x80070522)) { return; }
+
+            var direct = Path.Combine(real.FullName, "a.mp4");
+            var other = Path.Combine(root.FullName, "b.mp4");
+            File.WriteAllBytes(direct, [7, 8, 9]);
+            File.WriteAllBytes(other, [7, 8, 9]);
+
+            var directClip = new Clip(Guid.NewGuid(), direct, "direct", DateTimeOffset.UtcNow, 3, null);
+            var linkedClip = new Clip(Guid.NewGuid(), Path.Combine(link, "a.mp4"), "linked", DateTimeOffset.UtcNow, 3, null);
+            var otherClip = new Clip(Guid.NewGuid(), other, "other", DateTimeOffset.UtcNow, 3, null);
+
+            var matches = await DuplicateClips.ScanAsync([directClip, linkedClip, otherClip], CancellationToken.None);
+            Assert.Equal(2, matches.Count);
+            Assert.True(matches.ContainsKey(directClip.Id));
+            Assert.True(matches.ContainsKey(otherClip.Id));
+            Assert.False(matches.ContainsKey(linkedClip.Id));
+        }
+        finally { root.Delete(true); }
+    }
 }

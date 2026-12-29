@@ -57,4 +57,15 @@ public sealed class EditingTests
         var pending = saved with { PendingArchiveFolder = "old" };
         Assert.Equal(saved, pending.WithVerifiedBackup("current", now.AddMinutes(1)));
     }
+
+    [Fact]
+    public void TrimRejectsNullAndNormalizesNegativeZero()
+    {
+        Assert.False(ClipRange.TryRead(null!, "1", 5, out _, out _));
+        Assert.False(ClipRange.TryRead("0", null!, 5, out _, out _));
+        Assert.True(ClipRange.TryRead("-0", "1", 5, out var start, out var end));
+        Assert.Equal(0.0, start);
+        Assert.False(double.IsNegative(start));
+        Assert.Equal(1.0, end);
+    }
 }

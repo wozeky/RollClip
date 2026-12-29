@@ -33,12 +33,16 @@ for k, (src, crop) in dict(
     controls=("library", (233, 662, 747, 720)),
 ).items():
     pack(k, ui[src].crop(crop))
+for img in ui.values():
+    img.close()
 
 for name, image in textures().items():
     pack(name, image)
 
-pack("cap", Image.open("assets/keycap.webp"))
-texts = json.loads(open("copy.json").read())
+with Image.open("assets/keycap.webp") as cap:
+    pack("cap", cap)
+with open("copy.json", encoding="utf-8") as fp:
+    texts = json.load(fp)
 expected = set(
     "brand release tag line last saved one fps hardware coding game sound librarytitle cut nvidia seconds capture trimtitle sharetitle".split()
 )

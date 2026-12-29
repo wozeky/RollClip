@@ -153,7 +153,7 @@ public sealed class ClipStore
                 !IsManagedFile(clip, managedFolder) || !File.Exists(clip.FilePath) ||
                 !File.Exists(preparedPath) ||
                 string.Equals(preparedPath, Path.GetFullPath(clip.FilePath), PathComparison) ||
-                IsSymbolicLink(clip.FilePath) || IsSymbolicLink(preparedPath) ||
+                IsSymbolicLink(clip.FilePath) || HasSymbolicLinkAncestor(preparedPath) ||
                 Mp4.ReadDuration(preparedPath) is not { } duration)
                 return null;
             var updated = clip with
@@ -296,7 +296,7 @@ public sealed class ClipStore
         }
     }
 
-    internal static bool HasSymbolicLinkAncestor(string path)
+    public static bool HasSymbolicLinkAncestor(string path)
     {
         for (string? component = Path.GetFullPath(path); component is not null; component = Path.GetDirectoryName(component))
         {

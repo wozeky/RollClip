@@ -95,7 +95,7 @@ public static class ValorantVision
         Span<int> offsets = stackalloc int[11];
         for (int radius = 8; radius <= 14; radius += 2)
         {
-            for (int i = 0; i < 11; i++) offsets[i] = (int)Math.Round((i - 5) * radius / 5d);
+            for (int i = 0; i < 11; i++) offsets[i] = (int)Math.Round((i - 5) * (double)radius / 5d);
             for (int y = row - 4; y <= row + 4; y++)
             for (int x = 270; x < 539; x++)
             {

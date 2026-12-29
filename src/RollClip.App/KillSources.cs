@@ -35,7 +35,7 @@ internal static class KillSources
         using var stop = token.Register(() =>
         {
             try { decoder.Kill(); }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException or System.ComponentModel.Win32Exception) { }
         });
         var errors = decoder.StandardError.BaseStream.CopyToAsync(Stream.Null);
         try
@@ -56,8 +56,13 @@ internal static class KillSources
         finally
         {
             try { if (!decoder.HasExited) decoder.Kill(); }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            await decoder.WaitForExitAsync();
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException or System.ComponentModel.Win32Exception) { }
+            try
+            {
+                using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await decoder.WaitForExitAsync(exitTimeout.Token);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or ObjectDisposedException) { }
             await errors;
         }
     }
@@ -67,8 +72,11 @@ internal static class KillSources
 
     private static void Validate(string path, bool segment)
     {
-        if (!Path.IsPathFullyQualified(path) || new Uri(path).IsUnc ||
-            !Path.GetExtension(path).Equals(segment ? ".ts" : ".mp4", StringComparison.OrdinalIgnoreCase))
+        if (!Path.IsPathFullyQualified(path) ||
+            path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase) ||
+            new Uri(path).IsUnc ||
+            !Path.GetExtension(path).Equals(segment ? ".ts" : ".mp4", StringComparison.OrdinalIgnoreCase) ||
+            ClipStore.HasSymbolicLinkAncestor(path))
             throw new InvalidDataException("Expected a local replay.");
     }
 
@@ -163,7 +171,7 @@ internal static class KillSources
         private void Stop()
         {
             try { _decoder?.Kill(); }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException or System.ComponentModel.Win32Exception) { }
         }
 
         public async ValueTask DisposeAsync()
@@ -172,7 +180,12 @@ internal static class KillSources
             Stop();
             using var decoder = _decoder;
             _decoder = null;
-            await decoder.WaitForExitAsync();
+            try
+            {
+                using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await decoder.WaitForExitAsync(exitTimeout.Token);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or ObjectDisposedException) { }
             await _errors;
         }
     }
