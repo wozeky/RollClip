@@ -122,6 +122,89 @@ public sealed class ReplayRecorderTests
             recorder.SaveAsync(Path.Combine(root.Path, "clip.mp4"), CancellationToken.None));
     }
 
+    [Fact]
+    public async Task SaveAsyncDrainsBeforeDisposeDeletesDirectory()
+    {
+        using var root = new TempDir();
+        var captureDir = string.Empty;
+        var muxStarted = new TaskCompletionSource<Process>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var recorder = new ReplayRecorder("fake-ffmpeg", root.Path, 15, [], [],
+            (ffmpeg, workDir, args, captureStdout) =>
+            {
+                if (captureStdout)
+                {
+                    captureDir = workDir;
+                    var info = OperatingSystem.IsWindows()
+                        ? new ProcessStartInfo("cmd.exe", "/c echo part00000000.ts,0.000000,1.000000&findstr \"^\" >nul")
+                        : new ProcessStartInfo("/bin/sh", "-c \"echo part00000000.ts,0.000000,1.000000; cat >/dev/null\"");
+                    info.WorkingDirectory = workDir;
+                    info.UseShellExecute = false;
+                    info.CreateNoWindow = true;
+                    info.RedirectStandardInput = true;
+                    info.RedirectStandardOutput = true;
+                    info.RedirectStandardError = true;
+                    return Process.Start(info)!;
+                }
+
+                // Write a valid 1-second MP4 so ReplayRecorder.IsComplete passes after mux exits.
+                var output = args.Last();
+                File.WriteAllBytes(output, BuildMp4(1.0));
+                var muxInfo = OperatingSystem.IsWindows()
+                    ? new ProcessStartInfo("cmd.exe", "/c findstr \"^\" >nul")
+                    : new ProcessStartInfo("/bin/sh", "-c \"cat >/dev/null\"");
+                muxInfo.WorkingDirectory = workDir;
+                muxInfo.UseShellExecute = false;
+                muxInfo.CreateNoWindow = true;
+                muxInfo.RedirectStandardInput = true;
+                muxInfo.RedirectStandardError = true;
+                var mux = Process.Start(muxInfo)!;
+                muxStarted.TrySetResult(mux);
+                return mux;
+            });
+
+        using var readyTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await recorder.WaitUntilReadyAsync(readyTimeout.Token);
+        Assert.NotNull(recorder.BufferedDuration);
+        Assert.NotNull(recorder.LatestSample);
+
+        var destination = Path.Combine(root.Path, "saved.mp4");
+        var saveTask = recorder.SaveAsync(destination, CancellationToken.None);
+        var muxProcess = await muxStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(Directory.Exists(captureDir));
+
+        var disposeTask = recorder.DisposeAsync().AsTask();
+        // Give DisposeAsync a brief window to reach the drain wait; directory must stay alive.
+        await Task.Delay(100);
+        Assert.False(disposeTask.IsCompleted);
+        Assert.True(Directory.Exists(captureDir));
+
+        // Release the simulated mux process so SaveAsync finishes cleanly before directory removal.
+        muxProcess.StandardInput.Close();
+        var saved = await saveTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await disposeTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(destination, saved);
+        Assert.True(File.Exists(destination));
+        Assert.False(Directory.Exists(captureDir));
+    }
+
+    private static byte[] BuildMp4(double seconds)
+    {
+        var bytes = new byte[45];
+        var span = bytes.AsSpan();
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span, 36);
+        "moov"u8.CopyTo(span[4..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[8..], 28);
+        "mvhd"u8.CopyTo(span[12..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[28..], 1000);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[32..], (uint)(seconds * 1000));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span[36..], 9);
+        "mdat"u8.CopyTo(span[40..]);
+        bytes[44] = 1;
+        return bytes;
+    }
+
     private sealed class TempDir : IDisposable
     {
         public string Path { get; } = Directory.CreateTempSubdirectory("rollclip-recorder-").FullName;

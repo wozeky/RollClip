@@ -105,6 +105,29 @@ public sealed class DiscordWebhookTests
         }
     }
 
+    [Fact]
+    public async Task RejectsOversizedMetadataAndUploadResponses()
+    {
+        Assert.True(DiscordWebhook.TryReadAddress(Address, out var valid));
+        using var video = new MemoryStream([1, 2, 3]);
+        var oversized = new string('a', 256 * 1024 + 1);
+
+        using (var bigMetadata = new HttpClient(new StaticHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(oversized) })))
+        {
+            await Assert.ThrowsAsync<IOException>(() =>
+                DiscordWebhook.SendAsync(bigMetadata, valid!, video, CancellationToken.None));
+        }
+
+        using (var bigUpload = new HttpClient(new StaticHandler(req => req.Method == HttpMethod.Get
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"guild_id":"123"}""") }
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(oversized) })))
+        {
+            await Assert.ThrowsAsync<IOException>(() =>
+                DiscordWebhook.SendAsync(bigUpload, valid!, video, CancellationToken.None));
+        }
+    }
+
     private sealed class StaticHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>

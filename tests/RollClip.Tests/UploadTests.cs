@@ -70,6 +70,19 @@ public sealed class UploadTests : IDisposable
     }
 
     [Fact]
+    public async Task RejectsOversizedResponses()
+    {
+        var clip = await CreateLocalClip();
+        var oversized = new string('x', 65537);
+        using var client = new HttpClient(new MockHttp(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(oversized)
+        })));
+        await Assert.ThrowsAsync<UploadException>(() =>
+            new FreeUploadProvider(client, Provider.Litterbox).UploadAsync(clip.FilePath, 0, null, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task PermanentFailurePreservesTheLocalFileAndCanBeRetriedWithAnotherProvider()
     {
         var clip = await CreateLocalClip();

@@ -214,6 +214,33 @@ public sealed class ClipStoreTests
     }
 
     [Fact]
+    public void ReplaceLocalRejectsPreparedFileUnderSymbolicLinkAncestor()
+    {
+        using var root = new TemporaryDirectory();
+        var managed = Directory.CreateDirectory(Path.Combine(root.Path, "clips")).FullName;
+        var real = Directory.CreateDirectory(Path.Combine(root.Path, "real"));
+        var link = Path.Combine(root.Path, "link");
+        try { Directory.CreateSymbolicLink(link, real.FullName); }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows()) { return; }
+        catch (IOException error) when (OperatingSystem.IsWindows() && error.HResult == unchecked((int)0x80070522)) { return; }
+
+        var original = Path.Combine(managed, "match.mp4");
+        var preparedReal = Path.Combine(real.FullName, "trimmed.mp4");
+        var preparedLinked = Path.Combine(link, "trimmed.mp4");
+        File.WriteAllBytes(original, BuildMp4(5.0));
+        File.WriteAllBytes(preparedReal, BuildMp4(2.5));
+
+        var store = new ClipStore(Path.Combine(root.Path, "library.json"));
+        var clip = new Clip(Guid.NewGuid(), original, "Match", DateTimeOffset.UtcNow, new FileInfo(original).Length,
+            TimeSpan.FromSeconds(5));
+        store.Add(clip);
+
+        Assert.Null(store.ReplaceLocal(clip.Id, preparedLinked, managed, [], null));
+        Assert.Equal(TimeSpan.FromSeconds(5.0), Mp4.ReadDuration(original));
+        Assert.True(File.Exists(preparedReal));
+    }
+
+    [Fact]
     public void ToleratesDuplicateAndNullEntriesInLibraryAndHandlesMissingRecoveryDir()
     {
         using var root = new TemporaryDirectory();
