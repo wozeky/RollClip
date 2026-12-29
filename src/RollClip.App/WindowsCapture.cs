@@ -18,8 +18,9 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     public string Source { get; private set; } = "";
     public string FallbackDetails { get; private set; } = "";
     public (int Width, int Height, int Fps) VideoFormat { get; private set; }
+    public int BitrateMbps { get; private set; }
     public string FormatLabel => FormattableString.Invariant(
-        $"{VideoFormat.Width}x{VideoFormat.Height} @ {VideoFormat.Fps} FPS");
+        $"{VideoFormat.Width}x{VideoFormat.Height} @ {VideoFormat.Fps} FPS · {BitrateMbps} Mbps");
     private string? _audioWarning;
     public string AudioStatus => string.Join(" · ", new[] { _audioWarning }.Concat(_audio.Select(feed => feed.Status)).OfType<string>());
     public bool SeparateMicrophone { get; private set; }
@@ -38,7 +39,8 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
 
     public async Task StartAsync(nint window, string cache, int seconds, bool desktopAudio, bool microphone,
         CancellationToken cancellationToken, RecordingQuality quality = RecordingQuality.High, bool gameOnlyAudio = false,
-        CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null)
+        CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null,
+        CustomRecordingSettings? custom = null, bool english = true)
     {
         var executable = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
         if (!File.Exists(executable))
@@ -51,22 +53,29 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         var handle = unchecked((ulong)(nuint)window).ToString(CultureInfo.InvariantCulture);
         if (CaptureTargets.IsExcluded(ProcessName(window)))
             throw new CaptureException("Launcher or anti-cheat windows cannot be captured.");
+
+        var sourceSize = method == CaptureMethod.Dxgi ? PrimaryDisplaySize() : WindowPixelSize(window);
+        var format = RecordingFormat.Resolve(quality, custom, sourceSize);
+        var attempts = CapturePipeline.BuildAttempts(method, handle, format, sourceSize);
         var wgcUnavailable = false;
-        var methods = method == CaptureMethod.Auto ? new[] { CaptureMethod.Wgc, CaptureMethod.Gdi } : [method];
-        var hardwareEncoders = new[] { "h264_nvenc", "h264_amf", "h264_qsv", "h264_mf" };
-        var attempts = methods.SelectMany(source => (source == CaptureMethod.Gdi ? ["h264_mf"] : hardwareEncoders)
-            .Select(encoder => (source, encoder)));
-        foreach (var (source, encoder) in attempts)
+        var dxgiUnavailable = false;
+        var gdiSoftwareOnly = false;
+        var unavailableEncoders = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var attempt in attempts)
         {
+            var source = attempt.Source;
+            var encoder = attempt.Encoder;
             var wgc = source == CaptureMethod.Wgc;
             var dxgi = source == CaptureMethod.Dxgi;
-            if (wgc && wgcUnavailable)
+            var gdi = source == CaptureMethod.Gdi;
+            if ((wgc && wgcUnavailable) || (dxgi && dxgiUnavailable))
                 continue;
-            var software = encoder == "h264_mf";
-            var (width, height, fps, mbps, maxMbps) = RecordingFormat.Select(quality, software);
-            var bitrate = FormattableString.Invariant($"{mbps}M");
-            var maxRate = FormattableString.Invariant($"{maxMbps}M");
-            var fpsArg = fps.ToString(CultureInfo.InvariantCulture);
+            if (unavailableEncoders.Contains(encoder))
+                continue;
+            if (method == CaptureMethod.Auto && gdi && gdiSoftwareOnly && encoder != "h264_mf")
+                continue;
+
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             startup.CancelAfter(TimeSpan.FromSeconds(12));
             try
@@ -113,36 +122,12 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
 
                 // Video packets can own raw frames. Keep this queue short independently of audio buffering.
                 var inputs = new List<string> { "-thread_queue_size", "8" };
-                if (wgc)
-                    inputs.AddRange(["-f", "lavfi", "-i",
-                        FormattableString.Invariant(
-                            $"gfxcapture=hwnd={handle}:max_framerate={fps}:width={width}:height={height}:resize_mode=scale_aspect:display_border=1")]);
-                else if (dxgi)
-                    inputs.AddRange(["-f", "lavfi", "-i", $"ddagrab=output_idx=0:framerate={fpsArg}:draw_mouse=0"]);
-                else
-                    inputs.AddRange(["-f", "gdigrab", "-framerate", fpsArg, "-draw_mouse", "0", "-i", $"hwnd={handle}"]);
+                inputs.AddRange(attempt.VideoInputs);
                 foreach (var feed in _audio)
                     inputs.AddRange(feed.Arguments);
 
                 var args = new List<string> { "-map", "0:v:0" };
-                var scale = FormattableString.Invariant(
-                    $"scale={width}:{height}:flags=bilinear:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2");
-                if (dxgi)
-                    args.AddRange(["-vf", $"hwdownload,format=bgra,{scale},format=nv12"]);
-                if (encoder == "h264_nvenc")
-                    args.AddRange(["-c:v", encoder, "-preset", "p4", "-tune", "ll", "-rc", "cbr"]);
-                else if (encoder == "h264_amf")
-                    args.AddRange(["-c:v", encoder, "-usage", "lowlatency", "-quality", "speed", "-rc", "cbr"]);
-                else
-                {
-                    if (!dxgi)
-                        args.AddRange(["-vf", wgc ? "hwdownload,format=bgra,format=nv12" : $"{scale},format=nv12"]);
-                    args.AddRange(["-c:v", encoder]);
-                    if (software)
-                        args.AddRange(["-hw_encoding", "0"]);
-                }
-                args.AddRange(["-r", fpsArg, "-fps_mode", "cfr", "-b:v", bitrate, "-maxrate", maxRate, "-bufsize", maxRate,
-                    "-g", fpsArg, "-bf", "0", "-force_key_frames", "expr:gte(t,n_forced)"]);
+                args.AddRange(attempt.VideoArgs);
                 for (var index = 0; index < _audio.Count; index++)
                 {
                     args.AddRange(["-map", FormattableString.Invariant($"{index + 1}:a:0")]);
@@ -157,7 +142,10 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                 _recorder = new ReplayRecorder(executable, cache, seconds, inputs, args);
                 await _recorder.WaitUntilReadyAsync(startup.Token);
                 Source = wgc ? "Windows Graphics Capture" : dxgi ? "DXGI · Output 0" : "Windows GDI";
-                VideoFormat = (width, height, fps);
+                var actualWidth = format.Width > 0 ? format.Width : sourceSize?.Width ?? 0;
+                var actualHeight = format.Height > 0 ? format.Height : sourceSize?.Height ?? 0;
+                VideoFormat = (actualWidth, actualHeight, format.Fps);
+                BitrateMbps = format.Mbps;
                 Encoder = encoder switch
                 {
                     "h264_nvenc" => "NVIDIA NVENC",
@@ -174,9 +162,20 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                 var details = error is OperationCanceledException
                     ? "First frames did not arrive in time. Keep the selected window visible."
                     : error.Message;
-                if (wgc && details.Contains("Failed to create D3D11VA device", StringComparison.Ordinal))
-                    wgcUnavailable = true;
-                errors.Add($"{source}/{encoder} · {details}");
+                if (CapturePipeline.IsDeviceUnavailable(details))
+                {
+                    if (wgc)
+                    {
+                        wgcUnavailable = true;
+                        gdiSoftwareOnly = true;
+                    }
+                    else if (dxgi)
+                        dxgiUnavailable = true;
+                }
+                else if (CapturePipeline.IsEncoderUnavailable(encoder, details))
+                    unavailableEncoders.Add(encoder);
+                var modeLabel = attempt.ZeroCopy ? "gpu" : "cpu-transfer";
+                errors.Add($"{source}/{encoder}/{modeLabel} · {details}");
                 FallbackDetails = string.Join(Environment.NewLine, errors);
             }
             catch
@@ -185,7 +184,25 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                 throw;
             }
         }
-        throw new CaptureException("Could not start Windows capture.\n" + string.Join("\n", errors));
+
+        throw new CaptureException(RecordingFormat.DescribeUnsupported(quality, custom, format, method, english));
+    }
+
+    private static (int Width, int Height)? WindowPixelSize(nint window)
+    {
+        if (GetClientRect(window, out var client) && client.Right - client.Left >= 2 && client.Bottom - client.Top >= 2)
+            return (client.Right - client.Left, client.Bottom - client.Top);
+        if (GetWindowRect(window, out var rect) && rect.Right - rect.Left >= 2 && rect.Bottom - rect.Top >= 2)
+            return (rect.Right - rect.Left, rect.Bottom - rect.Top);
+        return null;
+    }
+
+    private static (int Width, int Height)? PrimaryDisplaySize()
+    {
+        var mode = new DevMode { dmSize = (ushort)Marshal.SizeOf<DevMode>() };
+        if (EnumDisplaySettingsW(null, -1, ref mode) && mode.dmPelsWidth >= 2 && mode.dmPelsHeight >= 2)
+            return ((int)mode.dmPelsWidth, (int)mode.dmPelsHeight);
+        return null;
     }
 
     private void TryAddAudio(Func<IWaveIn> create, int gain, string label, DataFlow? defaultFlow = null, bool canReopen = true)
@@ -263,6 +280,49 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DevMode
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmDeviceName;
+        public ushort dmSpecVersion;
+        public ushort dmDriverVersion;
+        public ushort dmSize;
+        public ushort dmDriverExtra;
+        public uint dmFields;
+        public int dmPositionX;
+        public int dmPositionY;
+        public uint dmDisplayOrientation;
+        public uint dmDisplayFixedOutput;
+        public short dmColor;
+        public short dmDuplex;
+        public short dmYResolution;
+        public short dmTTOption;
+        public short dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string dmFormName;
+        public ushort dmLogPixels;
+        public uint dmBitsPerPel;
+        public uint dmPelsWidth;
+        public uint dmPelsHeight;
+        public uint dmDisplayFlags;
+        public uint dmDisplayFrequency;
+        public uint dmICMMethod;
+        public uint dmICMIntent;
+        public uint dmMediaType;
+        public uint dmDitherType;
+        public uint dmReserved1;
+        public uint dmReserved2;
+        public uint dmPanningWidth;
+        public uint dmPanningHeight;
+    }
+
     private delegate bool EnumWindowsProc(nint handle, nint parameter);
 
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, nint parameter);
@@ -271,6 +331,10 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(nint window, out Rect rect);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplaySettingsW(string? deviceName, int modeNum, ref DevMode devMode);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(nint window, [Out] char[] text, int capacity);
 }

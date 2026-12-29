@@ -46,10 +46,19 @@
  <!-- Settings Panel -->
  <sys:String x:Key="Str_SectionCapture">KAYIT</sys:String>
  <sys:String x:Key="Str_RecordingQuality">Kayıt kalitesi</sys:String>
- <sys:String x:Key="Str_RecordingQualityTip">Yazılımsal kodlayıcı 720p30 ile sınırlıdır.</sys:String>
+ <sys:String x:Key="Str_RecordingQualityTip">Kaynak çözünürlüğün üstüne büyütme yapmaz. Desteklenmeyen biçimler sessizce düşürülmez, açık hata gösterilir.</sys:String>
  <sys:String x:Key="Str_QualityHigh">Yüksek · 1080p60</sys:String>
  <sys:String x:Key="Str_QualityBalanced">Dengeli · 1080p30</sys:String>
  <sys:String x:Key="Str_QualityLight">Hafif · 720p30</sys:String>
+ <sys:String x:Key="Str_QualityCustom">Özel…</sys:String>
+ <sys:String x:Key="Str_CustomResolution">Maks. çözünürlük</sys:String>
+ <sys:String x:Key="Str_ResolutionNative">Doğal</sys:String>
+ <sys:String x:Key="Str_CustomFps">Kare hızı</sys:String>
+ <sys:String x:Key="Str_CustomBitrate">Bit hızı</sys:String>
+ <sys:String x:Key="Str_BitrateAuto">Otomatik</sys:String>
+ <sys:String x:Key="Str_BitrateManual">Manuel</sys:String>
+ <sys:String x:Key="Str_BitrateManualLabel">Hedef bit hızı (Mbps)</sys:String>
+ <sys:String x:Key="Str_BitrateManualAria">Manuel bit hızı (Mbps)</sys:String>
  <sys:String x:Key="Str_CaptureMethod">Yakalama yöntemi</sys:String>
  <sys:String x:Key="Str_MethodAuto">Otomatik · WGC → GDI</sys:String>
  <sys:String x:Key="Str_MethodWgc">WGC · Pencere</sys:String>

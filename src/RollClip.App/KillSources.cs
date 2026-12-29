@@ -143,9 +143,10 @@ internal static class KillSources
         {
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
                 FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            if (stream.Length is < 188 or > 8388608) return 0;
+            const int maxSegmentBytes = 33_554_432;
+            if (stream.Length is < 188 or > maxSegmentBytes) return 0;
             int length = (int)stream.Length;
-            if (_input.Length < length) _input = new byte[Math.Max(length, Math.Min(8388608, length * 2))];
+            if (_input.Length < length) _input = new byte[Math.Max(length, Math.Min(maxSegmentBytes, length * 2))];
             await stream.ReadExactlyAsync(_input.AsMemory(0, length), token);
             return length;
         }

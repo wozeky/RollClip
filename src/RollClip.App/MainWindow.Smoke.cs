@@ -309,6 +309,28 @@ public partial class MainWindow
                 || !ReplayKeyChoice.IsVisible || SettingsPanel.HasAnimatedProperties || SettingsPanel.RenderTransform.HasAnimatedProperties)
                 throw new InvalidOperationException("Settings navigation failed.");
             ReplayKeyChoice.SelectedIndex = 3; // F9
+            RecordingQualityChoice.SelectedIndex = (int)RecordingQuality.Custom;
+            CustomResolutionChoice.SelectedIndex = (int)RecordingResolution.P1440;
+            CustomFpsChoice.SelectedIndex = 2; // 120 FPS
+            CustomBitrateMode.SelectedIndex = 1; // Manual
+            CustomBitrateBox.Text = "45";
+            UpdateLayout();
+            if (!CustomQualityPanel.IsVisible || !CustomBitrateBox.IsVisible)
+                throw new InvalidOperationException("Custom quality panel did not expand.");
+            foreach (FrameworkElement control in new FrameworkElement[]
+                     { CustomQualityPanel, CustomResolutionChoice, CustomFpsChoice, CustomBitrateMode, CustomBitrateBox, CustomQualityHint })
+            {
+                if (control.ActualWidth <= 0 || control.ActualHeight <= 0)
+                    throw new InvalidOperationException($"Custom quality control did not measure: {control.Name}");
+                var rightEdge = control.TransformToAncestor(SettingsCaptureSection).Transform(new Point(control.ActualWidth, 0)).X;
+                if (rightEdge > SettingsCaptureSection.ActualWidth + 1.0)
+                    throw new InvalidOperationException($"Custom quality control overflowed horizontally: {control.Name}");
+            }
+            ExportPng("settings-custom");
+            if (!SaveSettings() ||
+                AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
+                    { Quality: RecordingQuality.Custom, CustomQuality: { Resolution: RecordingResolution.P1440, Fps: 120, BitrateMbps: 45 } })
+                throw new InvalidOperationException("Custom recording quality settings did not persist.");
             RecordingQualityChoice.SelectedIndex = (int)RecordingQuality.Light;
             var backupFolder = Path.Combine(_root, "backup");
             ArchiveFolderBox.Text = backupFolder;

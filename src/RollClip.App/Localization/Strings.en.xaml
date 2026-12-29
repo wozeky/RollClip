@@ -46,10 +46,19 @@
  <!-- Settings Panel -->
  <sys:String x:Key="Str_SectionCapture">CAPTURE</sys:String>
  <sys:String x:Key="Str_RecordingQuality">Recording quality</sys:String>
- <sys:String x:Key="Str_RecordingQualityTip">Software capture is limited to 720p30.</sys:String>
+ <sys:String x:Key="Str_RecordingQualityTip">Never upscales above source resolution. Unsupported formats show an error instead of downgrading silently.</sys:String>
  <sys:String x:Key="Str_QualityHigh">High · 1080p60</sys:String>
  <sys:String x:Key="Str_QualityBalanced">Balanced · 1080p30</sys:String>
  <sys:String x:Key="Str_QualityLight">Light · 720p30</sys:String>
+ <sys:String x:Key="Str_QualityCustom">Custom…</sys:String>
+ <sys:String x:Key="Str_CustomResolution">Max resolution</sys:String>
+ <sys:String x:Key="Str_ResolutionNative">Native</sys:String>
+ <sys:String x:Key="Str_CustomFps">Frame rate</sys:String>
+ <sys:String x:Key="Str_CustomBitrate">Bitrate</sys:String>
+ <sys:String x:Key="Str_BitrateAuto">Auto</sys:String>
+ <sys:String x:Key="Str_BitrateManual">Manual</sys:String>
+ <sys:String x:Key="Str_BitrateManualLabel">Target bitrate (Mbps)</sys:String>
+ <sys:String x:Key="Str_BitrateManualAria">Manual bitrate in Mbps</sys:String>
  <sys:String x:Key="Str_CaptureMethod">Capture method</sys:String>
  <sys:String x:Key="Str_MethodAuto">Auto · WGC → GDI</sys:String>
  <sys:String x:Key="Str_MethodWgc">WGC · Window</sys:String>

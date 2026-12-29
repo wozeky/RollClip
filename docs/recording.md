@@ -20,11 +20,18 @@ For the selected quality profile, RollClip attempts hardware H.264 encoders in o
 3. **Intel Quick Sync** (`h264_qsv`)
 
 Profiles target:
-- **High:** `1080p60` at `12 Mbps`
+- **High (default):** `1080p60` at `12 Mbps`
 - **Balanced:** `1080p30` at `8 Mbps`
 - **Light:** `720p30` at `4 Mbps`
+- **Custom:** height cap `720p`, `1080p`, `1440p`, `4K (2160p)`, or `Native`, at `30`, `60`, `120`, or `144 FPS`, with automatic pixel-area/FPS bitrate scaling or manual `2–150 Mbps`
 
-If no hardware encoder opens, RollClip falls back to software Media Foundation (`h264_mf`) at `720p30`. When automatic capture method selection is active and WGC fails to open, RollClip falls back to GDI + Media Foundation for the same `HWND` (skipping redundant WGC encoder attempts once WGC initialization fails). Raw video queues are bounded to 8 packets. Explicit WGC or GDI selections stay on that method instead of silently switching. Full-display **DXGI** (`ddagrab`) captures the primary display output and requires explicit user confirmation. SDR video remains H.264, and no code is injected into the game process.
+RollClip never upscales above the captured window or display dimensions and preserves aspect ratio (including ultrawide displays such as `2560x1080`, `3440x1440`, and `5120x1440`). No GPU model allowlists artificially lock options.
+
+For **WGC** (`gfxcapture`) and **DXGI** (`ddagrab`), RollClip attempts GPU-resident zero-copy paths first (direct `d3d11` input for NVENC/AMF, `hwmap=mode=direct:derive_device=qsv` for QSV, plus GPU scaling via `gfxcapture` / `scale_d3d11` / `scale_qsv` when downscaling). If a driver rejects zero-copy or GPU scaling, it falls back to a system-memory transfer at the **same** requested resolution, FPS, and bitrate.
+
+Software Media Foundation (`h264_mf`) fallback is used only when it can satisfy the requested quality without silently downgrading (up to `1080p60`, preserving existing `Light`, `Balanced`, and `High` behavior). If no encoder accepts the requested format (for example, `1440p`, `4K`, `120/144 FPS`, or super-ultrawide native capture where hardware H.264 fails), RollClip reports a clear error with concrete alternatives instead of silently lowering quality. Raw video queues are bounded to 8 packets. Explicit WGC, DXGI, or GDI selections stay on that method instead of silently switching. Full-display **DXGI** (`ddagrab`) captures the primary display output and requires explicit user confirmation. SDR video remains H.264, and no code is injected into the game process.
+
+In the clip editor, **Original quality** exports preserve source bitrate instead of capping at `12 Mbps`, use lossless stream copy for full clips or keyframe-aligned cuts without edit lists, and attempt `h264_nvenc` → `h264_amf` → `h264_qsv` → `h264_mf` when frame-accurate re-encoding or audio mixing is required (automatically falling back to the next encoder if a hardware encoder rejects a resolution or is unavailable).
 
 `ReplayRecorder` writes roughly 1-second keyframe-aligned MPEG-TS segments. Only segments reported as closed by FFmpeg are indexed into the ring buffer, and segments outside the configured window are deleted once no save operation is pinning them. Triggering a clip hotkey (`F8` or a custom shortcut) pins the selected segments and muxes them directly into an MP4 without re-encoding (running at below-normal process priority on Windows). Clips are added to the library and optional upload queue only after muxing finishes and the output MP4 validates cleanly. Exact save latency and clip duration depend on segment closure and keyframe alignment.
 

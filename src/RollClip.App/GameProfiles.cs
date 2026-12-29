@@ -31,13 +31,88 @@ public partial class MainWindow
         }
     }
 
+    private RecordingQuality SelectedRecordingQuality => RecordingQualityChoice.SelectedIndex is >= 0 and <= 3
+        ? (RecordingQuality)RecordingQualityChoice.SelectedIndex : RecordingQuality.High;
+
+    private CustomRecordingSettings ReadCustomRecordingSettings()
+    {
+        var resolution = CustomResolutionChoice.SelectedIndex is >= 0 and <= 4
+            ? (RecordingResolution)CustomResolutionChoice.SelectedIndex : RecordingResolution.P1080;
+        var fps = CustomFpsChoice.SelectedIndex is >= 0 and < 4
+            ? CustomRecordingSettings.FpsOptions[CustomFpsChoice.SelectedIndex] : 60;
+        int? bitrate = null;
+        if (CustomBitrateMode.SelectedIndex == 1 &&
+            int.TryParse(CustomBitrateBox.Text, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsed) &&
+            parsed is >= CustomRecordingSettings.MinManualMbps and <= CustomRecordingSettings.MaxManualMbps)
+            bitrate = parsed;
+        return new CustomRecordingSettings(resolution, fps, bitrate);
+    }
+
+    private void ApplyCustomQualityControls(CustomRecordingSettings? custom)
+    {
+        var normalized = (custom ?? CustomRecordingSettings.Default).Normalize();
+        CustomResolutionChoice.SelectedIndex = (int)normalized.Resolution;
+        CustomFpsChoice.SelectedIndex = normalized.Fps switch { 30 => 0, 120 => 2, 144 => 3, _ => 1 };
+        if (normalized.BitrateMbps is { } manual)
+        {
+            CustomBitrateMode.SelectedIndex = 1;
+            CustomBitrateBox.Text = manual.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            CustomBitrateMode.SelectedIndex = 0;
+            CustomBitrateBox.Text = RecordingFormat.Resolve(RecordingQuality.Custom, normalized)
+                .Mbps.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        UpdateQualitySummary();
+    }
+
+    private void RecordingQuality_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs args) =>
+        UpdateQualitySummary();
+
+    private void CustomQuality_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs args) =>
+        UpdateQualitySummary();
+
+    private void CustomBitrate_Changed(object sender, System.Windows.Controls.TextChangedEventArgs args) =>
+        UpdateQualitySummary();
+
+    private void UpdateQualitySummary()
+    {
+        if (RecordingQualityChoice is null || CustomQualityPanel is null || QualitySpecReadout is null)
+            return;
+        var quality = SelectedRecordingQuality;
+        var isCustom = quality == RecordingQuality.Custom;
+        CustomQualityPanel.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+        var isManual = CustomBitrateMode.SelectedIndex == 1;
+        CustomBitrateBox.IsEnabled = isManual;
+        if (CustomBitrateManualPanel is not null)
+            CustomBitrateManualPanel.Visibility = isManual ? Visibility.Visible : Visibility.Collapsed;
+
+        var custom = isCustom ? ReadCustomRecordingSettings() : null;
+        QualitySpecReadout.Text = RecordingFormat.FormatSummary(quality, custom, _settings.English);
+        if (!isCustom || CustomQualityHint is null)
+            return;
+        var resolved = RecordingFormat.Resolve(RecordingQuality.Custom, custom);
+        var resText = RecordingFormat.ResolutionLabel(custom!.Resolution, _settings.English);
+        var bitrateText = custom.BitrateMbps is { } manual
+            ? $"{manual} Mbps"
+            : custom.Resolution == RecordingResolution.Native
+                ? T("Otomatik (pencere boyutuna göre ölçeklenir)", "Auto (scales to window size)")
+                : T($"Otomatik (~{resolved.Mbps} Mbps)", $"Auto (~{resolved.Mbps} Mbps)");
+        CustomQualityHint.Text = T(
+            $"{resText} · {custom.Fps} FPS · {bitrateText}. Kaynak çözünürlüğün üstüne büyütme yapılmaz; en-boy oranı korunur.",
+            $"{resText} · {custom.Fps} FPS · {bitrateText}. Never upscales above source resolution; aspect ratio preserved.");
+    }
+
     private CaptureProfile ProfileFor(nint window)
     {
         var process = WindowsCapture.ProcessName(window);
         if (process is not null && _gameProfiles.TryGetValue(process, out var profile))
             return profile;
         return new CaptureProfile(_settings.Quality, _settings.ReplaySeconds, _settings.DesktopAudio,
-            _settings.Microphone, _settings.GameOnlyAudio, _settings.Method, _settings.Game, Audio: _settings.Audio);
+            _settings.Microphone, _settings.GameOnlyAudio, _settings.Method, _settings.Game, Audio: _settings.Audio,
+            Custom: _settings.Quality == RecordingQuality.Custom ? _settings.CustomQuality : null);
     }
 
     private bool CanStartAutomatically(nint window)
@@ -66,14 +141,24 @@ public partial class MainWindow
             StatusMessage.Text = EnglishUi.Choose(_settings.English, "Önce ana ekrandan bir oyun penceresi seçin.", "Select a game window on the home screen first.");
             return;
         }
-        var quality = RecordingQualityChoice.SelectedIndex is >= 0 and <= 2
-            ? (RecordingQuality)RecordingQualityChoice.SelectedIndex : RecordingQuality.High;
+        var quality = SelectedRecordingQuality;
+        if (quality == RecordingQuality.Custom && CustomBitrateMode.SelectedIndex == 1 &&
+            (!int.TryParse(CustomBitrateBox.Text, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var manualMbps) ||
+             manualMbps is < CustomRecordingSettings.MinManualMbps or > CustomRecordingSettings.MaxManualMbps))
+        {
+            StatusMessage.Text = T(
+                $"Bit hızı {CustomRecordingSettings.MinManualMbps}–{CustomRecordingSettings.MaxManualMbps} Mbps arasında olmalıdır.",
+                $"Bitrate must be between {CustomRecordingSettings.MinManualMbps} and {CustomRecordingSettings.MaxManualMbps} Mbps.");
+            return;
+        }
+        var custom = quality == RecordingQuality.Custom ? ReadCustomRecordingSettings() : null;
         var label = string.IsNullOrWhiteSpace(GameName.Text) ? target!.Title : GameName.Text.Trim();
         var updated = new Dictionary<string, CaptureProfile>(_gameProfiles, StringComparer.OrdinalIgnoreCase)
         {
             [process] = new(quality, ReplayLength.SelectedItem as int? ?? ReplayDurations.Default,
                 DesktopAudio.IsChecked == true, Microphone.IsChecked == true, GameOnlyAudio.IsChecked == true,
-                SelectedCaptureMethod, label, AutoGame.IsChecked == true, ReadAudioControls())
+                SelectedCaptureMethod, label, AutoGame.IsChecked == true, ReadAudioControls(), custom)
         };
         StoreGameProfiles(updated, process);
     }
@@ -83,6 +168,7 @@ public partial class MainWindow
         if (GameProfilesChoice.SelectedItem is not string process || !_gameProfiles.TryGetValue(process, out var profile))
             return;
         RecordingQualityChoice.SelectedIndex = Enum.IsDefined(profile.Quality) ? (int)profile.Quality : 0;
+        ApplyCustomQualityControls(profile.Custom ?? _settings.CustomQuality);
         ReplayLength.SelectedItem = ReplayDurations.Options.Contains(profile.Seconds) ? profile.Seconds : ReplayDurations.Default;
         DesktopAudio.IsChecked = profile.DesktopAudio;
         Microphone.IsChecked = profile.Microphone;

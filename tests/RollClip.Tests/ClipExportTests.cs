@@ -134,6 +134,50 @@ public sealed class ClipExportTests
         Assert.Equal(TimeSpan.Zero, new UploadTiming(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(3)).ResponseWait);
     }
 
+    [Fact]
+    public void OriginalExportPreservesHighBitrateAndUltrawideAspectRatio()
+    {
+        using var root = new TempDir();
+        var src = Path.Combine(root.Path, "high4k.mp4");
+        // Write a 1-second duration header with ~42 MB/s equivalent payload size? Keep small file + short duration via 42_000_000 bps ratio:
+        // 5.25 MB over 1.0s => 42 Mbps
+        var mp4 = BuildMp4(1.0);
+        var padded = new byte[5_250_000];
+        mp4.AsSpan(0, 36).CopyTo(padded);
+        BinaryPrimitives.WriteUInt32BigEndian(padded.AsSpan(36), (uint)(padded.Length - 36));
+        "mdat"u8.CopyTo(padded.AsSpan(40));
+        File.WriteAllBytes(src, padded);
+
+        var rate = ClipExport.EstimateOriginalVideoRate(src, null);
+        Assert.InRange(rate, 40_000_000, 50_000_000);
+
+        // Large size preset (> 19 MB) is not capped at 8 Mbps
+        Assert.True(ClipExport.VideoBudget(10, 500_000_000) > 8_000_000);
+
+        // Original layout with height=0 keeps native 4K and 32:9 ultrawide without 16:9 width cap
+        Assert.Equal("scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p", ExportMix.Original.VideoFilter(0));
+        Assert.Contains("scale=-2:'min(trunc(ih/2)*2,1080)'", ExportMix.Original.VideoFilter(1080));
+        Assert.DoesNotContain("1920", ExportMix.Original.VideoFilter(1080));
+    }
+
+    [Fact]
+    public void ResolveEncoderChainKeepsHardwareFallbackWithoutPreemptive4096LockAndBuildsVendorArgs()
+    {
+        var wide = new Mp4VideoInfo(TimeSpan.FromSeconds(5), 5120, 1440, false, 1.0 / 60, [0.0]);
+        var chain = ClipExport.ResolveEncoderChain("h264_nvenc", ClipExport.HardwareFallbackEncoders, wide);
+        Assert.Equal(ClipExport.HardwareFallbackEncoders, chain);
+
+        var qhd = new Mp4VideoInfo(TimeSpan.FromSeconds(5), 2560, 1440, false, 1.0 / 60, [0.0]);
+        Assert.Equal(ClipExport.HardwareFallbackEncoders,
+            ClipExport.ResolveEncoderChain("h264_nvenc", ClipExport.HardwareFallbackEncoders, qhd));
+
+        Assert.Contains("vbr", ClipExport.BuildVideoEncoderArgs("h264_nvenc", 45_000_000, sizeConstrained: false));
+        Assert.Contains("cbr", ClipExport.BuildVideoEncoderArgs("h264_nvenc", 8_000_000, sizeConstrained: true));
+        Assert.Contains("vbr_peak", ClipExport.BuildVideoEncoderArgs("h264_amf", 45_000_000, sizeConstrained: false));
+        Assert.Contains("h264_qsv", ClipExport.BuildVideoEncoderArgs("h264_qsv", 45_000_000, sizeConstrained: false));
+        Assert.Contains("-hw_encoding", ClipExport.BuildVideoEncoderArgs("h264_mf", 12_000_000, sizeConstrained: false));
+    }
+
     private static byte[] BuildMp4(double seconds)
     {
         var bytes = new byte[45];

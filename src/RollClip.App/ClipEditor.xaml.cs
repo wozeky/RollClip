@@ -821,7 +821,8 @@ public partial class ClipEditor : Window
                 var progress = StartProgress(cancellation);
                 await ClipExport.CreateAsync(Ffmpeg, _clip.FilePath, destination, start, end,
                     sizeConstrained, includeMic, silent, cancellation.Token,
-                    maxBytes: limit, progress: progress, copyWholeClip: true, mix: mix);
+                    maxBytes: limit, progress: progress, copyWholeClip: true, mix: mix,
+                    encoders: ClipExport.HardwareFallbackEncoders);
             }
             if (discord)
             {

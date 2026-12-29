@@ -209,6 +209,12 @@ public sealed class ReplayDiagnostics
             return "NVIDIA NVENC device or driver was unavailable.";
         if (normalized.Contains("First frames did not arrive in time", StringComparison.Ordinal))
             return "First frames did not arrive in time from the selected window.";
+        if (normalized.Contains("hardware H.264", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Contains("donanım H.264", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Contains("could not be started without downgrading", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Contains("kalitesi düşürülmeden başlatılamadı", StringComparison.OrdinalIgnoreCase) ||
+            normalized.Contains("4096", StringComparison.Ordinal))
+            return "Selected recording quality was not accepted by available encoders.";
         if (normalized.StartsWith("Could not save MP4.", StringComparison.Ordinal))
             return "Capture engine could not write the MP4 file.";
         if (normalized.StartsWith("Could not start audio source.", StringComparison.Ordinal) ||
