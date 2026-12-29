@@ -16,6 +16,8 @@ public static class ImageExport
     {
         if (!double.IsFinite(position) || position < 0)
             throw new ArgumentOutOfRangeException(nameof(position));
+        if (position == 0)
+            position = 0;
         return ExportAsync(ffmpeg, source, destination, position, null, cancellationToken, null);
     }
 
@@ -25,6 +27,8 @@ public static class ImageExport
         var seconds = end - start;
         if (!double.IsFinite(start) || start < 0 || !double.IsFinite(end) || seconds is < 0.25 or > MaxGifSeconds)
             throw new ArgumentException($"Select between 0.25 and {MaxGifSeconds} seconds for a GIF.");
+        if (start == 0)
+            start = 0;
         return ExportAsync(ffmpeg, source, destination, start, seconds, cancellationToken, progress);
     }
 

@@ -56,11 +56,12 @@ public static class ClipExport
     {
         if (!double.IsFinite(seconds) || seconds < 0.25)
             throw new ArgumentOutOfRangeException(nameof(seconds));
-        if (bytes <= 0)
-            throw new ArgumentOutOfRangeException(nameof(bytes));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
         var audioAllowance = mute ? 0 : AudioRate;
         return (int)Math.Clamp(bytes * 0.95 * 8 / seconds - audioAllowance, 0, 8_000_000);
     }
+
+    private static readonly string[] BaseArgs = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-progress", "pipe:1"];
 
     public static async Task<string> CreateAsync(string ffmpeg, string source, string destination, double start, double end,
         bool discord, bool mixMicrophone, bool mute, CancellationToken cancellationToken, string encoder = "h264_mf", long? maxBytes = null, IProgress<double>? progress = null,
@@ -70,6 +71,8 @@ public static class ClipExport
         settings.Validate();
         if (!double.IsFinite(start) || start < 0 || !double.IsFinite(end) || end - start < 0.25)
             throw new ArgumentException("Select a range of at least 0.25 seconds.");
+        if (start == 0)
+            start = 0;
         if (string.IsNullOrWhiteSpace(encoder) || encoder.StartsWith('-'))
             throw new ArgumentException("Invalid video encoder.", nameof(encoder));
         var sourcePath = Path.GetFullPath(source);
@@ -170,7 +173,7 @@ public static class ClipExport
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
         };
-        foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-progress", "pipe:1" }.Concat(arguments))
+        foreach (var argument in BaseArgs.Concat(arguments))
             info.ArgumentList.Add(argument);
         using var process = Process.Start(info) ?? throw new IOException("Could not start video encoder.");
         if (OperatingSystem.IsWindows())

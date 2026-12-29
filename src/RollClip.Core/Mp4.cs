@@ -4,10 +4,13 @@ namespace RollClip.Core;
 
 public static class Mp4
 {
+    private const int MaxBoxes = 4096;
+
     public static TimeSpan? ReadDuration(string path)
     {
         using var stream = File.OpenRead(path);
-        return ReadBoxes(stream, stream.Length, inMovie: false);
+        var remainingBoxes = MaxBoxes;
+        return ReadBoxes(stream, stream.Length, inMovie: false, ref remainingBoxes);
     }
 
     internal static bool MatchesDuration(TimeSpan? duration, double seconds)
@@ -17,7 +20,7 @@ public static class Mp4
         return duration is { } actual && Math.Abs(actual.TotalSeconds - seconds) <= tolerance;
     }
 
-    private static TimeSpan? ReadBoxes(Stream stream, long end, bool inMovie)
+    private static TimeSpan? ReadBoxes(Stream stream, long end, bool inMovie, ref int remainingBoxes)
     {
         TimeSpan? duration = null;
         var hasMedia = false;
@@ -25,6 +28,8 @@ public static class Mp4
         Span<byte> extendedSize = stackalloc byte[8];
         while (end - stream.Position >= header.Length)
         {
+            if (--remainingBoxes < 0)
+                return null;
             var start = stream.Position;
             stream.ReadExactly(header);
             ulong length = BinaryPrimitives.ReadUInt32BigEndian(header);
@@ -45,7 +50,7 @@ public static class Mp4
             var boxEnd = start + (long)length;
             var type = header[4..];
             if (!inMovie && type.SequenceEqual("moov"u8))
-                duration = ReadBoxes(stream, boxEnd, inMovie: true);
+                duration = ReadBoxes(stream, boxEnd, inMovie: true, ref remainingBoxes);
             else if (inMovie && type.SequenceEqual("mvhd"u8))
                 duration = ReadMovieHeader(stream, boxEnd);
             else if (!inMovie && type.SequenceEqual("mdat"u8) && boxEnd > stream.Position)
@@ -73,7 +78,7 @@ public static class Mp4
             : BinaryPrimitives.ReadUInt64BigEndian(fields[4..]);
         var unknown = version == 0 ? uint.MaxValue : ulong.MaxValue;
         var seconds = scale == 0 ? 0 : (double)ticks / scale;
-        if (ticks == unknown || seconds <= 0 || seconds >= TimeSpan.MaxValue.TotalSeconds)
+        if (ticks == unknown || !double.IsFinite(seconds) || seconds <= 0 || seconds >= TimeSpan.MaxValue.TotalSeconds - 1)
             return null;
         var duration = TimeSpan.FromSeconds(seconds);
         return duration > TimeSpan.Zero ? duration : null;
