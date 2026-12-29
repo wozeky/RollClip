@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.1
+
+- Hardened replay recorder shutdown to wait for in-flight clip saves before removing temporary buffer directories, and fixed UI-thread shutdown deadlocks in the upload queue and auto-kill worker.
+- Improved game-audio A/V sync by clearing pre-connection audio buffers, hardened WASAPI reconnects, and fixed COM pointer/vtable and window-hook leaks.
+- Hardened LAN QR phone transfer with constant-time token comparison, symlink checks, and `nosniff` / `Content-Security-Policy` headers.
+- Bounded HTTP response reads in Discord webhook and upload providers, added MP4 box-count and duration overflow limits, and enforced symlink ancestor guards on clip replacement, duplicate scans, and video decoding.
+- Pinned all GitHub Actions workflows to commit SHAs, hardened Pages deployment credentials, upgraded promo-video Remotion dependencies (`semver` ReDoS fix), and expanded `RollClip.Core` regression tests to 214 passing tests (~90% line coverage).
+
 ## 2.1.0
 
 - Pause decorative desktop sampling during all recording modes, startup, teardown and hidden or minimized window states.
