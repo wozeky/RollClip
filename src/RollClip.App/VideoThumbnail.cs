@@ -58,7 +58,7 @@ internal static class VideoThumbnail
                 try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
                 catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
                 { Trace.WriteLine(error.Message); }
-                var stderr = process.StandardError.ReadToEndAsync();
+                var stderr = ReplayRecorder.ReadErrorsAsync(process);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(8));
                 try { await process.WaitForExitAsync(timeout.Token); }
@@ -153,6 +153,8 @@ internal static class VideoThumbnail
         {
             using var stream = File.OpenRead(path);
             var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
+            if (decoder.Frames.Count == 0)
+                return null;
             var image = decoder.Frames[0];
             image.Freeze();
             return image;

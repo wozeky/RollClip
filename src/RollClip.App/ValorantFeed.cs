@@ -141,14 +141,14 @@ internal sealed class RecordedFeed(string game, string alias)
         var allWords = result.Lines.SelectMany(line => line.Words).OrderBy(w => w.BoundingRect.Left).ToArray();
         foreach (var line in result.Lines)
         {
-            var words = line.Words.Where(w => w.BoundingRect.Right < Width * zoom * (cs ? 0.92 : 0.80)).ToArray();
+            var words = line.Words.Where(w => w.BoundingRect.Right < Width * (double)zoom * (cs ? 0.92 : 0.80)).ToArray();
             for (int i = 0; i < words.Length; i++)
             {
-                string part = "";
-                for (int j = i; j < words.Length && part.Length < _name.Length; j++)
+                var partBuilder = new System.Text.StringBuilder();
+                for (int j = i; j < words.Length && partBuilder.Length < _name.Length; j++)
                 {
-                    part += Normalize(words[j].Text);
-                    if (part != _name) continue;
+                    partBuilder.Append(Normalize(words[j].Text));
+                    if (partBuilder.ToString() != _name) continue;
                     var box = words[i].BoundingRect;
                     int y = Math.Clamp((int)((box.Y + box.Height / 2) / zoom), 0, height - 1);
                     var right = words[j].BoundingRect.Right;
@@ -159,11 +159,11 @@ internal sealed class RecordedFeed(string game, string alias)
                         int team = Team(words[i]);
                         if (team == 0 || allWords.Any(w => SameLine(w) && w.BoundingRect.Right < box.Left && Team(w) != 0)) continue;
                         var victim = string.Concat(allWords.Where(w => SameLine(w) &&
-                            w.BoundingRect.Left >= right + 28 * zoom && Team(w) == -team).Select(w => Normalize(w.Text)));
+                            w.BoundingRect.Left >= right + 28.0 * zoom && Team(w) == -team).Select(w => Normalize(w.Text)));
                         if (victim.Length > 0) rows.Add((y, victim));
                         continue;
                     }
-                    if (!FeedGeometry.KillerSide((box.X + right) / (2 * zoom), Width) ||
+                    if (!FeedGeometry.KillerSide((box.X + right) / (2.0 * zoom), Width) ||
                         !Row(y) || !Panel((int)box.X / zoom - 46, (int)right / zoom + 12, y, true)) continue;
                     var key = string.Concat(allWords.Where(w => SameLine(w) &&
                         w.BoundingRect.Left / zoom > Width * 0.60 && (w.BoundingRect.X + w.BoundingRect.Width / 2) / zoom < Width * 0.9 &&

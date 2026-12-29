@@ -361,7 +361,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
     }
 
-    internal static async Task<string> ReadErrorsAsync(Process process)
+    public static async Task<string> ReadErrorsAsync(Process process)
     {
         var messages = new Queue<string>();
         while (await process.StandardError.ReadLineAsync() is { } line)

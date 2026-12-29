@@ -17,6 +17,8 @@ public partial class PhoneWindow : Window
     private PhoneTransfer? _session;
     private DateTimeOffset _until;
     private Task _pending = Task.CompletedTask;
+    private int _startGeneration;
+    private bool _stopped;
 
     private string T(string tr, string en) => EnglishUi.Choose(_english, tr, en);
 
@@ -30,7 +32,7 @@ public partial class PhoneWindow : Window
                       "Scan with your phone on the same Wi-Fi. Anyone with the link can download this clip. HTTP is unencrypted. Only share on trusted networks.");
         CloseAction.Content = T("Paylaşımı durdur", "Stop sharing");
         Network.ItemsSource = PhoneTransfer.Addresses();
-        Network.SelectionChanged += (_, _) => _pending = StartAsync();
+        Network.SelectionChanged += (_, _) => QueueStart();
         Loaded += (_, _) =>
         {
             if (Network.Items.Count > 0) Network.SelectedIndex = 0;
@@ -38,6 +40,14 @@ public partial class PhoneWindow : Window
         };
         _timer.Tick += (_, _) => Tick();
         Closed += (_, _) => { _timer.Stop(); _life.Cancel(); };
+    }
+
+    private void QueueStart()
+    {
+        if (_stopped) return;
+        var generation = ++_startGeneration;
+        var previous = _pending;
+        _pending = StartAsync(previous, generation);
     }
 
     internal static BitmapImage RenderCode(string url)
@@ -61,17 +71,27 @@ public partial class PhoneWindow : Window
         Status.Text = $"{_sizeMb:F1} MB  ·  {left / 60}:{left % 60:00}";
     }
 
-    private async Task StartAsync()
+    private async Task StartAsync(Task previous, int generation)
     {
+        await previous;
+        if (generation != _startGeneration || _life.IsCancellationRequested) return;
         if (Network.SelectedItem is not IPAddress address) return;
         Network.IsEnabled = false;
         _timer.Stop();
         Code.Source = null;
+        PhoneTransfer? created = null;
         try
         {
             if (_session is { } old) { _session = null; await old.DisposeAsync(); }
-            _session = await PhoneTransfer.StartAsync(address, _file, _life.Token);
-            _life.Token.ThrowIfCancellationRequested();
+            created = await PhoneTransfer.StartAsync(address, _file, _life.Token);
+            if (generation != _startGeneration || _life.IsCancellationRequested)
+            {
+                await created.DisposeAsync();
+                created = null;
+                return;
+            }
+            _session = created;
+            created = null;
             Code.Source = RenderCode(_session.Url);
             _until = DateTimeOffset.UtcNow.AddMinutes(5);
             Tick();
@@ -80,6 +100,8 @@ public partial class PhoneWindow : Window
         catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
         catch (Exception)
         {
+            if (created is not null)
+                await created.DisposeAsync();
             if (_session is { } failed)
             {
                 _session = null;
@@ -92,9 +114,17 @@ public partial class PhoneWindow : Window
 
     internal async Task StopAsync()
     {
-        _life.Cancel();
+        if (_stopped) return;
+        _stopped = true;
+        _startGeneration++;
+        _timer.Stop();
+        await _life.CancelAsync();
         await _pending;
-        if (_session is not null) await _session.DisposeAsync();
+        if (_session is { } session)
+        {
+            _session = null;
+            await session.DisposeAsync();
+        }
         _life.Dispose();
     }
 }

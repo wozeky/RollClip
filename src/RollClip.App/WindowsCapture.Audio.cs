@@ -69,6 +69,8 @@ internal sealed partial class WindowsCapture
             }
             catch
             {
+                capture.DataAvailable -= OnData;
+                capture.RecordingStopped -= OnRecordingStopped;
                 if (_endpoints is not null)
                 {
                     if (_endpointsRegistered)
@@ -126,6 +128,9 @@ internal sealed partial class WindowsCapture
                 replacement = null;
                 previous.DataAvailable -= OnData;
                 previous.RecordingStopped -= OnRecordingStopped;
+                try { previous.StopRecording(); }
+                catch (Exception stopError) when (stopError is COMException or InvalidOperationException)
+                { Trace.WriteLine(stopError.Message); }
                 try { previous.Dispose(); }
                 catch (Exception disposeError) when (disposeError is COMException or InvalidOperationException)
                 { Trace.WriteLine(disposeError.Message); }
@@ -147,13 +152,20 @@ internal sealed partial class WindowsCapture
             finally { replacement?.Dispose(); }
         }
 
-        private void OnData(object? sender, WaveInEventArgs args) => _buffer.AddSamples(args.Buffer, 0, args.BytesRecorded);
+        private void OnData(object? sender, WaveInEventArgs args)
+        {
+            if (!ReferenceEquals(sender, _capture))
+                return;
+            _buffer.AddSamples(args.Buffer, 0, args.BytesRecorded);
+        }
 
         private async Task PumpAsync()
         {
             try
             {
                 await _pipe.WaitForConnectionAsync(_stop.Token);
+                // Discard any audio captured before the video encoder connected to prevent A/V drift.
+                _buffer.ClearBuffer();
                 try { _capture.StartRecording(); }
                 catch (Exception error) when (error is COMException or InvalidOperationException or CaptureException)
                 {

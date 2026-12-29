@@ -296,7 +296,7 @@ public sealed class ClipStore
         }
     }
 
-    internal static bool HasSymbolicLinkAncestor(string path)
+    public static bool HasSymbolicLinkAncestor(string path)
     {
         for (string? component = Path.GetFullPath(path); component is not null; component = Path.GetDirectoryName(component))
         {

@@ -75,7 +75,7 @@ public partial class MainWindow
         }
         if (count < 2) throw new InvalidOperationException("Could not read saved video.");
         int detailed = 0;
-        await foreach (var frame in KillSources.FramesAsync(replay, false, stop.Token, new ScanWindow(0, 1, 2, true)))
+        await foreach (var _ in KillSources.FramesAsync(replay, false, stop.Token, new ScanWindow(0, 1, 2, true)))
             detailed++;
         if (detailed != 8) throw new InvalidOperationException("Unexpected 4 fps sample count.");
 
