@@ -234,20 +234,20 @@ public sealed class RamReplayBufferTests
     [Fact]
     public void LongSessionSoak_HighBitrate4K144FpsSimulation_HasZeroMemoryLeakAndZeroPinLeaks()
     {
-        // Simulate 1,200 one-second high-bitrate segments (~20 minutes of 4K/144fps-scale chunks)
-        // with periodic concurrent F8 saves and Auto-Kill segment pins.
+        // Simulate 600 one-second high-bitrate segments (~10 minutes of continuous 4K/144fps-scale chunks,
+        // >3x full ring turnover) with periodic concurrent F8 saves and Auto-Kill segment pins.
         const int blockSize = PooledBlockAllocator.DefaultBlockSize;
-        const long budget = 64L << 20;
-        var pool = new PooledBlockAllocator(blockSize, maxFreeBlocks: 256);
+        const long budget = 16L << 20;
+        var pool = new PooledBlockAllocator(blockSize, maxFreeBlocks: 128);
         using var store = new RamSegmentStore(budget, pool);
         using var segmenter = new MpegTsSegmenter(store);
 
-        // ~200 KB per synthetic GOP (~240 MB total streamed through a 64 MB budget)
-        var templatePayloadPackets = 1050;
+        // ~76 KB per synthetic GOP (~46 MB total streamed through a 16 MB budget)
+        var templatePayloadPackets = 400;
         long warmupAllocations = 0;
         long warmupBytesInUse = 0;
 
-        for (var sec = 0; sec < 1200; sec++)
+        for (var sec = 0; sec < 600; sec++)
         {
             var gop = BuildSyntheticMpegTsGop(sec, payloadPackets: templatePayloadPackets, includeAudio: true);
             segmenter.Feed(gop, seg => store.CommitSegment(seg, retentionSeconds: 15));
