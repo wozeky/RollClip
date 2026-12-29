@@ -294,9 +294,9 @@ jobs:
             $decoded
             throw "The captured window clip did not decode into visible frames."
           }
-          $video = $decoded -match 'Video:.*\b(\d+)x(\d+)\b.*30 fps'
+          $video = $decoded -match 'Video:.*,\s*\d{2,5}x\d{2,5}\b.*30 fps'
           if (-not $video) { throw "The Light profile did not produce 30 FPS output." }
-          if ($video[0] -match '\b(\d+)x(\d+)\b') {
+          if ($video[0] -match ',\s*(\d{2,5})x(\d{2,5})\b') {
             $w = [int]$Matches[1]; $h = [int]$Matches[2]
             if ($h -le 0 -or $h -gt 720 -or $w -le 0 -or $w -gt 1280 -or ($w % 2) -ne 0 -or ($h % 2) -ne 0) {
               throw "Unexpected Light capture dimensions: ${w}x${h}"
