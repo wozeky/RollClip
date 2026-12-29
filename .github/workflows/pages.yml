@@ -12,8 +12,7 @@ on:
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: deploy-pages
@@ -24,10 +23,13 @@ jobs:
     name: Publish docs site to gh-pages
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Stage static site files
         run: |
           stage="$RUNNER_TEMP/site"
@@ -37,10 +39,16 @@ jobs:
           cp docs/screenshots/*.png "$stage/screenshots/"
           touch "$stage/.nojekyll"
       - name: Push changes to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           stage="$RUNNER_TEMP/site"
           worktree="$RUNNER_TEMP/gh-pages"
           rm -rf "$worktree"
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth_header}"
           if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
             git fetch origin gh-pages:gh-pages
             git worktree add "$worktree" gh-pages
