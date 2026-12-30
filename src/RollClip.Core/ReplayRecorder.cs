@@ -47,6 +47,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private volatile ReplayBufferReason _storageReason;
     private volatile bool _diskFallbackActive;
     private int _pressureStreak;
+    private Task _migration = Task.CompletedTask;
+    private long _droppedSegments;
+    public long DroppedSegments => Interlocked.Read(ref _droppedSegments);
     private long _fallbackRetryNotBefore;
     private long _tempDiskBytesWritten;
     private int _activeSaves;
@@ -78,7 +81,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
 
     public TimeSpan? BufferedDuration =>
         Volatile.Read(ref _buffer) is { } buffer &&
-        Stopwatch.GetElapsedTime(buffer.UpdatedAt) <= TimeSpan.FromSeconds(4)
+        (Stopwatch.GetElapsedTime(buffer.UpdatedAt) <= TimeSpan.FromSeconds(4) ||
+         (buffer.RamSequence.HasValue && !Volatile.Read(ref _migration).IsCompleted))
             ? buffer.Duration : null;
 
     public ReplayBufferStorage ActiveStorage => _activeStorage;
@@ -234,14 +238,34 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 if (read == 0)
                     break;
 
+                // Reserve headroom for this read. Only backpressure the pipe when the
+                // migration pins would otherwise make the writer discard an entire GOP.
+                if (!_migration.IsCompleted && store.BytesInUse + read + store.BlockSize > store.BudgetBytes)
+                    await _migration;
+                if (!_diskFallbackActive && store.WriterBlockedByPins())
+                {
+                    StartMigration(store, store.BudgetBytes);
+                    await _migration;
+                }
+                if (_migration.IsFaulted)
+                    await _migration;
+                while (_diskFallbackActive && Volatile.Read(ref _activeSaves) > 0 &&
+                       store.BytesInUse + read + store.BlockSize > store.BudgetBytes)
+                    await Task.Delay(10, _disposeCts.Token);
                 completed.Clear();
+                var droppedBefore = segmenter.DroppedSegments;
                 segmenter.Feed(readBuffer.AsSpan(0, read), completed.Add);
 
                 var index = 0;
                 try
                 {
-                    if (segmenter.BudgetExhausted && !_diskFallbackActive && store.LastRentOutOfMemory)
-                        await TransitionToDiskFallbackAsync(ReplayBufferReason.MemoryPressureFallback);
+                    var dropped = segmenter.DroppedSegments - droppedBefore;
+                    if (dropped > 0)
+                    {
+                        Interlocked.Add(ref _droppedSegments, dropped);
+                        Trace.WriteLine($"Replay dropped {dropped} segment(s) because the writer could not rent a block.");
+                        StartMigration(store, ReplayBufferPlanner.MinimumUsableRamBudgetBytes);
+                    }
 
                     while (index < completed.Count)
                     {
@@ -249,28 +273,24 @@ public sealed class ReplayRecorder : IAsyncDisposable
                             break;
 
                         var segment = completed[index++];
-                        if (_diskFallbackActive)
+                        await _gate.WaitAsync();
+                        try
                         {
-                            // WriteFallbackSegmentToDiskAsync always returns segment blocks in its finally block.
-                            await WriteFallbackSegmentToDiskAsync(segment, store);
-                        }
-                        else
-                        {
-                            // CommitSegment takes ownership of segment blocks (or releases them if disposed).
-                            if (!store.CommitSegment(segment, Retention))
-                                continue;
-                            if (store.GetWindowSummary() is { } summary)
+                            if (!_diskFallbackActive)
                             {
-                                Volatile.Write(ref _buffer, new BufferSnapshot(
-                                    Stopwatch.GetTimestamp(),
-                                    TimeSpan.FromSeconds(summary.BufferedSeconds),
-                                    $"ram:{segment.Sequence}",
-                                    segment.Duration,
-                                    segment.Sequence));
+                                if (!store.CommitSegment(segment, Retention))
+                                    continue;
+                                if (store.GetWindowSummary() is { } summary)
+                                    Volatile.Write(ref _buffer, new BufferSnapshot(
+                                        segment.ClosedTimestamp, TimeSpan.FromSeconds(summary.BufferedSeconds),
+                                        $"ram:{segment.Sequence}", segment.Duration, segment.Sequence));
+                                _ready.TrySetResult();
+                                EvaluateMemoryPressure(store);
+                                continue;
                             }
-                            _ready.TrySetResult();
-                            await EvaluateMemoryPressureAsync(store);
                         }
+                        finally { _gate.Release(); }
+                        await WriteFallbackSegmentToDiskAsync(segment, store);
                     }
                 }
                 finally
@@ -294,11 +314,31 @@ public sealed class ReplayRecorder : IAsyncDisposable
             _ready.TrySetException(error);
             throw;
         }
+        finally
+        {
+            await _migration;
+        }
     }
 
-    private async Task EvaluateMemoryPressureAsync(RamSegmentStore store)
+    private void StartMigration(RamSegmentStore store, long targetBudget)
     {
-        if (_diskFallbackActive || _memoryProbe is null || Volatile.Read(ref _disposed) != 0)
+        if (_diskFallbackActive || !_migration.IsCompleted || Volatile.Read(ref _disposed) != 0 ||
+            Stopwatch.GetTimestamp() < _fallbackRetryNotBefore)
+            return;
+        Volatile.Write(ref _migration, Task.Run(async () =>
+        {
+            if (!await TransitionToDiskFallbackAsync(ReplayBufferReason.MemoryPressureFallback))
+            {
+                var safeBudget = Math.Max(targetBudget, ReplayBufferPlanner.MinimumUsableRamBudgetBytes);
+                if (safeBudget < store.BudgetBytes)
+                    store.ShrinkBudget(safeBudget);
+            }
+        }));
+    }
+
+    private void EvaluateMemoryPressure(RamSegmentStore store)
+    {
+        if (!_migration.IsCompleted || _diskFallbackActive || _memoryProbe is null || Volatile.Read(ref _disposed) != 0)
             return;
 
         SystemMemorySnapshot? memory;
@@ -320,14 +360,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 targetBudget < ReplayBufferPlanner.MinimumUsableRamBudgetBytes ||
                 store.LastRentOutOfMemory)
             {
-                // Flush a pinned snapshot to disk while keeping RAM readable; only switch after every segment lands on disk.
-                var switched = await TransitionToDiskFallbackAsync(ReplayBufferReason.MemoryPressureFallback);
-                if (!switched)
-                {
-                    var safeFallbackBudget = Math.Max(targetBudget, ReplayBufferPlanner.MinimumUsableRamBudgetBytes);
-                    if (safeFallbackBudget < store.BudgetBytes)
-                        store.ShrinkBudget(safeFallbackBudget);
-                }
+                StartMigration(store, targetBudget);
                 return;
             }
 
@@ -367,89 +400,84 @@ public sealed class ReplayRecorder : IAsyncDisposable
             return false;
         }
 
-        // Pin all currently buffered RAM segments WITHOUT removing them from the ring so concurrent
-        // F8 saves, Auto-Kill scans, and screenshots keep succeeding while history is flushed to disk.
-        var flushed = new List<Segment>();
+        // Only this worker writes the snapshot. The reader keeps committing to RAM
+        // while slow I/O is in flight. Publish only the current, fully copied window.
+        var copied = new Dictionary<long, Segment>();
         long totalFlushedBytes = 0;
-        long maxFlushedSequence = 0;
         var committed = false;
-
-        using (var snapshot = store.PinAllSnapshot())
+        try
         {
-            try
+            while (Volatile.Read(ref _disposed) == 0)
             {
-                flushed.EnsureCapacity(snapshot.Segments.Count);
-                foreach (var ramSegment in snapshot.Segments)
+                using var batch = store.PinAllSnapshot();
+                var live = batch.Segments.Select(s => s.Sequence).ToHashSet();
+                foreach (var stale in copied.Keys.Where(id => !live.Contains(id)).ToArray())
+                {
+                    TryDeleteFile(Path.Combine(dir, copied[stale].File));
+                    copied.Remove(stale);
+                }
+                foreach (var part in batch.Segments)
+                {
+                    if (copied.ContainsKey(part.Sequence))
+                        continue;
+                    _disposeCts.Token.ThrowIfCancellationRequested();
+                    var file = FormattableString.Invariant($"part{part.Sequence:D8}.ts");
+                    totalFlushedBytes += await _writeSegmentFile(Path.Combine(dir, file), part, _disposeCts.Token);
+                    copied.Add(part.Sequence, new Segment(file, part.StartSeconds, part.EndSeconds,
+                        part.StartPts90k, part.VideoPid, part.PmtPid));
+                }
+
+                await _gate.WaitAsync(_disposeCts.Token);
+                try
                 {
                     if (Volatile.Read(ref _disposed) != 0)
-                    {
-                        TryDeleteDirectory(dir);
                         return false;
-                    }
-                    var fileName = FormattableString.Invariant($"part{ramSegment.Sequence:D8}.ts");
-                    var fullPath = Path.Combine(dir, fileName);
-                    var written = await _writeSegmentFile(fullPath, ramSegment, _disposeCts.Token);
-                    totalFlushedBytes += written;
-                    maxFlushedSequence = Math.Max(maxFlushedSequence, ramSegment.Sequence);
-                    flushed.Add(new Segment(
-                        fileName,
-                        ramSegment.StartSeconds,
-                        ramSegment.EndSeconds,
-                        ramSegment.StartPts90k,
-                        ramSegment.VideoPid,
-                        ramSegment.PmtPid));
-                }
-            }
-            catch (OperationCanceledException) when (Volatile.Read(ref _disposed) != 0)
-            {
-                TryDeleteDirectory(dir);
-                return false;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // Disk full or write error: roll back cleanly, delete partial files, and keep RAM history intact.
-                TryDeleteDirectory(dir);
-                _fallbackRetryNotBefore = Stopwatch.GetTimestamp() + FallbackRetryCooldownTicks;
-                Trace.WriteLine("Disk fallback flush failed; preserving RAM replay history: " + error.Message);
-                return false;
-            }
+                    using var latest = store.PinAllSnapshot();
+                    if (latest.Segments.Count != copied.Count ||
+                        latest.Segments.Any(s => !copied.ContainsKey(s.Sequence)))
+                        continue;
 
-            await _gate.WaitAsync();
-            try
-            {
-                if (Volatile.Read(ref _disposed) != 0)
-                {
-                    TryDeleteDirectory(dir);
-                    return false;
+                    foreach (var part in latest.Segments)
+                        _segments.Enqueue(copied[part.Sequence]);
+                    _directory = dir;
+                    _diskFallbackActive = true;
+                    _storageReason = reason;
+                    _activeStorage = ReplayBufferStorage.DiskFallback;
+                    if (latest.Segments.Count > 0)
+                    {
+                        var last = latest.Segments[^1];
+                        Volatile.Write(ref _buffer, new BufferSnapshot(last.ClosedTimestamp,
+                            TimeSpan.FromSeconds(Math.Max(0, last.EndSeconds - _segments.Peek().Start)),
+                            Path.Combine(dir, copied[last.Sequence].File), last.Duration));
+                        store.EvictThrough(last.Sequence);
+                    }
+                    // Existing F8 pins still count against the budget until released.
+                    store.SetStagingBudget(64L << 20);
+                    Interlocked.Add(ref _tempDiskBytesWritten, totalFlushedBytes);
+                    committed = true;
+                    break;
                 }
-                _directory = dir;
-                _diskFallbackActive = true;
-                _storageReason = reason;
-                _activeStorage = ReplayBufferStorage.DiskFallback;
-                foreach (var seg in flushed)
-                    _segments.Enqueue(seg);
-                if (flushed.Count > 0)
-                {
-                    var latest = flushed[^1];
-                    Volatile.Write(ref _buffer, new BufferSnapshot(
-                        Stopwatch.GetTimestamp(),
-                        TimeSpan.FromSeconds(Math.Max(0, latest.End - _segments.Peek().Start)),
-                        Path.Combine(dir, latest.File),
-                        latest.End - latest.Start,
-                        RamSequence: null));
-                }
-                if (maxFlushedSequence > 0)
-                    store.EvictThrough(maxFlushedSequence);
-                Interlocked.Add(ref _tempDiskBytesWritten, totalFlushedBytes);
-                committed = true;
+                finally { _gate.Release(); }
             }
-            finally { _gate.Release(); }
+        }
+        catch (OperationCanceledException) when (_disposeCts.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _fallbackRetryNotBefore = Stopwatch.GetTimestamp() + FallbackRetryCooldownTicks;
+            Trace.WriteLine("Disk fallback failed. Retaining RAM history: " + error.Message);
+            return false;
+        }
+        finally
+        {
+            if (!committed)
+                TryDeleteDirectory(dir);
         }
 
         if (!committed)
             return false;
-
-        store.SetStagingBudget(64L << 20);
         store.TrimPool();
         EmitNotice(ReplayBufferStorage.DiskFallback, reason);
         return true;

@@ -48,6 +48,7 @@ public sealed class MpegTsSegmenter : IDisposable
     }
 
     public bool BudgetExhausted { get; private set; }
+    public long DroppedSegments { get; private set; }
 
     /// <summary>
     /// Feeds a chunk of MPEG-TS bytes from FFmpeg stdout and invokes <paramref name="onSegment"/>
@@ -246,6 +247,7 @@ public sealed class MpegTsSegmenter : IDisposable
                 if (block is null)
                 {
                     BudgetExhausted = true;
+                DroppedSegments++;
                     _openCorrupted = true;
                     _store.ReturnUnusedWriterBlocks(_openBlocks);
                     _openBlocks = null;
