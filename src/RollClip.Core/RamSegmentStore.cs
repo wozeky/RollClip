@@ -250,6 +250,18 @@ public sealed class RamSegmentStore : IDisposable
         lock (_lock) return ++_nextSequence;
     }
 
+    // A pinned save can temporarily occupy the whole ring. Do not skip over
+    // its oldest segment and evict newer frames from the middle of the replay.
+    internal bool WriterBlockedByPins()
+    {
+        lock (_lock)
+        {
+            if ((_heldBlocks + 1) * _pool.BlockSize <= _budgetBytes)
+                return false;
+            return _segments.First?.Value.Pins > 0;
+        }
+    }
+
     public byte[]? RentBlockForWriter()
     {
         Volatile.Write(ref _lastRentOom, 0);

@@ -228,10 +228,51 @@ public sealed class RamReplayBufferTests
     }
 
     [Fact]
-    public void LongSessionSoak_HighBitrate4K144FpsSimulation_HasZeroMemoryLeakAndZeroPinLeaks()
+    public void Segmenter_RecordsBudgetDropEvenWhenNextKeyframeResetsFlag()
     {
-        // Simulate 600 one-second high-bitrate segments (~10 minutes of continuous 4K/144fps-scale chunks,
-        // >3x full ring turnover) with periodic concurrent F8 saves and Auto-Kill segment pins.
+        using var store = new RamSegmentStore(4L * PooledBlockAllocator.DefaultBlockSize);
+        using var reader = new MpegTsSegmenter(store);
+        reader.Feed(BuildSyntheticMpegTsGop(0, 1800), _ => Assert.Fail("Oversized segment committed"));
+        reader.Feed(BuildSyntheticMpegTsGop(1, 2), _ => Assert.Fail("Partial segment committed"));
+        Assert.Equal(1, reader.DroppedSegments);
+        Assert.False(reader.BudgetExhausted);
+        Assert.False(store.LastRentOutOfMemory);
+    }
+
+    // Synthetic transport throughput only. No GPU, frame capture or game FPS is measured.
+    [Theory]
+    [InlineData(512)]
+    [InlineData(1024)]
+    public void TransportBench_200Mbps_TwoSecondGops(int freeBlocks)
+    {
+        const long budget = 512L << 20;
+        var pool = new PooledBlockAllocator(maxFreeBlocks: freeBlocks);
+        using var store = new RamSegmentStore(budget, pool);
+        using var reader = new MpegTsSegmenter(store);
+        var payload = BuildSyntheticMpegTsGop(0, 50_000_000 / 188 - 3);
+        var committed = 0;
+        void Commit(RamSegment segment)
+        {
+            Assert.True(store.CommitSegment(segment, retentionSeconds: 120));
+            committed++;
+        }
+        var clock = Stopwatch.StartNew();
+        for (int n = 0; n < 60; n++)
+        {
+            BuildSyntheticMpegTsGop(n * 2, 0).CopyTo(payload, 0);
+            reader.Feed(payload, Commit);
+        }
+        reader.Feed(BuildSyntheticMpegTsGop(120, 0), Commit);
+        Console.WriteLine($"Transport bench: free={freeBlocks}, bytes={60L * payload.Length}, elapsedMs={clock.ElapsedMilliseconds}, blocks={pool.TotalAllocations}");
+        Assert.Equal(60, committed);
+        Assert.Equal(0, reader.DroppedSegments);
+        Assert.True(store.PeakBytesInUse <= budget);
+    }
+
+    [Fact]
+    public void LongSessionSoak_SmallSegments_StaysWithinPoolBudget()
+    {
+        // Exercise retention and pin lifetimes with small synthetic segments.
         const int blockSize = PooledBlockAllocator.DefaultBlockSize;
         const long budget = 16L << 20;
         var pool = new PooledBlockAllocator(blockSize, maxFreeBlocks: 128);
@@ -979,7 +1020,14 @@ public sealed class RamReplayBufferTests
             Volatile.Write(ref simulatePressure, true);
             await flushStarted.Task.WaitAsync(TimeSpan.FromSeconds(12), stop.Token);
 
-            // Save while fallback flush is paused -> reads live RAM cleanly!
+            // Hold the disk longer than the stale-frame timeout. The capture reader must
+            // continue publishing NEW segments, not simply reset the timestamp of an old one.
+            var initialSequence = recorder.LatestSample?.RamSequence;
+            Assert.NotNull(initialSequence);
+            await Task.Delay(4500, stop.Token);
+            Assert.True(recorder.LatestSample?.RamSequence > initialSequence);
+            Assert.Equal(0, recorder.DroppedSegments);
+            Assert.Equal(ReplayBufferStorage.Ram, recorder.ActiveStorage);
             var duringClip = await recorder.SaveAsync(Path.Combine(outDir, "during-fallback.mp4"), stop.Token);
             var duringDur = Mp4.ReadDuration(duringClip);
             Assert.NotNull(duringDur);

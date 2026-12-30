@@ -494,7 +494,9 @@ public sealed class SessionRecorder : IAsyncDisposable
         var fragments = ScanFragments(source, requireComplete: true);
         var expected = Math.Max(fragments, reportedSeconds);
         var video = Mp4.ReadVideoInfo(output);
+        var videoTime = Mp4.ReadVideoTrackDuration(output);
         if (fragments <= 0 || video is null || video.Duration.TotalSeconds < 0.25 ||
+            videoTime is null || videoTime.Value.TotalSeconds + 0.25 < fragments ||
             !double.IsFinite(expected) || video.Duration.TotalSeconds + 0.25 < expected)
             throw new CaptureException("Incomplete session or shortened video. The raw recording was preserved.");
 

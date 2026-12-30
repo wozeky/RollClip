@@ -68,6 +68,12 @@ public static class Mp4
         return ReadBoxes(stream, stream.Length, inMovie: false, ref remainingBoxes);
     }
 
+    internal static TimeSpan? ReadVideoTrackDuration(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return new VideoInfoReader(stream).ReadVideoTrackDuration();
+    }
+
     public static Mp4VideoInfo? ReadVideoInfo(string path)
     {
         try
@@ -257,6 +263,25 @@ public static class Mp4
     private sealed class VideoInfoReader(Stream stream)
     {
         private int _remainingBoxes = MaxBoxes;
+
+        public TimeSpan? ReadVideoTrackDuration()
+        {
+            if (!TryScanTopLevel(new Box(0, stream.Length), out var movie))
+                return null;
+            while (Next(ref movie, "trak"u8) is { } track)
+            {
+                var media = Find(track, "mdia"u8);
+                var handler = Find(media, "hdlr"u8);
+                if (handler.Size < 12 || ReadUInt32(handler.Start + 8) != BinaryPrimitives.ReadUInt32BigEndian("vide"u8))
+                    continue;
+                var header = Find(media, "mdhd"u8);
+                if (header.Size <= 0)
+                    return null;
+                stream.Position = header.Start;
+                return ReadMovieHeader(stream, header.End);
+            }
+            return null;
+        }
 
         public Mp4VideoInfo? Read()
         {

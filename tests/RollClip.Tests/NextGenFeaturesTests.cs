@@ -250,6 +250,8 @@ public sealed class NextGenFeaturesTests
         Assert.Equal(144, ClipMerge.ResolveTargetFps([Profile(fps: 60), Profile(fps: 144)]));
 
         // Multi-audio normalized graph: clip 0 has desktop+mic (2), clip 1 has desktop only (1) -> preserves both tracks!
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ClipMerge.BuildNormalizeFilterGraph(1920, 1080, 60, [5, 1], [5.0, 4.0]));
         var dualGraph = ClipMerge.BuildNormalizeFilterGraph(1920, 1080, 60, [2, 1], [5.0, 4.0]);
         Assert.Contains("[0:v:0]fps=60,", dualGraph);
         Assert.Contains("[0:a:0]aformat=", dualGraph);
@@ -1538,6 +1540,16 @@ public sealed class NextGenFeaturesTests
             Assert.Contains(progressHits, v => v >= 1.0);
 
             // StopAsync full success path with fake encoder + real RemuxFaststartAsync against fakeRemuxExe
+            // A long audio stream can mask a truncated video in the movie header.
+            var shortVideo = File.ReadAllBytes(templateMp4);
+            var mdhd = shortVideo.AsSpan().IndexOf("mdhd"u8);
+            Assert.True(mdhd > 0);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(shortVideo.AsSpan(mdhd + 20), 15360u);
+            var shortVideoPath = Path.Combine(dir, "short-video.mp4");
+            File.WriteAllBytes(shortVideoPath, shortVideo);
+            Assert.Equal(TimeSpan.FromSeconds(1), Mp4.ReadVideoTrackDuration(shortVideoPath));
+            Assert.Equal(TimeSpan.FromSeconds(3), Mp4.ReadDuration(shortVideoPath));
+
             // Even exit code zero and a playable short output must not consume a long raw recording.
             var damaged = Path.Combine(dir, "short.mp4" + SessionRecorder.PartialExtension);
             var raw = BuildSyntheticFragmentedMp4(15360, 720, 256);
