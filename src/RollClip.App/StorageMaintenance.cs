@@ -123,7 +123,7 @@ public partial class MainWindow
                 {
                     _shutdown.Token.ThrowIfCancellationRequested();
                     var current = Volatile.Read(ref _settings);
-                    if (used <= settings.QuotaBytes || Volatile.Read(ref _armed) || Volatile.Read(ref _captureBusy) || !current.AutoCleanup || current.QuotaBytes != settings.QuotaBytes)
+                    if (used <= settings.QuotaBytes || Volatile.Read(ref _armed) || Volatile.Read(ref _sessionRecording) || Volatile.Read(ref _captureBusy) || !current.AutoCleanup || current.QuotaBytes != settings.QuotaBytes)
                         break;
                     if (clip.Favorite || clip.BackupFolder is not { } archive || clip.BackupCopiedAt is null ||
                         clip.PendingArchiveFolder is not null || (current.KeepUnshared && clip.State != UploadState.Uploaded) ||
@@ -145,7 +145,8 @@ public partial class MainWindow
                                 !item.Favorite && (!latest.KeepUnshared || item.State == UploadState.Uploaded) &&
                                 item.BackupFolder == archive && item.BackupCopiedAt == clip.BackupCopiedAt &&
                                 item.PendingArchiveFolder is null && file.Exists && file.Length == originalLength &&
-                                file.LastWriteTimeUtc == originalTime && !Volatile.Read(ref _armed) && !Volatile.Read(ref _captureBusy);
+                                file.LastWriteTimeUtc == originalTime && !Volatile.Read(ref _armed) &&
+                                !Volatile.Read(ref _sessionRecording) && !Volatile.Read(ref _captureBusy);
                         }, keepHistory: true);
                         if (deleted)
                         {

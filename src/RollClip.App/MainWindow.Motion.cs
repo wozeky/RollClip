@@ -369,7 +369,7 @@ public partial class MainWindow
                 MotionCraft.ShakeError(ToastHost);
         }
 
-        if (_smokeMarker is not null || UploadProgress.Visibility == Visibility.Visible)
+        if (_smokeMarker is not null || UploadProgress.Visibility == Visibility.Visible || SessionProgress.Visibility == Visibility.Visible)
             return;
 
         _toastTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
@@ -382,7 +382,7 @@ public partial class MainWindow
     private void ToastTimer_Tick(object? sender, EventArgs e)
     {
         _toastTimer?.Stop();
-        if (UploadProgress.Visibility != Visibility.Visible)
+        if (UploadProgress.Visibility != Visibility.Visible && SessionProgress.Visibility != Visibility.Visible)
             DismissToast();
     }
 

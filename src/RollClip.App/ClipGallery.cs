@@ -95,7 +95,7 @@ public partial class MainWindow
         var filtered = clips.Where(clip => clip.CreatedAt >= after && (!GalleryFavorites.IsChecked.GetValueOrDefault() || clip.Favorite) &&
             (oldGame is null || string.Equals(clip.Game, oldGame, StringComparison.CurrentCultureIgnoreCase)) &&
             (GalleryUpload.SelectedIndex <= 0 || (int)clip.State == GalleryUpload.SelectedIndex - 1) &&
-            clip.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase));
+            ClipStore.MatchesSearch(clip, search));
         var sorted = GallerySort.SelectedIndex switch
         {
             1 => filtered.OrderBy(clip => clip.CreatedAt),
@@ -398,11 +398,15 @@ public partial class MainWindow
         StopQuickPreview();
         if (_editing || _galleryMutating || SelectedClip is not { } clip || _store is not { } store || _queue?.IsActive(clip.Id) == true)
             return;
+        var useRecycleBin = _settings.RecycleBinDelete && clip.LocalRemovedAt is null;
         var message = clip.LocalRemovedAt is not null
             ? T($"“{clip.Name}” geçmişten kaldırılsın mı? Yedek korunacak.",
                 $"Remove “{clip.Name}” from history? The backup will be kept.")
-            : T($"“{clip.Name}” yerel arşivden silinsin mi? {clip.Bytes / 1_000_000d:F1} MB",
-                $"Delete “{clip.Name}” from the local library? {clip.Bytes / 1_000_000d:F1} MB");
+            : useRecycleBin
+                ? T($"“{clip.Name}” Geri Dönüşüm Kutusu’na taşınsın mı? {clip.Bytes / 1_000_000d:F1} MB",
+                    $"Move “{clip.Name}” to the Recycle Bin? {clip.Bytes / 1_000_000d:F1} MB")
+                : T($"“{clip.Name}” yerel arşivden kalıcı olarak silinsin mi? {clip.Bytes / 1_000_000d:F1} MB",
+                    $"Permanently delete “{clip.Name}” from the local library? {clip.Bytes / 1_000_000d:F1} MB");
         if (MessageBox.Show(this, message, "RollClip", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
         if (!_archiveGate.Wait(0))
@@ -412,11 +416,33 @@ public partial class MainWindow
         }
         _galleryMutating = true;
         RefreshButtons();
+        var ownerHwnd = _windowSource?.Handle ?? 0;
+        Func<string, bool>? trash = useRecycleBin ? path => RecycleBin.TryMoveToTrash(path, ownerHwnd) : null;
         try
         {
-            var (deleted, staged) = await Task.Run(() => (store.DeleteLocal(clip.Id, _clipsPath, out var path), path));
-            StatusMessage.Text = deleted ? staged is null ? T("Klip silindi.", "Clip deleted.") : T("Klip arşivden çıkarıldı. Dosya henüz silinemedi.", "Clip removed. The staged file could not be deleted.")
-                : T("Klip etkin bir işte kullanılıyor veya yerel arşivin dışında.", "The clip is busy or outside the managed library.");
+            var (status, staged) = await Task.Run(() => (store.TryDeleteLocal(clip.Id, _clipsPath, out var path, trashFile: trash), path));
+            if (status == LocalDeleteStatus.Deleted)
+            {
+                StatusMessage.Text = staged is null
+                    ? (useRecycleBin ? T("Klip Geri Dönüşüm Kutusu’na taşındı.", "Clip moved to Recycle Bin.") : T("Klip silindi.", "Clip deleted."))
+                    : T("Klip arşivden çıkarıldı. Dosya henüz silinemedi.", "Clip removed. The staged file could not be deleted.");
+            }
+            else if (status == LocalDeleteStatus.RollbackIncomplete)
+            {
+                ShowErrorFeedback(T(
+                    "Klip geri yüklenemedi. Arşiv kaydını, Geri Dönüşüm Kutusu’nu ve klip klasöründeki .rollclip-trash-* dizinlerini kontrol edin.",
+                    "Restore incomplete. Check the library entry, Recycle Bin and .rollclip-trash-* folders inside the clip directory."));
+            }
+            else if (status == LocalDeleteStatus.RecycleBinFailed)
+            {
+                ShowErrorFeedback(T(
+                    "Klip Geri Dönüşüm Kutusu’na taşınamadı; dosya ve arşiv kaydı korundu. Kalıcı silmek için Ayarlar’dan Geri Dönüşüm Kutusu seçeneğini kapatabilirsiniz.",
+                    "Could not move clip to the Recycle Bin; the file and library entry were kept intact. Disable Recycle Bin in Settings to delete permanently."));
+            }
+            else
+            {
+                StatusMessage.Text = T("Klip etkin bir işte kullanılıyor veya yerel arşivin dışında.", "The clip is busy or outside the managed library.");
+            }
             RefreshLibrary();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { StatusMessage.Text = error.Message; }

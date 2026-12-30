@@ -8,6 +8,6 @@ public sealed class ReplayDurationsTests
     public void DefaultsToSixtySeconds()
     {
         Assert.Equal(60, ReplayDurations.Default);
-        Assert.Equal([15, 30, 60, 120, 180], ReplayDurations.Options);
+        Assert.Equal([15, 30, 60, 120, 180, 300, 600], ReplayDurations.Options);
     }
 }

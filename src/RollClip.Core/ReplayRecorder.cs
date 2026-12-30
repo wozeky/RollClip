@@ -6,7 +6,7 @@ using System.Text;
 
 namespace RollClip.Core;
 
-public sealed class CaptureException(string message) : Exception(message);
+public class CaptureException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 public sealed record ReplayBufferOptions(
     ReplayBufferSettings Settings,
@@ -700,6 +700,136 @@ public sealed class ReplayRecorder : IAsyncDisposable
             return await SaveFromDiskFallbackPipeAsync(selectedDisk!, diskDir!, destination, outputPath, cancellationToken);
 
         return await SaveFromDiskAsync(selectedDisk!, diskDir!, manifestPath!, destination, outputPath, cancellationToken);
+    }
+
+    public async Task<string> CaptureScreenshotAsync(string destinationPng, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        var outputPath = Path.GetFullPath(destinationPng);
+        if (Path.GetDirectoryName(outputPath) is { Length: > 0 } outputDir)
+            Directory.CreateDirectory(outputDir);
+
+        Segment? selectedDisk = null;
+        string? diskDir = null;
+        RamSegmentPin? ramPin = null;
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            if (_ramStore is not null && !_diskFallbackActive)
+            {
+                if (_ramStore.SegmentCount == 0)
+                    throw new CaptureException("Wait for the first replay segment to finish.");
+                ramPin = _ramStore.PinSelected(Retention, 1);
+                if (ramPin is null || ramPin.Segments.Count == 0)
+                {
+                    ramPin?.Dispose();
+                    throw new CaptureException("Wait for the first replay segment to finish.");
+                }
+                _activeSaves++;
+            }
+            else
+            {
+                if (_segments.Count == 0)
+                    throw new CaptureException("Wait for the first replay segment to finish.");
+                selectedDisk = _segments.Last();
+                _pinnedSegments[selectedDisk.File] = _pinnedSegments.GetValueOrDefault(selectedDisk.File) + 1;
+                _activeSaves++;
+                diskDir = _directory!;
+            }
+        }
+        finally { _gate.Release(); }
+
+        var temporary = outputPath + "." + Guid.NewGuid().ToString("N") + ".partial";
+        var temporaryClaimed = false;
+        try
+        {
+            using (new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+            temporaryClaimed = true;
+
+            if (ramPin is not null)
+            {
+                var latestOnly = new[] { ramPin.Segments[^1] };
+                var workDir = Path.GetDirectoryName(outputPath) ?? Environment.CurrentDirectory;
+                using var extract = _launchWithStdin(_ffmpeg, workDir,
+                    ["-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "pipe,file",
+                    "-f", "mpegts", "-i", "pipe:0",
+                    "-map", "0:v:0", "-frames:v", "1", "-f", "image2", "-vcodec", "png", temporary]);
+                var errors = ReadErrorsAsync(extract);
+                var writeTask = WritePinnedSegmentsToPipeAsync(latestOnly, extract.StandardInput.BaseStream, cancellationToken);
+                try { await Task.WhenAll(writeTask, extract.WaitForExitAsync(cancellationToken)); }
+                catch (OperationCanceledException)
+                {
+                    await TerminateAsync(extract);
+                    try { await writeTask; } catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException) { }
+                    await errors;
+                    throw;
+                }
+                var errorText = await errors;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (extract.ExitCode != 0)
+                    throw new CaptureException("Could not capture screenshot. " + errorText);
+            }
+            else
+            {
+                var segmentPath = Path.Combine(diskDir!, selectedDisk!.File);
+                using var extract = _launch(_ffmpeg, diskDir!,
+                    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-protocol_whitelist", "file",
+                    "-i", segmentPath,
+                    "-map", "0:v:0", "-frames:v", "1", "-f", "image2", "-vcodec", "png", temporary], false);
+                var errors = ReadErrorsAsync(extract);
+                try { await extract.WaitForExitAsync(cancellationToken); }
+                catch (OperationCanceledException)
+                {
+                    await TerminateAsync(extract);
+                    await errors;
+                    throw;
+                }
+                var errorText = await errors;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (extract.ExitCode != 0)
+                    throw new CaptureException("Could not capture screenshot. " + errorText);
+            }
+
+            if (!IsValidPng(temporary))
+                throw new CaptureException("Screenshot PNG was incomplete or unreadable.");
+
+            File.Move(temporary, outputPath, overwrite: true);
+            temporaryClaimed = false;
+            return destinationPng;
+        }
+        finally
+        {
+            if (temporaryClaimed)
+                TryDeleteFile(temporary);
+            if (ramPin is not null)
+            {
+                ramPin.Dispose();
+                await DecrementActiveSavesAsync();
+            }
+            else if (selectedDisk is not null && diskDir is not null)
+            {
+                await UnpinSegmentsAsync([selectedDisk], diskDir);
+            }
+        }
+    }
+
+    internal static bool IsValidPng(string path)
+    {
+        try
+        {
+            var header = new byte[8];
+            using var stream = File.OpenRead(path);
+            if (stream.Length < 24 || stream.Read(header, 0, 8) < 8)
+                return false;
+            ReadOnlySpan<byte> pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+            return header.AsSpan().SequenceEqual(pngSignature);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private async Task<string> SaveFromDiskFallbackPipeAsync(List<Segment> selected, string diskDir,

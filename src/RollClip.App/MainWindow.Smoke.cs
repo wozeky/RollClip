@@ -322,7 +322,8 @@ public partial class MainWindow
                 throw new InvalidOperationException("Custom quality or replay buffer panel did not expand.");
             foreach (FrameworkElement control in new FrameworkElement[]
                      { CustomQualityPanel, CustomResolutionChoice, CustomFpsChoice, CustomBitrateMode, CustomBitrateBox, CustomQualityHint,
-                       ReplayBufferPanel, ReplayBufferModeChoice, RamLimitModeChoice, ManualRamLimitBox, ReplayBufferEstimateText })
+                       ReplayBufferPanel, ReplayBufferModeChoice, RamLimitModeChoice, ManualRamLimitBox, ReplayBufferEstimateText,
+                       LiveToolsPanel, MarkerKeyChoice, ScreenshotKeyChoice, HudEnabled, GamepadEnabled, AutoKnownGames, RecycleBinDelete })
             {
                 if (control.ActualWidth <= 0 || control.ActualHeight <= 0)
                     throw new InvalidOperationException($"Settings control did not measure: {control.Name}");
@@ -332,12 +333,29 @@ public partial class MainWindow
             }
             if (string.IsNullOrWhiteSpace(ReplayBufferEstimateText.Text))
                 throw new InvalidOperationException("Replay buffer memory estimate did not populate.");
+            var legacyDefaults = JsonSerializer.Deserialize<ClipSettings>("""{"ReplayKey":8}""");
+            if (legacyDefaults is not { HudEnabled: false, GamepadEnabled: false, AutoKnownGames: false, RecycleBinDelete: true })
+                throw new InvalidOperationException("Old settings must keep new live tools opt-in and Recycle Bin safe default.");
+            HudEnabled.IsChecked = true;
+            HudCornerChoice.SelectedIndex = (int)HudCorner.BottomLeft;
+            GamepadEnabled.IsChecked = true;
+            GamepadPresetChoice.SelectedIndex = (int)GamepadComboPreset.BumpersAndMenu;
+            AutoKnownGames.IsChecked = true;
+            UpdateLayout();
+            if (!HudCornerChoice.IsVisible || !GamepadPresetChoice.IsVisible)
+                throw new InvalidOperationException("HUD corner or Gamepad preset picker did not expand.");
             ExportPng("settings-custom");
             if (!SaveSettings() ||
                 AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
                     { Quality: RecordingQuality.Custom, CustomQuality: { Resolution: RecordingResolution.P1440, Fps: 120, BitrateMbps: 45 },
-                      BufferMode: ReplayBufferMode.Ram, ManualRamLimitMb: 1024 })
-                throw new InvalidOperationException("Custom recording quality or replay buffer settings did not persist.");
+                      BufferMode: ReplayBufferMode.Ram, ManualRamLimitMb: 1024,
+                      HudEnabled: true, HudCorner: HudCorner.BottomLeft,
+                      GamepadEnabled: true, GamepadPreset: GamepadComboPreset.BumpersAndMenu,
+                      AutoKnownGames: true, RecycleBinDelete: true })
+                throw new InvalidOperationException("Custom recording quality, replay buffer, or live tools settings did not persist.");
+            HudEnabled.IsChecked = false;
+            GamepadEnabled.IsChecked = false;
+            AutoKnownGames.IsChecked = false;
             ReplayBufferModeChoice.SelectedIndex = (int)ReplayBufferMode.Auto;
             RamLimitModeChoice.SelectedIndex = 0;
             RecordingQualityChoice.SelectedIndex = (int)RecordingQuality.Light;
@@ -436,7 +454,8 @@ public partial class MainWindow
                         throw new InvalidOperationException("Transfer range mismatch.");
                 }
                 var first = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
-                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true);
+                    new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Favorite: true,
+                    Notes: "Last round defuse", Tags: ["clutch", "ace"]);
                 var second = new Clip(Guid.NewGuid(), secondReplay, "Match replay", first.CreatedAt.AddMinutes(-2),
                     new FileInfo(secondReplay).Length, Mp4.ReadDuration(secondReplay), Game: "Valorant");
                 foreach (var clip in new[] { first, second })
@@ -454,6 +473,9 @@ public partial class MainWindow
                 if (_galleryRows.Count != 0)
                     throw new InvalidOperationException("Distinct rolling replays were marked as copies.");
                 GallerySort.SelectedIndex = 0;
+                GallerySearch.Text = "#clutch";
+                if (Library.Items.Count != 1 || _galleryRows.Single().Clip.Id != first.Id)
+                    throw new InvalidOperationException("Gallery #tag filtering did not find the correct clip.");
                 GallerySearch.Text = "Clutch";
                 if (Library.Items.Count != 1 || _galleryRows.Single().Clip.Id != first.Id)
                     throw new InvalidOperationException("Gallery text filtering did not find the correct clip.");
@@ -463,6 +485,8 @@ public partial class MainWindow
                 RefreshLibrary(first.Id);
                 if (Library.Items.Count != 1 || _galleryRows.Count != 2 || SelectedClip?.Id != first.Id)
                     throw new InvalidOperationException("Gallery grid or clip selection failed.");
+                if (!MergeClipsButton.IsEnabled || !EditMetadataButton.IsEnabled)
+                    throw new InvalidOperationException("Merge clips or Edit details button did not enable.");
                 UpdateLayout();
                 await Task.Delay(450, _shutdown.Token);
             }
@@ -510,6 +534,8 @@ public partial class MainWindow
                 if (savedMarks is null || !savedMarks.SequenceEqual(new[] { 0.8, 2.0 }))
                     throw new InvalidOperationException("Scan undo changed existing bookmarks.");
                 await ExportWindowPngAsync(review, "kill-review");
+                await ExportWindowPngAsync(new MergeClipsDialog(_store.Snapshot(), _store.Snapshot().FirstOrDefault(), _clipsPath, _settings.English), "merge");
+                await ExportWindowPngAsync(new ClipMetadataDialog(_store.Snapshot()[0], _settings.English), "metadata");
             }
             await ExportWindowPngAsync(new DiscordShareDialog(_settings.English, _root), "discord");
             Activate();

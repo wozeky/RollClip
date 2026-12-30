@@ -611,6 +611,7 @@ public partial class MainWindow : Window
             ReplayKeyChoice.ItemsSource = Enumerable.Range(6, 7).Select(key => $"F{key}").ToArray();
             ReplayKeyChoice.SelectedIndex = _settings.ReplayKey is >= 6 and <= 12 ? _settings.ReplayKey - 6 : 2;
             InitializeShortcuts();
+            InitializeLiveTools();
             UpdateReplayKeyLabel();
             _store = new ClipStore(Path.Combine(_root, "library.json"));
             InitializeGallery();
@@ -658,6 +659,7 @@ public partial class MainWindow : Window
                 if (pending.Length > 0)
                     _ = BackupClipsAsync(pending, archiveFolder);
             }
+            _ = RecoverInterruptedSessionsAsync(automatic: true, onlyBeforeLaunch: true);
             if (Environment.GetCommandLineArgs().Contains("--tray"))
                 Hide();
         }
@@ -683,14 +685,24 @@ public partial class MainWindow : Window
 
     private nint WindowMessage(nint window, int message, nint parameter, nint data, ref bool handled)
     {
-        if (message == WmHotkey && _armed)
+        if (message == WmHotkey && (_armed || _sessionRecording))
         {
-            if (parameter == ReplayHotkey && _hotkeyRegistered)
+            if (parameter == ReplayHotkey && _armed && _hotkeyRegistered)
             {
                 handled = true;
                 _ = SaveReplayAsync(viaHotkey: true);
             }
-            else if (_activeShortcuts.TryGetValue((int)parameter, out var shortcut))
+            else if (parameter == MarkerHotkey && _markerHotkeyRegistered)
+            {
+                handled = true;
+                DropLiveMarker();
+            }
+            else if (parameter == ScreenshotHotkey && _armed && !_sessionRecording && _screenshotHotkeyRegistered)
+            {
+                handled = true;
+                _ = TakeInstantScreenshotAsync();
+            }
+            else if (_armed && _activeShortcuts.TryGetValue((int)parameter, out var shortcut))
             {
                 handled = true;
                 _ = SaveReplayAsync(viaHotkey: true, requestedSeconds: shortcut.Seconds);
@@ -709,10 +721,11 @@ public partial class MainWindow : Window
     private void ApplyEditorLock()
     {
         bool locked = _settings.EditorOnly;
-        ArmButton.IsEnabled = !locked && !_captureBusy && !_recovering;
+        ArmButton.IsEnabled = !locked && !_captureBusy && !_recovering && !_sessionRecording;
+        SessionRecordButton.IsEnabled = !locked && !_captureBusy && !_recovering && !_armed;
         CaptureTarget.IsEnabled = ChooseCaptureWindow.IsEnabled = !locked;
         if (locked) CaptureTarget.ItemsSource = null;
-        if (!_armed)
+        if (!_armed && !_sessionRecording)
         {
             CaptureStatus.Text = locked ? T("Yalnızca editör", "Editor only") : T("Kayıt kapalı", "Capture off");
             ArmButton.ToolTip = locked ? T("Ayarlar → Kayıt → Yalnızca editör", "Settings → Capture → Editor only") : null;
@@ -738,6 +751,12 @@ public partial class MainWindow : Window
     {
         if (_settings.EditorOnly || _captureBusy || _recovering || _store is null)
             return;
+        if (_sessionRecording)
+        {
+            if (!automatic)
+                ShowErrorFeedback(T("Önce tam kaydı durdurun.", "Stop full recording first."), SessionRecordButton);
+            return;
+        }
         if (_capture is null && EditorOnly.IsChecked == true)
         {
             if (!automatic) StatusMessage.Text = T("Önce Yalnızca editör ayarını kaydet veya kaldır.", "Save or uncheck Editor only first.");
@@ -777,9 +796,11 @@ public partial class MainWindow : Window
         }
 
         var profile = resumeProfile ?? ProfileFor(target.Handle);
+        var dxgiOutput = profile.DxgiOutputIndex;
         if (profile.Method == CaptureMethod.Dxgi && (automatic || MessageBox.Show(this,
-            EnglishUi.Choose(_settings.English, "DXGI, ekran 0 üzerindeki masaüstü ve diğer pencereleri de kaydeder. Devam edilsin mi?",
-                "DXGI records the entire output 0, including the desktop and other windows. Continue?"),
+            EnglishUi.Choose(_settings.English,
+                $"DXGI, ekran {dxgiOutput + 1} üzerindeki masaüstü ve diğer pencereleri de kaydeder. Devam edilsin mi?",
+                $"DXGI records the entire display {dxgiOutput + 1}, including the desktop and other windows. Continue?"),
             "RollClip · DXGI", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes))
             return;
 
@@ -798,7 +819,7 @@ public partial class MainWindow : Window
             await capture.StartAsync(target.Handle, Path.Combine(_root, "replay"), bufferSeconds,
                 profile.DesktopAudio, profile.Microphone, _shutdown.Token, profile.Quality, profile.GameOnlyAudio,
                 profile.Method, profile.Audio, profile.Custom, _settings.English, bufferSettings,
-                notice => _ = Dispatcher.InvokeAsync(() => OnBufferNotice(capture, notice)));
+                notice => _ = Dispatcher.InvokeAsync(() => OnBufferNotice(capture, notice)), dxgiOutput);
             if (targetPid == 0 || targetPid != WindowsCapture.ProcessId(target.Handle))
             {
                 await capture.DisposeAsync();
@@ -810,7 +831,8 @@ public partial class MainWindow : Window
             AudioDeviceStatus.Text = capture.AudioStatus;
             _capture = capture;
             _activeCaptureWindow = target.Handle;
-            _activeGameLabel = string.IsNullOrWhiteSpace(profile.Label) ? WindowsCapture.ProcessName(target.Handle) : profile.Label;
+            _activeGameLabel = ResolveFriendlyGameLabel(profile.Label, target.Handle);
+            _liveMarkers.Clear();
             _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat,
                 $"{capture.BufferStorage} ({capture.BufferReason})");
             SetReplayArmed(true);
@@ -849,10 +871,22 @@ public partial class MainWindow : Window
         {
             if (_capture != capture)
                 return;
+            var wasSession = _sessionRecording;
+            var partialPath = wasSession ? capture.SessionPartialPath : null;
+            if (wasSession)
+                PersistActiveSessionMetadata(capture);
             _captureCleanupCount++;
             _capture = null;
             _diagnostics.CaptureFailed(error);
-            SetReplayArmed(false);
+            if (wasSession)
+            {
+                _sessionPendingPath = null;
+                _sessionPendingName = null;
+                _sessionPendingId = Guid.Empty;
+                SetSessionRecordingState(false);
+            }
+            else
+                SetReplayArmed(false);
             ShowReplayStatus(T("Pencere kaydı durdu. ", "Window capture stopped. ") + ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
             try { await capture.DisposeAsync(); }
             catch (Exception cleanupError) when (IsReplayError(cleanupError)) { }
@@ -860,6 +894,11 @@ public partial class MainWindow : Window
             {
                 _captureCleanupCount--;
                 if (!_shutdown.IsCancellationRequested) SyncDesktopGlass();
+            }
+            if (wasSession && !string.IsNullOrEmpty(partialPath) && !_shutdown.IsCancellationRequested &&
+                SessionRecorder.IsRecoverableFragmentedMp4(partialPath))
+            {
+                _ = RecoverInterruptedSessionsAsync(automatic: true, onlyBeforeLaunch: false);
             }
         }
     }
@@ -886,25 +925,35 @@ public partial class MainWindow : Window
             return;
         var copyToClipboard = highlight is null && !test && _settings.CopySavedClip;
         var saveStartedAt = Stopwatch.GetTimestamp();
+        var segmentLag = capture.LatestSegmentAge is { } age ? Math.Clamp(age.TotalSeconds, 0, 2.0) : 0;
+        var markerAnchorAt = saveStartedAt - (long)(segmentLag * Stopwatch.Frequency);
         _diagnostics.BeginSave(viaHotkey, ReplayKeyLabel);
         var mp4Ready = false;
         Clip? testClip = null;
         SetCaptureBusy(true);
         try
         {
+            var effectiveSeconds = requestedSeconds ?? _activeDefaultDuration;
+            var saveTimeoutSeconds = Math.Clamp(45 + effectiveSeconds / 2, 45, 360);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            timeout.CancelAfter(TimeSpan.FromSeconds(saveTimeoutSeconds));
             var id = Guid.NewGuid();
             var name = (highlight is not null ? $"{_killGame} · {highlight.Label} · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
             StatusMessage.Text = T("Klip kaydediliyor…", "Saving clip…");
-            var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
+            var path = await capture.SaveAsync(destination, timeout.Token, effectiveSeconds);
             _diagnostics.Mp4Ready(id, saveStartedAt, Stopwatch.GetTimestamp());
             mp4Ready = true;
             if (highlight is null) NotifyClipSaved(test);
+            FlashHud(highlight is not null ? $"{highlight.Label}" : T("KLİP KAYDEDİLDİ", "CLIP SAVED"));
+            var savedDurationSeconds = Mp4.ReadDuration(path)?.TotalSeconds ?? effectiveSeconds;
+            var liveMarks = _liveMarkers.ExtractForClip(savedDurationSeconds, markerAnchorAt);
+            var combinedBookmarks = highlight is not null
+                ? RecordedHud.MergeMarkers(highlight.Markers(savedDurationSeconds), liveMarks, savedDurationSeconds)
+                : (liveMarks.Length > 0 ? liveMarks : null);
             var saved = await AddClipAsync(path, name, id, _activeGameLabel,
                 allowUpload: highlight is null && !test && !copyToClipboard, separateMicrophone: capture.SeparateMicrophone,
-                highlight: highlight, selectInLibrary: highlight is null);
+                bookmarks: combinedBookmarks, highlight: highlight, selectInLibrary: highlight is null);
             if (copyToClipboard)
             {
                 var copied = await TryCopySavedClipAsync(saved.FilePath);
@@ -943,8 +992,8 @@ public partial class MainWindow : Window
     {
         _armed = armed;
         RestartKillMonitor();
-        MotionCraft.CaptureActive = armed;
-        ReplayLength.IsEnabled = !armed;
+        MotionCraft.CaptureActive = armed || _sessionRecording;
+        ReplayLength.IsEnabled = !armed && !_sessionRecording;
         UpdateReplayKeyLabel();
         ArmButton.Tag = armed ? "Armed" : null;
         ArmButton.Content = armed ? T("Kaydı durdur", "Stop capture") : T("Kaydı başlat", "Start capture");
@@ -959,14 +1008,19 @@ public partial class MainWindow : Window
             }
         }
         RegisterExtraShortcuts(armed);
+        RegisterAuxHotkeys(armed || _sessionRecording);
+        SyncLiveServices(armed || _sessionRecording);
         if (!armed)
         {
             _pendingReplays.Clear();
             UpdateDurationPill();
         }
         TestClipButton.IsEnabled = SaveReplayButton.IsEnabled = !_captureBusy && _armed;
+        DropMarkerButton.IsEnabled = !_captureBusy && (_armed || _sessionRecording);
+        InstantScreenshotButton.IsEnabled = !_captureBusy && _armed && !_sessionRecording && !_screenshotBusy;
+        SessionRecordButton.IsEnabled = !_captureBusy && !_settings.EditorOnly && !_armed;
         BufferTickBar.ActiveBrush = (System.Windows.Media.Brush)FindResource(armed ? "LiveSignalBrush" : "AccentBrush");
-        if (armed)
+        if (armed || _sessionRecording)
             _bufferTimer.Start();
         else
             _bufferTimer.Stop();
@@ -987,11 +1041,26 @@ public partial class MainWindow : Window
             return;
         _diagnostics.BufferStorageChanged(notice.Storage, notice.Reason);
         ShowReplayStatus(ReplayBufferPlanner.DescribeFallback(notice.Reason, _settings.English), Forms.ToolTipIcon.Warning);
+        FlashHud(T("BELLEK KORUMASI → DİSK", "MEMORY GUARD → DISK"), isWarning: true);
         RefreshCaptureStatus();
     }
 
     private void RefreshCaptureStatus()
     {
+        UpdateSessionRecordButtonLabel();
+        if (_sessionRecording)
+        {
+            var elapsed = _capture?.SessionElapsed ?? TimeSpan.Zero;
+            var clock = FormatSessionClock(elapsed);
+            var recStatus = T($"Tam kayıt · {clock}", $"Full recording · {clock}");
+            if (CaptureStatus.Text != recStatus)
+                CaptureStatus.Text = recStatus;
+            CaptureStatus.ToolTip = recStatus;
+            BufferTickBar.Progress = 1;
+            UpdateHudStatus();
+            return;
+        }
+
         var buffered = _armed ? _capture?.BufferedDuration : null;
         string bufferInfo = "";
         if (_armed && _capture is { } activeCapture)
@@ -1026,6 +1095,7 @@ public partial class MainWindow : Window
             trayText = trayText[..127];
         if (_tray is not null && _tray.Text != trayText)
             _tray.Text = trayText;
+        UpdateHudStatus();
     }
 
     private void SetCaptureBusy(bool busy)
@@ -1037,8 +1107,11 @@ public partial class MainWindow : Window
             StopInterfaceMotion();
         }
         UpdateInterfaceMotion();
-        ArmButton.IsEnabled = !busy && !_settings.EditorOnly;
+        ArmButton.IsEnabled = !busy && !_settings.EditorOnly && !_sessionRecording;
+        SessionRecordButton.IsEnabled = !busy && !_settings.EditorOnly && !_armed;
         TestClipButton.IsEnabled = SaveReplayButton.IsEnabled = !busy && _armed;
+        DropMarkerButton.IsEnabled = !busy && (_armed || _sessionRecording);
+        InstantScreenshotButton.IsEnabled = !busy && _armed && !_sessionRecording && !_screenshotBusy;
         if (!busy && _exit && _shutdown.IsCancellationRequested)
             _ = Dispatcher.InvokeAsync(Close);
     }
@@ -1105,7 +1178,7 @@ public partial class MainWindow : Window
             var saved = new Clip(id, path, name, DateTimeOffset.UtcNow, new FileInfo(path).Length, duration,
                 Game: game, Provider: settings.Provider, State: upload ? UploadState.Queued : UploadState.Local,
                 FallbackProvider: settings.FallbackProvider, PendingArchiveFolder: settings.ArchiveFolder,
-                SeparateMicrophone: separateMicrophone, ImportKey: importKey, Bookmarks: highlight?.Markers(duration.TotalSeconds) ?? bookmarks,
+                SeparateMicrophone: separateMicrophone, ImportKey: importKey, Bookmarks: bookmarks ?? highlight?.Markers(duration.TotalSeconds),
                 KillCues: highlight?.Cues(duration.TotalSeconds) ?? cues);
             store.Add(saved);
             return saved;
@@ -1399,6 +1472,8 @@ public partial class MainWindow : Window
             var customQuality = selectedQuality == RecordingQuality.Custom
                 ? ReadCustomRecordingSettings()
                 : _settings.CustomQuality;
+            var hudCorner = HudCornerChoice.SelectedIndex is >= 0 and <= 3 ? (HudCorner)HudCornerChoice.SelectedIndex : HudCorner.TopRight;
+            var gamepadPreset = GamepadPresetChoice.SelectedIndex is >= 0 and <= 2 ? (GamepadComboPreset)GamepadPresetChoice.SelectedIndex : GamepadComboPreset.ViewAndMenu;
             var settings = new ClipSettings(ProviderChoice.SelectedIndex switch { 1 => Provider.Gofile, 2 => Provider.Catbox, _ => Provider.Litterbox },
                 AutoUpload.IsChecked == true && CopySavedClip.IsChecked != true, AutoCopy.IsChecked == true, limit, seconds,
                 game.Length == 0 ? null : game, AutoFallback.IsChecked == true, DesktopAudio.IsChecked == true,
@@ -1416,7 +1491,10 @@ public partial class MainWindow : Window
                 !lockCapture && AutoKills.IsChecked == true, Math.Min(3, KillThreshold.SelectedIndex + 1), KillLength.SelectedIndex == 1, KillName.Text.Trim(),
                 KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture, KillThreshold.SelectedIndex == 3,
                 KillThreshold.SelectedIndex == 4, KillThreshold.SelectedIndex >= 3 && KillLength.SelectedIndex == 2,
-                customQuality, selectedBufferMode, manualRamLimitMb);
+                customQuality, selectedBufferMode, manualRamLimitMb,
+                SelectedDxgiOutputIndex, ReadAuxKeyChoice(MarkerKeyChoice), ReadAuxKeyChoice(ScreenshotKeyChoice),
+                HudEnabled.IsChecked == true, hudCorner, GamepadEnabled.IsChecked == true, gamepadPreset,
+                !lockCapture && AutoKnownGames.IsChecked == true, RecycleBinDelete.IsChecked != false);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
@@ -1435,6 +1513,7 @@ public partial class MainWindow : Window
             if (_armed && restartKills) RestartKillMonitor();
             SyncMotionCraft();
             SyncGlassStyle();
+            SyncLiveServices(_armed || _sessionRecording);
             UiSounds.Enabled = settings.InterfaceSounds;
             if (languageChanged)
             {
@@ -1443,7 +1522,7 @@ public partial class MainWindow : Window
             }
             RefreshArchiveControls();
             UpdateImportFolderLabel();
-            if (_armed)
+            if (_armed || _sessionRecording)
                 RebindArmedHotkeys();
             else
                 UpdateReplayKeyLabel();
@@ -1469,6 +1548,9 @@ public partial class MainWindow : Window
     private void ApplyDynamicLanguageRefresh()
     {
         ArmButton.Content = _armed ? T("Kaydı durdur", "Stop capture") : T("Kaydı başlat", "Start capture");
+        UpdateSessionRecordButtonLabel();
+        RefreshAuxKeyChoices();
+        RefreshDisplays(SelectedDxgiOutputIndex);
         UpdateReplayKeyLabel();
         UpdateQualitySummary();
         RefreshCaptureStatus();
@@ -1558,15 +1640,18 @@ public partial class MainWindow : Window
     {
         // The new primary may still be registered as an extra from the previous settings.
         RegisterExtraShortcuts(false);
+        RegisterAuxHotkeys(false);
         if (_windowSource is not null && _hotkeyRegistered)
         {
             UnregisterHotKey(_windowSource.Handle, ReplayHotkey);
             _hotkeyRegistered = false;
         }
         UpdateReplayKeyLabel();
-        if (_windowSource is not null)
+        if (_armed && _windowSource is not null)
             _hotkeyRegistered = RegisterHotKey(_windowSource.Handle, ReplayHotkey, 0x4000, (uint)(0x70 + _activeReplayKey - 1));
-        RegisterExtraShortcuts(true);
+        if (_armed)
+            RegisterExtraShortcuts(true);
+        RegisterAuxHotkeys(_armed || _sessionRecording);
         RefreshCaptureStatus();
     }
 
@@ -1582,6 +1667,7 @@ public partial class MainWindow : Window
     {
         PreviewButton.IsEnabled = OpenButton.IsEnabled = SelectedClip is { LocalRemovedAt: null } && !_galleryMutating;
         FavoriteButton.IsEnabled = SelectedClip is not null && !_galleryMutating;
+        EditMetadataButton.IsEnabled = SelectedClip is not null && !_galleryMutating && !_editing;
         CopyOriginalButton.IsEnabled = PrepareDiscordButton.IsEnabled = ShowLocationButton.IsEnabled = OpenButton.IsEnabled;
         DeleteClipButton.IsEnabled = SelectedClip is not null && !_galleryMutating && SelectedClip?.State is not (UploadState.Queued or UploadState.Uploading);
         FavoriteButton.Content = SelectedClip?.Favorite == true ? T("Favoriden çıkar", "Unfavorite") : T("Favori", "Favorite");
@@ -1594,6 +1680,8 @@ public partial class MainWindow : Window
         UploadButton.Content = clip?.State == UploadState.Uploaded ? T("Yeni bağlantı oluştur", "Create new link") :
             clip?.State is UploadState.Failed or UploadState.Cancelled ? T("Yeniden dene", "Retry") : T("Bağlantı oluştur", "Create link");
         QuickUploadButton.IsEnabled = _hasLocalClips;
+        var localCount = _store?.Snapshot().Count(item => item.LocalRemovedAt is null) ?? 0;
+        MergeClipsButton.IsEnabled = !_galleryMutating && !_editing && localCount >= ClipMerge.MinClips;
     }
 
     private async void Open_Click(object sender, RoutedEventArgs args)
@@ -1618,22 +1706,25 @@ public partial class MainWindow : Window
     {
         if (_busy || _store is not { } store)
             return;
-        if (_armed || _captureBusy)
+        if (_armed || _sessionRecording || _captureBusy)
         {
             StatusMessage.Text = T("Klip klasörünü taramak için önce kaydı durdurun.", "Stop capture before scanning the clip folder.");
             return;
         }
         _busy = _recovering = true;
         ArmButton.IsEnabled = false;
+        SessionRecordButton.IsEnabled = false;
         RecoverClipsButton.IsEnabled = false;
         try
         {
+            var recoveredSessions = await RecoverInterruptedSessionsAsync(automatic: false, onlyBeforeLaunch: false);
             StatusMessage.Text = T("Klip klasörü taranıyor…", "Scanning clip folder…");
             var added = await Task.Run(() => store.RecoverLocalClips(_clipsPath, _shutdown.Token, _sessionStartedUtc));
+            var total = recoveredSessions + added;
             RefreshLibrary();
-            StatusMessage.Text = added == 0
+            StatusMessage.Text = total == 0
                 ? T("Arşiv dışında yeni klip bulunamadı.", "No unindexed clips found.")
-                : T($"{added} klip yerel arşive eklendi.", $"{added} clip(s) added to the local library.");
+                : T($"{total} klip yerel arşive eklendi.", $"{total} clip(s) added to the local library.");
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -1643,7 +1734,8 @@ public partial class MainWindow : Window
         finally
         {
             _busy = _recovering = false;
-            ArmButton.IsEnabled = !_settings.EditorOnly;
+            ArmButton.IsEnabled = !_settings.EditorOnly && !_sessionRecording;
+            SessionRecordButton.IsEnabled = !_settings.EditorOnly && !_armed;
             RecoverClipsButton.IsEnabled = true;
         }
     }
@@ -1795,6 +1887,11 @@ public partial class MainWindow : Window
         if (!args.Cancel && _windowSource is not null)
         {
             SetReplayArmed(false);
+            if (_sessionRecording)
+            {
+                PersistActiveSessionMetadata();
+                SetSessionRecordingState(false);
+            }
             _windowSource.RemoveHook(WindowMessage);
         }
     }
@@ -1807,6 +1904,7 @@ public partial class MainWindow : Window
         ShutdownDesktopGlass();
         StopGalleryPreview();
         StopQuickPreview();
+        DisposeLiveServices();
         ChromeMovie.Close();
         _bufferTimer.Stop();
         _backgroundTimer.Stop();
@@ -1856,7 +1954,16 @@ public partial class MainWindow : Window
         [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false, bool ClutchOnly = false, bool DynamicRound = false,
         CustomRecordingSettings? CustomQuality = null,
         ReplayBufferMode BufferMode = ReplayBufferMode.Auto,
-        int? ManualRamLimitMb = null)
+        int? ManualRamLimitMb = null,
+        int DxgiOutputIndex = 0,
+        int MarkerKey = 7,
+        int ScreenshotKey = 10,
+        bool HudEnabled = false,
+        HudCorner HudCorner = HudCorner.TopRight,
+        bool GamepadEnabled = false,
+        GamepadComboPreset GamepadPreset = GamepadComboPreset.ViewAndMenu,
+        bool AutoKnownGames = false,
+        bool RecycleBinDelete = true)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback
@@ -1869,7 +1976,9 @@ public partial class MainWindow : Window
         public string Details => $"{Duration} · {Size} · {Date}";
         public string GalleryStatus => string.Join(" · ", new[]
         {
-            Clip.Game, Clip.State == UploadState.Local ? Status : $"{Clip.Provider}: {Status}",
+            Clip.Game,
+            Clip.Tags is { Length: > 0 } tags ? string.Join(" ", tags.Take(3).Select(t => "#" + t)) : null,
+            Clip.State == UploadState.Local ? Status : $"{Clip.Provider}: {Status}",
             Clip.LocalRemovedAt is not null ? EnglishUi.Choose(English, "Yalnız yedek kopya", "Backup copy only") : null,
             Clip.PendingArchiveFolder is not null ? EnglishUi.Choose(English, "Yedek bekliyor", "Backup pending") :
             Clip.BackupCopiedAt is not null ? EnglishUi.Choose(English, "Arşive kopyalandı", "Copied to backup folder") : null

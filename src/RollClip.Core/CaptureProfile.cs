@@ -4,7 +4,7 @@ public enum CaptureMethod { Auto, Wgc, Dxgi, Gdi }
 
 public sealed record CaptureProfile(RecordingQuality Quality, int Seconds, bool DesktopAudio, bool Microphone,
     bool GameOnlyAudio, CaptureMethod Method, string? Label, bool AutoStart = false, CaptureAudio? Audio = null,
-    CustomRecordingSettings? Custom = null);
+    CustomRecordingSettings? Custom = null, int DxgiOutputIndex = 0);
 
 public sealed record CaptureAudio(string? MicrophoneId = null, int SystemPercent = 100, int MicrophonePercent = 100);
 

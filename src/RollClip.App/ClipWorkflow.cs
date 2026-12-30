@@ -188,12 +188,17 @@ public partial class MainWindow
             }
             if (_capture is not null && !_captureBusy && WindowsCapture.ProcessId(_activeCaptureWindow) != _activeCapturePid)
             {
-                await ToggleCaptureAsync(automatic: true);
-                ShowReplayStatus(T("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
-                        "Game window closed. Waiting for it to reopen if auto-capture is enabled."),
-                    System.Windows.Forms.ToolTipIcon.Info);
+                if (_sessionRecording)
+                    await ToggleSessionRecordAsync();
+                else
+                {
+                    await ToggleCaptureAsync(automatic: true);
+                    ShowReplayStatus(T("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
+                            "Game window closed. Waiting for it to reopen if auto-capture is enabled."),
+                        System.Windows.Forms.ToolTipIcon.Info);
+                }
             }
-            else if (_capture is { } session && !_captureBusy)
+            else if (_capture is { } session && !_captureBusy && !_sessionRecording)
             {
                 if (session.BufferedDuration is not null || WindowsCapture.ForegroundWindow != _activeCaptureWindow)
                     _lastFreshFrame = Stopwatch.GetTimestamp();
@@ -231,10 +236,10 @@ public partial class MainWindow
                     await ToggleCaptureAsync(automatic: true);
                 }
             }
-            if (_settings.AutoUpdates && !_armed && !_captureBusy && DateTimeOffset.UtcNow >= _nextUpdateCheck)
+            if (_settings.AutoUpdates && !_armed && !_sessionRecording && !_captureBusy && DateTimeOffset.UtcNow >= _nextUpdateCheck)
                 _ = CheckForUpdateAsync(manual: false);
             if (DateTimeOffset.UtcNow >= _nextQuotaCheck && _settings.AutoCleanup && _settings.QuotaBytes > 0 &&
-                !_editing && !_galleryMutating && !_captureBusy && !_armed)
+                !_editing && !_galleryMutating && !_captureBusy && !_armed && !_sessionRecording)
                 await EnforceStorageLimitAsync();
             if (_busy || _store is null || _settings.ImportFolder is not { } folder || _settings.ImportSince is not { } since)
                 return;

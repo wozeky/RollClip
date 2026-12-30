@@ -1,0 +1,96 @@
+<Window x:Class="RollClip.App.MergeClipsDialog"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:local="clr-namespace:RollClip.App"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="{DynamicResource Str_MergeClipsTitle}" Icon="pack://application:,,,/Assets/RollClip.ico"
+ Width="640" Height="560" MinWidth="560" MinHeight="480" ResizeMode="CanResize"
+ WindowStartupLocation="CenterOwner" WindowStyle="None"
+ Background="#050507" Foreground="{StaticResource TextBrush}"
+ FontFamily="{StaticResource BodyFont}" FontSize="13"
+ UseLayoutRounding="True" SnapsToDevicePixels="True"
+ TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+
+ <Grid Background="#F4050507">
+  <Grid Height="40" VerticalAlignment="Top" Panel.ZIndex="10">
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0" IsHitTestVisible="False">
+    <ContentControl Style="{StaticResource FluentIcon}" FontSize="14" Foreground="#FFFFFF" Tag="{StaticResource FluentVideoClip}"/>
+    <TextBlock Text="{DynamicResource Str_MergeClipsTitle}" FontFamily="{StaticResource BodyStrongFont}" FontSize="11.5" FontWeight="SemiBold"
+               Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="9,0,0,0"/>
+   </StackPanel>
+   <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+           WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource TitleBarCloseButton}" IsCancel="True"
+           ToolTip="{DynamicResource Str_Close}" AutomationProperties.Name="{DynamicResource Str_Close}">
+    <ContentControl Style="{StaticResource FluentMeasuredIcon}" Content="&#xD7;" Tag="{StaticResource FluentDismiss}"/>
+   </Button>
+  </Grid>
+
+  <Border Background="#12141A" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" CornerRadius="20" Margin="18,46,18,18">
+   <Grid Margin="22,18">
+    <Grid.RowDefinitions>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="*"/>
+     <RowDefinition Height="Auto"/>
+     <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <StackPanel>
+     <TextBlock Text="{DynamicResource Str_MergeClipsTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold"
+                FontSize="22" Foreground="#FFFFFF" Margin="0,0,0,3"/>
+     <TextBlock Text="{DynamicResource Str_MergeClipsHint}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Margin="0,12,0,10">
+     <TextBlock Text="{DynamicResource Str_MergeTitleLabel}" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+     <TextBox x:Name="MontageTitleBox" MaxLength="120" Tag="{DynamicResource Str_MergeTitlePlaceholder}"
+              AutomationProperties.Name="{DynamicResource Str_MergeTitleLabel}"/>
+    </StackPanel>
+
+    <Grid Grid.Row="2">
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="12"/>
+      <ColumnDefinition Width="*"/>
+     </Grid.ColumnDefinitions>
+
+     <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_MergeAvailable}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
+      <Button x:Name="AddClipButton" DockPanel.Dock="Bottom" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_MergeAdd}"
+              Click="AddClip_Click" Margin="0,8,0,0" MinHeight="32"/>
+      <ListBox x:Name="AvailableList" Background="#0A0C12" BorderBrush="#26FFFFFF" BorderThickness="1"
+               Foreground="{StaticResource TextBrush}" DisplayMemberPath="Label" MouseDoubleClick="Available_DoubleClick"/>
+     </DockPanel>
+
+     <DockPanel Grid.Column="2">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+       <TextBlock x:Name="TotalDurationText" DockPanel.Dock="Right" Style="{StaticResource MonoReadout}" FontSize="11" VerticalAlignment="Center"/>
+       <TextBlock Text="{DynamicResource Str_MergeSequence}" Style="{StaticResource Caption}"/>
+      </DockPanel>
+      <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+       <Button x:Name="MoveUpButton" Style="{StaticResource GlassButton}" Content="↑" Click="MoveUp_Click" MinHeight="32" Padding="12,4" Margin="0,0,6,0"/>
+       <Button x:Name="MoveDownButton" Style="{StaticResource GlassButton}" Content="↓" Click="MoveDown_Click" MinHeight="32" Padding="12,4" Margin="0,0,6,0"/>
+       <Button x:Name="RemoveClipButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_Remove}" Click="RemoveClip_Click" MinHeight="32" Padding="12,4"/>
+      </WrapPanel>
+      <ListBox x:Name="SelectedList" Background="#0A0C12" BorderBrush="#26FFFFFF" BorderThickness="1"
+               Foreground="{StaticResource TextBrush}" DisplayMemberPath="Label" SelectionChanged="Selected_Changed"/>
+     </DockPanel>
+    </Grid>
+
+    <StackPanel Grid.Row="3" Margin="0,12,0,0">
+     <ProgressBar x:Name="MergeProgress" Height="3.5" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,6"/>
+     <TextBlock x:Name="StatusText" Style="{StaticResource Caption}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+
+    <WrapPanel Grid.Row="4" HorizontalAlignment="Right" Margin="0,12,0,0">
+     <Button x:Name="CancelButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_Cancel}"
+             Click="Cancel_Click" Padding="16,0" MinHeight="36" Margin="0,0,8,0"/>
+     <Button x:Name="MergeButton" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_MergeStart}"
+             Click="Merge_Click" IsEnabled="False" Padding="20,0" MinHeight="36"/>
+    </WrapPanel>
+   </Grid>
+  </Border>
+ </Grid>
+</Window>

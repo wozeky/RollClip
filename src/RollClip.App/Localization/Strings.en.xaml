@@ -267,4 +267,50 @@
  <sys:String x:Key="Str_KillGap3">Streak gap · 3 s</sys:String>
  <sys:String x:Key="Str_KillGap5">Streak gap · 5 s</sys:String>
  <sys:String x:Key="Str_KillGap7">Streak gap · 7 s</sys:String>
+
+ <sys:String x:Key="Str_CutSelection">Cut out</sys:String>
+ <sys:String x:Key="Str_CutSelectionTip">Exclude the selected start–end range from export (X)</sys:String>
+ <sys:String x:Key="Str_ClearCuts">Clear cuts</sys:String>
+ <sys:String x:Key="Str_ScanAudioSpikes">Audio spikes (any)</sys:String>
+
+ <sys:String x:Key="Str_FullSessionRec">Full rec</sys:String>
+ <sys:String x:Key="Str_FullSessionRecTip">Start or stop crash-safe full-session MP4 recording</sys:String>
+ <sys:String x:Key="Str_DropMarker">Marker</sys:String>
+ <sys:String x:Key="Str_DropMarkerTip">Drop a live timeline bookmark on the active recording</sys:String>
+ <sys:String x:Key="Str_InstantScreenshot">PNG</sys:String>
+ <sys:String x:Key="Str_InstantScreenshotTip">Capture an instant PNG screenshot from the live replay buffer</sys:String>
+
+ <sys:String x:Key="Str_DxgiDisplayLabel">DXGI display output</sys:String>
+ <sys:String x:Key="Str_MarkerHotkeyLabel">Live marker shortcut</sys:String>
+ <sys:String x:Key="Str_ScreenshotHotkeyLabel">Screenshot shortcut</sys:String>
+ <sys:String x:Key="Str_MiniHudEnabled">Mini status HUD (invisible to capture)</sys:String>
+ <sys:String x:Key="Str_MiniHudCorner">HUD corner</sys:String>
+ <sys:String x:Key="Str_CornerTopRight">Top right</sys:String>
+ <sys:String x:Key="Str_CornerTopLeft">Top left</sys:String>
+ <sys:String x:Key="Str_CornerBottomRight">Bottom right</sys:String>
+ <sys:String x:Key="Str_CornerBottomLeft">Bottom left</sys:String>
+ <sys:String x:Key="Str_GamepadEnabled">Controller shortcuts (read-only XInput)</sys:String>
+ <sys:String x:Key="Str_GamepadPresetLabel">Controller combo</sys:String>
+ <sys:String x:Key="Str_GamepadPresetViewMenu">View + Menu (clip)</sys:String>
+ <sys:String x:Key="Str_GamepadPresetBumpersMenu">LB + RB + Menu (clip)</sys:String>
+ <sys:String x:Key="Str_GamepadPresetSticks">L3 + R3 (clip)</sys:String>
+ <sys:String x:Key="Str_AutoKnownGames">Auto-capture known PC games (offline catalog)</sys:String>
+ <sys:String x:Key="Str_RecycleBinDelete">Move deleted clips to Recycle Bin</sys:String>
+
+ <sys:String x:Key="Str_MergeClips">Merge clips</sys:String>
+ <sys:String x:Key="Str_MergeClipsTitle">Merge clips</sys:String>
+ <sys:String x:Key="Str_MergeClipsHint">Stitch 2–12 local clips into one montage MP4</sys:String>
+ <sys:String x:Key="Str_MergeTitleLabel">Montage title</sys:String>
+ <sys:String x:Key="Str_MergeTitlePlaceholder">Highlight montage</sys:String>
+ <sys:String x:Key="Str_MergeAvailable">Available clips</sys:String>
+ <sys:String x:Key="Str_MergeSequence">Montage order</sys:String>
+ <sys:String x:Key="Str_MergeAdd">Add →</sys:String>
+ <sys:String x:Key="Str_MergeStart">Create montage</sys:String>
+
+ <sys:String x:Key="Str_EditClipDetails">Edit details</sys:String>
+ <sys:String x:Key="Str_ClipTitleLabel">Clip title</sys:String>
+ <sys:String x:Key="Str_ClipTagsLabel">Tags (comma or #tag separated)</sys:String>
+ <sys:String x:Key="Str_ClipTagsPlaceholder">clutch, ace, funny</sys:String>
+ <sys:String x:Key="Str_ClipNotesLabel">Notes</sys:String>
+ <sys:String x:Key="Str_SaveChanges">Save</sys:String>
 </ResourceDictionary>
