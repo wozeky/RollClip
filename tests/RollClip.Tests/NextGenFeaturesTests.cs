@@ -5,6 +5,7 @@ using RollClip.Core;
 
 namespace RollClip.Tests;
 
+[Collection("ReplayRecorder")]
 public sealed class NextGenFeaturesTests
 {
     private static string? FindSystemFfmpeg()
