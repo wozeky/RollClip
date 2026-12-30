@@ -285,11 +285,12 @@ public partial class ClipEditor : Window
         _waveformCts?.Cancel();
         _waveformCts?.Dispose();
         var cts = new CancellationTokenSource();
+        var token = cts.Token;
         _waveformCts = cts;
         try
         {
-            var data = await Task.Run(() => AudioWaveform.ExtractAsync(Ffmpeg, _clip.FilePath, 220, cts.Token, 0, _duration), cts.Token);
-            if (cts.IsCancellationRequested || data is null || data.Peaks.Length == 0)
+            var data = await Task.Run(() => AudioWaveform.ExtractAsync(Ffmpeg, _clip.FilePath, 220, token, 0, _duration), token);
+            if (token.IsCancellationRequested || _waveformCts != cts || !_mediaReady || data is null || data.Peaks.Length == 0)
                 return;
             _waveform = data;
             WaveformCanvas.Visibility = Visibility.Visible;
@@ -523,8 +524,10 @@ public partial class ClipEditor : Window
         if (_duration <= 0) BookmarkRail.Height = railHeight;
         if (_duration <= 0)
             return;
+        List<System.Windows.Shapes.Rectangle>? cutSpans = null;
         if (_cuts.Count > 0 && BookmarkRail.ActualWidth > 0)
         {
+            cutSpans = new List<System.Windows.Shapes.Rectangle>(_cuts.Count);
             var cutBrush = new SolidColorBrush(Color.FromArgb(0x78, 0xEF, 0x44, 0x44));
             cutBrush.Freeze();
             foreach (var cut in _cuts)
@@ -541,6 +544,7 @@ public partial class ClipEditor : Window
                     IsHitTestVisible = false
                 };
                 Canvas.SetLeft(span, left);
+                cutSpans.Add(span);
                 BookmarkRail.Children.Add(span);
             }
         }
@@ -575,6 +579,11 @@ public partial class ClipEditor : Window
                 railHeight = Math.Max(railHeight, 16.0 * (lane + 1));
             }
             BookmarkRail.Children.Add(mark);
+        }
+        if (cutSpans is not null)
+        {
+            foreach (var span in cutSpans)
+                span.Height = railHeight;
         }
         BookmarkRail.Height = railHeight;
     }

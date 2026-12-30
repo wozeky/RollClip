@@ -218,35 +218,52 @@ public static class AudioWaveform
         var hasCarry = false;
         var stdout = process.StandardOutput.BaseStream;
 
-        int read;
-        while ((read = await stdout.ReadAsync(buffer, cancellationToken)) > 0)
+        try
         {
-            var offset = 0;
-            if (hasCarry)
+            int read;
+            while ((read = await stdout.ReadAsync(buffer, cancellationToken)) > 0)
             {
-                var sample = BinaryPrimitives.ReadInt16LittleEndian([carryByte, buffer[0]]);
-                accumulator.AddSample(sample);
-                hasCarry = false;
-                offset = 1;
+                var offset = 0;
+                if (hasCarry)
+                {
+                    var sample = BinaryPrimitives.ReadInt16LittleEndian([carryByte, buffer[0]]);
+                    accumulator.AddSample(sample);
+                    hasCarry = false;
+                    offset = 1;
+                }
+
+                while (offset + 1 < read)
+                {
+                    var sample = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset, 2));
+                    accumulator.AddSample(sample);
+                    offset += 2;
+                }
+
+                if (offset < read)
+                {
+                    carryByte = buffer[offset];
+                    hasCarry = true;
+                }
             }
 
-            while (offset + 1 < read)
-            {
-                var sample = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset, 2));
-                accumulator.AddSample(sample);
-                offset += 2;
-            }
-
-            if (offset < read)
-            {
-                carryByte = buffer[offset];
-                hasCarry = true;
-            }
+            await process.WaitForExitAsync(cancellationToken);
+            _ = await stderrTask;
+            cancellationToken.ThrowIfCancellationRequested();
         }
-
-        await process.WaitForExitAsync(cancellationToken);
-        _ = await stderrTask;
-        cancellationToken.ThrowIfCancellationRequested();
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (Exception error) when (error is InvalidOperationException or Win32Exception or ObjectDisposedException) { }
+            try
+            {
+                using var exitWait = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await process.WaitForExitAsync(exitWait.Token);
+            }
+            catch (Exception error) when (error is OperationCanceledException or InvalidOperationException or ObjectDisposedException) { }
+            try { await stderrTask; }
+            catch (Exception error) when (error is not OutOfMemoryException) { }
+            throw;
+        }
 
         if (process.ExitCode != 0 || accumulator.TotalSamples == 0)
             return null;

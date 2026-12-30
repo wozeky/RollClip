@@ -236,10 +236,10 @@ public partial class MainWindow
                     await ToggleCaptureAsync(automatic: true);
                 }
             }
-            if (_settings.AutoUpdates && !_armed && !_captureBusy && DateTimeOffset.UtcNow >= _nextUpdateCheck)
+            if (_settings.AutoUpdates && !_armed && !_sessionRecording && !_captureBusy && DateTimeOffset.UtcNow >= _nextUpdateCheck)
                 _ = CheckForUpdateAsync(manual: false);
             if (DateTimeOffset.UtcNow >= _nextQuotaCheck && _settings.AutoCleanup && _settings.QuotaBytes > 0 &&
-                !_editing && !_galleryMutating && !_captureBusy && !_armed)
+                !_editing && !_galleryMutating && !_captureBusy && !_armed && !_sessionRecording)
                 await EnforceStorageLimitAsync();
             if (_busy || _store is null || _settings.ImportFolder is not { } folder || _settings.ImportSince is not { } since)
                 return;

@@ -537,17 +537,17 @@
      </local:ChromeGlass>
 
      <!-- Secondary Live Actions Strip: Full-Session Record · Live Marker · Instant PNG -->
-     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+     <WrapPanel HorizontalAlignment="Center" Margin="0,10,0,0">
       <Button x:Name="SessionRecordButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_FullSessionRec}"
-              Click="SessionRecord_Click" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,0"
+              Click="SessionRecord_Click" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,4"
               ToolTip="{DynamicResource Str_FullSessionRecTip}" AutomationProperties.Name="{DynamicResource Str_FullSessionRec}"/>
       <Button x:Name="DropMarkerButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DropMarker}"
-              Click="DropMarker_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,0"
+              Click="DropMarker_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,4"
               ToolTip="{DynamicResource Str_DropMarkerTip}" AutomationProperties.Name="{DynamicResource Str_DropMarker}"/>
       <Button x:Name="InstantScreenshotButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_InstantScreenshot}"
-              Click="InstantScreenshot_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5"
+              Click="InstantScreenshot_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,0,4"
               ToolTip="{DynamicResource Str_InstantScreenshotTip}" AutomationProperties.Name="{DynamicResource Str_InstantScreenshot}"/>
-     </StackPanel>
+     </WrapPanel>
     </StackPanel>
    </Grid>
 
@@ -1390,6 +1390,7 @@
        <MultiDataTrigger.Conditions>
         <Condition Binding="{Binding Text, ElementName=StatusMessage}" Value=""/>
         <Condition Binding="{Binding Visibility, ElementName=UploadProgress}" Value="Collapsed"/>
+        <Condition Binding="{Binding Visibility, ElementName=SessionProgress}" Value="Collapsed"/>
        </MultiDataTrigger.Conditions>
        <Setter Property="Visibility" Value="Collapsed"/>
       </MultiDataTrigger>
@@ -1398,6 +1399,7 @@
    </local:ChromeGlass.Style>
    <StackPanel Margin="14,8">
     <ProgressBar x:Name="UploadProgress" Height="3.5" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,6"/>
+    <ProgressBar x:Name="SessionProgress" Height="3.5" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,0,0,6"/>
     <Grid>
      <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto"/>

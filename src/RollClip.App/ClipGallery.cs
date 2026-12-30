@@ -420,12 +420,23 @@ public partial class MainWindow
         Func<string, bool>? trash = useRecycleBin ? path => RecycleBin.TryMoveToTrash(path, ownerHwnd) : null;
         try
         {
-            var (deleted, staged) = await Task.Run(() => (store.DeleteLocal(clip.Id, _clipsPath, out var path, trashFile: trash), path));
-            StatusMessage.Text = deleted
-                ? staged is null
+            var (status, staged) = await Task.Run(() => (store.TryDeleteLocal(clip.Id, _clipsPath, out var path, trashFile: trash), path));
+            if (status == LocalDeleteStatus.Deleted)
+            {
+                StatusMessage.Text = staged is null
                     ? (useRecycleBin ? T("Klip Geri Dönüşüm Kutusu’na taşındı.", "Clip moved to Recycle Bin.") : T("Klip silindi.", "Clip deleted."))
-                    : T("Klip arşivden çıkarıldı. Dosya henüz silinemedi.", "Clip removed. The staged file could not be deleted.")
-                : T("Klip etkin bir işte kullanılıyor veya yerel arşivin dışında.", "The clip is busy or outside the managed library.");
+                    : T("Klip arşivden çıkarıldı. Dosya henüz silinemedi.", "Clip removed. The staged file could not be deleted.");
+            }
+            else if (status == LocalDeleteStatus.RecycleBinFailed)
+            {
+                ShowErrorFeedback(T(
+                    "Klip Geri Dönüşüm Kutusu’na taşınamadı; dosya ve arşiv kaydı korundu. Kalıcı silmek için Ayarlar’dan Geri Dönüşüm Kutusu seçeneğini kapatabilirsiniz.",
+                    "Could not move clip to the Recycle Bin; the file and library entry were kept intact. Disable Recycle Bin in Settings to delete permanently."));
+            }
+            else
+            {
+                StatusMessage.Text = T("Klip etkin bir işte kullanılıyor veya yerel arşivin dışında.", "The clip is busy or outside the managed library.");
+            }
             RefreshLibrary();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { StatusMessage.Text = error.Message; }

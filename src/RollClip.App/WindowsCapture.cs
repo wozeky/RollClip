@@ -25,10 +25,13 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     private string? _audioWarning;
     public string AudioStatus => string.Join(" · ", new[] { _audioWarning }.Concat(_audio.Select(feed => feed.Status)).OfType<string>());
     public bool SeparateMicrophone { get; private set; }
+    internal static string FfmpegExecutable => Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
     public bool IsSessionRecording => _sessionRecorder is not null;
+    public string? SessionPartialPath => _sessionRecorder?.PartialPath;
     public long SessionStartedAtTimestamp => _sessionRecorder?.StartedAtTimestamp ?? 0;
     public TimeSpan SessionElapsed => _sessionRecorder?.Elapsed ?? TimeSpan.Zero;
     public TimeSpan SessionRecordedDuration => _sessionRecorder?.RecordedDuration ?? TimeSpan.Zero;
+    public void SaveSessionMetadata(SessionMetadata metadata) => _sessionRecorder?.SaveMetadata(metadata);
     public Task Completion => _recorder is { } recorder
         ? WatchCompletionAsync(recorder.Completion, _audio.Select(feed => feed.Failure).ToArray())
         : _sessionRecorder is { } session
@@ -56,7 +59,7 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         ReplayBufferSettings? bufferSettings = null, Action<ReplayBufferNotice>? onBufferNotice = null,
         int dxgiOutputIndex = 0)
     {
-        await StartCoreAsync(window, cache, seconds, sessionDestinationPath: null, desktopAudio, microphone,
+        await StartCoreAsync(window, cache, seconds, sessionDestinationPath: null, sessionMetadata: null, desktopAudio, microphone,
             cancellationToken, quality, gameOnlyAudio, method, audio, custom, english,
             bufferSettings, onBufferNotice, dxgiOutputIndex);
     }
@@ -64,19 +67,22 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     public async Task StartSessionAsync(nint window, string destinationPath, bool desktopAudio, bool microphone,
         CancellationToken cancellationToken, RecordingQuality quality = RecordingQuality.High, bool gameOnlyAudio = false,
         CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null,
-        CustomRecordingSettings? custom = null, bool english = true, int dxgiOutputIndex = 0)
+        CustomRecordingSettings? custom = null, bool english = true, int dxgiOutputIndex = 0,
+        SessionMetadata? metadata = null)
     {
-        await StartCoreAsync(window, cache: "", seconds: 0, sessionDestinationPath: destinationPath, desktopAudio, microphone,
-            cancellationToken, quality, gameOnlyAudio, method, audio, custom, english,
+        await StartCoreAsync(window, cache: "", seconds: 0, sessionDestinationPath: destinationPath, sessionMetadata: metadata,
+            desktopAudio, microphone, cancellationToken, quality, gameOnlyAudio, method, audio, custom, english,
             bufferSettings: null, onBufferNotice: null, dxgiOutputIndex);
     }
 
-    public async Task<SessionRecordingResult> StopSessionAsync(CancellationToken cancellationToken = default)
+    public async Task<SessionRecordingResult> StopSessionAsync(
+        CancellationToken cancellationToken = default,
+        IProgress<SessionFinalizeProgress>? progress = null)
     {
         var session = _sessionRecorder ?? throw new InvalidOperationException("No active session recording.");
         try
         {
-            return await session.StopAsync(cancellationToken);
+            return await session.StopAsync(cancellationToken, progress);
         }
         finally
         {
@@ -85,12 +91,12 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     }
 
     private async Task StartCoreAsync(nint window, string cache, int seconds, string? sessionDestinationPath,
-        bool desktopAudio, bool microphone, CancellationToken cancellationToken,
+        SessionMetadata? sessionMetadata, bool desktopAudio, bool microphone, CancellationToken cancellationToken,
         RecordingQuality quality, bool gameOnlyAudio, CaptureMethod method, CaptureAudio? audio,
         CustomRecordingSettings? custom, bool english, ReplayBufferSettings? bufferSettings,
         Action<ReplayBufferNotice>? onBufferNotice, int dxgiOutputIndex)
     {
-        var executable = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
+        var executable = FfmpegExecutable;
         if (!File.Exists(executable))
             throw new CaptureException("FFmpeg not found. Use the full RollClip package from GitHub Releases.");
         if (!IsWindow(window) || IsIconic(window))
@@ -193,7 +199,10 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
 
                 if (sessionDestinationPath is not null)
                 {
-                    _sessionRecorder = new SessionRecorder(executable, sessionDestinationPath, inputs, args);
+                    var effectiveMeta = sessionMetadata is null
+                        ? null
+                        : sessionMetadata with { SeparateMicrophone = SeparateMicrophone };
+                    _sessionRecorder = new SessionRecorder(executable, sessionDestinationPath, inputs, args, effectiveMeta);
                     await _sessionRecorder.WaitUntilReadyAsync(startup.Token);
                 }
                 else
@@ -264,7 +273,8 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
             {
                 const uint attachedToDesktop = 0x00000001;
                 const uint primaryDevice = 0x00000004;
-                if ((device.StateFlags & attachedToDesktop) == 0)
+                const uint mirroringDriver = 0x00000008;
+                if ((device.StateFlags & attachedToDesktop) == 0 || (device.StateFlags & mirroringDriver) != 0)
                 {
                     device.cb = Marshal.SizeOf<DisplayDevice>();
                     continue;

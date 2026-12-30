@@ -218,7 +218,9 @@ public static class ClipExport
                 throw new IOException($"This range could not fit under {shortLimitMb} MB. Trim it shorter or share a link.");
             }
 
-            var sourceHasAudio = hasCuts && !mute && ClipMerge.HasAudioTrack(sourcePath);
+            var sourceAudioTracks = !mute ? Mp4.CountAudioTracks(sourcePath) : 0;
+            var sourceHasAudio = sourceAudioTracks > 0;
+            var effectiveMixMic = mixMicrophone && sourceAudioTracks >= 2;
 
             for (var encoderIndex = 0; encoderIndex < encoderChain.Count; encoderIndex++)
             {
@@ -234,7 +236,7 @@ public static class ClipExport
                         if (hasCuts)
                         {
                             var includeAudio = !mute && sourceHasAudio;
-                            var graph = ClipTimeline.BuildMultiSegmentFilterGraph(keptSegments!, settings, height, mixMicrophone, mute, sourceHasAudio);
+                            var graph = ClipTimeline.BuildMultiSegmentFilterGraph(keptSegments!, settings, height, effectiveMixMic, mute, sourceHasAudio);
                             args =
                             [
                                 "-protocol_whitelist", "file", "-f", "mov", "-i", sourcePath,
@@ -265,7 +267,7 @@ public static class ClipExport
                                 args.Add("-an");
                             else
                             {
-                                if (mixMicrophone)
+                                if (effectiveMixMic)
                                     args.AddRange(["-filter_complex", settings.AudioFilter(true), "-map", "[a]"]);
                                 else
                                 {
@@ -353,16 +355,34 @@ public static class ClipExport
             catch (InvalidOperationException) { }
         });
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        string? line;
-        while ((line = await process.StandardOutput.ReadLineAsync(cancellationToken)) is not null)
+        string error;
+        try
         {
-            if (seconds > 0 && line.StartsWith("out_time_ms=", StringComparison.Ordinal) &&
-                long.TryParse(line.AsSpan(12), NumberStyles.Integer, CultureInfo.InvariantCulture, out var microseconds))
-                progress?.Report(Math.Clamp(microseconds / (seconds * 1_000_000), 0, 0.99));
+            string? line;
+            while ((line = await process.StandardOutput.ReadLineAsync(cancellationToken)) is not null)
+            {
+                if (seconds > 0 && (line.StartsWith("out_time_ms=", StringComparison.Ordinal) || line.StartsWith("out_time_us=", StringComparison.Ordinal)) &&
+                    long.TryParse(line.AsSpan(12), NumberStyles.Integer, CultureInfo.InvariantCulture, out var microseconds))
+                    progress?.Report(Math.Clamp(microseconds / (seconds * 1_000_000), 0, 0.99));
+            }
+            await process.WaitForExitAsync(cancellationToken);
+            error = await errors;
+            cancellationToken.ThrowIfCancellationRequested();
         }
-        await process.WaitForExitAsync(cancellationToken);
-        var error = await errors;
-        cancellationToken.ThrowIfCancellationRequested();
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (Exception killError) when (killError is InvalidOperationException or Win32Exception or ObjectDisposedException) { }
+            try
+            {
+                using var exitWait = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await process.WaitForExitAsync(exitWait.Token);
+            }
+            catch (Exception waitError) when (waitError is OperationCanceledException or InvalidOperationException or ObjectDisposedException) { }
+            try { await errors; }
+            catch (Exception readError) when (readError is not OutOfMemoryException) { }
+            throw;
+        }
         if (process.ExitCode != 0)
             throw new IOException(string.IsNullOrWhiteSpace(error) ? "Video export failed." : error.Trim());
     }

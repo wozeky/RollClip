@@ -74,9 +74,9 @@ public sealed class LiveMarkerTracker
             foreach (var ts in _timestamps)
             {
                 var elapsed = Stopwatch.GetElapsedTime(sessionStartTimestamp, ts).TotalSeconds;
-                if (elapsed < 0 || elapsed > clipDurationSeconds)
+                if (elapsed < 0 || elapsed > clipDurationSeconds + 0.25)
                     continue;
-                var relative = Math.Round(elapsed, 2);
+                var relative = Math.Round(Math.Clamp(elapsed, 0, clipDurationSeconds), 2);
                 if (markers.All(existing => Math.Abs(existing - relative) >= MinimumGapSeconds))
                     markers.Add(relative);
             }

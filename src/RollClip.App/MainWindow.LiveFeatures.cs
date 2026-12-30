@@ -148,7 +148,7 @@ public partial class MainWindow
         if (active && _settings.HudEnabled)
         {
             _hud ??= new CaptureHudWindow();
-            _hud.Configure(_settings.HudCorner);
+            _hud.Configure(_settings.HudCorner, _activeCaptureWindow);
             UpdateHudStatus();
         }
         else
@@ -182,6 +182,8 @@ public partial class MainWindow
             return;
         if (!_liveMarkers.Mark())
             return;
+        if (_sessionRecording)
+            PersistActiveSessionMetadata();
         var count = _liveMarkers.Count;
         var text = T($"Canlı işaret #{count} eklendi.", $"Live marker #{count} dropped.");
         StatusMessage.Text = text;
@@ -249,6 +251,132 @@ public partial class MainWindow
     private async void SessionRecord_Click(object sender, RoutedEventArgs args) =>
         await ToggleSessionRecordAsync();
 
+    private static string FormatSessionClock(TimeSpan elapsed) =>
+        elapsed.TotalHours >= 1
+            ? elapsed.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : elapsed.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+
+    private void PersistActiveSessionMetadata(WindowsCapture? captureOverride = null)
+    {
+        var active = captureOverride ?? _capture;
+        if (active is not { IsSessionRecording: true })
+            return;
+        var elapsedSeconds = Math.Max(active.SessionRecordedDuration.TotalSeconds, active.SessionElapsed.TotalSeconds);
+        var marks = active.SessionStartedAtTimestamp > 0 && elapsedSeconds > 0
+            ? _liveMarkers.ExtractForSession(active.SessionStartedAtTimestamp, elapsedSeconds)
+            : [];
+        active.SaveSessionMetadata(new SessionMetadata(
+            _sessionPendingId == Guid.Empty ? Guid.NewGuid() : _sessionPendingId,
+            _sessionPendingName ?? T("Tam kayıt", "Full recording"),
+            _activeGameLabel,
+            active.SeparateMicrophone,
+            DateTimeOffset.UtcNow,
+            marks.Length > 0 ? marks : null));
+    }
+
+    private async Task<int> RecoverInterruptedSessionsAsync(bool automatic, bool onlyBeforeLaunch = true)
+    {
+        if (_store is null || _shutdown.IsCancellationRequested)
+            return 0;
+        if (automatic && (_armed || _sessionRecording || _captureBusy || _recovering || _busy))
+            return 0;
+
+        var ffmpeg = WindowsCapture.FfmpegExecutable;
+        if (!File.Exists(ffmpeg))
+            return 0;
+
+        var cutoff = onlyBeforeLaunch ? (DateTime?)_sessionStartedUtc : null;
+        var pending = await Task.Run(() => SessionRecorder.FindRecoverableSessions(_clipsPath, cutoff), _shutdown.Token);
+        if (pending.Count == 0)
+            return 0;
+
+        var ownBusy = false;
+        if (automatic)
+        {
+            if (_armed || _sessionRecording || _captureBusy || _recovering || _busy)
+                return 0;
+            _busy = _recovering = ownBusy = true;
+            ArmButton.IsEnabled = false;
+            SessionRecordButton.IsEnabled = false;
+            RecoverClipsButton.IsEnabled = false;
+        }
+
+        var recovered = 0;
+        SessionProgress.Value = 0;
+        SessionProgress.Visibility = Visibility.Visible;
+        try
+        {
+            for (var index = 0; index < pending.Count; index++)
+            {
+                _shutdown.Token.ThrowIfCancellationRequested();
+                var item = pending[index];
+                var currentNumber = index + 1;
+                var totalCount = pending.Count;
+                var progress = new Progress<double>(fraction =>
+                {
+                    var pct = Math.Clamp(fraction * 100, 0, 100);
+                    SessionProgress.Value = pct;
+                    StatusMessage.Text = T(
+                        $"Yarım kalan tam kayıt kurtarılıyor ({currentNumber}/{totalCount})… %{pct:F0}",
+                        $"Recovering interrupted full recording ({currentNumber}/{totalCount})… {pct:F0}%");
+                });
+                StatusMessage.Text = T(
+                    $"Yarım kalan tam kayıt kurtarılıyor ({currentNumber}/{totalCount})…",
+                    $"Recovering interrupted full recording ({currentNumber}/{totalCount})…");
+
+                try
+                {
+                    var result = await SessionRecorder.RecoverSessionAsync(ffmpeg, item.PartialPath, item.DestinationPath, progress, _shutdown.Token);
+                    var meta = item.Metadata;
+                    var clipName = meta?.Name is { Length: > 0 } savedName
+                        ? savedName
+                        : Path.GetFileNameWithoutExtension(result.FilePath);
+                    var clipId = meta is { Id: var savedId } && savedId != Guid.Empty && _store.Find(savedId) is null
+                        ? savedId
+                        : Guid.NewGuid();
+                    await AddClipAsync(
+                        result.FilePath,
+                        clipName,
+                        clipId,
+                        meta?.Game,
+                        allowUpload: false,
+                        separateMicrophone: meta?.SeparateMicrophone ?? false,
+                        bookmarks: meta?.Bookmarks is { Length: > 0 } marks ? marks : null,
+                        selectInLibrary: recovered == 0);
+                    recovered++;
+                }
+                catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception error) when (IsReplayError(error))
+                {
+                    Trace.WriteLine("Session recovery skipped for " + item.PartialPath + ": " + error.Message);
+                }
+            }
+
+            if (automatic && recovered > 0)
+            {
+                ShowSuccessFeedback(
+                    T($"{recovered} yarım kalan tam kayıt kurtarıldı ve arşive eklendi.",
+                      $"{recovered} interrupted full recording(s) recovered and added to library."));
+            }
+            return recovered;
+        }
+        finally
+        {
+            SessionProgress.Visibility = Visibility.Collapsed;
+            SessionProgress.Value = 0;
+            if (ownBusy)
+            {
+                _busy = _recovering = false;
+                ArmButton.IsEnabled = !_settings.EditorOnly && !_captureBusy && !_sessionRecording;
+                SessionRecordButton.IsEnabled = !_settings.EditorOnly && !_captureBusy && !_armed;
+                RecoverClipsButton.IsEnabled = true;
+            }
+        }
+    }
+
     private async Task ToggleSessionRecordAsync()
     {
         if (_settings.EditorOnly || _captureBusy || _recovering || _store is null)
@@ -263,14 +391,30 @@ public partial class MainWindow
             var startedAt = activeSession.SessionStartedAtTimestamp;
             var separateMic = activeSession.SeparateMicrophone;
             var gameLabel = _activeGameLabel;
+            PersistActiveSessionMetadata(activeSession);
             _capture = null;
             SetSessionRecordingState(false);
+            SessionProgress.Value = 0;
+            SessionProgress.Visibility = Visibility.Visible;
             try
             {
-                StatusMessage.Text = T("Tam kayıt sonlandırılıyor…", "Finalizing full recording…");
-                using var stopTimeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-                stopTimeout.CancelAfter(TimeSpan.FromSeconds(20));
-                var result = await activeSession.StopSessionAsync(stopTimeout.Token);
+                StatusMessage.Text = T("Tam kayıt durduruluyor…", "Stopping full recording…");
+                var progress = new Progress<SessionFinalizeProgress>(update =>
+                {
+                    var overall = Math.Clamp(update.OverallFraction, 0, 1);
+                    var pct = overall * 100;
+                    SessionProgress.Value = pct;
+                    BufferTickBar.Progress = overall;
+                    StatusMessage.Text = update.Stage switch
+                    {
+                        SessionFinalizeStage.StoppingEncoder => T("Kayıt akışı kapatılıyor…", "Flushing recording stream…"),
+                        SessionFinalizeStage.Remuxing => T(
+                            $"Tam kayıt sonlandırılıyor… %{pct:F0}",
+                            $"Finalizing full recording… {pct:F0}%"),
+                        _ => T("Tam kayıt doğrulanıyor…", "Verifying full recording…")
+                    };
+                });
+                var result = await activeSession.StopSessionAsync(_shutdown.Token, progress);
                 var markers = _liveMarkers.ExtractForSession(startedAt, result.Duration.TotalSeconds);
                 _liveMarkers.Clear();
                 var saved = await AddClipAsync(
@@ -284,11 +428,23 @@ public partial class MainWindow
                     selectInLibrary: true);
                 _diagnostics.CaptureStopped();
                 ShowSuccessFeedback(
-                    T($"Tam kayıt arşive eklendi ({saved.Duration?.ToString(@"m\:ss") ?? "—"}).",
-                      $"Full recording saved to library ({saved.Duration?.ToString(@"m\:ss") ?? "—"})."),
+                    T($"Tam kayıt arşive eklendi ({(saved.Duration is { } d ? FormatSessionClock(d) : "—")}).",
+                      $"Full recording saved to library ({(saved.Duration is { } d2 ? FormatSessionClock(d2) : "—")})."),
                     SessionRecordButton);
                 if (_settings.SaveSound)
                     UiSounds.PlayClipSaved();
+            }
+            catch (SessionFinalizeException error)
+            {
+                _diagnostics.CaptureFailed(error);
+                if (!_shutdown.IsCancellationRequested)
+                {
+                    var msg = error.RecoverablePartialPath is not null
+                        ? T("Tam kayıt sonlandırılamadı ancak ham kayıt güvenle korundu. Yeniden açılışta veya \"Klipleri kurtar\" ile kurtarabilirsiniz. ",
+                            "Could not finalize full recording, but the raw recording was safely preserved. Relaunch or use \"Recover clips\" to recover it. ") + ReplayErrorMessage(error)
+                        : T("Tam kayıt sonlandırılamadı. ", "Could not finalize full recording. ") + ReplayErrorMessage(error);
+                    ShowReplayStatus(msg, Forms.ToolTipIcon.Warning);
+                }
             }
             catch (Exception error) when (IsReplayError(error))
             {
@@ -298,6 +454,9 @@ public partial class MainWindow
             }
             finally
             {
+                SessionProgress.Visibility = Visibility.Collapsed;
+                SessionProgress.Value = 0;
+                BufferTickBar.Progress = 0;
                 _sessionPendingPath = null;
                 _sessionPendingName = null;
                 _sessionPendingId = Guid.Empty;
@@ -323,11 +482,11 @@ public partial class MainWindow
             return;
 
         var profile = ProfileFor(target.Handle);
-        var dxgiOutput = profile.DxgiOutputIndex > 0 ? profile.DxgiOutputIndex : _settings.DxgiOutputIndex;
+        var dxgiOutput = profile.DxgiOutputIndex;
         if (profile.Method == CaptureMethod.Dxgi && MessageBox.Show(this,
             EnglishUi.Choose(_settings.English,
                 $"DXGI, ekran {dxgiOutput + 1} üzerindeki masaüstü ve diğer pencereleri de kaydeder. Devam edilsin mi?",
-                $"DXGI records the entire output {dxgiOutput}, including the desktop and other windows. Continue?"),
+                $"DXGI records the entire display {dxgiOutput + 1}, including the desktop and other windows. Continue?"),
             "RollClip · DXGI", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
@@ -338,11 +497,13 @@ public partial class MainWindow
             var id = Guid.NewGuid();
             var name = T("Tam kayıt ", "Full recording ") + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
+            var gameLabel = ResolveFriendlyGameLabel(profile.Label, target.Handle);
+            var metadata = new SessionMetadata(id, name, gameLabel, SeparateMicrophone: false, DateTimeOffset.UtcNow);
             StatusMessage.Text = T("Tam kayıt başlatılıyor…", "Starting full recording…");
             var targetPid = WindowsCapture.ProcessId(target.Handle);
             await capture.StartSessionAsync(target.Handle, destination,
                 profile.DesktopAudio, profile.Microphone, _shutdown.Token, profile.Quality, profile.GameOnlyAudio,
-                profile.Method, profile.Audio, profile.Custom, _settings.English, dxgiOutput);
+                profile.Method, profile.Audio, profile.Custom, _settings.English, dxgiOutput, metadata);
             if (targetPid == 0 || targetPid != WindowsCapture.ProcessId(target.Handle))
             {
                 await capture.DisposeAsync();
@@ -351,7 +512,7 @@ public partial class MainWindow
             _activeCapturePid = targetPid;
             _activeProfile = profile;
             _activeCaptureWindow = target.Handle;
-            _activeGameLabel = ResolveFriendlyGameLabel(profile.Label, target.Handle);
+            _activeGameLabel = gameLabel;
             _capture = capture;
             _sessionPendingPath = destination;
             _sessionPendingId = id;
@@ -381,7 +542,7 @@ public partial class MainWindow
 
     private void SetSessionRecordingState(bool recording)
     {
-        _sessionRecording = recording;
+        Volatile.Write(ref _sessionRecording, recording);
         MotionCraft.CaptureActive = recording || _armed;
         ReplayLength.IsEnabled = !recording && !_armed;
         ArmButton.IsEnabled = !recording && !_captureBusy && !_settings.EditorOnly;
@@ -405,7 +566,7 @@ public partial class MainWindow
         if (_sessionRecording)
         {
             var elapsed = _capture?.SessionElapsed ?? TimeSpan.Zero;
-            var clock = elapsed.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+            var clock = FormatSessionClock(elapsed);
             SessionRecordButton.Content = T($"■ Durdur · {clock}", $"■ Stop · {clock}");
         }
         else
@@ -449,6 +610,7 @@ public partial class MainWindow
                     dialog.MergedId,
                     dialog.MergedGame,
                     allowUpload: false,
+                    separateMicrophone: dialog.MergedSeparateMicrophone,
                     selectInLibrary: true);
                 ShowSuccessFeedback(T("Montaj klibi oluşturuldu.", "Montage clip created."), MergeClipsButton);
             }

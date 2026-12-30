@@ -3,6 +3,13 @@ using System.Text.Json;
 
 namespace RollClip.Core;
 
+public enum LocalDeleteStatus
+{
+    Deleted,
+    NotFoundOrBlocked,
+    RecycleBinFailed
+}
+
 // The desktop process holds a single-instance mutex. The lock coordinates its UI and upload worker.
 public sealed class ClipStore
 {
@@ -323,6 +330,10 @@ public sealed class ClipStore
     }
 
     public bool DeleteLocal(Guid id, string managedFolder, out string? deferredDelete, Func<Clip, bool>? allow = null,
+        bool keepHistory = false, Func<string, bool>? trashFile = null) =>
+        TryDeleteLocal(id, managedFolder, out deferredDelete, allow, keepHistory, trashFile) == LocalDeleteStatus.Deleted;
+
+    public LocalDeleteStatus TryDeleteLocal(Guid id, string managedFolder, out string? deferredDelete, Func<Clip, bool>? allow = null,
         bool keepHistory = false, Func<string, bool>? trashFile = null)
     {
         deferredDelete = null;
@@ -330,20 +341,20 @@ public sealed class ClipStore
         {
             if (!_clips.TryGetValue(id, out var clip) || clip.State is UploadState.Queued or UploadState.Uploading ||
                 (allow is not null && !allow(clip)))
-                return false;
+                return LocalDeleteStatus.NotFoundOrBlocked;
             if (clip.LocalRemovedAt is not null)
             {
                 if (keepHistory)
-                    return false;
+                    return LocalDeleteStatus.NotFoundOrBlocked;
                 // History no longer owns the path, even if a file exists there again.
                 var remaining = new Dictionary<Guid, Clip>(_clips);
                 remaining.Remove(id);
                 Save(remaining);
-                return true;
+                return LocalDeleteStatus.Deleted;
             }
             var path = Path.GetFullPath(clip.FilePath);
             if (!IsManagedFile(clip, managedFolder))
-                return false;
+                return LocalDeleteStatus.NotFoundOrBlocked;
 
             string? trashStageDir = null;
             string staged;
@@ -361,7 +372,7 @@ public sealed class ClipStore
             if (moved)
             {
                 if (IsSymbolicLink(path))
-                    return false;
+                    return LocalDeleteStatus.NotFoundOrBlocked;
                 try
                 {
                     if (trashStageDir is not null)
@@ -379,6 +390,8 @@ public sealed class ClipStore
                     throw;
                 }
             }
+
+            var previous = new Dictionary<Guid, Clip>(_clips);
             try
             {
                 var updated = new Dictionary<Guid, Clip>(_clips);
@@ -398,25 +411,41 @@ public sealed class ClipStore
                 TryDeleteDirectorySafe(trashStageDir);
                 throw;
             }
+
             if (moved)
             {
-                var trashed = false;
                 if (trashFile is not null)
                 {
+                    var trashed = false;
                     try { trashed = trashFile(staged); }
-                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-                    { Trace.WriteLine(error.Message); }
-                }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException)
+                    {
+                        Trace.WriteLine(error.Message);
+                    }
 
-                if (!trashed && File.Exists(staged))
+                    if (!trashed || File.Exists(staged))
+                    {
+                        // Never permanently delete when Recycle Bin fails; restore both file and library entry.
+                        if (File.Exists(staged) && !File.Exists(path))
+                        {
+                            try { File.Move(staged, path); }
+                            catch (Exception rollbackError) { Trace.WriteLine(rollbackError.Message); }
+                        }
+                        TryDeleteDirectorySafe(trashStageDir);
+                        try { Save(previous); }
+                        catch (Exception rollbackError) { Trace.WriteLine(rollbackError.Message); }
+                        return LocalDeleteStatus.RecycleBinFailed;
+                    }
+
+                    TryDeleteDirectorySafe(trashStageDir);
+                }
+                else
                 {
                     try { File.Delete(staged); }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException) { deferredDelete = staged; }
                 }
-                if (deferredDelete is null)
-                    TryDeleteDirectorySafe(trashStageDir);
             }
-            return true;
+            return LocalDeleteStatus.Deleted;
         }
     }
 

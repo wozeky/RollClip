@@ -6,7 +6,7 @@ using System.Text;
 
 namespace RollClip.Core;
 
-public sealed class CaptureException(string message) : Exception(message);
+public class CaptureException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 public sealed record ReplayBufferOptions(
     ReplayBufferSettings Settings,
@@ -713,7 +713,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
         finally { _gate.Release(); }
 
-        var temporary = outputPath + ".partial";
+        var temporary = outputPath + "." + Guid.NewGuid().ToString("N") + ".partial";
         var temporaryClaimed = false;
         try
         {
@@ -725,7 +725,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 var latestOnly = new[] { ramPin.Segments[^1] };
                 var workDir = Path.GetDirectoryName(outputPath) ?? Environment.CurrentDirectory;
                 using var extract = _launchWithStdin(_ffmpeg, workDir,
-                    ["-hide_banner", "-loglevel", "error", "-y", "-f", "mpegts", "-i", "pipe:0",
+                    ["-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "pipe,file",
+                    "-f", "mpegts", "-i", "pipe:0",
                     "-map", "0:v:0", "-frames:v", "1", "-f", "image2", "-vcodec", "png", temporary]);
                 var errors = ReadErrorsAsync(extract);
                 var writeTask = WritePinnedSegmentsToPipeAsync(latestOnly, extract.StandardInput.BaseStream, cancellationToken);
@@ -746,7 +747,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
             {
                 var segmentPath = Path.Combine(diskDir!, selectedDisk!.File);
                 using var extract = _launch(_ffmpeg, diskDir!,
-                    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", segmentPath,
+                    ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-protocol_whitelist", "file",
+                    "-i", segmentPath,
                     "-map", "0:v:0", "-frames:v", "1", "-f", "image2", "-vcodec", "png", temporary], false);
                 var errors = ReadErrorsAsync(extract);
                 try { await extract.WaitForExitAsync(cancellationToken); }

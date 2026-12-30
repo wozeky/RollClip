@@ -659,6 +659,7 @@ public partial class MainWindow : Window
                 if (pending.Length > 0)
                     _ = BackupClipsAsync(pending, archiveFolder);
             }
+            _ = RecoverInterruptedSessionsAsync(automatic: true, onlyBeforeLaunch: true);
             if (Environment.GetCommandLineArgs().Contains("--tray"))
                 Hide();
         }
@@ -795,11 +796,11 @@ public partial class MainWindow : Window
         }
 
         var profile = resumeProfile ?? ProfileFor(target.Handle);
-        var dxgiOutput = profile.DxgiOutputIndex > 0 ? profile.DxgiOutputIndex : _settings.DxgiOutputIndex;
+        var dxgiOutput = profile.DxgiOutputIndex;
         if (profile.Method == CaptureMethod.Dxgi && (automatic || MessageBox.Show(this,
             EnglishUi.Choose(_settings.English,
                 $"DXGI, ekran {dxgiOutput + 1} üzerindeki masaüstü ve diğer pencereleri de kaydeder. Devam edilsin mi?",
-                $"DXGI records the entire output {dxgiOutput}, including the desktop and other windows. Continue?"),
+                $"DXGI records the entire display {dxgiOutput + 1}, including the desktop and other windows. Continue?"),
             "RollClip · DXGI", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes))
             return;
 
@@ -870,11 +871,20 @@ public partial class MainWindow : Window
         {
             if (_capture != capture)
                 return;
+            var wasSession = _sessionRecording;
+            var partialPath = wasSession ? capture.SessionPartialPath : null;
+            if (wasSession)
+                PersistActiveSessionMetadata(capture);
             _captureCleanupCount++;
             _capture = null;
             _diagnostics.CaptureFailed(error);
-            if (_sessionRecording)
+            if (wasSession)
+            {
+                _sessionPendingPath = null;
+                _sessionPendingName = null;
+                _sessionPendingId = Guid.Empty;
                 SetSessionRecordingState(false);
+            }
             else
                 SetReplayArmed(false);
             ShowReplayStatus(T("Pencere kaydı durdu. ", "Window capture stopped. ") + ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
@@ -884,6 +894,11 @@ public partial class MainWindow : Window
             {
                 _captureCleanupCount--;
                 if (!_shutdown.IsCancellationRequested) SyncDesktopGlass();
+            }
+            if (wasSession && !string.IsNullOrEmpty(partialPath) && !_shutdown.IsCancellationRequested &&
+                SessionRecorder.IsRecoverableFragmentedMp4(partialPath))
+            {
+                _ = RecoverInterruptedSessionsAsync(automatic: true, onlyBeforeLaunch: false);
             }
         }
     }
@@ -910,25 +925,29 @@ public partial class MainWindow : Window
             return;
         var copyToClipboard = highlight is null && !test && _settings.CopySavedClip;
         var saveStartedAt = Stopwatch.GetTimestamp();
+        var segmentLag = capture.LatestSegmentAge is { } age ? Math.Clamp(age.TotalSeconds, 0, 2.0) : 0;
+        var markerAnchorAt = saveStartedAt - (long)(segmentLag * Stopwatch.Frequency);
         _diagnostics.BeginSave(viaHotkey, ReplayKeyLabel);
         var mp4Ready = false;
         Clip? testClip = null;
         SetCaptureBusy(true);
         try
         {
+            var effectiveSeconds = requestedSeconds ?? _activeDefaultDuration;
+            var saveTimeoutSeconds = Math.Clamp(45 + effectiveSeconds / 2, 45, 360);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            timeout.CancelAfter(TimeSpan.FromSeconds(saveTimeoutSeconds));
             var id = Guid.NewGuid();
             var name = (highlight is not null ? $"{_killGame} · {highlight.Label} · " : test ? T("Test klibi ", "Test clip ") : T("Klip ", "Clip ")) + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
             StatusMessage.Text = T("Klip kaydediliyor…", "Saving clip…");
-            var path = await capture.SaveAsync(destination, timeout.Token, requestedSeconds ?? _activeDefaultDuration);
+            var path = await capture.SaveAsync(destination, timeout.Token, effectiveSeconds);
             _diagnostics.Mp4Ready(id, saveStartedAt, Stopwatch.GetTimestamp());
             mp4Ready = true;
             if (highlight is null) NotifyClipSaved(test);
             FlashHud(highlight is not null ? $"{highlight.Label}" : T("KLİP KAYDEDİLDİ", "CLIP SAVED"));
-            var savedDurationSeconds = Mp4.ReadDuration(path)?.TotalSeconds ?? (requestedSeconds ?? _activeDefaultDuration);
-            var liveMarks = _liveMarkers.ExtractForClip(savedDurationSeconds, saveStartedAt);
+            var savedDurationSeconds = Mp4.ReadDuration(path)?.TotalSeconds ?? effectiveSeconds;
+            var liveMarks = _liveMarkers.ExtractForClip(savedDurationSeconds, markerAnchorAt);
             var combinedBookmarks = highlight is not null
                 ? RecordedHud.MergeMarkers(highlight.Markers(savedDurationSeconds), liveMarks, savedDurationSeconds)
                 : (liveMarks.Length > 0 ? liveMarks : null);
@@ -1032,7 +1051,7 @@ public partial class MainWindow : Window
         if (_sessionRecording)
         {
             var elapsed = _capture?.SessionElapsed ?? TimeSpan.Zero;
-            var clock = elapsed.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+            var clock = FormatSessionClock(elapsed);
             var recStatus = T($"Tam kayıt · {clock}", $"Full recording · {clock}");
             if (CaptureStatus.Text != recStatus)
                 CaptureStatus.Text = recStatus;
@@ -1687,22 +1706,25 @@ public partial class MainWindow : Window
     {
         if (_busy || _store is not { } store)
             return;
-        if (_armed || _captureBusy)
+        if (_armed || _sessionRecording || _captureBusy)
         {
             StatusMessage.Text = T("Klip klasörünü taramak için önce kaydı durdurun.", "Stop capture before scanning the clip folder.");
             return;
         }
         _busy = _recovering = true;
         ArmButton.IsEnabled = false;
+        SessionRecordButton.IsEnabled = false;
         RecoverClipsButton.IsEnabled = false;
         try
         {
+            var recoveredSessions = await RecoverInterruptedSessionsAsync(automatic: false, onlyBeforeLaunch: false);
             StatusMessage.Text = T("Klip klasörü taranıyor…", "Scanning clip folder…");
             var added = await Task.Run(() => store.RecoverLocalClips(_clipsPath, _shutdown.Token, _sessionStartedUtc));
+            var total = recoveredSessions + added;
             RefreshLibrary();
-            StatusMessage.Text = added == 0
+            StatusMessage.Text = total == 0
                 ? T("Arşiv dışında yeni klip bulunamadı.", "No unindexed clips found.")
-                : T($"{added} klip yerel arşive eklendi.", $"{added} clip(s) added to the local library.");
+                : T($"{total} klip yerel arşive eklendi.", $"{total} clip(s) added to the local library.");
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -1712,7 +1734,8 @@ public partial class MainWindow : Window
         finally
         {
             _busy = _recovering = false;
-            ArmButton.IsEnabled = !_settings.EditorOnly;
+            ArmButton.IsEnabled = !_settings.EditorOnly && !_sessionRecording;
+            SessionRecordButton.IsEnabled = !_settings.EditorOnly && !_armed;
             RecoverClipsButton.IsEnabled = true;
         }
     }
@@ -1865,7 +1888,10 @@ public partial class MainWindow : Window
         {
             SetReplayArmed(false);
             if (_sessionRecording)
+            {
+                PersistActiveSessionMetadata();
                 SetSessionRecordingState(false);
+            }
             _windowSource.RemoveHook(WindowMessage);
         }
     }

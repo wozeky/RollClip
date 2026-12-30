@@ -15,6 +15,7 @@ internal sealed class XInputMonitor : IDisposable
     private readonly DispatcherTimer _timer;
     private readonly GamepadComboDetector[] _detectors = new GamepadComboDetector[4];
     private readonly Action<GamepadAction> _onAction;
+    private GamepadComboPreset? _preset;
     private bool _useFallbackDll;
     private bool _unavailable;
     private bool _running;
@@ -32,6 +33,9 @@ internal sealed class XInputMonitor : IDisposable
 
     public void Configure(GamepadComboPreset preset)
     {
+        if (_preset == preset)
+            return;
+        _preset = preset;
         for (var i = 0; i < _detectors.Length; i++)
             _detectors[i] = new GamepadComboDetector(preset);
     }

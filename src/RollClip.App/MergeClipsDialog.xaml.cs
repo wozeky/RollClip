@@ -19,6 +19,7 @@ public partial class MergeClipsDialog : Window
     internal Guid MergedId { get; private set; }
     internal string? MergedTitle { get; private set; }
     internal string? MergedGame { get; private set; }
+    internal bool MergedSeparateMicrophone { get; private set; }
 
     private sealed record ClipEntry(Clip Clip)
     {
@@ -26,7 +27,9 @@ public partial class MergeClipsDialog : Window
         {
             get
             {
-                var dur = Clip.Duration?.ToString(@"m\:ss", CultureInfo.InvariantCulture) ?? "—";
+                var dur = Clip.Duration is { } d
+                    ? (d.TotalHours >= 1 ? d.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : d.ToString(@"m\:ss", CultureInfo.InvariantCulture))
+                    : "—";
                 return $"{Clip.Name}  ({dur})";
             }
         }
@@ -160,11 +163,12 @@ public partial class MergeClipsDialog : Window
 
         try
         {
-            await ClipMerge.MergeAsync(Ffmpeg, sources, destination, cts.Token, progress, ClipExport.HardwareFallbackEncoders);
-            MergedPath = destination;
+            var result = await ClipMerge.MergeDetailedAsync(Ffmpeg, sources, destination, cts.Token, progress, ClipExport.HardwareFallbackEncoders);
+            MergedPath = result.FilePath;
             MergedId = id;
             MergedTitle = title;
             MergedGame = game;
+            MergedSeparateMicrophone = result.SeparateMicrophone;
             DialogResult = true;
         }
         catch (OperationCanceledException)

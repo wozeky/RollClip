@@ -92,6 +92,12 @@ public sealed class GamepadComboDetector
             return GamepadAction.None;
         }
 
+        if (nowMs < _holdStartMs)
+        {
+            _holdStartMs = nowMs;
+            return GamepadAction.None;
+        }
+
         if (nowMs - _holdStartMs >= _holdMs)
         {
             _latched = true;
