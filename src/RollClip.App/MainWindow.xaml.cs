@@ -325,6 +325,7 @@ public partial class MainWindow : Window
     {
         UpdateDurationPill(animate: true);
         MotionCraft.AnimateNumberPop(DurationReadout);
+        UpdateReplayBufferSummary();
     }
 
     private void ReplayLength_SizeChanged(object sender, SizeChangedEventArgs args)
@@ -606,6 +607,7 @@ public partial class MainWindow : Window
             RefreshArchiveControls();
             RecordingQualityChoice.SelectedIndex = Enum.IsDefined(_settings.Quality) ? (int)_settings.Quality : 0;
             ApplyCustomQualityControls(_settings.CustomQuality);
+            ApplyReplayBufferControls(_settings.BufferMode, _settings.ManualRamLimitMb);
             ReplayKeyChoice.ItemsSource = Enumerable.Range(6, 7).Select(key => $"F{key}").ToArray();
             ReplayKeyChoice.SelectedIndex = _settings.ReplayKey is >= 6 and <= 12 ? _settings.ReplayKey - 6 : 2;
             InitializeShortcuts();
@@ -788,10 +790,15 @@ public partial class MainWindow : Window
             StatusMessage.Text = T("Windows pencere kaydı başlatılıyor…", "Starting Windows capture…");
             _activeDefaultDuration = profile.Seconds;
             var bufferSeconds = Math.Max(profile.Seconds, (_settings.Shortcuts ?? []).Select(item => item.Seconds).DefaultIfEmpty().Max());
+            if (_settings.AutoKills && (_settings.AceOnly || _settings.ClutchOnly) && _settings.DynamicRound &&
+                string.Equals(WindowsCapture.ProcessName(target.Handle), "valorant-win64-shipping", StringComparison.OrdinalIgnoreCase))
+                bufferSeconds = Math.Max(bufferSeconds, AceTracker.RoundSeconds);
             var targetPid = WindowsCapture.ProcessId(target.Handle);
+            var bufferSettings = new ReplayBufferSettings(_settings.BufferMode, _settings.ManualRamLimitMb).Normalize();
             await capture.StartAsync(target.Handle, Path.Combine(_root, "replay"), bufferSeconds,
                 profile.DesktopAudio, profile.Microphone, _shutdown.Token, profile.Quality, profile.GameOnlyAudio,
-                profile.Method, profile.Audio, profile.Custom, _settings.English);
+                profile.Method, profile.Audio, profile.Custom, _settings.English, bufferSettings,
+                notice => _ = Dispatcher.InvokeAsync(() => OnBufferNotice(capture, notice)));
             if (targetPid == 0 || targetPid != WindowsCapture.ProcessId(target.Handle))
             {
                 await capture.DisposeAsync();
@@ -804,14 +811,23 @@ public partial class MainWindow : Window
             _capture = capture;
             _activeCaptureWindow = target.Handle;
             _activeGameLabel = string.IsNullOrWhiteSpace(profile.Label) ? WindowsCapture.ProcessName(target.Handle) : profile.Label;
-            _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat);
+            _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat,
+                $"{capture.BufferStorage} ({capture.BufferReason})");
             SetReplayArmed(true);
             MotionCraft.SwapText(CaptureStatus, $"{capture.Source} · {capture.Encoder}");
-            StatusMessage.Text = T(
-                $"Kayıt hazır · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · hedef {profile.Seconds} sn. " +
-                (_hotkeyRegistered ? $"Klip için {ReplayKeyLabel}." : "Klip al düğmesini kullanın."),
-                $"Capture ready · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · {profile.Seconds}s buffer. " +
-                (_hotkeyRegistered ? $"Press {ReplayKeyLabel} to save a clip." : "Use the save clip button."));
+            var bufferTag = capture.BufferStorage switch
+            {
+                ReplayBufferStorage.Ram => "RAM",
+                ReplayBufferStorage.DiskFallback => T("Disk (bellek koruması)", "Disk (memory guard)"),
+                _ => "Disk"
+            };
+            StatusMessage.Text = capture.BufferStorage == ReplayBufferStorage.DiskFallback
+                ? ReplayBufferPlanner.DescribeFallback(capture.BufferReason, _settings.English)
+                : T(
+                    $"Kayıt hazır · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · {bufferTag} {profile.Seconds} sn. " +
+                    (_hotkeyRegistered ? $"Klip için {ReplayKeyLabel}." : "Klip al düğmesini kullanın."),
+                    $"Capture ready · {capture.Source} · {capture.Encoder} · {capture.FormatLabel} · {bufferTag} {profile.Seconds}s. " +
+                    (_hotkeyRegistered ? $"Press {ReplayKeyLabel} to save a clip." : "Use the save clip button."));
             _ = WatchCaptureAsync(capture);
         }
         catch (Exception error) when (IsReplayError(error))
@@ -965,12 +981,33 @@ public partial class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(SaveReplayButton, T($"Klip al · {ReplayKeyLabel}", $"Save clip · {ReplayKeyLabel}"));
     }
 
+    private void OnBufferNotice(WindowsCapture capture, ReplayBufferNotice notice)
+    {
+        if (_capture != capture || _shutdown.IsCancellationRequested)
+            return;
+        _diagnostics.BufferStorageChanged(notice.Storage, notice.Reason);
+        ShowReplayStatus(ReplayBufferPlanner.DescribeFallback(notice.Reason, _settings.English), Forms.ToolTipIcon.Warning);
+        RefreshCaptureStatus();
+    }
+
     private void RefreshCaptureStatus()
     {
         var buffered = _armed ? _capture?.BufferedDuration : null;
+        string bufferInfo = "";
+        if (_armed && _capture is { } activeCapture)
+        {
+            bufferInfo = activeCapture.BufferStorage switch
+            {
+                ReplayBufferStorage.Ram => activeCapture.RamBytesInUse > 0
+                    ? $" · RAM {ReplayBufferPlanner.FormatBytes(activeCapture.RamBytesInUse, _settings.English)}"
+                    : " · RAM",
+                ReplayBufferStorage.DiskFallback => T(" · Disk (yedek)", " · Disk (fallback)"),
+                _ => " · Disk"
+            };
+        }
         var status = _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
             : !_armed ? T("Kayıt kapalı", "Capture off") : buffered is { } duration
-            ? T($"Hazır · Tampon: {Math.Floor(duration.TotalSeconds):0} sn", $"Ready · Buffer: {Math.Floor(duration.TotalSeconds):0} s")
+            ? T($"Hazır · Tampon: {Math.Floor(duration.TotalSeconds):0} sn{bufferInfo}", $"Ready · Buffer: {Math.Floor(duration.TotalSeconds):0} s{bufferInfo}")
             : T("Yeni görüntü gelmiyor", "No new frames");
         KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
             : _killSession is null ? " · AUTO !"
@@ -1334,6 +1371,23 @@ public partial class MainWindow : Window
                 CustomBitrateBox);
             return false;
         }
+        var selectedBufferMode = ReplayBufferModeChoice.SelectedIndex is >= 0 and <= 2
+            ? (ReplayBufferMode)ReplayBufferModeChoice.SelectedIndex
+            : ReplayBufferMode.Auto;
+        int? manualRamLimitMb = null;
+        if (selectedBufferMode != ReplayBufferMode.Disk && RamLimitModeChoice.SelectedIndex == 1)
+        {
+            if (!int.TryParse(ManualRamLimitBox.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedRamMb) ||
+                parsedRamMb is < ReplayBufferSettings.MinManualRamLimitMb or > ReplayBufferSettings.MaxManualRamLimitMb)
+            {
+                ShowErrorFeedback(T(
+                    $"RAM sınırı için {ReplayBufferSettings.MinManualRamLimitMb}–{ReplayBufferSettings.MaxManualRamLimitMb} MB arasında bir sayı girin.",
+                    $"Enter a RAM limit between {ReplayBufferSettings.MinManualRamLimitMb} and {ReplayBufferSettings.MaxManualRamLimitMb} MB."),
+                    ManualRamLimitBox);
+                return false;
+            }
+            manualRamLimitMb = parsedRamMb;
+        }
         try
         {
             var seconds = ReplayLength.SelectedItem as int? ?? ReplayDurations.Default;
@@ -1362,7 +1416,7 @@ public partial class MainWindow : Window
                 !lockCapture && AutoKills.IsChecked == true, Math.Min(3, KillThreshold.SelectedIndex + 1), KillLength.SelectedIndex == 1, KillName.Text.Trim(),
                 KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture, KillThreshold.SelectedIndex == 3,
                 KillThreshold.SelectedIndex == 4, KillThreshold.SelectedIndex >= 3 && KillLength.SelectedIndex == 2,
-                customQuality);
+                customQuality, selectedBufferMode, manualRamLimitMb);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             if (_settings.ArchiveFolder != settings.ArchiveFolder)
                 ArchiveStatus.Text = "";
@@ -1800,7 +1854,9 @@ public partial class MainWindow : Window
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
         bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
         [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false, bool ClutchOnly = false, bool DynamicRound = false,
-        CustomRecordingSettings? CustomQuality = null)
+        CustomRecordingSettings? CustomQuality = null,
+        ReplayBufferMode BufferMode = ReplayBufferMode.Auto,
+        int? ManualRamLimitMb = null)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public Provider? FallbackProvider => AutoFallback

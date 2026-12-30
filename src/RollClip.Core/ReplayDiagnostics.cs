@@ -27,19 +27,21 @@ public sealed class ReplayDiagnostics
     private TimeSpan? _linkTime;
     private string? _uploadError;
 
+    private string _bufferStorage = "Not set";
+
     public void BeginCapture()
     {
         lock (_gate)
         {
             _captureStatus = "Starting";
-            _source = _encoder = "Not set";
+            _source = _encoder = _bufferStorage = "Not set";
             _fallback = _captureError = null;
             _videoFormat = null;
         }
     }
 
     public void CaptureStarted(string source, string encoder, string fallbackDetails,
-        (int Width, int Height, int Fps)? videoFormat = null)
+        (int Width, int Height, int Fps)? videoFormat = null, string? bufferStorage = null)
     {
         lock (_gate)
         {
@@ -47,8 +49,16 @@ public sealed class ReplayDiagnostics
             _source = source is "Windows Graphics Capture" or "Windows GDI" or "DXGI · Output 0" ? source : "Unknown";
             _encoder = encoder is "NVIDIA NVENC" or "AMD AMF" or "Intel Quick Sync" or "Media Foundation" ? encoder : "Unknown";
             _videoFormat = videoFormat;
+            if (!string.IsNullOrWhiteSpace(bufferStorage))
+                _bufferStorage = bufferStorage;
             _fallback = FallbackReason(fallbackDetails);
         }
+    }
+
+    public void BufferStorageChanged(ReplayBufferStorage storage, ReplayBufferReason reason)
+    {
+        lock (_gate)
+            _bufferStorage = $"{storage} ({reason})";
     }
 
     public void CaptureStopped()
@@ -143,6 +153,7 @@ public sealed class ReplayDiagnostics
                 $"Capture method: {_source}",
                 $"Encoder: {_encoder}",
                 $"Recording format: {format}",
+                $"Replay buffer: {_bufferStorage}",
                 $"Fallback reason: {_fallback ?? "None"}",
                 $"Capture error: {_captureError ?? "None"}",
                 $"{safeHotkey} shortcut: {(hotkeyRegistered ? "Active" : "Inactive")}",

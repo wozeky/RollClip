@@ -3,6 +3,7 @@ using RollClip.Core;
 
 namespace RollClip.Tests;
 
+[Collection("ReplayRecorder")]
 public sealed class ReplayRecorderTests
 {
     [Fact]
@@ -129,15 +130,17 @@ public sealed class ReplayRecorderTests
         var captureDir = string.Empty;
         var muxStarted = new TaskCompletionSource<Process>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var recorder = new ReplayRecorder("fake-ffmpeg", root.Path, 15, [], [],
+        var recorder = new ReplayRecorder("fake-ffmpeg", root.Path, 1, [], [],
             (ffmpeg, workDir, args, captureStdout) =>
             {
                 if (captureStdout)
                 {
                     captureDir = workDir;
                     var info = OperatingSystem.IsWindows()
-                        ? new ProcessStartInfo("cmd.exe", "/c echo part00000000.ts,0.000000,1.000000&findstr \"^\" >nul")
-                        : new ProcessStartInfo("/bin/sh", "-c \"echo part00000000.ts,0.000000,1.000000; cat >/dev/null\"");
+                        ? new ProcessStartInfo("cmd.exe",
+                            "/v:on /c \"(for /l %i in (0,1,9) do @(set /a n=%i+1 >nul & echo part0000000%i.ts,%i.000000,!n!.000000&ping -n 2 127.0.0.1 >nul)) & findstr \"^\" >nul\"")
+                        : new ProcessStartInfo("/bin/sh",
+                            "-c \"i=0; while [ $i -lt 10 ]; do n=$((i+1)); printf 'part%08d.ts,%d.000000,%d.000000\\n' $i $i $n; i=$n; sleep 0.5; done; cat >/dev/null\"");
                     info.WorkingDirectory = workDir;
                     info.UseShellExecute = false;
                     info.CreateNoWindow = true;

@@ -20,6 +20,7 @@ public partial class MainWindow
         RoundLength.Visibility = round ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         if (round && KillLength.SelectedIndex != 2) KillLength.SelectedIndex = 2;
         else if (!round && KillLength.SelectedIndex == 2) KillLength.SelectedIndex = 0;
+        UpdateReplayBufferSummary();
     }
 
     private void RestartKillMonitor()
@@ -97,7 +98,18 @@ public partial class MainWindow
                     bool personalAce = false;
                     try
                     {
-                        var pixels = await reader.ReadAsync(frame.Path, token);
+                        byte[] pixels;
+                        if (frame.RamSequence is not null)
+                        {
+                            using var pin = capture.TryPinSample(frame);
+                            if (pin is null || pin.Segments.Count == 0)
+                                continue;
+                            pixels = await reader.ReadRamAsync(pin.Segments[0], token);
+                        }
+                        else
+                        {
+                            pixels = await reader.ReadAsync(frame.Path, token);
+                        }
                         if (aceOnly) (count, personalAce) = await scanner.ObserveAceAsync(pixels, frame.StartMs, clutch);
                         else count = await scanner.ObserveAsync(pixels, frame.StartMs);
                         failures = 0;
