@@ -45,6 +45,11 @@ jobs:
           PY
       - name: Build solution
         run: dotnet build RollClip.slnx -c Release --no-restore
+      - name: Install FFmpeg for integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
       - name: Run unit tests and enforce 80%+ Core line coverage
         run: |
           results="$RUNNER_TEMP/rollclip-test-results"
