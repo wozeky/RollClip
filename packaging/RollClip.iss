@@ -28,7 +28,11 @@ SetupIconFile=..\src\RollClip.App\Assets\RollClip.ico
 LicenseFile=..\LICENSE
 UninstallDisplayName=RollClip
 UninstallDisplayIcon={app}\RollClip.exe
+#ifdef NumericVersion
+VersionInfoVersion={#NumericVersion}
+#else
 VersionInfoVersion={#ReleaseVersion}
+#endif
 VersionInfoProductName=RollClip
 VersionInfoDescription=RollClip Windows Setup
 AppMutex=Local\ClipBridge.Desktop

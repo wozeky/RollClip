@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0-beta.1
+
+- Keep recent gameplay in RAM or on disk. Auto mode chooses storage based on available memory. Replay capture can continue while buffered segments move to disk.
+- Record full sessions, mark highlights and recover interrupted recordings. RollClip keeps the raw recording when the recovered video is too short or a required audio track is missing.
+- Trim multiple sections, inspect audio waveforms and merge clips while keeping separate audio tracks. Merges with more than four audio tracks are rejected to prevent silent track loss.
+- Capture screenshots, control recording with gamepad shortcuts and check recording status on the in-game HUD.
+
 ## 2.2.0
 
 - Added **1440p**, **4K**, **Native**, and **Custom** recording profiles (`720p / 1080p / 1440p / 4K / Native`, `30 / 60 / 120 / 144 FPS`, Auto or manual `2–150 Mbps` H.264 bitrate) while preserving Light, Balanced, and High presets and keeping `1080p60` as default.

@@ -393,7 +393,7 @@ jobs:
           $output = (New-Item -ItemType Directory -Force ./artifacts/installer).FullName
           $version = ([xml](Get-Content src/RollClip.App/RollClip.App.csproj -Raw)).SelectSingleNode('//Version').InnerText.Trim()
           if (-not $version) { throw "Could not determine application version from RollClip.App.csproj." }
-          $isccArgs = @("/DReleaseVersion=$version", "/DPackageDir=$package", "/O$output")
+          $isccArgs = @("/DReleaseVersion=$version", "/DNumericVersion=$($version.Split('-')[0])", "/DPackageDir=$package", "/O$output")
           $signed = $false
           $pfx = Join-Path $env:RUNNER_TEMP "codesign-installer.pfx"
           $signScript = Join-Path $env:RUNNER_TEMP "rollclip-sign.ps1"
@@ -492,7 +492,58 @@ jobs:
           DISPATCH_TITLE: ${{ inputs.release_title }}
         run: |
           $app = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path "release/win-x64/RollClip.dll"))
-          $tag = "v$($app.FileMajorPart).$($app.FileMinorPart).$($app.FileBuildPart)"
+          $numeric = "$($app.FileMajorPart).$($app.FileMinorPart).$($app.FileBuildPart)"
+          $version = $app.ProductVersion.Split('+')[0]
+          if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?
+          if ($env:DISPATCH_TAG) {
+            if ($env:DISPATCH_TAG -cne $tag) {
+              throw "Release tag must match the built application version ($tag)."
+            }
+            $isPreview = $tag.Contains('-')
+          } else {
+            $event = Get-Content -Raw $env:GITHUB_EVENT_PATH | ConvertFrom-Json
+            $message = $event.head_commit.message
+            $isPreview = $message.Contains("[release $tag preview]") -or $tag.Contains('-')
+            if (-not $message.Contains("[release $tag]") -and -not $message.Contains("[release $tag preview]")) {
+              throw "Release version mismatch: $tag"
+            }
+          }
+          $notesFile = "docs/releases/$tag.md"
+          if (-not (Test-Path -LiteralPath $notesFile -PathType Leaf)) {
+            throw "Missing release notes file: $notesFile"
+          }
+          $asset = 'RollClip-win-x64.zip'
+          Compress-Archive -Path './release/win-x64/*' -DestinationPath $asset
+          $installer = 'RollClip-Setup-win-x64.exe'
+          Copy-Item -LiteralPath "./release/installer/$installer" -Destination $installer
+          foreach ($file in $asset, $installer) {
+            $checksum = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$checksum  $file" | Set-Content -LiteralPath "$file.sha256" -Encoding ascii
+          }
+          $screens = [ordered]@{
+            'rollclip-window.png'          = 'RollClip-Home.png'
+            'rollclip-window.library.png'  = 'RollClip-Library.png'
+            'rollclip-window.settings.png' = 'RollClip-Settings.png'
+            'rollclip-window.archive.png'  = 'RollClip-Archive.png'
+          }
+          $releaseAssets = [Collections.Generic.List[string]]@($asset, "$asset.sha256", $installer, "$installer.sha256")
+          foreach ($entry in $screens.GetEnumerator()) {
+            Copy-Item -LiteralPath "./release/screenshots/$($entry.Key)" -Destination $entry.Value -ErrorAction Stop
+            $releaseAssets.Add($entry.Value)
+          }
+          if (Test-Path -LiteralPath './release/screenshots/rollclip-window.editor.png') {
+            Copy-Item -LiteralPath './release/screenshots/rollclip-window.editor.png' -Destination 'RollClip-Editor.png' -ErrorAction Stop
+            $releaseAssets.Add('RollClip-Editor.png')
+          }
+          $title = if ($env:DISPATCH_TITLE) { $env:DISPATCH_TITLE } elseif ($isPreview -and $tag.Contains('-beta.')) { "RollClip $tag · Windows 11 x64 Beta" } elseif ($isPreview) { "RollClip $tag · Windows 11 x64 Preview" } elseif ($tag -eq "v2.0.0") { "RollClip Final 2.0" } else { "RollClip $tag · Windows 11 x64" }
+          $ghArgs = @('release', 'create', $tag) + $releaseAssets + @('--target', $env:GITHUB_SHA, '--title', $title, '--notes-file', $notesFile)
+          if ($isPreview) { $ghArgs += '--prerelease' } else { $ghArgs += '--latest' }
+          & gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release could not be published." }
+ -or $version.Split('-')[0] -cne $numeric) {
+            throw "Unexpected product version $version for $numeric"
+          }
+          $tag = "v$version"
           if ($env:DISPATCH_TAG) {
             if ($env:DISPATCH_TAG -cne $tag) {
               throw "Release tag must match the built application version ($tag)."
@@ -538,3 +589,13 @@ jobs:
           if ($isPreview) { $ghArgs += '--prerelease' } else { $ghArgs += '--latest' }
           & gh @ghArgs
           if ($LASTEXITCODE -ne 0) { throw "GitHub release could not be published." }
+          $result = gh release view $tag --json tagName,isPrerelease,assets,url | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $result.tagName -cne $tag -or $result.isPrerelease -ne $isPreview) {
+            throw "Release verification failed for $tag"
+          }
+          foreach ($file in $releaseAssets) {
+            $remote = $result.assets | Where-Object { $_.name -ceq $file }
+            if (!$remote -or $remote.size -ne (Get-Item -LiteralPath $file).Length) { throw "Invalid release asset $file" }
+            Write-Host "Verified $file ($($remote.size) bytes)"
+          }
+          Write-Host "Verified $($result.url) prerelease=$($result.isPrerelease)"
