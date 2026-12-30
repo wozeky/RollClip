@@ -46,6 +46,9 @@ public partial class ClipEditor : Window
     private KillCue[] _cues;
     internal KillCue[] SavedCues { get; private set; } = [];
     private bool _refreshingBookmarks;
+    private readonly List<TimeSegment> _cuts = [];
+    private WaveformData? _waveform;
+    private CancellationTokenSource? _waveformCts;
 
     internal ClipEditor(Clip clip, string folder, string dataRoot, bool english, Action<double[]> storeBookmarks, string? feedName = null)
     {
@@ -75,7 +78,7 @@ public partial class ClipEditor : Window
         MicMute.ToolTip = EnglishUi.Choose(english, "Çıktıda mikrofonu kapat/aç", "Mute or restore microphone in export");
         System.Windows.Automation.AutomationProperties.SetName(MainMute, (string)MainMute.ToolTip);
         System.Windows.Automation.AutomationProperties.SetName(MicMute, (string)MicMute.ToolTip);
-        Timeline.ToolTip = EnglishUi.Choose(english, "← → Kare adımı · I / O Kırpma sınırları · B İşaret", "← → Step frame · I / O Trim limits · B Bookmark");
+        Timeline.ToolTip = EnglishUi.Choose(english, "← → Kare adımı · I / O Kırpma sınırları · B İşaret · X Aralığı çıkar", "← → Step frame · I / O Trim limits · B Bookmark · X Cut out selection");
         MainLabel.Text = EnglishUi.Choose(english, "Ana ses", "Main");
         System.Windows.Automation.AutomationProperties.SetName(MainGain, MainLabel.Text);
         FindKills.Content = EnglishUi.Choose(english, "Kill bul", "Find kills");
@@ -83,14 +86,14 @@ public partial class ClipEditor : Window
         ScanVideo.Content = EnglishUi.Choose(english, "Taramayı başlat", "Start scan");
         ScanName.Text = feedName ?? "";
         DetailedScan.Content = EnglishUi.Choose(english, "Hassas", "Detailed");
-        DetailedScan.ToolTip = EnglishUi.Choose(english, "Saniyede 4 kare · Daha yavaş", "4 frames per second · Slower");
+        DetailedScan.ToolTip = EnglishUi.Choose(english, "Saniyede 4 kare · Ses taramasında daha duyarlı", "4 fps OCR · Higher sensitivity for audio spikes");
         ScanRange.Content = EnglishUi.Choose(english, "Seçili aralık", "Trim range");
         PreviewKill.Content = EnglishUi.Choose(english, "İzle", "Preview");
         SkipKill.Content = EnglishUi.Choose(english, "Çıkar", "Skip");
         AcceptKills.Content = EnglishUi.Choose(english, "İşaretleri kaydet", "Save markers");
         UndoScan.Content = EnglishUi.Choose(english, "Geri al", "Undo");
         UndoScan.ToolTip = EnglishUi.Choose(english, "Son taramanın eklediği işaretleri kaldır", "Remove bookmarks added by the last scan");
-        ScanGame.SelectionChanged += (_, _) => ScanName.IsEnabled = ScanGame.SelectedIndex != 2;
+        ScanGame.SelectionChanged += (_, _) => ScanName.IsEnabled = ScanGame.SelectedIndex is not (2 or 3);
         ScanGame.SelectedIndex = clip.Game?.ToLowerInvariant() switch
         {
             "cs2" or "counter-strike 2" => 1, "league of legends" or "lol" => 2, _ => 0
@@ -120,7 +123,26 @@ public partial class ClipEditor : Window
             if (!_mediaReady || Timeline.IsMouseCaptureWithin)
                 return;
             _updating = true;
-            if (_playing && _previewEnd is { } end && Preview.Position.TotalSeconds >= end)
+            var currentPos = Preview.Position.TotalSeconds;
+            if (_playing && _cuts.Count > 0 && ClipTimeline.NextPlaybackPosition(currentPos, _cuts) is { } skipTo)
+            {
+                if (_previewEnd is { } limitEnd && skipTo >= limitEnd)
+                {
+                    SetPlaying(false);
+                    Preview.Position = TimeSpan.FromSeconds(limitEnd);
+                }
+                else if (skipTo >= _duration - 0.05)
+                {
+                    SetPlaying(false);
+                    Preview.Position = TimeSpan.FromSeconds(_duration);
+                }
+                else
+                {
+                    Preview.Position = TimeSpan.FromSeconds(skipTo);
+                    currentPos = skipTo;
+                }
+            }
+            if (_playing && _previewEnd is { } end && currentPos >= end)
             {
                 SetPlaying(false);
                 Preview.Position = TimeSpan.FromSeconds(end);
@@ -186,6 +208,10 @@ public partial class ClipEditor : Window
                 AddBookmark_Click(this, new RoutedEventArgs());
                 args.Handled = true;
                 break;
+            case Key.X:
+                CutOut_Click(this, new RoutedEventArgs());
+                args.Handled = true;
+                break;
         }
     }
 
@@ -239,6 +265,7 @@ public partial class ClipEditor : Window
             DrawBookmarkRail();
         }
         PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = true;
+        _ = LoadWaveformAsync();
         var step = await Task.Run(() => Mp4FrameTiming.Read(_clip.FilePath));
         if (!_mediaReady)
             return;
@@ -249,6 +276,127 @@ public partial class ClipEditor : Window
             _pendingInitialExport = false;
             await ExportAsync(discord: true);
         }
+    }
+
+    private async Task LoadWaveformAsync()
+    {
+        if (!File.Exists(Ffmpeg) || _duration <= 0)
+            return;
+        _waveformCts?.Cancel();
+        _waveformCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _waveformCts = cts;
+        try
+        {
+            var data = await Task.Run(() => AudioWaveform.ExtractAsync(Ffmpeg, _clip.FilePath, 220, cts.Token, 0, _duration), cts.Token);
+            if (cts.IsCancellationRequested || data is null || data.Peaks.Length == 0)
+                return;
+            _waveform = data;
+            WaveformCanvas.Visibility = Visibility.Visible;
+            DrawWaveform();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            Trace.WriteLine("Waveform load skipped: " + error.Message);
+        }
+    }
+
+    private void WaveformCanvas_Resized(object sender, SizeChangedEventArgs args) => DrawWaveform();
+
+    private void DrawWaveform()
+    {
+        WaveformCanvas.Children.Clear();
+        if (_waveform is not { Peaks.Length: > 0 } data || _duration <= 0 || WaveformCanvas.ActualWidth <= 4)
+            return;
+
+        var width = WaveformCanvas.ActualWidth;
+        var height = WaveformCanvas.ActualHeight > 0 ? WaveformCanvas.ActualHeight : 22.0;
+        var barStep = width / data.Peaks.Length;
+        var barWidth = Math.Max(1.2, barStep * 0.68);
+        var normalBrush = new SolidColorBrush(Color.FromArgb(0x68, 0xD4, 0xDC, 0xE8));
+        var cutBrush = new SolidColorBrush(Color.FromArgb(0x64, 0xF8, 0x71, 0x71));
+        var cutFill = new SolidColorBrush(Color.FromArgb(0x28, 0xEF, 0x44, 0x44));
+        normalBrush.Freeze();
+        cutBrush.Freeze();
+        cutFill.Freeze();
+
+        foreach (var cut in _cuts)
+        {
+            var left = Math.Clamp(cut.Start / _duration * width, 0, width);
+            var right = Math.Clamp(cut.End / _duration * width, left, width);
+            var span = new System.Windows.Shapes.Rectangle
+            {
+                Width = Math.Max(2, right - left),
+                Height = height,
+                Fill = cutFill,
+                RadiusX = 3,
+                RadiusY = 3
+            };
+            Canvas.SetLeft(span, left);
+            Canvas.SetTop(span, 0);
+            WaveformCanvas.Children.Add(span);
+        }
+
+        for (var i = 0; i < data.Peaks.Length; i++)
+        {
+            var time = (i + 0.5) / data.Peaks.Length * _duration;
+            var inCut = _cuts.Any(c => time >= c.Start && time <= c.End);
+            var barH = Math.Max(2.0, data.Peaks[i] * (height - 2.0));
+            var bar = new System.Windows.Shapes.Rectangle
+            {
+                Width = barWidth,
+                Height = barH,
+                Fill = inCut ? cutBrush : normalBrush,
+                RadiusX = 0.8,
+                RadiusY = 0.8
+            };
+            Canvas.SetLeft(bar, i * barStep);
+            Canvas.SetTop(bar, height - barH);
+            WaveformCanvas.Children.Add(bar);
+        }
+    }
+
+    private void CutOut_Click(object sender, RoutedEventArgs args)
+    {
+        if (_export is not null || _duration <= 0 || !TryReadRange(out var start, out var end))
+            return;
+        if (_cuts.Count >= ClipTimeline.MaxCuts)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, $"En fazla {ClipTimeline.MaxCuts} kesim aralığı eklenebilir.", $"Up to {ClipTimeline.MaxCuts} cut ranges are supported.");
+            return;
+        }
+
+        var candidate = new List<TimeSegment>(_cuts) { new(start, end) };
+        var kept = ClipTimeline.KeptSegments(0, _duration, candidate);
+        var keptTotal = ClipTimeline.TotalDuration(kept);
+        if (keptTotal < ClipTimeline.MinimumKeptTotalSeconds)
+        {
+            Feedback.Text = EnglishUi.Choose(_english, "Kesim sonrası en az 0,25 saniye video kalmalıdır.", "At least 0.25 seconds of video must remain after cuts.");
+            return;
+        }
+
+        _cuts.Clear();
+        _cuts.AddRange(ClipTimeline.NormalizeCuts(0, _duration, candidate));
+        StartBox.Text = "0";
+        EndBox.Text = Seconds(_duration);
+        ClearCutsButton.Visibility = Visibility.Visible;
+        DrawBookmarkRail();
+        DrawWaveform();
+        Feedback.Text = EnglishUi.Choose(_english,
+            $"{_cuts.Count} kesim eklendi · Kalan süre: {Seconds(keptTotal)} sn",
+            $"{_cuts.Count} cut(s) added · Kept duration: {Seconds(keptTotal)} s");
+    }
+
+    private void ClearCuts_Click(object sender, RoutedEventArgs args)
+    {
+        if (_export is not null || _cuts.Count == 0)
+            return;
+        _cuts.Clear();
+        ClearCutsButton.Visibility = Visibility.Collapsed;
+        DrawBookmarkRail();
+        DrawWaveform();
+        Feedback.Text = EnglishUi.Choose(_english, "Kesimler temizlendi.", "Cuts cleared.");
     }
 
     private void Preview_Failed(object sender, ExceptionRoutedEventArgs args)
@@ -375,6 +523,27 @@ public partial class ClipEditor : Window
         if (_duration <= 0) BookmarkRail.Height = railHeight;
         if (_duration <= 0)
             return;
+        if (_cuts.Count > 0 && BookmarkRail.ActualWidth > 0)
+        {
+            var cutBrush = new SolidColorBrush(Color.FromArgb(0x78, 0xEF, 0x44, 0x44));
+            cutBrush.Freeze();
+            foreach (var cut in _cuts)
+            {
+                var left = Math.Clamp(cut.Start / _duration * BookmarkRail.ActualWidth, 0, BookmarkRail.ActualWidth);
+                var right = Math.Clamp(cut.End / _duration * BookmarkRail.ActualWidth, left, BookmarkRail.ActualWidth);
+                var span = new System.Windows.Shapes.Rectangle
+                {
+                    Width = Math.Max(3, right - left),
+                    Height = railHeight,
+                    Fill = cutBrush,
+                    RadiusX = 2,
+                    RadiusY = 2,
+                    IsHitTestVisible = false
+                };
+                Canvas.SetLeft(span, left);
+                BookmarkRail.Children.Add(span);
+            }
+        }
         var bookmarkBrush = TryFindResource("AccentBrush") as Brush ?? Brushes.White;
         foreach (var time in _bookmarks)
         {
@@ -664,9 +833,10 @@ public partial class ClipEditor : Window
     private async void ScanVideo_Click(object sender, RoutedEventArgs args)
     {
         if (_export is not null) return;
+        var audioSpikes = ScanGame.SelectedIndex == 3;
         string game = ScanGame.SelectedIndex switch { 1 => "CS2", 2 => "LoL", _ => "VALORANT" };
         string name = ScanName.Text.Split('#', 2)[0].Trim();
-        if (!RecordedHud.CanScan(game, name))
+        if (!audioSpikes && !RecordedHud.CanScan(game, name))
         {
             Feedback.Text = EnglishUi.Choose(_english, "En az 3 harf veya rakam gir.", "Enter at least three letters or digits.");
             return;
@@ -678,37 +848,62 @@ public partial class ClipEditor : Window
         }
         double from = 0, until = _duration;
         if (ScanRange.IsChecked == true && !TryReadRange(out from, out until)) return;
-        var plan = new ScanWindow(from, until, _duration, DetailedScan.IsChecked == true);
         var existing = _bookmarks;
         using var stop = new CancellationTokenSource();
         SetExportState(stop);
         var progress = StartProgress(stop);
-        Feedback.Text = EnglishUi.Choose(_english, "Video yerel olarak taranıyor…", "Scanning video locally…");
+        Feedback.Text = audioSpikes
+            ? EnglishUi.Choose(_english, "Ses zirveleri yerel olarak taranıyor…", "Scanning audio spikes locally…")
+            : EnglishUi.Choose(_english, "Video yerel olarak taranıyor…", "Scanning video locally…");
         try
         {
-            var markers = await Task.Run(async () =>
+            List<double> markers;
+            if (audioSpikes)
             {
-                var scanner = new RecordedFeed(game, name);
-                var found = new List<double>();
-                long ms = 0;
-                await foreach (var frame in KillSources.FramesAsync(_clip.FilePath, false, stop.Token, plan))
+                var sensitivity = DetailedScan.IsChecked == true ? 2.0 : AudioWaveform.DefaultSensitivity;
+                var minGap = DetailedScan.IsChecked == true ? 2.5 : AudioWaveform.DefaultMinGapSeconds;
+                var cached = _waveform;
+                markers = await Task.Run(async () =>
                 {
-                    if (await scanner.ObserveAsync(frame, ms) > 0 &&
-                        plan.Marker(scanner.EventTime) is double at &&
-                        existing.All(t => Math.Abs(t - at) >= 0.25) && !found.Contains(at))
-                        found.Add(at);
-                    ms += 1000 / plan.Fps;
-                    progress.Report(Math.Min(1, ms / (plan.Length * 1000)));
-                    if (found.Count + existing.Length >= 100) break;
-                }
-                return found;
-            }, stop.Token);
+                    progress.Report(0.25);
+                    var waveform = cached ?? await AudioWaveform.ExtractAsync(Ffmpeg, _clip.FilePath, 240, stop.Token, 0, _duration);
+                    progress.Report(0.8);
+                    if (waveform is null)
+                        return new List<double>();
+                    var detected = AudioWaveform.DetectSpikes(waveform.Peaks, _duration, sensitivity, minGap, from, until);
+                    progress.Report(1.0);
+                    return detected.Where(at => existing.All(t => Math.Abs(t - at) >= 0.25)).Take(Math.Max(0, 100 - existing.Length)).ToList();
+                }, stop.Token);
+            }
+            else
+            {
+                var plan = new ScanWindow(from, until, _duration, DetailedScan.IsChecked == true);
+                markers = await Task.Run(async () =>
+                {
+                    var scanner = new RecordedFeed(game, name);
+                    var found = new List<double>();
+                    long ms = 0;
+                    await foreach (var frame in KillSources.FramesAsync(_clip.FilePath, false, stop.Token, plan))
+                    {
+                        if (await scanner.ObserveAsync(frame, ms) > 0 &&
+                            plan.Marker(scanner.EventTime) is double at &&
+                            existing.All(t => Math.Abs(t - at) >= 0.25) && !found.Contains(at))
+                            found.Add(at);
+                        ms += 1000 / plan.Fps;
+                        progress.Report(Math.Min(1, ms / (plan.Length * 1000)));
+                        if (found.Count + existing.Length >= 100) break;
+                    }
+                    return found;
+                }, stop.Token);
+            }
             stop.Token.ThrowIfCancellationRequested();
             _suggestions.Clear();
             _suggestions.AddRange(markers);
             ShowSuggestions();
             Feedback.Text = markers.Count > 0 ? ""
-                : EnglishUi.Choose(_english, "Yeni kill işareti bulunamadı.", "No new kill bookmarks found.");
+                : audioSpikes
+                    ? EnglishUi.Choose(_english, "Belirgin ses zirvesi bulunamadı.", "No prominent audio spikes found.")
+                    : EnglishUi.Choose(_english, "Yeni kill işareti bulunamadı.", "No new kill bookmarks found.");
         }
         catch (Exception ex)
         {
@@ -808,7 +1003,10 @@ public partial class ClipEditor : Window
             var limit = ClipExport.ShareLimit(selectedPreset, webhook is not null);
             var sizeConstrained = discord && limit.HasValue;
             var (mix, includeMic, silent) = AudioPlan();
-            var copy = mix == ExportMix.Original && discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
+            var activeCuts = ClipTimeline.NormalizeCuts(start, end, _cuts);
+            var hasCuts = activeCuts.Count > 0;
+            var keptSegments = ClipTimeline.KeptSegments(start, end, activeCuts);
+            var copy = !hasCuts && mix == ExportMix.Original && discord && start == 0 && Math.Abs(end - _duration) < 0.001 &&
                 !_clip.SeparateMicrophone && !silent && (limit is null || source.Length <= limit.Value);
             var filePrefix = discord
                 ? EnglishUi.Choose(_english, "Paylaşım", "Share")
@@ -822,7 +1020,7 @@ public partial class ClipEditor : Window
                 await ClipExport.CreateAsync(Ffmpeg, _clip.FilePath, destination, start, end,
                     sizeConstrained, includeMic, silent, cancellation.Token,
                     maxBytes: limit, progress: progress, copyWholeClip: true, mix: mix,
-                    encoders: ClipExport.HardwareFallbackEncoders);
+                    encoders: ClipExport.HardwareFallbackEncoders, cuts: hasCuts ? activeCuts : null);
             }
             if (discord)
             {
@@ -871,8 +1069,8 @@ public partial class ClipEditor : Window
                 ReplaceRequested = replace;
                 SavedPath = destination;
                 SavedId = id;
-                SavedCues = [.. _cues.Where(c => c.Time >= start && c.Time <= end).Select(c => c with { Time = c.Time - start })];
-                SavedBookmarks = [.. _bookmarks.Where(value => value >= start && value <= end).Select(value => value - start)];
+                SavedCues = ClipTimeline.MapCues(_cues, keptSegments);
+                SavedBookmarks = ClipTimeline.MapBookmarks(_bookmarks, keptSegments);
                 Feedback.Text = EnglishUi.Choose(_english, "Kırpılmış kopya kaydedildi.", "Trimmed copy saved.");
             }
         }
@@ -885,7 +1083,7 @@ public partial class ClipEditor : Window
         {
             Feedback.Text = EnglishUi.Choose(_english, "Kanal gönderimi doğrulanamadı. Tekrar denemeden önce kanalı kontrol et.", "Channel delivery could not be confirmed. Check the channel before retrying.");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ExternalException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ExternalException or ArgumentException)
         {
             Feedback.Text = EnglishUi.Choose(_english, "Klip hazırlanamadı. ", "Could not prepare clip. ") + error.Message;
         }
@@ -911,6 +1109,9 @@ public partial class ClipEditor : Window
     {
         _mediaReady = false;
         _timer.Stop();
+        _waveformCts?.Cancel();
+        _waveformCts?.Dispose();
+        _waveformCts = null;
         _windowSource?.RemoveHook(PlayCaptionSound);
         _windowSource = null;
         Preview.Close();

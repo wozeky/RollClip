@@ -267,4 +267,50 @@
  <sys:String x:Key="Str_KillGap3">Seri aralığı · 3 sn</sys:String>
  <sys:String x:Key="Str_KillGap5">Seri aralığı · 5 sn</sys:String>
  <sys:String x:Key="Str_KillGap7">Seri aralığı · 7 sn</sys:String>
+
+ <sys:String x:Key="Str_CutSelection">Seçimi çıkar</sys:String>
+ <sys:String x:Key="Str_CutSelectionTip">Seçili başlangıç–bitiş aralığını dışa aktarılan klipten çıkar (X)</sys:String>
+ <sys:String x:Key="Str_ClearCuts">Kesimleri temizle</sys:String>
+ <sys:String x:Key="Str_ScanAudioSpikes">Ses zirveleri (tümü)</sys:String>
+
+ <sys:String x:Key="Str_FullSessionRec">Tam kayıt</sys:String>
+ <sys:String x:Key="Str_FullSessionRecTip">Çökme korumalı tam oturum MP4 kaydını başlat veya durdur</sys:String>
+ <sys:String x:Key="Str_DropMarker">İşaret</sys:String>
+ <sys:String x:Key="Str_DropMarkerTip">Aktif kayda canlı zaman çizelgesi işareti ekle</sys:String>
+ <sys:String x:Key="Str_InstantScreenshot">PNG</sys:String>
+ <sys:String x:Key="Str_InstantScreenshotTip">Canlı tekrar tamponundan anlık PNG ekran görüntüsü al</sys:String>
+
+ <sys:String x:Key="Str_DxgiDisplayLabel">DXGI ekran çıkışı</sys:String>
+ <sys:String x:Key="Str_MarkerHotkeyLabel">Canlı işaret kısayolu</sys:String>
+ <sys:String x:Key="Str_ScreenshotHotkeyLabel">Ekran görüntüsü kısayolu</sys:String>
+ <sys:String x:Key="Str_MiniHudEnabled">Mini durum HUD’u (kayıtta görünmez)</sys:String>
+ <sys:String x:Key="Str_MiniHudCorner">HUD köşesi</sys:String>
+ <sys:String x:Key="Str_CornerTopRight">Sağ üst</sys:String>
+ <sys:String x:Key="Str_CornerTopLeft">Sol üst</sys:String>
+ <sys:String x:Key="Str_CornerBottomRight">Sağ alt</sys:String>
+ <sys:String x:Key="Str_CornerBottomLeft">Sol alt</sys:String>
+ <sys:String x:Key="Str_GamepadEnabled">Oyun kolu kısayolları (salt okunur XInput)</sys:String>
+ <sys:String x:Key="Str_GamepadPresetLabel">Oyun kolu kombinasyonu</sys:String>
+ <sys:String x:Key="Str_GamepadPresetViewMenu">Görünüm + Menü (klip)</sys:String>
+ <sys:String x:Key="Str_GamepadPresetBumpersMenu">LB + RB + Menü (klip)</sys:String>
+ <sys:String x:Key="Str_GamepadPresetSticks">L3 + R3 (klip)</sys:String>
+ <sys:String x:Key="Str_AutoKnownGames">Bilinen PC oyunlarını otomatik yakala (çevrimdışı katalog)</sys:String>
+ <sys:String x:Key="Str_RecycleBinDelete">Silinen klipleri Geri Dönüşüm Kutusu’na taşı</sys:String>
+
+ <sys:String x:Key="Str_MergeClips">Klipleri birleştir</sys:String>
+ <sys:String x:Key="Str_MergeClipsTitle">Klipleri birleştir</sys:String>
+ <sys:String x:Key="Str_MergeClipsHint">2–12 yerel klibi tek bir montaj MP4’ünde birleştir</sys:String>
+ <sys:String x:Key="Str_MergeTitleLabel">Montaj başlığı</sys:String>
+ <sys:String x:Key="Str_MergeTitlePlaceholder">Öne çıkanlar montajı</sys:String>
+ <sys:String x:Key="Str_MergeAvailable">Mevcut klipler</sys:String>
+ <sys:String x:Key="Str_MergeSequence">Montaj sırası</sys:String>
+ <sys:String x:Key="Str_MergeAdd">Ekle →</sys:String>
+ <sys:String x:Key="Str_MergeStart">Montaj oluştur</sys:String>
+
+ <sys:String x:Key="Str_EditClipDetails">Ayrıntıları düzenle</sys:String>
+ <sys:String x:Key="Str_ClipTitleLabel">Klip başlığı</sys:String>
+ <sys:String x:Key="Str_ClipTagsLabel">Etiketler (virgül veya #etiket ile ayırın)</sys:String>
+ <sys:String x:Key="Str_ClipTagsPlaceholder">clutch, ace, komik</sys:String>
+ <sys:String x:Key="Str_ClipNotesLabel">Notlar</sys:String>
+ <sys:String x:Key="Str_SaveChanges">Kaydet</sys:String>
 </ResourceDictionary>

@@ -15,7 +15,7 @@ public partial class MainWindow
     private CaptureMethod SelectedCaptureMethod => CaptureMethodChoice.SelectedIndex is >= 0 and <= 3
         ? (CaptureMethod)CaptureMethodChoice.SelectedIndex : CaptureMethod.Auto;
     private bool HasAutomaticGame => !_settings.EditorOnly && EditorOnly.IsChecked != true &&
-        (_settings.AutoGame || _gameProfiles.Values.Any(profile => profile.AutoStart));
+        (_settings.AutoGame || _settings.AutoKnownGames || _gameProfiles.Values.Any(profile => profile.AutoStart));
 
     private void LoadGameProfiles()
     {
@@ -184,7 +184,8 @@ public partial class MainWindow
             return profile;
         return new CaptureProfile(_settings.Quality, _settings.ReplaySeconds, _settings.DesktopAudio,
             _settings.Microphone, _settings.GameOnlyAudio, _settings.Method, _settings.Game, Audio: _settings.Audio,
-            Custom: _settings.Quality == RecordingQuality.Custom ? _settings.CustomQuality : null);
+            Custom: _settings.Quality == RecordingQuality.Custom ? _settings.CustomQuality : null,
+            DxgiOutputIndex: _settings.DxgiOutputIndex);
     }
 
     private bool CanStartAutomatically(nint window)
@@ -194,8 +195,11 @@ public partial class MainWindow
             return false;
         if (_gameProfiles.TryGetValue(process, out var profile))
             return profile.AutoStart && profile.Method != CaptureMethod.Dxgi;
-        return _settings.Method != CaptureMethod.Dxgi && _settings.AutoGame &&
-            string.Equals(process, _settings.AutoGameProcess, StringComparison.OrdinalIgnoreCase);
+        if (_settings.Method == CaptureMethod.Dxgi)
+            return false;
+        if (_settings.AutoGame && string.Equals(process, _settings.AutoGameProcess, StringComparison.OrdinalIgnoreCase))
+            return true;
+        return _settings.AutoKnownGames && GameCatalog.IsAutoDetectableGame(process);
     }
 
     private void RefreshGameProfiles(string? selected = null)
@@ -225,12 +229,15 @@ public partial class MainWindow
             return;
         }
         var custom = quality == RecordingQuality.Custom ? ReadCustomRecordingSettings() : null;
-        var label = string.IsNullOrWhiteSpace(GameName.Text) ? target!.Title : GameName.Text.Trim();
+        var label = string.IsNullOrWhiteSpace(GameName.Text)
+            ? GameCatalog.ResolveDisplayName(process) ?? target!.Title
+            : GameName.Text.Trim();
         var updated = new Dictionary<string, CaptureProfile>(_gameProfiles, StringComparer.OrdinalIgnoreCase)
         {
             [process] = new(quality, ReplayLength.SelectedItem as int? ?? ReplayDurations.Default,
                 DesktopAudio.IsChecked == true, Microphone.IsChecked == true, GameOnlyAudio.IsChecked == true,
-                SelectedCaptureMethod, label, AutoGame.IsChecked == true, ReadAudioControls(), custom)
+                SelectedCaptureMethod, label, AutoGame.IsChecked == true, ReadAudioControls(), custom,
+                SelectedDxgiOutputIndex)
         };
         StoreGameProfiles(updated, process);
     }
@@ -247,6 +254,7 @@ public partial class MainWindow
         GameOnlyAudio.IsChecked = profile.GameOnlyAudio;
         AutoGame.IsChecked = profile.AutoStart;
         CaptureMethodChoice.SelectedIndex = Enum.IsDefined(profile.Method) ? (int)profile.Method : 0;
+        RefreshDisplays(profile.DxgiOutputIndex);
         GameName.Text = profile.Label ?? "";
         _ = LoadAudioControlsAsync(profile.Audio);
         StatusMessage.Text = EnglishUi.Choose(_settings.English, $"Profil yüklendi · {process}", $"Profile loaded · {process}");

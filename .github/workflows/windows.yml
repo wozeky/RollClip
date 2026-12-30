@@ -125,6 +125,13 @@ jobs:
             & $ffmpeg -v error -xerror -i $path -map 0:v -map 0:a -f null -
             if ($LASTEXITCODE -ne 0) { throw "Invalid 4K video or audio: $suffix" }
           }
+          $ngDir = Join-Path $env:RUNNER_TEMP "rollclip-nextgen"
+          dotnet run --project tools/RollClip.Bench -c Release --no-build -- nextgen-smoke $ffmpeg $ngDir
+          if ($LASTEXITCODE -ne 0) { throw "Next-gen editor/capture smoke failed." }
+          foreach ($file in "ng-multicut.mp4", "ng-merged-lossless.mp4", "ng-merged-mixed.mp4", "ng-session.mp4") {
+            & $ffmpeg -v error -xerror -i (Join-Path $ngDir $file) -map 0:v -map 0:a -f null -
+            if ($LASTEXITCODE -ne 0) { throw "Next-gen output failed full decode: $file" }
+          }
       - name: Measure synthetic recording, RAM vs Disk buffer, and archive operations
         shell: pwsh
         run: |
@@ -209,6 +216,8 @@ jobs:
             'rollclip-window.discord.png' = '08-channel-share.png'
             'rollclip-window.auto-kills.png' = '09-auto-kills.png'
             'rollclip-window.settings-custom.png' = '10-settings-custom.png'
+            'rollclip-window.merge.png' = '11-merge-clips.png'
+            'rollclip-window.metadata.png' = '12-clip-metadata.png'
           }
           foreach ($entry in $optional.GetEnumerator()) {
             $src = Join-Path $env:RUNNER_TEMP $entry.Key

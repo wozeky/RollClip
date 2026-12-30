@@ -1,0 +1,18 @@
+<Window x:Class="RollClip.App.CaptureHudWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="RollClip HUD"
+ WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+ Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+ ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+ Focusable="False" IsHitTestVisible="False"
+ UseLayoutRounding="True" SnapsToDevicePixels="True">
+ <Border x:Name="PillBorder" CornerRadius="16" Background="#CC090B10" BorderBrush="#48FFFFFF" BorderThickness="1"
+         Padding="12,6" Margin="2">
+  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+   <Ellipse x:Name="SignalDot" Width="7" Height="7" Fill="#F04444" Margin="0,0,8,0" VerticalAlignment="Center"/>
+   <TextBlock x:Name="StatusText" Text="LIVE" FontFamily="{StaticResource MonoStrongFont}" FontWeight="SemiBold"
+              FontSize="11" Foreground="#F4F4F6" VerticalAlignment="Center"/>
+  </StackPanel>
+ </Border>
+</Window>

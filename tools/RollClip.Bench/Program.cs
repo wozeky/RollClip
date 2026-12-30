@@ -13,6 +13,103 @@ if (args is ["buffer-bench", var benchFfmpeg, var benchDirectory])
 if (args is ["ram-replay-smoke", var ramFfmpeg, var ramDirectory])
     return await BufferBenchmark.RunSmokeAsync(ramFfmpeg, ramDirectory);
 
+if (args is ["nextgen-smoke", var ngFfmpeg, var ngDirectory])
+{
+    Directory.CreateDirectory(ngDirectory);
+    using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+    var vcodec = OperatingSystem.IsWindows() ? "h264_mf" : "libx264";
+    var encoders = OperatingSystem.IsWindows()
+        ? ClipExport.HardwareFallbackEncoders
+        : Array.AsReadOnly(["libx264"]);
+
+    static async Task RunGenAsync(string exe, string[] cmdArgs, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+        foreach (var a in cmdArgs) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi) ?? throw new IOException("Could not start ffmpeg.");
+        var err = await p.StandardError.ReadToEndAsync(ct);
+        await p.WaitForExitAsync(ct);
+        if (p.ExitCode != 0) throw new IOException($"FFmpeg synth failed ({p.ExitCode}): {err}");
+    }
+
+    var clipA = Path.Combine(ngDirectory, "ng-a.mp4");
+    var clipB = Path.Combine(ngDirectory, "ng-b.mp4");
+    await RunGenAsync(ngFfmpeg, [
+        "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+        "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=6",
+        "-f", "lavfi", "-i", "aevalsrc=if(between(t\\,3.0\\,3.6)\\,0.9*sin(2*PI*880*t)\\,0.03*sin(2*PI*220*t)):s=48000:d=6",
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", vcodec, "-b:v", "2M", "-g", "30", "-bf", "0", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", clipA
+    ], stop.Token);
+
+    await RunGenAsync(ngFfmpeg, [
+        "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+        "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=3",
+        "-c:v", vcodec, "-b:v", "1M", "-g", "30", "-bf", "0", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", clipB
+    ], stop.Token);
+
+    // 1. Waveform + audio spikes
+    var wave = await AudioWaveform.ExtractAsync(ngFfmpeg, clipA, 120, stop.Token, 0, 6.0)
+        ?? throw new InvalidDataException("Waveform extraction returned null.");
+    var spikes = AudioWaveform.DetectSpikes(wave.Peaks, 6.0, sensitivity: 2.2, minGapSeconds: 2.0);
+    if (!spikes.Any(t => t is >= 2.6 and <= 4.0))
+        throw new InvalidDataException("Expected audio spike around 3.3s was not detected.");
+
+    // 2. Multi-cut export
+    var multiCutOut = Path.Combine(ngDirectory, "ng-multicut.mp4");
+    await ClipExport.CreateAsync(ngFfmpeg, clipA, multiCutOut, 0, 6.0, discord: false,
+        mixMicrophone: false, mute: false, stop.Token, encoders: encoders, cuts: [new TimeSegment(2.0, 4.0)]);
+    if (Mp4.ReadDuration(multiCutOut) is not { TotalSeconds: >= 3.6 and <= 4.4 } mcDur)
+        throw new InvalidDataException("Multi-cut MP4 duration mismatch.");
+
+    // 3. Multi-clip merge (lossless & mixed-resolution)
+    var mergedLossless = Path.Combine(ngDirectory, "ng-merged-lossless.mp4");
+    await ClipMerge.MergeAsync(ngFfmpeg, [clipA, clipA], mergedLossless, stop.Token, encoders: encoders);
+    if (Mp4.ReadDuration(mergedLossless) is not { TotalSeconds: >= 11.4 and <= 12.6 })
+        throw new InvalidDataException("Lossless montage merge duration mismatch.");
+
+    var mergedMixed = Path.Combine(ngDirectory, "ng-merged-mixed.mp4");
+    await ClipMerge.MergeAsync(ngFfmpeg, [clipA, clipB], mergedMixed, stop.Token, encoders: encoders);
+    var mixedInfo = Mp4.ReadVideoInfo(mergedMixed) ?? throw new InvalidDataException("Mixed montage unreadable.");
+    if (mixedInfo.Width != 640 || mixedInfo.Height != 360 || mixedInfo.Duration.TotalSeconds is < 8.4 or > 9.6)
+        throw new InvalidDataException($"Mixed montage mismatch: {mixedInfo.Width}x{mixedInfo.Height} {mixedInfo.Duration.TotalSeconds:F2}s");
+
+    // 4. Instant PNG screenshot from live RAM buffer
+    var ramOpts = new ReplayBufferOptions(new ReplayBufferSettings(ReplayBufferMode.Ram, 256), 2, 1);
+    await using (var rec = new ReplayRecorder(ngFfmpeg, Path.Combine(ngDirectory, "ram"), 3,
+        ["-re", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30", "-f", "lavfi", "-i", "sine=frequency=440"],
+        ["-map", "0:v:0", "-map", "1:a:0", "-c:v", vcodec, "-b:v", "1M", "-g", "30", "-bf", "0",
+         "-force_key_frames", "expr:gte(t,n_forced)", "-c:a", "aac"],
+        ramOpts))
+    {
+        await rec.WaitUntilReadyAsync(stop.Token);
+        await Task.Delay(2200, stop.Token);
+        var pngPath = Path.Combine(ngDirectory, "ng-shot.png");
+        await rec.CaptureScreenshotAsync(pngPath, stop.Token);
+        byte[] pngSig = [137, 80, 78, 71, 13, 10, 26, 10];
+        if (!File.ReadAllBytes(pngPath).AsSpan().StartsWith(pngSig))
+            throw new InvalidDataException("Live RAM PNG screenshot invalid.");
+    }
+
+    // 5. Crash-safe full-session fragmented MP4 recording
+    var sessionOut = Path.Combine(ngDirectory, "ng-session.mp4");
+    await using (var session = new SessionRecorder(ngFfmpeg, sessionOut,
+        ["-re", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30", "-f", "lavfi", "-i", "sine=frequency=440"],
+        ["-map", "0:v:0", "-map", "1:a:0", "-c:v", vcodec, "-b:v", "1M", "-g", "30", "-bf", "0", "-c:a", "aac"]))
+    {
+        await session.WaitUntilReadyAsync(stop.Token);
+        await Task.Delay(2200, stop.Token);
+        var res = await session.StopAsync(stop.Token);
+        if (res.Duration.TotalSeconds < 1.0)
+            throw new InvalidDataException("Full-session MP4 too short.");
+    }
+
+    Console.WriteLine($"Next-gen smoke passed: spikes=[{string.Join(",", spikes)}], multicut={mcDur.TotalSeconds:F2}s, mixedMerge={mixedInfo.Width}x{mixedInfo.Height} ({mixedInfo.Duration.TotalSeconds:F2}s), RAM PNG & crash-safe session OK.");
+    return 0;
+}
+
 if (args is ["replay-smoke", var executable, var outputDirectory])
 {
     Directory.CreateDirectory(outputDirectory);

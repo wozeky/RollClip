@@ -19,7 +19,8 @@ public static class CapturePipeline
         string windowHandle,
         RecordingFormat format,
         (int Width, int Height)? sourceSize,
-        bool wgcUnavailable = false)
+        bool wgcUnavailable = false,
+        int dxgiOutputIndex = 0)
     {
         var methods = method == CaptureMethod.Auto
             ? new[] { CaptureMethod.Wgc, CaptureMethod.Gdi }
@@ -35,7 +36,7 @@ public static class CapturePipeline
                         AddWgcAttempts(attempts, windowHandle, format, sourceSize);
                     break;
                 case CaptureMethod.Dxgi:
-                    AddDxgiAttempts(attempts, format, sourceSize);
+                    AddDxgiAttempts(attempts, format, sourceSize, dxgiOutputIndex);
                     break;
                 case CaptureMethod.Gdi:
                     var skipHardware = method == CaptureMethod.Auto && wgcUnavailable;
@@ -109,10 +110,11 @@ public static class CapturePipeline
     }
 
     private static void AddDxgiAttempts(List<CaptureAttempt> attempts,
-        RecordingFormat format, (int Width, int Height)? sourceSize)
+        RecordingFormat format, (int Width, int Height)? sourceSize, int dxgiOutputIndex = 0)
     {
         var fpsArg = format.Fps.ToString(CultureInfo.InvariantCulture);
-        string[] inputs = ["-f", "lavfi", "-i", $"ddagrab=output_idx=0:framerate={fpsArg}:draw_mouse=0"];
+        var outputIdx = Math.Clamp(dxgiOutputIndex, 0, DisplayTopology.MaxSupportedOutputIndex);
+        string[] inputs = ["-f", "lavfi", "-i", FormattableString.Invariant($"ddagrab=output_idx={outputIdx}:framerate={fpsArg}:draw_mouse=0")];
         var needsScale = format.NeedsScaling(sourceSize);
         var hasKnownEvenSource = sourceSize is { Width: >= 2, Height: >= 2 } s && (s.Width & 1) == 0 && (s.Height & 1) == 0;
         var hasExactTarget = format.Width > 0 && format.Height > 0;

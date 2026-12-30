@@ -13,6 +13,7 @@ namespace RollClip.App;
 internal sealed partial class WindowsCapture : IAsyncDisposable
 {
     private ReplayRecorder? _recorder;
+    private SessionRecorder? _sessionRecorder;
     private readonly List<AudioFeed> _audio = [];
     public string Encoder { get; private set; } = "";
     public string Source { get; private set; } = "";
@@ -24,9 +25,15 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     private string? _audioWarning;
     public string AudioStatus => string.Join(" · ", new[] { _audioWarning }.Concat(_audio.Select(feed => feed.Status)).OfType<string>());
     public bool SeparateMicrophone { get; private set; }
+    public bool IsSessionRecording => _sessionRecorder is not null;
+    public long SessionStartedAtTimestamp => _sessionRecorder?.StartedAtTimestamp ?? 0;
+    public TimeSpan SessionElapsed => _sessionRecorder?.Elapsed ?? TimeSpan.Zero;
+    public TimeSpan SessionRecordedDuration => _sessionRecorder?.RecordedDuration ?? TimeSpan.Zero;
     public Task Completion => _recorder is { } recorder
         ? WatchCompletionAsync(recorder.Completion, _audio.Select(feed => feed.Failure).ToArray())
-        : Task.CompletedTask;
+        : _sessionRecorder is { } session
+            ? WatchCompletionAsync(session.Completion, _audio.Select(feed => feed.Failure).ToArray())
+            : Task.CompletedTask;
 
     private static async Task WatchCompletionAsync(Task recorder, Task[] failures)
     {
@@ -46,7 +53,42 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         CancellationToken cancellationToken, RecordingQuality quality = RecordingQuality.High, bool gameOnlyAudio = false,
         CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null,
         CustomRecordingSettings? custom = null, bool english = true,
-        ReplayBufferSettings? bufferSettings = null, Action<ReplayBufferNotice>? onBufferNotice = null)
+        ReplayBufferSettings? bufferSettings = null, Action<ReplayBufferNotice>? onBufferNotice = null,
+        int dxgiOutputIndex = 0)
+    {
+        await StartCoreAsync(window, cache, seconds, sessionDestinationPath: null, desktopAudio, microphone,
+            cancellationToken, quality, gameOnlyAudio, method, audio, custom, english,
+            bufferSettings, onBufferNotice, dxgiOutputIndex);
+    }
+
+    public async Task StartSessionAsync(nint window, string destinationPath, bool desktopAudio, bool microphone,
+        CancellationToken cancellationToken, RecordingQuality quality = RecordingQuality.High, bool gameOnlyAudio = false,
+        CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null,
+        CustomRecordingSettings? custom = null, bool english = true, int dxgiOutputIndex = 0)
+    {
+        await StartCoreAsync(window, cache: "", seconds: 0, sessionDestinationPath: destinationPath, desktopAudio, microphone,
+            cancellationToken, quality, gameOnlyAudio, method, audio, custom, english,
+            bufferSettings: null, onBufferNotice: null, dxgiOutputIndex);
+    }
+
+    public async Task<SessionRecordingResult> StopSessionAsync(CancellationToken cancellationToken = default)
+    {
+        var session = _sessionRecorder ?? throw new InvalidOperationException("No active session recording.");
+        try
+        {
+            return await session.StopAsync(cancellationToken);
+        }
+        finally
+        {
+            await DisposeAsync();
+        }
+    }
+
+    private async Task StartCoreAsync(nint window, string cache, int seconds, string? sessionDestinationPath,
+        bool desktopAudio, bool microphone, CancellationToken cancellationToken,
+        RecordingQuality quality, bool gameOnlyAudio, CaptureMethod method, CaptureAudio? audio,
+        CustomRecordingSettings? custom, bool english, ReplayBufferSettings? bufferSettings,
+        Action<ReplayBufferNotice>? onBufferNotice, int dxgiOutputIndex)
     {
         var executable = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin", "ffmpeg.exe");
         if (!File.Exists(executable))
@@ -60,9 +102,13 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         if (CaptureTargets.IsExcluded(ProcessName(window)))
             throw new CaptureException("Launcher or anti-cheat windows cannot be captured.");
 
-        var sourceSize = method == CaptureMethod.Dxgi ? PrimaryDisplaySize() : WindowPixelSize(window);
+        var displays = method == CaptureMethod.Dxgi ? EnumerateDisplays() : [];
+        var clampedOutput = DisplayTopology.ClampOutputIndex(dxgiOutputIndex, displays.Count);
+        var sourceSize = method == CaptureMethod.Dxgi
+            ? DisplayTopology.ResolveSize(displays, clampedOutput) ?? PrimaryDisplaySize()
+            : WindowPixelSize(window);
         var format = RecordingFormat.Resolve(quality, custom, sourceSize);
-        var attempts = CapturePipeline.BuildAttempts(method, handle, format, sourceSize);
+        var attempts = CapturePipeline.BuildAttempts(method, handle, format, sourceSize, dxgiOutputIndex: clampedOutput);
         var wgcUnavailable = false;
         var dxgiUnavailable = false;
         var gdiSoftwareOnly = false;
@@ -145,14 +191,23 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                     args.AddRange(["-c:a", "aac", "-b:a", "160k", "-ar", "48000"]);
                 SeparateMicrophone = _audio.Count == 2;
 
-                var bufferOptions = new ReplayBufferOptions(
-                    (bufferSettings ?? ReplayBufferSettings.Default).Normalize(),
-                    format.Mbps,
-                    _audio.Count,
-                    OnNotice: onBufferNotice);
-                _recorder = new ReplayRecorder(executable, cache, seconds, inputs, args, bufferOptions);
-                await _recorder.WaitUntilReadyAsync(startup.Token);
-                Source = wgc ? "Windows Graphics Capture" : dxgi ? "DXGI · Output 0" : "Windows GDI";
+                if (sessionDestinationPath is not null)
+                {
+                    _sessionRecorder = new SessionRecorder(executable, sessionDestinationPath, inputs, args);
+                    await _sessionRecorder.WaitUntilReadyAsync(startup.Token);
+                }
+                else
+                {
+                    var bufferOptions = new ReplayBufferOptions(
+                        (bufferSettings ?? ReplayBufferSettings.Default).Normalize(),
+                        format.Mbps,
+                        _audio.Count,
+                        OnNotice: onBufferNotice);
+                    _recorder = new ReplayRecorder(executable, cache, seconds, inputs, args, bufferOptions);
+                    await _recorder.WaitUntilReadyAsync(startup.Token);
+                }
+
+                Source = wgc ? "Windows Graphics Capture" : dxgi ? DisplayTopology.SourceLabel(clampedOutput) : "Windows GDI";
                 var actualWidth = format.Width > 0 ? format.Width : sourceSize?.Width ?? 0;
                 var actualHeight = format.Height > 0 ? format.Height : sourceSize?.Height ?? 0;
                 VideoFormat = (actualWidth, actualHeight, format.Fps);
@@ -199,6 +254,55 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         throw new CaptureException(RecordingFormat.DescribeUnsupported(quality, custom, format, method, english));
     }
 
+    public static IReadOnlyList<DisplayOutput> EnumerateDisplays()
+    {
+        var results = new List<DisplayOutput>();
+        try
+        {
+            var device = new DisplayDevice { cb = Marshal.SizeOf<DisplayDevice>() };
+            for (uint devNum = 0; EnumDisplayDevicesW(null, devNum, ref device, 0); devNum++)
+            {
+                const uint attachedToDesktop = 0x00000001;
+                const uint primaryDevice = 0x00000004;
+                if ((device.StateFlags & attachedToDesktop) == 0)
+                {
+                    device.cb = Marshal.SizeOf<DisplayDevice>();
+                    continue;
+                }
+
+                var isPrimary = (device.StateFlags & primaryDevice) != 0;
+                var friendly = device.DeviceString?.Trim() ?? "";
+                var monitor = new DisplayDevice { cb = Marshal.SizeOf<DisplayDevice>() };
+                if (EnumDisplayDevicesW(device.DeviceName, 0, ref monitor, 0) &&
+                    !string.IsNullOrWhiteSpace(monitor.DeviceString))
+                {
+                    friendly = monitor.DeviceString.Trim();
+                }
+
+                var mode = new DevMode { dmSize = (ushort)Marshal.SizeOf<DevMode>() };
+                int width = 0, height = 0, hz = 0;
+                if (EnumDisplaySettingsW(device.DeviceName, -1, ref mode))
+                {
+                    width = (int)mode.dmPelsWidth;
+                    height = (int)mode.dmPelsHeight;
+                    hz = (int)mode.dmDisplayFrequency;
+                }
+
+                results.Add(new DisplayOutput(results.Count, device.DeviceName ?? "", friendly, width, height, hz, isPrimary));
+                device.cb = Marshal.SizeOf<DisplayDevice>();
+            }
+        }
+        catch (Exception error) when (error is ExternalException or Win32Exception)
+        {
+            Trace.WriteLine("EnumerateDisplays failed: " + error.Message);
+        }
+
+        if (results.Count == 0 && PrimaryDisplaySize() is { } primarySize)
+            results.Add(new DisplayOutput(0, @"\\.\DISPLAY1", "Primary", primarySize.Width, primarySize.Height, 0, true));
+
+        return results;
+    }
+
     private static (int Width, int Height)? WindowPixelSize(nint window)
     {
         if (GetClientRect(window, out var client) && client.Right - client.Left >= 2 && client.Bottom - client.Top >= 2)
@@ -232,6 +336,11 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     public Task<string> SaveAsync(string destination, CancellationToken cancellationToken, int? requestedSeconds = null) =>
         _recorder!.SaveAsync(destination, cancellationToken, requestedSeconds);
 
+    public Task<string> CaptureScreenshotAsync(string destinationPng, CancellationToken cancellationToken) =>
+        _recorder is not null
+            ? _recorder.CaptureScreenshotAsync(destinationPng, cancellationToken)
+            : throw new CaptureException("Instant replay buffer must be active to take a screenshot.");
+
     public async ValueTask DisposeAsync()
     {
         try
@@ -240,6 +349,11 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
             {
                 _recorder = null;
                 await recorder.DisposeAsync();
+            }
+            if (_sessionRecorder is { } session)
+            {
+                _sessionRecorder = null;
+                await session.DisposeAsync();
             }
         }
         finally
@@ -334,6 +448,21 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         public uint dmPanningHeight;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DisplayDevice
+    {
+        public int cb;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string DeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceString;
+        public uint StateFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceID;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceKey;
+    }
+
     private delegate bool EnumWindowsProc(nint handle, nint parameter);
 
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, nint parameter);
@@ -344,6 +473,8 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool GetClientRect(nint window, out Rect rect);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplayDevicesW(string? lpDevice, uint iDevNum, ref DisplayDevice lpDisplayDevice, uint dwFlags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool EnumDisplaySettingsW(string? deviceName, int modeNum, ref DevMode devMode);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

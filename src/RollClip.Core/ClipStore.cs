@@ -220,7 +220,110 @@ public sealed class ClipStore
                 string.Equals(Path.GetFullPath(other.FilePath), path, PathComparison));
     }
 
-    public bool DeleteLocal(Guid id, string managedFolder, out string? deferredDelete, Func<Clip, bool>? allow = null, bool keepHistory = false)
+    public static string[] SanitizeTags(IEnumerable<string>? tags)
+    {
+        if (tags is null)
+            return [];
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>();
+        foreach (var raw in tags)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
+            var cleaned = raw.Trim().TrimStart('#').Trim();
+            if (cleaned.Length == 0)
+                continue;
+            if (cleaned.Length > 24)
+                cleaned = cleaned[..24].Trim();
+            if (cleaned.Length > 0 && seen.Add(cleaned))
+            {
+                result.Add(cleaned);
+                if (result.Count >= 12)
+                    break;
+            }
+        }
+        return result.ToArray();
+    }
+
+    public static string[] ParseTagsInput(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return [];
+        var parts = raw.Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        var tokens = new List<string>();
+        foreach (var part in parts)
+        {
+            var trimmed = part.Trim();
+            if (trimmed.Contains('#'))
+            {
+                foreach (var hashPart in trimmed.Split('#', StringSplitOptions.RemoveEmptyEntries))
+                    tokens.Add(hashPart);
+            }
+            else
+            {
+                tokens.Add(trimmed);
+            }
+        }
+        return SanitizeTags(tokens);
+    }
+
+    public static bool MatchesSearch(Clip clip, string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return true;
+        var trimmed = query.Trim();
+        if (trimmed.StartsWith('#') && trimmed.Length > 1)
+        {
+            var tagQuery = trimmed[1..].Trim();
+            return clip.Tags is { Length: > 0 } tags &&
+                tags.Any(tag => tag.Contains(tagQuery, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        if (clip.Name.Contains(trimmed, StringComparison.CurrentCultureIgnoreCase))
+            return true;
+        if (clip.Game is { Length: > 0 } game && game.Contains(trimmed, StringComparison.CurrentCultureIgnoreCase))
+            return true;
+        if (clip.Notes is { Length: > 0 } notes && notes.Contains(trimmed, StringComparison.CurrentCultureIgnoreCase))
+            return true;
+        if (clip.Tags is { Length: > 0 } clipTags &&
+            clipTags.Any(tag => tag.Contains(trimmed, StringComparison.CurrentCultureIgnoreCase)))
+            return true;
+        return false;
+    }
+
+    public Clip? UpdateMetadata(Guid id, string? name, string? game, string? notes, IEnumerable<string>? tags)
+    {
+        return Change(id, existing =>
+        {
+            var nextName = string.IsNullOrWhiteSpace(name) ? existing.Name : name.Trim();
+            if (nextName.Length > 120)
+                nextName = nextName[..120].Trim();
+            var nextGame = string.IsNullOrWhiteSpace(game) ? null : game.Trim();
+            if (nextGame is { Length: > 80 })
+                nextGame = nextGame[..80].Trim();
+            var nextNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+            if (nextNotes is { Length: > 500 })
+                nextNotes = nextNotes[..500].Trim();
+            var sanitizedTags = SanitizeTags(tags);
+            var nextTags = sanitizedTags.Length == 0 ? null : sanitizedTags;
+
+            var sameTags = (existing.Tags is null && nextTags is null) ||
+                (existing.Tags is not null && nextTags is not null && existing.Tags.SequenceEqual(nextTags, StringComparer.Ordinal));
+            if (existing.Name == nextName && existing.Game == nextGame && existing.Notes == nextNotes && sameTags)
+                return existing;
+
+            return existing with
+            {
+                Name = nextName,
+                Game = nextGame,
+                Notes = nextNotes,
+                Tags = nextTags
+            };
+        });
+    }
+
+    public bool DeleteLocal(Guid id, string managedFolder, out string? deferredDelete, Func<Clip, bool>? allow = null,
+        bool keepHistory = false, Func<string, bool>? trashFile = null)
     {
         deferredDelete = null;
         lock (_gate)
@@ -241,7 +344,19 @@ public sealed class ClipStore
             var path = Path.GetFullPath(clip.FilePath);
             if (!IsManagedFile(clip, managedFolder))
                 return false;
-            var staged = path + "." + Guid.NewGuid().ToString("N") + ".deleting";
+
+            string? trashStageDir = null;
+            string staged;
+            if (trashFile is not null)
+            {
+                trashStageDir = Path.Combine(Path.GetDirectoryName(path)!, ".rollclip-trash-" + Guid.NewGuid().ToString("N"));
+                staged = Path.Combine(trashStageDir, Path.GetFileName(path));
+            }
+            else
+            {
+                staged = path + "." + Guid.NewGuid().ToString("N") + ".deleting";
+            }
+
             var moved = File.Exists(path);
             if (moved)
             {
@@ -249,11 +364,19 @@ public sealed class ClipStore
                     return false;
                 try
                 {
+                    if (trashStageDir is not null)
+                        Directory.CreateDirectory(trashStageDir);
                     File.Move(path, staged);
                 }
                 catch (FileNotFoundException)
                 {
                     moved = false;
+                    TryDeleteDirectorySafe(trashStageDir);
+                }
+                catch
+                {
+                    TryDeleteDirectorySafe(trashStageDir);
+                    throw;
                 }
             }
             try
@@ -272,14 +395,43 @@ public sealed class ClipStore
                     try { File.Move(staged, path); }
                     catch (Exception rollbackError) { Trace.WriteLine(rollbackError.Message); }
                 }
+                TryDeleteDirectorySafe(trashStageDir);
                 throw;
             }
             if (moved)
             {
-                try { File.Delete(staged); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { deferredDelete = staged; }
+                var trashed = false;
+                if (trashFile is not null)
+                {
+                    try { trashed = trashFile(staged); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                    { Trace.WriteLine(error.Message); }
+                }
+
+                if (!trashed && File.Exists(staged))
+                {
+                    try { File.Delete(staged); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { deferredDelete = staged; }
+                }
+                if (deferredDelete is null)
+                    TryDeleteDirectorySafe(trashStageDir);
             }
             return true;
+        }
+    }
+
+    private static void TryDeleteDirectorySafe(string? directory)
+    {
+        if (string.IsNullOrEmpty(directory))
+            return;
+        try
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Trace.WriteLine(error.Message);
         }
     }
 

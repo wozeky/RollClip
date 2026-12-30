@@ -188,12 +188,17 @@ public partial class MainWindow
             }
             if (_capture is not null && !_captureBusy && WindowsCapture.ProcessId(_activeCaptureWindow) != _activeCapturePid)
             {
-                await ToggleCaptureAsync(automatic: true);
-                ShowReplayStatus(T("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
-                        "Game window closed. Waiting for it to reopen if auto-capture is enabled."),
-                    System.Windows.Forms.ToolTipIcon.Info);
+                if (_sessionRecording)
+                    await ToggleSessionRecordAsync();
+                else
+                {
+                    await ToggleCaptureAsync(automatic: true);
+                    ShowReplayStatus(T("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
+                            "Game window closed. Waiting for it to reopen if auto-capture is enabled."),
+                        System.Windows.Forms.ToolTipIcon.Info);
+                }
             }
-            else if (_capture is { } session && !_captureBusy)
+            else if (_capture is { } session && !_captureBusy && !_sessionRecording)
             {
                 if (session.BufferedDuration is not null || WindowsCapture.ForegroundWindow != _activeCaptureWindow)
                     _lastFreshFrame = Stopwatch.GetTimestamp();

@@ -104,6 +104,8 @@
          </ControlTemplate.Triggers>
         </ControlTemplate>
        </StackPanel.Resources>
+       <Canvas x:Name="WaveformCanvas" Height="22" Visibility="Collapsed" Background="Transparent" IsHitTestVisible="False"
+               Margin="0,0,0,2" SizeChanged="WaveformCanvas_Resized"/>
        <Canvas x:Name="BookmarkRail" Height="7" Background="Transparent" SizeChanged="BookmarkRail_Resized"
                AutomationProperties.Name="{DynamicResource Str_TimelineBookmarks}"/>
        <Slider x:Name="Timeline" Style="{StaticResource TickTimelineSlider}" Minimum="0" IsMoveToPointEnabled="True"
@@ -218,24 +220,28 @@
       <Button x:Name="FindKills" Style="{StaticResource GlassButton}" Click="FindKills_Click" Padding="12,5" MinHeight="32" Margin="8,0,0,0"/>
      </WrapPanel>
      <WrapPanel x:Name="ExportPanel" Visibility="Collapsed" Margin="0,9,0,0">
-      <ComboBox x:Name="LayoutChoice" Width="158" MinHeight="32" Margin="0,0,14,0" VerticalAlignment="Center"/>
-      <Button x:Name="PhoneButton" Style="{StaticResource GlassButton}" Click="Phone_Click" Padding="12,5" MinHeight="32"/>
+      <ComboBox x:Name="LayoutChoice" Width="158" MinHeight="32" Margin="0,0,10,4" VerticalAlignment="Center"/>
+      <Button x:Name="CutOutButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CutSelection}"
+              ToolTip="{DynamicResource Str_CutSelectionTip}" Click="CutOut_Click" Padding="10,4" Margin="0,0,5,4" MinHeight="32"/>
+      <Button x:Name="ClearCutsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClearCuts}"
+              Click="ClearCuts_Click" Visibility="Collapsed" Padding="10,4" Margin="0,0,8,4" MinHeight="32"/>
+      <Button x:Name="PhoneButton" Style="{StaticResource GlassButton}" Click="Phone_Click" Padding="12,5" MinHeight="32" Margin="0,0,0,4"/>
        <Button x:Name="FrameButton" Style="{StaticResource GlassButton}" Content="PNG" Click="Frame_Click"
                ToolTip="{DynamicResource Str_SaveFrame}" AutomationProperties.Name="{DynamicResource Str_SaveFrame}"
-               IsEnabled="False" Padding="10,4" Margin="10,0,0,0" MinHeight="32"/>
+               IsEnabled="False" Padding="10,4" Margin="8,0,0,4" MinHeight="32"/>
        <Button x:Name="GifButton" Style="{StaticResource GlassButton}" Content="GIF" Click="Gif_Click"
                ToolTip="{DynamicResource Str_SaveGif}" AutomationProperties.Name="{DynamicResource Str_SaveGif}"
-               Padding="10,4" Margin="5,0,0,0" MinHeight="32"/>
+               Padding="10,4" Margin="5,0,0,4" MinHeight="32"/>
        <Button x:Name="OpenCopyButton" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_OpenShareCopy}"
-               Tag="{StaticResource FluentOpenExternal}" Click="OpenCopy_Click" Visibility="Collapsed" IsEnabled="False" Margin="0,0,5,0"/>
+               Tag="{StaticResource FluentOpenExternal}" Click="OpenCopy_Click" Visibility="Collapsed" IsEnabled="False" Margin="5,0,0,4"/>
        <Button x:Name="OpenDiscordMessage" Style="{StaticResource GlassActionCircleButton}" Content="{DynamicResource Str_OpenMessage}"
-               Tag="{StaticResource FluentLink}" Click="OpenDiscordMessage_Click" Visibility="Collapsed" Margin="0,0,5,0"/>
-      <Button x:Name="ReplaceOriginal" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ReplaceOriginal}" Click="Replace_Click" Margin="8,0,0,0" Padding="12,4" MinHeight="32"/>
+               Tag="{StaticResource FluentLink}" Click="OpenDiscordMessage_Click" Visibility="Collapsed" Margin="5,0,0,4"/>
+      <Button x:Name="ReplaceOriginal" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ReplaceOriginal}" Click="Replace_Click" Margin="8,0,0,4" Padding="12,4" MinHeight="32"/>
      </WrapPanel>
      <StackPanel x:Name="ScanOptions" Visibility="Collapsed" Margin="0,8,0,0">
       <WrapPanel>
-      <ComboBox x:Name="ScanGame" SelectedIndex="0" Width="128" MinHeight="32" AutomationProperties.Name="Game">
-       <ComboBoxItem Content="Valorant"/><ComboBoxItem Content="CS2"/><ComboBoxItem Content="LoL"/>
+      <ComboBox x:Name="ScanGame" SelectedIndex="0" Width="148" MinHeight="32" AutomationProperties.Name="Game">
+       <ComboBoxItem Content="Valorant"/><ComboBoxItem Content="CS2"/><ComboBoxItem Content="LoL"/><ComboBoxItem Content="{DynamicResource Str_ScanAudioSpikes}"/>
       </ComboBox>
       <TextBox x:Name="ScanName" Width="190" MaxLength="32" Margin="8,0" MinHeight="32"
                AutomationProperties.Name="{DynamicResource Str_KillName}" Tag="{DynamicResource Str_KillName}"/>

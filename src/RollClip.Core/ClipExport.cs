@@ -133,7 +133,7 @@ public static class ClipExport
 
     public static async Task<string> CreateAsync(string ffmpeg, string source, string destination, double start, double end,
         bool discord, bool mixMicrophone, bool mute, CancellationToken cancellationToken, string encoder = "h264_mf", long? maxBytes = null, IProgress<double>? progress = null,
-        bool copyWholeClip = false, ExportMix? mix = null, IReadOnlyList<string>? encoders = null)
+        bool copyWholeClip = false, ExportMix? mix = null, IReadOnlyList<string>? encoders = null, IReadOnlyList<TimeSegment>? cuts = null)
     {
         var settings = mix ?? ExportMix.Original;
         settings.Validate();
@@ -141,6 +141,13 @@ public static class ClipExport
             throw new ArgumentException("Select a range of at least 0.25 seconds.");
         if (start == 0)
             start = 0;
+
+        var normalizedCuts = ClipTimeline.NormalizeCuts(start, end, cuts);
+        var hasCuts = normalizedCuts.Count > 0;
+        var keptSegments = hasCuts ? ClipTimeline.KeptSegments(start, end, normalizedCuts) : null;
+        var seconds = hasCuts ? ClipTimeline.TotalDuration(keptSegments!) : end - start;
+        if (seconds < ClipTimeline.MinimumKeptTotalSeconds)
+            throw new ArgumentException("Kept video duration after cuts must be at least 0.25 seconds.");
 
         var sourcePath = Path.GetFullPath(source);
         var destinationPath = Path.GetFullPath(destination);
@@ -150,7 +157,6 @@ public static class ClipExport
         if (Path.GetDirectoryName(destinationPath) is { Length: > 0 } destinationDir)
             Directory.CreateDirectory(destinationDir);
 
-        var seconds = end - start;
         var limit = maxBytes ?? DiscordBytes;
         if (limit <= 0)
             throw new ArgumentOutOfRangeException(nameof(maxBytes));
@@ -158,7 +164,7 @@ public static class ClipExport
         var temporary = destinationPath + "." + Guid.NewGuid().ToString("N") + ".partial";
         try
         {
-            if (settings == ExportMix.Original && copyWholeClip && !discord && !mixMicrophone && start == 0 &&
+            if (!hasCuts && settings == ExportMix.Original && copyWholeClip && !discord && !mixMicrophone && start == 0 &&
                 (info?.Duration ?? Mp4.ReadDuration(sourcePath)) is { } sourceDuration &&
                 Math.Abs(sourceDuration.TotalSeconds - end) <= 0.005)
             {
@@ -174,7 +180,7 @@ public static class ClipExport
                 return destination;
             }
 
-            if (settings == ExportMix.Original && copyWholeClip && !discord && !mixMicrophone && start > 0 &&
+            if (!hasCuts && settings == ExportMix.Original && copyWholeClip && !discord && !mixMicrophone && start > 0 &&
                 info is not null && info.NearestAlignedKeyframe(start) is { } keyframe)
             {
                 var trimmedCopyArgs = new List<string>
@@ -212,6 +218,8 @@ public static class ClipExport
                 throw new IOException($"This range could not fit under {shortLimitMb} MB. Trim it shorter or share a link.");
             }
 
+            var sourceHasAudio = hasCuts && !mute && ClipMerge.HasAudioTrack(sourcePath);
+
             for (var encoderIndex = 0; encoderIndex < encoderChain.Count; encoderIndex++)
             {
                 var activeEncoder = encoderChain[encoderIndex];
@@ -222,29 +230,51 @@ public static class ClipExport
                     for (var attempt = 0; attempt < 3 && rate >= MinimumVideoRate; attempt++)
                     {
                         var height = discord ? rate switch { < 1_100_000 => 480, < 2_800_000 => 720, _ => 1080 } : 0;
-                        var args = new List<string>
+                        List<string> args;
+                        if (hasCuts)
                         {
-                            "-ss", FormattableString.Invariant($"{start:F3}"),
-                            "-protocol_whitelist", "file", "-f", "mov", "-i", sourcePath,
-                            "-t", FormattableString.Invariant($"{seconds:F3}"),
-                            "-map", "0:v:0", "-vf", settings.VideoFilter(height)
-                        };
-                        args.AddRange(BuildVideoEncoderArgs(activeEncoder, rate, discord));
-                        if (discord)
-                            args.AddRange(["-r", "30"]);
-                        if (mute)
-                            args.Add("-an");
+                            var includeAudio = !mute && sourceHasAudio;
+                            var graph = ClipTimeline.BuildMultiSegmentFilterGraph(keptSegments!, settings, height, mixMicrophone, mute, sourceHasAudio);
+                            args =
+                            [
+                                "-protocol_whitelist", "file", "-f", "mov", "-i", sourcePath,
+                                "-filter_complex", graph,
+                                "-map", "[vout]"
+                            ];
+                            args.AddRange(BuildVideoEncoderArgs(activeEncoder, rate, discord));
+                            if (discord)
+                                args.AddRange(["-r", "30"]);
+                            if (includeAudio)
+                                args.AddRange(["-map", "[aout]", "-c:a", "aac", "-b:a", discord ? "96k" : "160k"]);
+                            else
+                                args.Add("-an");
+                        }
                         else
                         {
-                            if (mixMicrophone)
-                                args.AddRange(["-filter_complex", settings.AudioFilter(true), "-map", "[a]"]);
+                            args =
+                            [
+                                "-ss", FormattableString.Invariant($"{start:F3}"),
+                                "-protocol_whitelist", "file", "-f", "mov", "-i", sourcePath,
+                                "-t", FormattableString.Invariant($"{seconds:F3}"),
+                                "-map", "0:v:0", "-vf", settings.VideoFilter(height)
+                            ];
+                            args.AddRange(BuildVideoEncoderArgs(activeEncoder, rate, discord));
+                            if (discord)
+                                args.AddRange(["-r", "30"]);
+                            if (mute)
+                                args.Add("-an");
                             else
                             {
-                                args.AddRange(["-map", "0:a:0?"]);
-                                if (settings.MainPercent != 100)
-                                    args.AddRange(["-af", settings.AudioFilter(false)]);
+                                if (mixMicrophone)
+                                    args.AddRange(["-filter_complex", settings.AudioFilter(true), "-map", "[a]"]);
+                                else
+                                {
+                                    args.AddRange(["-map", "0:a:0?"]);
+                                    if (settings.MainPercent != 100)
+                                        args.AddRange(["-af", settings.AudioFilter(false)]);
+                                }
+                                args.AddRange(["-c:a", "aac", "-b:a", discord ? "96k" : "160k"]);
                             }
-                            args.AddRange(["-c:a", "aac", "-b:a", discord ? "96k" : "160k"]);
                         }
                         args.AddRange(["-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-f", "mp4", temporary]);
 

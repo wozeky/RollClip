@@ -46,7 +46,8 @@ public sealed class ReplayDiagnostics
         lock (_gate)
         {
             _captureStatus = "Ready";
-            _source = source is "Windows Graphics Capture" or "Windows GDI" or "DXGI · Output 0" ? source : "Unknown";
+            _source = source is "Windows Graphics Capture" or "Windows GDI" || DisplayTopology.IsValidSourceLabel(source)
+                ? source : "Unknown";
             _encoder = encoder is "NVIDIA NVENC" or "AMD AMF" or "Intel Quick Sync" or "Media Foundation" ? encoder : "Unknown";
             _videoFormat = videoFormat;
             if (!string.IsNullOrWhiteSpace(bufferStorage))
