@@ -470,6 +470,18 @@ public sealed class NextGenFeaturesTests
             Assert.NotNull(store.Find(id2));
             Assert.Empty(Directory.GetDirectories(dir));
 
+            // Simulate a competing file appearing at the original path during rollback.
+            Assert.Equal(LocalDeleteStatus.RollbackIncomplete, store.TryDeleteLocal(id2, dir, out _, trashFile: _ =>
+            {
+                File.WriteAllBytes(mp4Two, [42]);
+                return false;
+            }));
+            Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(mp4Two));
+            var stranded = Assert.Single(Directory.GetDirectories(dir));
+            Assert.Equal(originalBytes, File.ReadAllBytes(Path.Combine(stranded, Path.GetFileName(mp4Two))));
+            File.Delete(mp4Two);
+            store.RecoverLocalClips(dir, sessionStartedUtc: DateTime.UtcNow.AddMinutes(1));
+            Assert.Equal(originalBytes, File.ReadAllBytes(mp4Two));
             // Permanent deletion happens ONLY when trashFile is explicitly null.
             Assert.Equal(LocalDeleteStatus.Deleted, store.TryDeleteLocal(id2, dir, out var deferredPerm, trashFile: null));
             Assert.Null(deferredPerm);
@@ -884,8 +896,7 @@ public sealed class NextGenFeaturesTests
     public async Task RealFfmpeg_WaveformSpikesMultiCutMergeScreenshotAndSessionWorkEndToEnd()
     {
         var ffmpeg = FindSystemFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         var dir = MakeTempDir();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -1145,8 +1156,7 @@ public sealed class NextGenFeaturesTests
     public async Task RealFfmpeg_SessionRecorder_CrashKillAndRecovery_RestoresPlayableDualAudioMp4AndMetadata()
     {
         var ffmpeg = FindSystemFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         var dir = MakeTempDir();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -1207,8 +1217,7 @@ public sealed class NextGenFeaturesTests
     public async Task RealFfmpeg_ClipMerge_PreservesSeparateMicrophoneAndRejectsIncompatibleStreamCopy()
     {
         var ffmpeg = FindSystemFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         var dir = MakeTempDir();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
@@ -1303,8 +1312,7 @@ public sealed class NextGenFeaturesTests
     public async Task RealFfmpeg_ReplayRecorder_ConcurrentScreenshotDuringFallbackFlush_Succeeds()
     {
         var ffmpeg = FindSystemFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         var dir = MakeTempDir();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -1371,8 +1379,7 @@ public sealed class NextGenFeaturesTests
     public async Task RealFfmpeg_AudioWaveformCancellation_And_ClipExportMissingMicTrackGuard()
     {
         var ffmpeg = FindSystemFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         var dir = MakeTempDir();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -1531,6 +1538,24 @@ public sealed class NextGenFeaturesTests
             Assert.Contains(progressHits, v => v >= 1.0);
 
             // StopAsync full success path with fake encoder + real RemuxFaststartAsync against fakeRemuxExe
+            // Even exit code zero and a playable short output must not consume a long raw recording.
+            var damaged = Path.Combine(dir, "short.mp4" + SessionRecorder.PartialExtension);
+            var raw = BuildSyntheticFragmentedMp4(15360, 720, 256);
+            File.WriteAllBytes(damaged, raw);
+            AtomicJson.Write(SessionRecorder.MetadataPathFor(damaged),
+                new SessionMetadata(Guid.NewGuid(), "Raw", null, false, DateTimeOffset.UtcNow));
+            await Assert.ThrowsAsync<CaptureException>(() =>
+                SessionRecorder.RecoverSessionAsync(fakeRemuxExe, damaged, cancellationToken: cts.Token));
+            Assert.Equal(raw, File.ReadAllBytes(damaged));
+            Assert.True(File.Exists(SessionRecorder.MetadataPathFor(damaged)));
+            var intact = BuildSyntheticFragmentedMp4(15360, 180, 256);
+            File.WriteAllBytes(damaged, [.. intact, .. new byte[256]]);
+            Assert.Throws<CaptureException>(() => SessionRecorder.VerifyRemux(damaged, templateMp4, 3));
+            File.WriteAllBytes(damaged, intact);
+            AtomicJson.Write(SessionRecorder.MetadataPathFor(damaged),
+                new SessionMetadata(Guid.NewGuid(), "Mic", null, true, DateTimeOffset.UtcNow));
+            Assert.Throws<CaptureException>(() => SessionRecorder.VerifyRemux(damaged, templateMp4, 3));
+
             var stopDest = Path.Combine(dir, "stop-ok.mp4");
             var fragData = BuildSyntheticFragmentedMp4(timescale: 15360, sampleCount: 180, sampleDuration: 256);
             var stopStages = new List<SessionFinalizeStage>();

@@ -80,7 +80,6 @@ public sealed class SessionRecorder : IAsyncDisposable
     private long _recordedMicroseconds;
     private int _stopping;
     private int _disposed;
-    private bool _finalized;
 
     public long StartedAtTimestamp { get; } = Stopwatch.GetTimestamp();
     public Task Completion => _completion.Task;
@@ -221,7 +220,6 @@ public sealed class SessionRecorder : IAsyncDisposable
 
             if (!IsRecoverableFragmentedMp4(_partialPath))
             {
-                TryDeletePartialAndMetadata(_partialPath);
                 throw new CaptureException("Full-session recording file was not created. " + stderr);
             }
 
@@ -243,17 +241,14 @@ public sealed class SessionRecorder : IAsyncDisposable
                 await _remuxAsync(_ffmpeg, _partialPath, remuxPath, expectedSeconds, remuxProgress, cancellationToken);
                 progress?.Report(new SessionFinalizeProgress(SessionFinalizeStage.Verifying, 0.5));
 
-                var duration = Mp4.ReadDuration(remuxPath);
-                if (duration is null || duration.Value.TotalSeconds < 0.25)
-                    throw new CaptureException("Full-session recording was incomplete or unreadable. " + stderr);
+                var duration = VerifyRemux(_partialPath, remuxPath, recorded);
 
                 cancellationToken.ThrowIfCancellationRequested();
-                File.Move(remuxPath, _outputPath, overwrite: true);
-                _finalized = true;
+                File.Move(remuxPath, _outputPath, overwrite: false);
                 TryDeletePartialAndMetadata(_partialPath);
                 progress?.Report(new SessionFinalizeProgress(SessionFinalizeStage.Verifying, 1));
                 var bytes = new FileInfo(_outputPath).Length;
-                return new SessionRecordingResult(_outputPath, duration.Value, bytes);
+                return new SessionRecordingResult(_outputPath, duration, bytes);
             }
             catch (OperationCanceledException)
             {
@@ -277,8 +272,6 @@ public sealed class SessionRecorder : IAsyncDisposable
         finally
         {
             TryDeleteFile(remuxPath);
-            if (!_finalized && !IsRecoverableFragmentedMp4(_partialPath))
-                TryDeletePartialAndMetadata(_partialPath);
         }
     }
 
@@ -432,16 +425,14 @@ public sealed class SessionRecorder : IAsyncDisposable
                 expectedSeconds = readDur.TotalSeconds;
 
             await RemuxFaststartAsync(ffmpeg, fullPartial, remuxPath, expectedSeconds, progress, cancellationToken);
-            var duration = Mp4.ReadDuration(remuxPath);
-            if (duration is null || duration.Value.TotalSeconds < 0.25)
-                throw new CaptureException("Recovered session MP4 was incomplete or unreadable.");
+            var duration = VerifyRemux(fullPartial, remuxPath, expectedSeconds);
 
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(remuxPath, resolvedDestination, overwrite: false);
             TryDeletePartialAndMetadata(fullPartial);
             progress?.Report(1);
             var bytes = new FileInfo(resolvedDestination).Length;
-            return new SessionRecordingResult(resolvedDestination, duration.Value, bytes);
+            return new SessionRecordingResult(resolvedDestination, duration, bytes);
         }
         finally
         {
@@ -497,7 +488,27 @@ public sealed class SessionRecorder : IAsyncDisposable
         return File.Exists(candidate) ? MakeUniqueDestinationPath(candidate) : candidate;
     }
 
-    internal static double EstimateFragmentedDurationSeconds(string path)
+    // A successful stream copy can still stop at the first damaged fragment.
+    internal static TimeSpan VerifyRemux(string source, string output, double reportedSeconds)
+    {
+        var fragments = ScanFragments(source, requireComplete: true);
+        var expected = Math.Max(fragments, reportedSeconds);
+        var video = Mp4.ReadVideoInfo(output);
+        if (fragments <= 0 || video is null || video.Duration.TotalSeconds < 0.25 ||
+            !double.IsFinite(expected) || video.Duration.TotalSeconds + 0.25 < expected)
+            throw new CaptureException("Incomplete session or shortened video. The raw recording was preserved.");
+
+        var requiredAudio = Math.Max(Mp4.CountAudioTracks(source),
+            TryReadMetadata(source)?.SeparateMicrophone == true ? 2 : 0);
+        if (Mp4.CountAudioTracks(output) < requiredAudio)
+            throw new CaptureException("Missing session audio track. The raw recording was preserved.");
+        return video.Duration;
+    }
+
+    internal static double EstimateFragmentedDurationSeconds(string path) =>
+        ScanFragments(path, requireComplete: false);
+
+    private static double ScanFragments(string path, bool requireComplete)
     {
         try
         {
@@ -511,6 +522,7 @@ public sealed class SessionRecorder : IAsyncDisposable
             uint defaultSampleDuration = 0;
             ulong totalTicks = 0;
 
+            var awaitingPayload = false;
             long position = 0;
             var boxes = 0;
             Span<byte> header = stackalloc byte[8];
@@ -532,6 +544,8 @@ public sealed class SessionRecorder : IAsyncDisposable
                 }
                 else if (size == 0)
                 {
+                    if (requireComplete)
+                        return 0;
                     size = (ulong)(stream.Length - position);
                 }
 
@@ -542,6 +556,21 @@ public sealed class SessionRecorder : IAsyncDisposable
                 var boxEnd = position + (long)size;
                 var type = header[4..8];
 
+                if (requireComplete)
+                {
+                    if (awaitingPayload)
+                    {
+                        if (!type.SequenceEqual("mdat"u8) || boxEnd <= boxStart)
+                            return 0;
+                        awaitingPayload = false;
+                    }
+                    else if (type.SequenceEqual("moof"u8))
+                        awaitingPayload = true;
+                    else if (!type.SequenceEqual("ftyp"u8) && !type.SequenceEqual("moov"u8) &&
+                             !type.SequenceEqual("mfra"u8) && !type.SequenceEqual("free"u8) &&
+                             !type.SequenceEqual("sidx"u8))
+                        return 0;
+                }
                 if (type.SequenceEqual("moov"u8) && primaryTimescale == 0)
                 {
                     ReadPrimaryVideoTrackDefaults(stream, boxStart, boxEnd, ref primaryTrackId, ref primaryTimescale, ref defaultSampleDuration);
@@ -554,6 +583,8 @@ public sealed class SessionRecorder : IAsyncDisposable
                 position = boxEnd;
             }
 
+            if (requireComplete && (position != stream.Length || awaitingPayload))
+                return 0;
             if (primaryTimescale == 0 || totalTicks == 0)
                 return 0;
             var seconds = (double)totalTicks / primaryTimescale;
@@ -1036,8 +1067,6 @@ public sealed class SessionRecorder : IAsyncDisposable
         await TerminateProcessAsync();
         await AwaitWatchersSafeAsync();
         _process.Dispose();
-        if (!_finalized && !IsRecoverableFragmentedMp4(_partialPath))
-            TryDeletePartialAndMetadata(_partialPath);
     }
 
     private async Task TerminateProcessAsync()

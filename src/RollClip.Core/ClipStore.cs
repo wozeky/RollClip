@@ -7,7 +7,8 @@ public enum LocalDeleteStatus
 {
     Deleted,
     NotFoundOrBlocked,
-    RecycleBinFailed
+    RecycleBinFailed,
+    RollbackIncomplete
 }
 
 // The desktop process holds a single-instance mutex. The lock coordinates its UI and upload worker.
@@ -80,6 +81,32 @@ public sealed class ClipStore
         var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint };
         if (sessionStartedUtc is { } cutoff)
         {
+            // Restore stranded recycle operations only from this app's staging directories.
+            // Never overwrite a newly created file or follow a link.
+            lock (_gate)
+            {
+                foreach (var stage in Directory.EnumerateDirectories(directory, ".rollclip-trash-*", options))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!Guid.TryParseExact(Path.GetFileName(stage).AsSpan(".rollclip-trash-".Length), "N", out _) ||
+                        HasSymbolicLinkAncestor(stage))
+                        continue;
+                    try
+                    {
+                        if (Directory.GetCreationTimeUtc(stage) >= cutoff)
+                            continue;
+                        foreach (var file in Directory.EnumerateFiles(stage, "*.mp4", options))
+                        {
+                            var target = Path.Combine(directory, Path.GetFileName(file));
+                            if (!File.Exists(target) && !IsSymbolicLink(file))
+                                File.Move(file, target, overwrite: false);
+                        }
+                        TryDeleteDirectorySafe(stage);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    { Trace.WriteLine(error.Message); }
+                }
+            }
             foreach (var staged in Directory.EnumerateFiles(directory, "*.mp4.partial", options))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -426,15 +453,24 @@ public sealed class ClipStore
                     if (!trashed || File.Exists(staged))
                     {
                         // Never permanently delete when Recycle Bin fails; restore both file and library entry.
+                        var restored = false;
                         if (File.Exists(staged) && !File.Exists(path))
                         {
-                            try { File.Move(staged, path); }
+                            try
+                            {
+                                File.Move(staged, path);
+                                restored = File.Exists(path);
+                            }
                             catch (Exception rollbackError) { Trace.WriteLine(rollbackError.Message); }
                         }
                         TryDeleteDirectorySafe(trashStageDir);
                         try { Save(previous); }
-                        catch (Exception rollbackError) { Trace.WriteLine(rollbackError.Message); }
-                        return LocalDeleteStatus.RecycleBinFailed;
+                        catch (Exception rollbackError)
+                        {
+                            Trace.WriteLine(rollbackError.Message);
+                            restored = false;
+                        }
+                        return restored ? LocalDeleteStatus.RecycleBinFailed : LocalDeleteStatus.RollbackIncomplete;
                     }
 
                     TryDeleteDirectorySafe(trashStageDir);

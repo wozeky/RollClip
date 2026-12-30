@@ -51,6 +51,13 @@ jobs:
           }
       - name: Build
         run: dotnet build RollClip.slnx -c Release --no-restore
+      - name: Install pinned FFmpeg for integration tests
+        shell: pwsh
+        run: |
+          ./tools/Install-CaptureEngine.ps1 -Destination artifacts/win-x64/ffmpeg
+          $bin = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin).Path
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & "$bin/ffmpeg.exe" -version
       - name: Test and verify coverage
         shell: pwsh
         run: |
@@ -72,7 +79,6 @@ jobs:
       - name: Bundle pinned Windows Graphics Capture engine
         shell: pwsh
         run: |
-          ./tools/Install-CaptureEngine.ps1 -Destination artifacts/win-x64/ffmpeg
           $ffmpeg = (Resolve-Path ./artifacts/win-x64/ffmpeg/bin/ffmpeg.exe).Path
           $encoders = & $ffmpeg -hide_banner -encoders
           foreach ($encoder in 'h264_nvenc', 'h264_amf', 'h264_qsv', 'h264_mf') {

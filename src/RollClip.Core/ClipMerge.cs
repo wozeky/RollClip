@@ -153,7 +153,9 @@ public static class ClipMerge
         if (audioTrackCounts.Count < MinClips || audioTrackCounts.Count != durations.Count)
             throw new ArgumentException("At least two clips are required for montage merge.");
 
-        var outputAudioTracks = Math.Clamp(audioTrackCounts.Max(), 0, MaxPreservedAudioTracks);
+        if (audioTrackCounts.Any(count => count < 0 || count > MaxPreservedAudioTracks))
+            throw new ArgumentOutOfRangeException(nameof(audioTrackCounts));
+        var outputAudioTracks = audioTrackCounts.Max();
         var fps = Math.Clamp(targetFps, 24, 144);
         var w = Math.Max(2, targetWidth & ~1);
         var h = Math.Max(2, targetHeight & ~1);
@@ -240,6 +242,8 @@ public static class ClipMerge
             fullSources[i] = full;
             infos[i] = info;
             profiles[i] = await EnrichWithFfmpegProbeAsync(ffmpeg, full, containerProfile, cancellationToken);
+            if (Math.Max(Mp4.CountAudioTracks(full), profiles[i].AudioTracks.Count) > MaxPreservedAudioTracks)
+                throw new IOException($"Cannot merge {Path.GetFileName(full)} without losing audio. Maximum supported tracks: {MaxPreservedAudioTracks}.");
             durations[i] = info.Duration.TotalSeconds;
             expectedSeconds += info.Duration.TotalSeconds;
         }

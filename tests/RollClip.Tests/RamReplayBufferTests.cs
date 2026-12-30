@@ -287,8 +287,7 @@ public sealed class RamReplayBufferTests
     public async Task RealFfmpeg_RamMode_WritesZeroTempDiskBytes_SavesUninterrupted_AndSupportsAutoKillPinning()
     {
         var ffmpeg = FindFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         using var dir = new TempDir();
         var cacheDir = Path.Combine(dir.Path, "cache");
@@ -369,8 +368,7 @@ public sealed class RamReplayBufferTests
     public async Task RealFfmpeg_MemoryPressure_TriggersSafeDiskFallbackWithNotice_AndSavesValidMp4()
     {
         var ffmpeg = FindFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         using var dir = new TempDir();
         var cacheDir = Path.Combine(dir.Path, "cache");
@@ -913,8 +911,7 @@ public sealed class RamReplayBufferTests
     public async Task RealFfmpeg_ConcurrentSaveDuringFallback_PreservesBothAudioTracksAndSync()
     {
         var ffmpeg = FindFfmpeg();
-        if (ffmpeg is null)
-            return;
+        Assert.NotNull(ffmpeg);
 
         using var dir = new TempDir();
         var cacheDir = Path.Combine(dir.Path, "cache");

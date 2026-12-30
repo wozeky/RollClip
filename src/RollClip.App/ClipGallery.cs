@@ -427,6 +427,12 @@ public partial class MainWindow
                     ? (useRecycleBin ? T("Klip Geri Dönüşüm Kutusu’na taşındı.", "Clip moved to Recycle Bin.") : T("Klip silindi.", "Clip deleted."))
                     : T("Klip arşivden çıkarıldı. Dosya henüz silinemedi.", "Clip removed. The staged file could not be deleted.");
             }
+            else if (status == LocalDeleteStatus.RollbackIncomplete)
+            {
+                ShowErrorFeedback(T(
+                    "Klip geri yüklenemedi. Arşiv kaydını, Geri Dönüşüm Kutusu’nu ve klip klasöründeki .rollclip-trash-* dizinlerini kontrol edin.",
+                    "Restore incomplete. Check the library entry, Recycle Bin and .rollclip-trash-* folders inside the clip directory."));
+            }
             else if (status == LocalDeleteStatus.RecycleBinFailed)
             {
                 ShowErrorFeedback(T(
