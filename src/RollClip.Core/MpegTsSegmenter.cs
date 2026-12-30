@@ -57,22 +57,24 @@ public sealed class MpegTsSegmenter : IDisposable
     {
         var offset = 0;
 
-        if (_carryLength > 0)
+        while (_carryLength > 0)
         {
             var needed = PacketSize - _carryLength;
-            if (data.Length < needed)
+            if (data.Length - offset < needed)
             {
-                data.CopyTo(_carry.AsSpan(_carryLength));
-                _carryLength += data.Length;
+                data[offset..].CopyTo(_carry.AsSpan(_carryLength));
+                _carryLength += data.Length - offset;
                 return;
             }
-            data[..needed].CopyTo(_carry.AsSpan(_carryLength));
-            offset = needed;
+            data.Slice(offset, needed).CopyTo(_carry.AsSpan(_carryLength));
+            offset += needed;
             _carryLength = 0;
             if (_carry[0] == SyncByte)
+            {
                 ProcessPacket(_carry, onSegment);
-            else
-                ResyncCarry(_carry, onSegment);
+                break;
+            }
+            ResyncCarry(_carry);
         }
 
         while (offset + PacketSize <= data.Length)
@@ -98,7 +100,7 @@ public sealed class MpegTsSegmenter : IDisposable
         }
     }
 
-    public void DiscardOpenSegment()
+    public void DiscardOpenSegment(bool clearPendingPsi = true)
     {
         if (_openBlocks is not null)
         {
@@ -108,12 +110,13 @@ public sealed class MpegTsSegmenter : IDisposable
         _openLastBlockUsed = 0;
         _openBytes = 0;
         _openCorrupted = false;
-        _pendingPsiBytes = 0;
+        if (clearPendingPsi)
+            _pendingPsiBytes = 0;
     }
 
     public void Dispose() => DiscardOpenSegment();
 
-    private void ResyncCarry(ReadOnlySpan<byte> buffer, Action<RamSegment> onSegment)
+    private void ResyncCarry(ReadOnlySpan<byte> buffer)
     {
         var sync = buffer.IndexOf(SyncByte);
         if (sync > 0 && sync < buffer.Length)
@@ -149,9 +152,11 @@ public sealed class MpegTsSegmenter : IDisposable
 
         if (pusi && IsVideoKeyframeStart(packet, pid, out var ptsSeconds, out var rawPts90k))
         {
+            var nextStartSeconds = ptsSeconds;
             if (_openBlocks is not null && !_openCorrupted && _openBytes > 0)
             {
                 var endSeconds = ptsSeconds > _openStartSeconds ? ptsSeconds : _openStartSeconds + 1.0;
+                nextStartSeconds = Math.Max(ptsSeconds, endSeconds);
                 var completed = new RamSegment(
                     _store.NextSequence(),
                     _openStartSeconds,
@@ -172,10 +177,10 @@ public sealed class MpegTsSegmenter : IDisposable
             }
             else if (_openBlocks is not null)
             {
-                DiscardOpenSegment();
+                DiscardOpenSegment(clearPendingPsi: false);
             }
 
-            StartNewSegment(ptsSeconds, rawPts90k);
+            StartNewSegment(nextStartSeconds, rawPts90k);
             if (_pendingPsiBytes > 0)
             {
                 AppendBytes(_pendingPsi.AsSpan(0, _pendingPsiBytes));
@@ -211,6 +216,7 @@ public sealed class MpegTsSegmenter : IDisposable
     }
 
     private long _openStartPts90k = -1;
+    private byte _videoStreamType;
 
     private void StartNewSegment(double startSeconds, long startPts90k)
     {
@@ -221,7 +227,7 @@ public sealed class MpegTsSegmenter : IDisposable
         _openStartPts90k = startPts90k;
         _openPsiHeader = _psiHeader;
         _openStartsWithPat = _pendingPsiBytes >= PacketSize &&
-            ((( _pendingPsi[1] & 0x1F) << 8) | _pendingPsi[2]) == PatPid;
+            (((_pendingPsi[1] & 0x1F) << 8) | _pendingPsi[2]) == PatPid;
         _openCorrupted = false;
         BudgetExhausted = false;
     }
@@ -263,11 +269,13 @@ public sealed class MpegTsSegmenter : IDisposable
 
     private void UpdatePat(ReadOnlySpan<byte> packet, bool pusi)
     {
+        if (!pusi)
+            return;
         _patPacket ??= new byte[PacketSize];
         packet.CopyTo(_patPacket);
         RebuildPsiHeader();
 
-        if (!pusi || !TryGetPayloadOffset(packet, out var offset))
+        if (!TryGetPayloadOffset(packet, out var offset))
             return;
         if (offset >= PacketSize)
             return;
@@ -292,11 +300,13 @@ public sealed class MpegTsSegmenter : IDisposable
 
     private void UpdatePmt(ReadOnlySpan<byte> packet, bool pusi)
     {
+        if (!pusi)
+            return;
         _pmtPacket ??= new byte[PacketSize];
         packet.CopyTo(_pmtPacket);
         RebuildPsiHeader();
 
-        if (!pusi || !TryGetPayloadOffset(packet, out var offset))
+        if (!TryGetPayloadOffset(packet, out var offset))
             return;
         if (offset >= PacketSize)
             return;
@@ -316,6 +326,7 @@ public sealed class MpegTsSegmenter : IDisposable
             if (IsVideoStreamType(streamType))
             {
                 _videoPid = esPid;
+                _videoStreamType = streamType;
                 return;
             }
             pos += 5 + esInfoLen;
@@ -360,37 +371,47 @@ public sealed class MpegTsSegmenter : IDisposable
         var hasAdaptation = (packet[3] & 0x20) != 0;
         var isRandomAccess = hasAdaptation && packet[4] > 0 && (packet[5] & 0x40) != 0;
 
-        if (!isRandomAccess && !ContainsVideoKeyframeStartCode(packet, payloadOffset))
+        if (!isRandomAccess && !ContainsVideoKeyframeStartCode(packet, payloadOffset, _videoStreamType))
             return false;
 
         ptsSeconds = ExtractPtsSeconds(packet, payloadOffset, out rawPts90k);
         return true;
     }
 
-    private static bool ContainsVideoKeyframeStartCode(ReadOnlySpan<byte> packet, int payloadOffset)
+    private static bool ContainsVideoKeyframeStartCode(ReadOnlySpan<byte> packet, int payloadOffset, byte streamType)
     {
         var pesHeaderDataLen = packet[payloadOffset + 8];
         var esStart = payloadOffset + 9 + pesHeaderDataLen;
-        if (esStart + 4 >= PacketSize)
+        if (esStart + 3 >= PacketSize)
             return false;
 
-        for (var i = esStart; i + 4 < PacketSize; i++)
+        for (var i = esStart; i + 3 < PacketSize; i++)
         {
             if (packet[i] == 0 && packet[i + 1] == 0)
             {
                 int nalPos;
                 if (packet[i + 2] == 1)
                     nalPos = i + 3;
-                else if (packet[i + 2] == 0 && packet[i + 3] == 1 && i + 4 < PacketSize)
+                else if (packet[i + 2] == 0 && i + 4 < PacketSize && packet[i + 3] == 1)
                     nalPos = i + 4;
                 else
                     continue;
 
                 var code = packet[nalPos];
-                var h264Nal = code & 0x1F;
-                // H.264 IDR (5) or SPS (7), or MPEG-2 sequence header (0xB3)
-                if (h264Nal is 5 or 7 || code == 0xB3)
-                    return true;
+                if (streamType == 0x24)
+                {
+                    // HEVC IDR_W_RADL (19), IDR_N_LP (20), CRA_NUT (21), or VPS (32)
+                    var hevcNal = (code >> 1) & 0x3F;
+                    if (hevcNal is 19 or 20 or 21 or 32)
+                        return true;
+                }
+                else
+                {
+                    var h264Nal = code & 0x1F;
+                    // H.264 IDR (5) or SPS (7), or MPEG-2 sequence header (0xB3)
+                    if (h264Nal is 5 or 7 || code == 0xB3)
+                        return true;
+                }
             }
         }
         return false;
@@ -408,7 +429,9 @@ public sealed class MpegTsSegmenter : IDisposable
                 return 0d;
             }
 
-            _lastPts90k += PtsDelta90k(rawPts90k, _lastPts90k);
+            var delta = PtsDelta90k(rawPts90k, _lastPts90k);
+            if (delta > 0)
+                _lastPts90k += delta;
             return Math.Max(0d, (_lastPts90k - _firstPts90k) / ClockHz);
         }
 

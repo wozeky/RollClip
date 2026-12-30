@@ -121,8 +121,8 @@ internal static class KillSources
                         using var stop = limit.Token.Register(Stop);
                         // Drain concurrently. Both pipes can fill well before the end of a segment.
                         var read = _decoder.StandardOutput.BaseStream.ReadExactlyAsync(_output, limit.Token);
-                        var write = _decoder.StandardInput.BaseStream.WriteAsync(_input.AsMemory(0, length), limit.Token);
-                        await Task.WhenAll(read.AsTask(), write.AsTask());
+                        var write = WriteAndFlushAsync(_decoder.StandardInput.BaseStream, _input.AsMemory(0, length), limit.Token);
+                        await Task.WhenAll(read.AsTask(), write);
                         limit.Token.ThrowIfCancellationRequested();
                         return _output;
                     }
@@ -142,7 +142,7 @@ internal static class KillSources
         internal async Task<byte[]> ReadRamAsync(RamSegment segment, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            const int maxSegmentBytes = 33_554_432;
+            const int maxSegmentBytes = 67_108_864;
             var length = segment.CopyToBuffer(ref _input, includePsiPrefix: true, maxBytes: maxSegmentBytes);
             if (length < 188)
                 throw new InvalidDataException("RAM segment exceeds size limit or is empty.");
@@ -162,8 +162,8 @@ internal static class KillSources
                         limit.CancelAfter(TimeSpan.FromSeconds(2));
                         using var stop = limit.Token.Register(Stop);
                         var read = _decoder.StandardOutput.BaseStream.ReadExactlyAsync(_output, limit.Token);
-                        var write = _decoder.StandardInput.BaseStream.WriteAsync(_input.AsMemory(0, length), limit.Token);
-                        await Task.WhenAll(read.AsTask(), write.AsTask());
+                        var write = WriteAndFlushAsync(_decoder.StandardInput.BaseStream, _input.AsMemory(0, length), limit.Token);
+                        await Task.WhenAll(read.AsTask(), write);
                         limit.Token.ThrowIfCancellationRequested();
                         return _output;
                     }
@@ -176,6 +176,12 @@ internal static class KillSources
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             return await DecodeSingleFromPipeAsync(_input.AsMemory(0, length), timeout.Token);
+        }
+
+        private static async Task WriteAndFlushAsync(Stream stdin, ReadOnlyMemory<byte> data, CancellationToken token)
+        {
+            await stdin.WriteAsync(data, token);
+            await stdin.FlushAsync(token);
         }
 
         private async Task<byte[]> DecodeSingleFromPipeAsync(ReadOnlyMemory<byte> mpegTs, CancellationToken token)
@@ -237,7 +243,7 @@ internal static class KillSources
         {
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
                 FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            const int maxSegmentBytes = 33_554_432;
+            const int maxSegmentBytes = 67_108_864;
             if (stream.Length is < 188 or > maxSegmentBytes) return 0;
             int length = (int)stream.Length;
             if (_input.Length < length) _input = new byte[Math.Max(length, Math.Min(maxSegmentBytes, length * 2))];

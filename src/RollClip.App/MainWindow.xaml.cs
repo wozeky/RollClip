@@ -790,6 +790,9 @@ public partial class MainWindow : Window
             StatusMessage.Text = T("Windows pencere kaydı başlatılıyor…", "Starting Windows capture…");
             _activeDefaultDuration = profile.Seconds;
             var bufferSeconds = Math.Max(profile.Seconds, (_settings.Shortcuts ?? []).Select(item => item.Seconds).DefaultIfEmpty().Max());
+            if (_settings.AutoKills && (_settings.AceOnly || _settings.ClutchOnly) && _settings.DynamicRound &&
+                string.Equals(WindowsCapture.ProcessName(target.Handle), "valorant-win64-shipping", StringComparison.OrdinalIgnoreCase))
+                bufferSeconds = Math.Max(bufferSeconds, AceTracker.RoundSeconds);
             var targetPid = WindowsCapture.ProcessId(target.Handle);
             var bufferSettings = new ReplayBufferSettings(_settings.BufferMode, _settings.ManualRamLimitMb).Normalize();
             await capture.StartAsync(target.Handle, Path.Combine(_root, "replay"), bufferSeconds,

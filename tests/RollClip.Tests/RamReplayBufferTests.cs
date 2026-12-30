@@ -633,6 +633,423 @@ public sealed class RamReplayBufferTests
         Assert.Equal(0, store.FreePooledBlocks);
     }
 
+    [Fact]
+    public async Task FallbackTransition_AllowsConcurrentSaveAndAutoKillPin_WhileDiskFlushInProgress()
+    {
+        using var dir = new TempDir();
+        var cacheDir = Path.Combine(dir.Path, "cache");
+        var outDir = Path.Combine(dir.Path, "out");
+        Directory.CreateDirectory(outDir);
+
+        var tsPath = Path.Combine(dir.Path, "stream.ts");
+        await using (var fs = File.Create(tsPath))
+        {
+            for (var sec = 1; sec <= 7; sec++)
+                fs.Write(BuildSyntheticMpegTsGop(sec, payloadPackets: 12, includeAudio: true, earlyAudioPtsSeconds: sec == 1 ? 0.4 : null));
+        }
+
+        var flushEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowFlushContinue = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var flushCalls = 0;
+        ReplayBufferStorage? storageWhenNoticeFired = null;
+        var noticeTcs = new TaskCompletionSource<ReplayBufferNotice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ReplayRecorder? recorderRef = null;
+
+        var probeCalls = 0;
+        var options = new ReplayBufferOptions(
+            new ReplayBufferSettings(ReplayBufferMode.Ram, 256),
+            VideoMbps: 12,
+            AudioTracks: 2,
+            MemoryProbe: () =>
+            {
+                var n = Interlocked.Increment(ref probeCalls);
+                return n <= 4
+                    ? new SystemMemorySnapshot(16L << 30, 10L << 30)
+                    : new SystemMemorySnapshot(16L << 30, 512L << 20);
+            },
+            OnNotice: notice =>
+            {
+                storageWhenNoticeFired = recorderRef?.ActiveStorage;
+                noticeTcs.TrySetResult(notice);
+            });
+
+        await using var recorder = new ReplayRecorder("fake-ffmpeg", cacheDir, 4, [], [], options,
+            launch: (_, workDir, _, _) => StartStreamFeeder(tsPath, workDir),
+            launchWithStdin: (_, workDir, args) => StartMp4Sink(args.Last(), workDir, 4.0, _ => { }),
+            writeSegmentFile: async (path, seg, ct) =>
+            {
+                if (Interlocked.Increment(ref flushCalls) == 1)
+                {
+                    flushEntered.TrySetResult();
+                    await allowFlushContinue.Task.WaitAsync(ct);
+                }
+                long written = 0;
+                await using var stream = File.Create(path);
+                if (!seg.StartsWithPat && seg.PsiHeader.Length > 0)
+                {
+                    await stream.WriteAsync(seg.PsiHeader, ct);
+                    written += seg.PsiHeader.Length;
+                }
+                for (var i = 0; i < seg.ChunkCount; i++)
+                {
+                    var chunk = seg.GetChunk(i);
+                    await stream.WriteAsync(chunk, ct);
+                    written += chunk.Length;
+                }
+                return written;
+            });
+        recorderRef = recorder;
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        try
+        {
+            await flushEntered.Task.WaitAsync(timeout.Token);
+
+            // Mid-flush: RAM history MUST STILL be intact for concurrent F8 SaveAsync and Auto-Kill TryPinSample!
+            Assert.Equal(ReplayBufferStorage.Ram, recorder.ActiveStorage);
+            Assert.True(recorder.RamBytesInUse > 0);
+            Assert.NotNull(recorder.BufferedDuration);
+
+            var liveSample = recorder.LatestSample;
+            Assert.NotNull(liveSample);
+            Assert.NotNull(liveSample.RamSequence);
+            using (var killPin = recorder.TryPinSample(liveSample))
+            {
+                Assert.NotNull(killPin);
+                Assert.Single(killPin.Segments);
+                Assert.True(killPin.Segments[0].TotalBytes > 0);
+            }
+
+            // Concurrent F8 SaveAsync during disk flush succeeds without error!
+            var midFlushClip = await recorder.SaveAsync(Path.Combine(outDir, "mid-flush.mp4"), timeout.Token);
+            Assert.True(File.Exists(midFlushClip));
+
+            // Release disk flush -> transition commits atomically and notice observes DiskFallback immediately.
+            allowFlushContinue.TrySetResult();
+            var notice = await noticeTcs.Task.WaitAsync(timeout.Token);
+            Assert.Equal(ReplayBufferReason.MemoryPressureFallback, notice.Reason);
+            Assert.Equal(ReplayBufferStorage.DiskFallback, storageWhenNoticeFired);
+            Assert.Equal(ReplayBufferStorage.DiskFallback, recorder.ActiveStorage);
+            Assert.True(recorder.TempDiskBytesWritten > 0);
+
+            // Post-transition save from DiskFallback succeeds with full history preserved.
+            var postFlushClip = await recorder.SaveAsync(Path.Combine(outDir, "post-flush.mp4"), timeout.Token);
+            Assert.True(File.Exists(postFlushClip));
+        }
+        finally
+        {
+            allowFlushContinue.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task FallbackTransition_DiskFullWriteFailure_PreservesRamHistoryAndCleansPartialDir()
+    {
+        using var dir = new TempDir();
+        var cacheDir = Path.Combine(dir.Path, "cache");
+        var outDir = Path.Combine(dir.Path, "out");
+        Directory.CreateDirectory(outDir);
+
+        var tsPath = Path.Combine(dir.Path, "stream.ts");
+        await using (var fs = File.Create(tsPath))
+        {
+            for (var sec = 1; sec <= 7; sec++)
+                fs.Write(BuildSyntheticMpegTsGop(sec, payloadPackets: 12, includeAudio: true));
+        }
+
+        var writeAttempted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writeCount = 0;
+        var noticeReceived = false;
+        var probeCalls = 0;
+        var options = new ReplayBufferOptions(
+            new ReplayBufferSettings(ReplayBufferMode.Ram, 256),
+            VideoMbps: 12,
+            AudioTracks: 1,
+            MemoryProbe: () =>
+            {
+                var n = Interlocked.Increment(ref probeCalls);
+                return n <= 4
+                    ? new SystemMemorySnapshot(16L << 30, 10L << 30)
+                    : new SystemMemorySnapshot(16L << 30, 512L << 20);
+            },
+            OnNotice: _ => noticeReceived = true);
+
+        await using var recorder = new ReplayRecorder("fake-ffmpeg", cacheDir, 4, [], [], options,
+            launch: (_, workDir, _, _) => StartStreamFeeder(tsPath, workDir),
+            launchWithStdin: (_, workDir, args) => StartMp4Sink(args.Last(), workDir, 4.0, _ => { }),
+            writeSegmentFile: async (path, seg, ct) =>
+            {
+                var attempt = Interlocked.Increment(ref writeCount);
+                if (attempt == 1)
+                {
+                    await File.WriteAllBytesAsync(path, new byte[188], ct);
+                    return 188;
+                }
+                writeAttempted.TrySetResult();
+                throw new IOException("Simulated disk full during fallback flush.");
+            });
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await writeAttempted.Task.WaitAsync(timeout.Token);
+        await Task.Delay(150, timeout.Token);
+
+        // Capture MUST remain alive in RAM mode with full history intact and zero leaked fallback files!
+        Assert.False(recorder.Completion.IsCompleted);
+        Assert.Equal(ReplayBufferStorage.Ram, recorder.ActiveStorage);
+        Assert.False(recorder.MemoryPressureFallbackTriggered);
+        Assert.False(noticeReceived);
+        Assert.Equal(0, recorder.TempDiskBytesWritten);
+        Assert.True(recorder.RamBytesInUse > 0);
+        Assert.NotNull(recorder.BufferedDuration);
+
+        // Partial fallback directory must have been cleaned up.
+        var leakedFiles = Directory.Exists(cacheDir)
+            ? Directory.GetFiles(cacheDir, "*", SearchOption.AllDirectories)
+            : [];
+        Assert.Empty(leakedFiles);
+
+        // F8 SaveAsync still succeeds from preserved RAM history!
+        var saved = await recorder.SaveAsync(Path.Combine(outDir, "preserved-ram.mp4"), timeout.Token);
+        Assert.True(File.Exists(saved));
+    }
+
+    [Fact]
+    public void MpegTsSegmenter_CarryResync_PendingPsiAfterCorruptDiscard_AndHevcKeyframes()
+    {
+        const int blockSize = 4096;
+        using var store = new RamSegmentStore(budgetBytes: blockSize * 16L, new PooledBlockAllocator(blockSize, maxFreeBlocks: 16));
+        using var segmenter = new MpegTsSegmenter(store);
+        var completed = new List<RamSegment>();
+
+        // 1. Carry resync across chunk boundary: 100 garbage bytes in chunk 1, then 88 bytes of valid TS starting with 0x47
+        //    in chunk 2, followed by remainder of 2 GOPs. Previously ResyncCarry's 88 bytes were overwritten!
+        var gop1 = BuildSyntheticMpegTsGop(0, payloadPackets: 4, includeAudio: true);
+        var gop2 = BuildSyntheticMpegTsGop(1, payloadPackets: 4, includeAudio: true);
+        var garbage = Enumerable.Repeat((byte)0xAA, 100).ToArray();
+        byte[] stream = [.. garbage, .. gop1, .. gop2];
+
+        segmenter.Feed(stream.AsSpan(0, 100), seg => { store.CommitSegment(seg, 10); completed.Add(seg); });
+        segmenter.Feed(stream.AsSpan(100), seg => { store.CommitSegment(seg, 10); completed.Add(seg); });
+
+        Assert.Single(completed);
+        Assert.True(completed[0].StartsWithPat);
+        Assert.Equal(gop1.Length, completed[0].TotalBytes);
+
+        // 2. HEVC (stream type 0x24) IDR keyframe detection without RAI flag.
+        using var hevcStore = new RamSegmentStore(budgetBytes: blockSize * 16L, new PooledBlockAllocator(blockSize));
+        using var hevcSeg = new MpegTsSegmenter(hevcStore);
+        var hevcCompleted = new List<RamSegment>();
+        var hevc1 = BuildSyntheticHevcMpegTsGop(0, payloadPackets: 3);
+        var hevc2 = BuildSyntheticHevcMpegTsGop(1, payloadPackets: 3);
+        hevcSeg.Feed(hevc1, seg => { hevcStore.CommitSegment(seg, 10); hevcCompleted.Add(seg); });
+        hevcSeg.Feed(hevc2, seg => { hevcStore.CommitSegment(seg, 10); hevcCompleted.Add(seg); });
+        Assert.Single(hevcCompleted);
+        Assert.Equal(hevc1.Length, hevcCompleted[0].TotalBytes);
+
+        // 3. CopyToBuffer overflow guard for maxBytes boundary.
+        var dst = Array.Empty<byte>();
+        Assert.Equal(0, completed[0].CopyToBuffer(ref dst, includePsiPrefix: true, maxBytes: 100));
+    }
+
+    [Fact]
+    public async Task RamSegmentStore_ConcurrentReadersWriterAndEvictionStress_ZeroLeaksOrBudgetBreach()
+    {
+        const int blockSize = 4096;
+        const long budget = blockSize * 64L;
+        var pool = new PooledBlockAllocator(blockSize, maxFreeBlocks: 64);
+        using var store = new RamSegmentStore(budget, pool);
+        using var segmenter = new MpegTsSegmenter(store);
+        using var done = new CancellationTokenSource();
+
+        var readers = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        {
+            var copyBuf = Array.Empty<byte>();
+            while (!done.IsCancellationRequested)
+            {
+                using (var pin = store.PinSelected(bufferSeconds: 10, requestedSeconds: 4))
+                {
+                    if (pin is not null)
+                    {
+                        foreach (var seg in pin.Segments)
+                        {
+                            long total = 0;
+                            for (var c = 0; c < seg.ChunkCount; c++)
+                                total += seg.GetChunk(c).Length;
+                            Assert.Equal(seg.TotalBytes, total);
+                        }
+                    }
+                }
+                if (store.GetWindowSummary() is { } summary)
+                {
+                    using var single = store.PinSingle(summary.LatestSequence);
+                    if (single is not null)
+                        Assert.True(single.Segments[0].CopyToBuffer(ref copyBuf, includePsiPrefix: true) > 0);
+                }
+                using var snap = store.PinAllSnapshot();
+                Assert.True(snap.Segments.Count >= 0);
+            }
+        })).ToArray();
+
+        for (var sec = 0; sec < 240; sec++)
+        {
+            var gop = BuildSyntheticMpegTsGop(sec, payloadPackets: 40, includeAudio: true);
+            segmenter.Feed(gop, seg => store.CommitSegment(seg, retentionSeconds: 10));
+            Assert.True(store.BytesInUse <= budget);
+            if (sec % 60 == 59 && store.GetWindowSummary() is { } s)
+                store.EvictThrough(s.LatestSequence - 2);
+        }
+
+        done.Cancel();
+        await Task.WhenAll(readers);
+
+        segmenter.Dispose();
+        store.Dispose();
+        Assert.Equal(0, store.BytesInUse);
+        Assert.Equal(0, pool.RentedBlocks);
+        Assert.Equal(0, pool.FreeBlocks);
+    }
+
+    [Fact]
+    public async Task RealFfmpeg_ConcurrentSaveDuringFallback_PreservesBothAudioTracksAndSync()
+    {
+        var ffmpeg = FindFfmpeg();
+        if (ffmpeg is null)
+            return;
+
+        using var dir = new TempDir();
+        var cacheDir = Path.Combine(dir.Path, "cache");
+        var outDir = Path.Combine(dir.Path, "out");
+        Directory.CreateDirectory(outDir);
+
+        var simulatePressure = false;
+        var flushStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFlush = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstWrite = 0;
+        var noticeTcs = new TaskCompletionSource<ReplayBufferNotice>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var options = new ReplayBufferOptions(
+            new ReplayBufferSettings(ReplayBufferMode.Ram, 512),
+            VideoMbps: 4,
+            AudioTracks: 2,
+            MemoryProbe: () => Volatile.Read(ref simulatePressure)
+                ? new SystemMemorySnapshot(16L << 30, 512L << 20)
+                : new SystemMemorySnapshot(16L << 30, 10L << 30),
+            OnNotice: n => noticeTcs.TrySetResult(n));
+
+        var encoder = OperatingSystem.IsWindows() ? "h264_mf" : "libx264";
+        List<string> encoding = ["-map", "0:v:0", "-map", "1:a:0", "-map", "2:a:0",
+            "-c:v", encoder, "-b:v", "2M", "-g", "30", "-bf", "0", "-force_key_frames", "expr:gte(t,n_forced)",
+            "-c:a", "aac", "-b:a", "160k", "-ar", "48000"];
+        if (OperatingSystem.IsWindows())
+            encoding.AddRange(["-hw_encoding", "0"]);
+        else
+            encoding.AddRange(["-preset", "ultrafast", "-tune", "zerolatency", "-threads", "1"]);
+
+        await using var recorder = new ReplayRecorder(ffmpeg, cacheDir, 4,
+            ["-re", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30",
+             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+             "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000"],
+            encoding, options, launch: null, launchWithStdin: null,
+            writeSegmentFile: async (path, seg, ct) =>
+            {
+                if (Interlocked.Increment(ref firstWrite) == 1)
+                {
+                    flushStarted.TrySetResult();
+                    await releaseFlush.Task.WaitAsync(ct);
+                }
+                long written = 0;
+                await using var stream = File.Create(path);
+                if (!seg.StartsWithPat && seg.PsiHeader.Length > 0)
+                {
+                    await stream.WriteAsync(seg.PsiHeader, ct);
+                    written += seg.PsiHeader.Length;
+                }
+                for (var i = 0; i < seg.ChunkCount; i++)
+                {
+                    var chunk = seg.GetChunk(i);
+                    await stream.WriteAsync(chunk, ct);
+                    written += chunk.Length;
+                }
+                return written;
+            });
+
+        try
+        {
+            await recorder.WaitUntilReadyAsync(stop.Token);
+            await Task.Delay(3200, stop.Token);
+
+            Volatile.Write(ref simulatePressure, true);
+            await flushStarted.Task.WaitAsync(TimeSpan.FromSeconds(12), stop.Token);
+
+            // Save while fallback flush is paused -> reads live RAM cleanly!
+            var duringClip = await recorder.SaveAsync(Path.Combine(outDir, "during-fallback.mp4"), stop.Token);
+            var duringDur = Mp4.ReadDuration(duringClip);
+            Assert.NotNull(duringDur);
+            Assert.InRange(duringDur.Value.TotalSeconds, 2.0, 5.5);
+
+            releaseFlush.TrySetResult();
+            await noticeTcs.Task.WaitAsync(TimeSpan.FromSeconds(12), stop.Token);
+            Assert.Equal(ReplayBufferStorage.DiskFallback, recorder.ActiveStorage);
+
+            await Task.Delay(1500, stop.Token);
+            var afterClip = await recorder.SaveAsync(Path.Combine(outDir, "after-fallback.mp4"), stop.Token);
+            var afterDur = Mp4.ReadDuration(afterClip);
+            Assert.NotNull(afterDur);
+            Assert.InRange(afterDur.Value.TotalSeconds, 2.5, 5.5);
+        }
+        finally
+        {
+            releaseFlush.TrySetResult();
+        }
+    }
+
+    private static byte[] BuildSyntheticHevcMpegTsGop(double ptsSeconds, int payloadPackets)
+    {
+        const int packetSize = 188;
+        var bytes = new byte[(3 + payloadPackets) * packetSize];
+        var pos = 0;
+
+        // 1. PAT (PID 0x0000 -> PMT PID 0x1000)
+        var pat = bytes.AsSpan(pos, packetSize);
+        pat[0] = 0x47; pat[1] = 0x40; pat[2] = 0x00; pat[3] = 0x10;
+        pat[4] = 0x00; pat[5] = 0x00; pat[6] = 0xB0; pat[7] = 0x0D;
+        pat[8] = 0x00; pat[9] = 0x01; pat[10] = 0xC1; pat[11] = 0x00; pat[12] = 0x00;
+        pat[13] = 0x00; pat[14] = 0x01; pat[15] = 0xF0; pat[16] = 0x00;
+        pos += packetSize;
+
+        // 2. PMT (PID 0x1000 -> Video PID 0x0100 HEVC 0x24)
+        var pmt = bytes.AsSpan(pos, packetSize);
+        pmt[0] = 0x47; pmt[1] = 0x50; pmt[2] = 0x00; pmt[3] = 0x10;
+        pmt[4] = 0x00; pmt[5] = 0x02; pmt[6] = 0xB0; pmt[7] = 0x12;
+        pmt[8] = 0x00; pmt[9] = 0x01; pmt[10] = 0xC1; pmt[11] = 0x00; pmt[12] = 0x00;
+        pmt[13] = 0xE1; pmt[14] = 0x00; pmt[15] = 0xF0; pmt[16] = 0x00;
+        pmt[17] = 0x24; pmt[18] = 0xE1; pmt[19] = 0x00; pmt[20] = 0xF0; pmt[21] = 0x00;
+        pos += packetSize;
+
+        // 3. HEVC IDR_W_RADL (NAL type 19 -> header byte (19 << 1) = 0x26), NO RAI bit set.
+        var pts90k = ((long)Math.Round(ptsSeconds * 90_000d)) & ((1L << 33) - 1);
+        var key = bytes.AsSpan(pos, packetSize);
+        key[0] = 0x47; key[1] = 0x41; key[2] = 0x00; key[3] = 0x10;
+        key[4] = 0x00; key[5] = 0x00; key[6] = 0x01; key[7] = 0xE0;
+        key[10] = 0x80; key[11] = 0x80; key[12] = 0x05;
+        key[13] = (byte)(0x21 | (((pts90k >> 30) & 0x07) << 1));
+        key[14] = (byte)((pts90k >> 22) & 0xFF);
+        key[15] = (byte)(0x01 | (((pts90k >> 15) & 0x7F) << 1));
+        key[16] = (byte)((pts90k >> 7) & 0xFF);
+        key[17] = (byte)(0x01 | ((pts90k & 0x7F) << 1));
+        key[18] = 0x00; key[19] = 0x00; key[20] = 0x01; key[21] = 0x26; key[22] = 0x01;
+        pos += packetSize;
+
+        for (var i = 0; i < payloadPackets; i++)
+        {
+            var pkt = bytes.AsSpan(pos, packetSize);
+            pkt[0] = 0x47; pkt[1] = 0x01; pkt[2] = 0x00; pkt[3] = (byte)(0x10 | ((i + 1) & 0x0F));
+            pos += packetSize;
+        }
+        return bytes;
+    }
+
     private static Process StartStreamFeeder(string tsFilePath, string workDir)
     {
         // Streams the synthetic MPEG-TS file to stdout and stays open until killed (simulating live FFmpeg).

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -18,6 +19,7 @@ public sealed record ReplayBufferOptions(
 public sealed class ReplayRecorder : IAsyncDisposable
 {
     private const int PressureFallbackThreshold = 3;
+    private static readonly long FallbackRetryCooldownTicks = Stopwatch.Frequency * 15;
 
     private readonly string _ffmpeg;
     private readonly string _cacheRoot;
@@ -36,6 +38,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private int Retention => _roundBuffer ? Math.Max(_seconds, AceTracker.RoundSeconds) : _seconds;
     private readonly Func<string, string, IEnumerable<string>, bool, Process> _launch;
     private readonly Func<string, string, IEnumerable<string>, Process> _launchWithStdin;
+    private readonly Func<string, RamSegment, CancellationToken, Task<long>> _writeSegmentFile;
     private readonly RamSegmentStore? _ramStore;
     private readonly Func<SystemMemorySnapshot?>? _memoryProbe;
     private readonly Action<ReplayBufferNotice>? _onNotice;
@@ -44,10 +47,12 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private volatile ReplayBufferReason _storageReason;
     private volatile bool _diskFallbackActive;
     private int _pressureStreak;
+    private long _fallbackRetryNotBefore;
     private long _tempDiskBytesWritten;
     private int _activeSaves;
     private readonly TaskCompletionSource _savesDrained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private BufferSnapshot? _buffer;
+    private readonly CancellationTokenSource _disposeCts = new();
     private int _disposed;
 
     private sealed record BufferSnapshot(long UpdatedAt, TimeSpan Duration, string Path, double Length, long? RamSequence = null);
@@ -109,7 +114,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
     internal ReplayRecorder(string ffmpeg, string cache, int seconds, IEnumerable<string> inputs,
         IEnumerable<string> encoding, ReplayBufferOptions? bufferOptions,
         Func<string, string, IEnumerable<string>, bool, Process>? launch,
-        Func<string, string, IEnumerable<string>, Process>? launchWithStdin = null)
+        Func<string, string, IEnumerable<string>, Process>? launchWithStdin = null,
+        Func<string, RamSegment, CancellationToken, Task<long>>? writeSegmentFile = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seconds);
         _ffmpeg = ffmpeg;
@@ -117,6 +123,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         _seconds = seconds;
         _launch = launch ?? Launch;
         _launchWithStdin = launchWithStdin ?? LaunchWithStdin;
+        _writeSegmentFile = writeSegmentFile ?? WriteSegmentFileAsync;
         _memoryProbe = bufferOptions?.MemoryProbe ?? (bufferOptions is not null ? SystemMemory.Query : null);
         _onNotice = bufferOptions?.OnNotice;
 
@@ -157,6 +164,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
             {
                 _ramStore.Dispose();
                 _gate.Dispose();
+                _disposeCts.Dispose();
                 throw;
             }
             _errors = Task.Run(() => ReadErrorsAsync(_process));
@@ -177,6 +185,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
             {
                 TryDeleteDirectory(_directory);
                 _gate.Dispose();
+                _disposeCts.Dispose();
                 throw;
             }
             _errors = Task.Run(() => ReadErrorsAsync(_process));
@@ -228,34 +237,52 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 completed.Clear();
                 segmenter.Feed(readBuffer.AsSpan(0, read), completed.Add);
 
-                if (segmenter.BudgetExhausted && !_diskFallbackActive && store.LastRentOutOfMemory)
-                    await TransitionToDiskFallbackAsync(ReplayBufferReason.MemoryPressureFallback);
-
-                foreach (var segment in completed)
+                var index = 0;
+                try
                 {
-                    if (Volatile.Read(ref _disposed) != 0)
-                        break;
+                    if (segmenter.BudgetExhausted && !_diskFallbackActive && store.LastRentOutOfMemory)
+                        await TransitionToDiskFallbackAsync(ReplayBufferReason.MemoryPressureFallback);
 
-                    if (_diskFallbackActive)
+                    while (index < completed.Count)
                     {
-                        await WriteFallbackSegmentToDiskAsync(segment, store);
-                    }
-                    else
-                    {
-                        if (!store.CommitSegment(segment, Retention))
-                            continue;
-                        if (store.GetWindowSummary() is { } summary)
+                        if (Volatile.Read(ref _disposed) != 0)
+                            break;
+
+                        var segment = completed[index++];
+                        if (_diskFallbackActive)
                         {
-                            Volatile.Write(ref _buffer, new BufferSnapshot(
-                                Stopwatch.GetTimestamp(),
-                                TimeSpan.FromSeconds(summary.BufferedSeconds),
-                                $"ram:{segment.Sequence}",
-                                segment.Duration,
-                                segment.Sequence));
+                            // WriteFallbackSegmentToDiskAsync always returns segment blocks in its finally block.
+                            await WriteFallbackSegmentToDiskAsync(segment, store);
                         }
-                        _ready.TrySetResult();
-                        await EvaluateMemoryPressureAsync(store);
+                        else
+                        {
+                            // CommitSegment takes ownership of segment blocks (or releases them if disposed).
+                            if (!store.CommitSegment(segment, Retention))
+                                continue;
+                            if (store.GetWindowSummary() is { } summary)
+                            {
+                                Volatile.Write(ref _buffer, new BufferSnapshot(
+                                    Stopwatch.GetTimestamp(),
+                                    TimeSpan.FromSeconds(summary.BufferedSeconds),
+                                    $"ram:{segment.Sequence}",
+                                    segment.Duration,
+                                    segment.Sequence));
+                            }
+                            _ready.TrySetResult();
+                            await EvaluateMemoryPressureAsync(store);
+                        }
                     }
+                }
+                finally
+                {
+                    // Return writer blocks for any completed segment not yet transferred to store/disk.
+                    for (var i = index; i < completed.Count; i++)
+                    {
+                        var orphan = completed[i];
+                        if (orphan.Blocks.Count > 0 && !orphan.Released)
+                            store.ReturnUnusedWriterBlocks(orphan.Blocks);
+                    }
+                    completed.Clear();
                 }
             }
             await _process.WaitForExitAsync();
@@ -293,8 +320,14 @@ public sealed class ReplayRecorder : IAsyncDisposable
                 targetBudget < ReplayBufferPlanner.MinimumUsableRamBudgetBytes ||
                 store.LastRentOutOfMemory)
             {
-                // Drain and flush existing RAM segments to disk BEFORE releasing RAM so replay history is preserved.
-                await TransitionToDiskFallbackAsync(ReplayBufferReason.MemoryPressureFallback);
+                // Flush a pinned snapshot to disk while keeping RAM readable; only switch after every segment lands on disk.
+                var switched = await TransitionToDiskFallbackAsync(ReplayBufferReason.MemoryPressureFallback);
+                if (!switched)
+                {
+                    var safeFallbackBudget = Math.Max(targetBudget, ReplayBufferPlanner.MinimumUsableRamBudgetBytes);
+                    if (safeFallbackBudget < store.BudgetBytes)
+                        store.ShrinkBudget(safeFallbackBudget);
+                }
                 return;
             }
 
@@ -313,10 +346,14 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
     }
 
-    private async Task TransitionToDiskFallbackAsync(ReplayBufferReason reason)
+    private async Task<bool> TransitionToDiskFallbackAsync(ReplayBufferReason reason)
     {
-        if (_diskFallbackActive || _ramStore is not { } store)
-            return;
+        if (_diskFallbackActive || _ramStore is not { } store || Volatile.Read(ref _disposed) != 0)
+            return false;
+
+        var now = Stopwatch.GetTimestamp();
+        if (now < _fallbackRetryNotBefore)
+            return false;
 
         string dir;
         try
@@ -325,51 +362,97 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            _fallbackRetryNotBefore = now + FallbackRetryCooldownTicks;
             Trace.WriteLine(error.Message);
-            return;
+            return false;
         }
 
-        using var drained = store.DrainAllForFallback();
-        var flushed = new List<Segment>(drained.Segments.Count);
-        foreach (var ramSegment in drained.Segments)
-        {
-            var fileName = FormattableString.Invariant($"part{ramSegment.Sequence:D8}.ts");
-            var fullPath = Path.Combine(dir, fileName);
-            var written = await WriteSegmentFileAsync(fullPath, ramSegment);
-            Interlocked.Add(ref _tempDiskBytesWritten, written);
-            flushed.Add(new Segment(fileName, ramSegment.StartSeconds, ramSegment.EndSeconds));
-        }
+        // Pin all currently buffered RAM segments WITHOUT removing them from the ring so concurrent
+        // F8 saves, Auto-Kill scans, and screenshots keep succeeding while history is flushed to disk.
+        var flushed = new List<Segment>();
+        long totalFlushedBytes = 0;
+        long maxFlushedSequence = 0;
+        var committed = false;
 
-        await _gate.WaitAsync();
-        try
+        using (var snapshot = store.PinAllSnapshot())
         {
-            if (Volatile.Read(ref _disposed) != 0)
+            try
+            {
+                flushed.EnsureCapacity(snapshot.Segments.Count);
+                foreach (var ramSegment in snapshot.Segments)
+                {
+                    if (Volatile.Read(ref _disposed) != 0)
+                    {
+                        TryDeleteDirectory(dir);
+                        return false;
+                    }
+                    var fileName = FormattableString.Invariant($"part{ramSegment.Sequence:D8}.ts");
+                    var fullPath = Path.Combine(dir, fileName);
+                    var written = await _writeSegmentFile(fullPath, ramSegment, _disposeCts.Token);
+                    totalFlushedBytes += written;
+                    maxFlushedSequence = Math.Max(maxFlushedSequence, ramSegment.Sequence);
+                    flushed.Add(new Segment(
+                        fileName,
+                        ramSegment.StartSeconds,
+                        ramSegment.EndSeconds,
+                        ramSegment.StartPts90k,
+                        ramSegment.VideoPid,
+                        ramSegment.PmtPid));
+                }
+            }
+            catch (OperationCanceledException) when (Volatile.Read(ref _disposed) != 0)
             {
                 TryDeleteDirectory(dir);
-                return;
+                return false;
             }
-            _directory = dir;
-            _diskFallbackActive = true;
-            _storageReason = reason;
-            foreach (var seg in flushed)
-                _segments.Enqueue(seg);
-            if (_segments.Count > 0)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                var latest = flushed[^1];
-                Volatile.Write(ref _buffer, new BufferSnapshot(
-                    Stopwatch.GetTimestamp(),
-                    TimeSpan.FromSeconds(Math.Max(0, latest.End - _segments.Peek().Start)),
-                    Path.Combine(dir, latest.File),
-                    latest.End - latest.Start,
-                    RamSequence: null));
+                // Disk full or write error: roll back cleanly, delete partial files, and keep RAM history intact.
+                TryDeleteDirectory(dir);
+                _fallbackRetryNotBefore = Stopwatch.GetTimestamp() + FallbackRetryCooldownTicks;
+                Trace.WriteLine("Disk fallback flush failed; preserving RAM replay history: " + error.Message);
+                return false;
             }
+
+            await _gate.WaitAsync();
+            try
+            {
+                if (Volatile.Read(ref _disposed) != 0)
+                {
+                    TryDeleteDirectory(dir);
+                    return false;
+                }
+                _directory = dir;
+                _diskFallbackActive = true;
+                _storageReason = reason;
+                _activeStorage = ReplayBufferStorage.DiskFallback;
+                foreach (var seg in flushed)
+                    _segments.Enqueue(seg);
+                if (flushed.Count > 0)
+                {
+                    var latest = flushed[^1];
+                    Volatile.Write(ref _buffer, new BufferSnapshot(
+                        Stopwatch.GetTimestamp(),
+                        TimeSpan.FromSeconds(Math.Max(0, latest.End - _segments.Peek().Start)),
+                        Path.Combine(dir, latest.File),
+                        latest.End - latest.Start,
+                        RamSequence: null));
+                }
+                if (maxFlushedSequence > 0)
+                    store.EvictThrough(maxFlushedSequence);
+                Interlocked.Add(ref _tempDiskBytesWritten, totalFlushedBytes);
+                committed = true;
+            }
+            finally { _gate.Release(); }
         }
-        finally { _gate.Release(); }
+
+        if (!committed)
+            return false;
 
         store.SetStagingBudget(64L << 20);
         store.TrimPool();
         EmitNotice(ReplayBufferStorage.DiskFallback, reason);
-        _activeStorage = ReplayBufferStorage.DiskFallback;
+        return true;
     }
 
     private async Task WriteFallbackSegmentToDiskAsync(RamSegment ramSegment, RamSegmentStore store)
@@ -387,7 +470,17 @@ public sealed class ReplayRecorder : IAsyncDisposable
         long written;
         try
         {
-            written = await WriteSegmentFileAsync(fullPath, ramSegment);
+            written = await _writeSegmentFile(fullPath, ramSegment, _disposeCts.Token);
+        }
+        catch (OperationCanceledException) when (Volatile.Read(ref _disposed) != 0)
+        {
+            TryDeleteFile(fullPath);
+            return;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            TryDeleteFile(fullPath);
+            throw new CaptureException("Could not write fallback replay segment to disk. " + error.Message);
         }
         finally
         {
@@ -396,7 +489,13 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
         Interlocked.Add(ref _tempDiskBytesWritten, written);
 
-        var diskSegment = new Segment(fileName, ramSegment.StartSeconds, ramSegment.EndSeconds);
+        var diskSegment = new Segment(
+            fileName,
+            ramSegment.StartSeconds,
+            ramSegment.EndSeconds,
+            ramSegment.StartPts90k,
+            ramSegment.VideoPid,
+            ramSegment.PmtPid);
         List<string>? toDelete = null;
         await _gate.WaitAsync();
         try
@@ -429,20 +528,20 @@ public sealed class ReplayRecorder : IAsyncDisposable
         _ready.TrySetResult();
     }
 
-    private static async Task<long> WriteSegmentFileAsync(string path, RamSegment segment)
+    private static async Task<long> WriteSegmentFileAsync(string path, RamSegment segment, CancellationToken cancellationToken)
     {
         long written = 0;
         await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read,
             PooledBlockAllocator.DefaultBlockSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (!segment.StartsWithPat && segment.PsiHeader.Length > 0)
         {
-            await stream.WriteAsync(segment.PsiHeader);
+            await stream.WriteAsync(segment.PsiHeader, cancellationToken);
             written += segment.PsiHeader.Length;
         }
         for (var i = 0; i < segment.ChunkCount; i++)
         {
             var chunk = segment.GetChunk(i);
-            await stream.WriteAsync(chunk);
+            await stream.WriteAsync(chunk, cancellationToken);
             written += chunk.Length;
         }
         return written;
@@ -526,6 +625,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         string? manifestPath = null;
         string? diskDir = null;
         RamSegmentPin? ramPin = null;
+        var useFallbackPipe = false;
 
         await _gate.WaitAsync(cancellationToken);
         try
@@ -558,7 +658,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
                     _pinnedSegments[part.File] = _pinnedSegments.GetValueOrDefault(part.File) + 1;
                 _activeSaves++;
                 diskDir = _directory!;
-                manifestPath = Path.Combine(diskDir, $"clip-{Guid.NewGuid():N}.ffconcat");
+                useFallbackPipe = _diskFallbackActive;
+                if (!useFallbackPipe)
+                    manifestPath = Path.Combine(diskDir, $"clip-{Guid.NewGuid():N}.ffconcat");
             }
         }
         finally { _gate.Release(); }
@@ -566,7 +668,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         if (ramPin is not null)
             return await SaveFromRamAsync(ramPin, destination, outputPath, cancellationToken);
 
-        if (_diskFallbackActive)
+        if (useFallbackPipe)
             return await SaveFromDiskFallbackPipeAsync(selectedDisk!, diskDir!, destination, outputPath, cancellationToken);
 
         return await SaveFromDiskAsync(selectedDisk!, diskDir!, manifestPath!, destination, outputPath, cancellationToken);
@@ -583,7 +685,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
             temporaryClaimed = true;
 
             using var mux = _launchWithStdin(_ffmpeg, diskDir,
-                ["-hide_banner", "-loglevel", "error", "-y", "-xerror", "-f", "mpegts", "-i", "pipe:0",
+                ["-hide_banner", "-loglevel", "error", "-y", "-xerror", "-protocol_whitelist", "pipe,file",
+                "-f", "mpegts", "-i", "pipe:0",
                 "-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero",
                 "-movflags", "+faststart", "-f", "mp4", temporary]);
             if (OperatingSystem.IsWindows())
@@ -625,16 +728,24 @@ public sealed class ReplayRecorder : IAsyncDisposable
 
     private static async Task StreamDiskFilesToPipeAsync(List<Segment> selected, string diskDir, Stream stdin, CancellationToken cancellationToken)
     {
-        var buffer = GC.AllocateUninitializedArray<byte>(PooledBlockAllocator.DefaultBlockSize);
+        var buffer = ArrayPool<byte>.Shared.Rent(PooledBlockAllocator.DefaultBlockSize);
         try
         {
-            foreach (var part in selected)
+            for (var index = 0; index < selected.Count; index++)
             {
+                var part = selected[index];
                 await using var file = new FileStream(Path.Combine(diskDir, part.File), FileMode.Open, FileAccess.Read,
                     FileShare.Read | FileShare.Delete, PooledBlockAllocator.DefaultBlockSize,
                     FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+                if (index == 0 && part.StartPts90k >= 0 && part.VideoPid >= 0)
+                {
+                    await WriteStreamAlignedAsync(file, part.StartPts90k, part.VideoPid, part.PmtPid, stdin, cancellationToken);
+                    continue;
+                }
+
                 int read;
-                while ((read = await file.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+                while ((read = await file.ReadAsync(buffer.AsMemory(0, PooledBlockAllocator.DefaultBlockSize), cancellationToken)) > 0)
                     await stdin.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             }
             await stdin.FlushAsync(cancellationToken);
@@ -645,6 +756,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
         finally
         {
+            ArrayPool<byte>.Shared.Return(buffer);
             try { stdin.Close(); }
             catch (Exception error) when (error is IOException or ObjectDisposedException) { }
         }
@@ -662,7 +774,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
 
             var workDir = Path.GetDirectoryName(outputPath) ?? Environment.CurrentDirectory;
             using var mux = _launchWithStdin(_ffmpeg, workDir,
-                ["-hide_banner", "-loglevel", "error", "-y", "-xerror", "-f", "mpegts", "-i", "pipe:0",
+                ["-hide_banner", "-loglevel", "error", "-y", "-xerror", "-protocol_whitelist", "pipe,file",
+                "-f", "mpegts", "-i", "pipe:0",
                 "-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero",
                 "-movflags", "+faststart", "-f", "mp4", temporary]);
             if (OperatingSystem.IsWindows())
@@ -745,96 +858,127 @@ public sealed class ReplayRecorder : IAsyncDisposable
             return;
         }
 
-        const int packetSize = MpegTsSegmenter.PacketSize;
-        const long leadTolerance90k = 2_000; // ~22 ms (one 48 kHz AAC frame)
-        var outBuf = GC.AllocateUninitializedArray<byte>(PooledBlockAllocator.DefaultBlockSize);
-        var outUsed = 0;
-        var carry = new byte[packetSize];
-        var carryLen = 0;
-        var droppingPid = new HashSet<int>();
-        var alignedPid = new HashSet<int>();
-
-        async ValueTask FlushOutAsync()
-        {
-            if (outUsed > 0)
-            {
-                await stdin.WriteAsync(outBuf.AsMemory(0, outUsed), cancellationToken);
-                outUsed = 0;
-            }
-        }
-
-        bool ShouldKeepPacket(ReadOnlySpan<byte> pkt)
-        {
-            if (pkt[0] != 0x47)
-                return true;
-            var pid = ((pkt[1] & 0x1F) << 8) | pkt[2];
-            if (pid == 0 || pid == first.PmtPid || pid == first.VideoPid || pid == 0x11 || pid == 0x1FFF)
-                return true;
-            if (alignedPid.Contains(pid))
-                return true;
-
-            var pusi = (pkt[1] & 0x40) != 0;
-            if (!pusi)
-                return !droppingPid.Contains(pid);
-
-            if (MpegTsSegmenter.TryReadPacketPts90k(pkt, out var audioPts) &&
-                MpegTsSegmenter.PtsDelta90k(audioPts, first.StartPts90k) < -leadTolerance90k)
-            {
-                droppingPid.Add(pid);
-                return false;
-            }
-
-            droppingPid.Remove(pid);
-            alignedPid.Add(pid);
-            return true;
-        }
-
+        using var aligner = new FirstSegmentAudioAligner(first.StartPts90k, first.VideoPid, first.PmtPid);
         for (var c = 0; c < first.ChunkCount; c++)
+            await aligner.WriteChunkAsync(first.GetChunk(c), stdin, cancellationToken);
+        await aligner.FlushAsync(stdin, cancellationToken);
+    }
+
+    private static async Task WriteStreamAlignedAsync(Stream source, long startPts90k, int videoPid, int pmtPid,
+        Stream stdin, CancellationToken cancellationToken)
+    {
+        var readBuf = ArrayPool<byte>.Shared.Rent(PooledBlockAllocator.DefaultBlockSize);
+        try
         {
-            var chunk = first.GetChunk(c);
+            using var aligner = new FirstSegmentAudioAligner(startPts90k, videoPid, pmtPid);
+            int read;
+            while ((read = await source.ReadAsync(readBuf.AsMemory(0, PooledBlockAllocator.DefaultBlockSize), cancellationToken)) > 0)
+                await aligner.WriteChunkAsync(readBuf.AsMemory(0, read), stdin, cancellationToken);
+            await aligner.FlushAsync(stdin, cancellationToken);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(readBuf);
+        }
+    }
+
+    private sealed class FirstSegmentAudioAligner(long startPts90k, int videoPid, int pmtPid) : IDisposable
+    {
+        private const int PacketSize = MpegTsSegmenter.PacketSize;
+        private const long LeadTolerance90k = 2_000; // ~22 ms (one 48 kHz AAC frame)
+        private readonly byte[] _outBuf = ArrayPool<byte>.Shared.Rent(PooledBlockAllocator.DefaultBlockSize);
+        private readonly byte[] _carry = new byte[PacketSize];
+        private readonly HashSet<int> _alignedPid = [];
+        private int _outUsed;
+        private int _carryLen;
+        private bool _returned;
+
+        public async ValueTask WriteChunkAsync(ReadOnlyMemory<byte> chunk, Stream stdin, CancellationToken cancellationToken)
+        {
             var offset = 0;
-            if (carryLen > 0)
+            if (_carryLen > 0)
             {
-                var need = packetSize - carryLen;
+                var need = PacketSize - _carryLen;
                 if (chunk.Length < need)
                 {
-                    chunk.Span.CopyTo(carry.AsSpan(carryLen));
-                    carryLen += chunk.Length;
-                    continue;
+                    chunk.Span.CopyTo(_carry.AsSpan(_carryLen));
+                    _carryLen += chunk.Length;
+                    return;
                 }
-                chunk.Span[..need].CopyTo(carry.AsSpan(carryLen));
+                chunk.Span[..need].CopyTo(_carry.AsSpan(_carryLen));
                 offset = need;
-                carryLen = 0;
-                if (ShouldKeepPacket(carry))
+                _carryLen = 0;
+                if (ShouldKeepPacket(_carry))
                 {
-                    if (outUsed + packetSize > outBuf.Length)
-                        await FlushOutAsync();
-                    carry.CopyTo(outBuf, outUsed);
-                    outUsed += packetSize;
+                    if (_outUsed + PacketSize > PooledBlockAllocator.DefaultBlockSize)
+                        await FlushAsync(stdin, cancellationToken);
+                    _carry.CopyTo(_outBuf, _outUsed);
+                    _outUsed += PacketSize;
                 }
             }
 
-            while (offset + packetSize <= chunk.Length)
+            while (offset + PacketSize <= chunk.Length)
             {
-                if (ShouldKeepPacket(chunk.Span.Slice(offset, packetSize)))
+                if (ShouldKeepPacket(chunk.Span.Slice(offset, PacketSize)))
                 {
-                    if (outUsed + packetSize > outBuf.Length)
-                        await FlushOutAsync();
-                    chunk.Span.Slice(offset, packetSize).CopyTo(outBuf.AsSpan(outUsed, packetSize));
-                    outUsed += packetSize;
+                    if (_outUsed + PacketSize > PooledBlockAllocator.DefaultBlockSize)
+                        await FlushAsync(stdin, cancellationToken);
+                    chunk.Span.Slice(offset, PacketSize).CopyTo(_outBuf.AsSpan(_outUsed, PacketSize));
+                    _outUsed += PacketSize;
                 }
-                offset += packetSize;
+                offset += PacketSize;
             }
 
             var rem = chunk.Length - offset;
             if (rem > 0)
             {
-                chunk.Span[offset..].CopyTo(carry);
-                carryLen = rem;
+                chunk.Span[offset..].CopyTo(_carry);
+                _carryLen = rem;
             }
         }
 
-        await FlushOutAsync();
+        public async ValueTask FlushAsync(Stream stdin, CancellationToken cancellationToken)
+        {
+            if (_outUsed > 0)
+            {
+                await stdin.WriteAsync(_outBuf.AsMemory(0, _outUsed), cancellationToken);
+                _outUsed = 0;
+            }
+        }
+
+        private bool ShouldKeepPacket(ReadOnlySpan<byte> pkt)
+        {
+            if (pkt[0] != 0x47)
+                return true;
+            var pid = ((pkt[1] & 0x1F) << 8) | pkt[2];
+            if (pid == 0 || pid == pmtPid || pid == videoPid || pid == 0x11 || pid == 0x1FFF)
+                return true;
+            if (_alignedPid.Contains(pid))
+                return true;
+
+            // Drop orphan continuation packets (!pusi) before the first aligned PES start for this PID.
+            var pusi = (pkt[1] & 0x40) != 0;
+            if (!pusi)
+                return false;
+
+            if (MpegTsSegmenter.TryReadPacketPts90k(pkt, out var audioPts) &&
+                MpegTsSegmenter.PtsDelta90k(audioPts, startPts90k) < -LeadTolerance90k)
+            {
+                return false;
+            }
+
+            _alignedPid.Add(pid);
+            return true;
+        }
+
+        public void Dispose()
+        {
+            if (!_returned)
+            {
+                _returned = true;
+                ArrayPool<byte>.Shared.Return(_outBuf);
+            }
+        }
     }
 
     private async Task<string> SaveFromDiskAsync(List<Segment> selected, string diskDir, string manifestPath,
@@ -960,6 +1104,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
+        _disposeCts.Cancel();
         await TerminateAsync(_process);
         try { await _readSegments; }
         catch (Exception error) when (error is not OutOfMemoryException) { }
@@ -986,6 +1131,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
         finally { _gate.Release(); }
         _gate.Dispose();
+        _disposeCts.Dispose();
     }
 
     private static Process Launch(string executable, string directory, IEnumerable<string> arguments, bool stdout)
@@ -1067,7 +1213,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         return string.Join(Environment.NewLine, messages);
     }
 
-    internal sealed record Segment(string File, double Start, double End)
+    internal sealed record Segment(string File, double Start, double End, long StartPts90k = -1, int VideoPid = -1, int PmtPid = -1)
     {
         public static Segment Parse(string line)
         {

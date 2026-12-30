@@ -8,7 +8,7 @@ namespace RollClip.Core;
 public sealed class PooledBlockAllocator
 {
     public const int DefaultBlockSize = 65_536;
-    public const int DefaultMaxFreeBlocks = 512; // 32 MiB idle reuse ceiling
+    public const int DefaultMaxFreeBlocks = 1024; // 64 MiB idle reuse ceiling (covers 200 Mbps 2s GOP reuse)
 
     private readonly object _lock = new();
     private readonly Stack<byte[]> _free = new();
@@ -145,11 +145,15 @@ public sealed class RamSegment
     public int CopyToBuffer(ref byte[] destination, bool includePsiPrefix, int maxBytes = int.MaxValue)
     {
         var prefixLen = includePsiPrefix && !StartsWithPat ? PsiHeader.Length : 0;
-        var total = checked(prefixLen + (int)TotalBytes);
-        if (total > maxBytes)
+        if (TotalBytes < 0 || TotalBytes > (long)maxBytes - prefixLen)
             return 0;
+        var total = prefixLen + (int)TotalBytes;
         if (destination.Length < total)
-            destination = GC.AllocateUninitializedArray<byte>(Math.Min(maxBytes, Math.Max(total, destination.Length * 2)));
+        {
+            var doubled = (long)destination.Length * 2;
+            var targetLen = (int)Math.Min((long)maxBytes, Math.Max((long)total, doubled));
+            destination = GC.AllocateUninitializedArray<byte>(targetLen);
+        }
         var offset = 0;
         if (prefixLen > 0)
         {
@@ -249,15 +253,31 @@ public sealed class RamSegmentStore : IDisposable
     public byte[]? RentBlockForWriter()
     {
         Volatile.Write(ref _lastRentOom, 0);
+        List<byte[]>? toRelease = null;
         lock (_lock)
         {
             if (_disposed)
                 return null;
             while ((_heldBlocks + 1) * _pool.BlockSize > _budgetBytes)
             {
-                if (!EvictOldestUnpinnedLocked())
-                    return null;
+                if (!EvictOldestUnpinnedLocked(ref toRelease))
+                    break;
             }
+            if ((_heldBlocks + 1) * _pool.BlockSize > _budgetBytes)
+            {
+                // Return any evicted blocks outside the lock below, then fail budget check.
+                goto ReturnAndFail;
+            }
+            // Reserve the slot atomically so concurrent callers or ShrinkBudget cannot overshoot budget.
+            _heldBlocks++;
+            if (_heldBlocks > _peakHeldBlocks)
+                _peakHeldBlocks = _heldBlocks;
+        }
+
+        if (toRelease is not null)
+        {
+            foreach (var evicted in toRelease)
+                _pool.Return(evicted);
         }
 
         byte[] block;
@@ -268,21 +288,34 @@ public sealed class RamSegmentStore : IDisposable
         catch (OutOfMemoryException)
         {
             Volatile.Write(ref _lastRentOom, 1);
+            lock (_lock)
+                _heldBlocks = Math.Max(0, _heldBlocks - 1);
             return null;
         }
 
+        var disposedAfterRent = false;
         lock (_lock)
         {
             if (_disposed)
             {
-                _pool.Return(block);
-                return null;
+                _heldBlocks = Math.Max(0, _heldBlocks - 1);
+                disposedAfterRent = true;
             }
-            _heldBlocks++;
-            if (_heldBlocks > _peakHeldBlocks)
-                _peakHeldBlocks = _heldBlocks;
-            return block;
         }
+        if (disposedAfterRent)
+        {
+            _pool.Return(block);
+            return null;
+        }
+        return block;
+
+    ReturnAndFail:
+        if (toRelease is not null)
+        {
+            foreach (var evicted in toRelease)
+                _pool.Return(evicted);
+        }
+        return null;
     }
 
     public void ReturnUnusedWriterBlocks(List<byte[]> blocks)
@@ -414,29 +447,61 @@ public sealed class RamSegmentStore : IDisposable
     }
 
     /// <summary>
-    /// Detaches all currently buffered segments from RAM and returns them pinned so the caller can
-    /// flush them sequentially to disk during a safe memory-pressure fallback, freeing blocks immediately
-    /// as each segment is written.
+    /// Pins a non-destructive snapshot of all currently buffered segments so a memory-pressure
+    /// disk fallback can flush history while concurrent F8 saves, Auto-Kill scans, and screenshots
+    /// keep reading the live RAM ring uninterrupted. If the disk write fails, disposing the pin
+    /// leaves all buffered RAM history intact.
     /// </summary>
-    public RamSegmentPin DrainAllForFallback()
+    public RamSegmentPin PinAllSnapshot()
     {
-        RamSegment[] drained;
+        RamSegment[] snapshot;
         lock (_lock)
         {
-            drained = new RamSegment[_segments.Count];
+            if (_disposed || _segments.Count == 0)
+                return new RamSegmentPin(this, []);
+            snapshot = new RamSegment[_segments.Count];
             var i = 0;
-            while (_segments.First is { } node)
+            foreach (var seg in _segments)
             {
-                var seg = node.Value;
-                _segments.RemoveFirst();
-                _payloadBytes = Math.Max(0, _payloadBytes - seg.TotalBytes);
-                seg.Evicted = true;
                 seg.Pins++;
-                drained[i++] = seg;
+                snapshot[i++] = seg;
             }
         }
+        return new RamSegmentPin(this, snapshot);
+    }
+
+    /// <summary>
+    /// Evicts all segments with sequence &lt;= <paramref name="maxSequence"/> from the active RAM ring
+    /// once they have been durably committed to disk fallback. Any segment still pinned by an in-flight
+    /// consumer retains its pooled blocks safely until that consumer disposes its pin.
+    /// </summary>
+    public void EvictThrough(long maxSequence)
+    {
+        List<byte[]>? toRelease = null;
+        lock (_lock)
+        {
+            var node = _segments.First;
+            while (node is not null)
+            {
+                var next = node.Next;
+                var seg = node.Value;
+                if (seg.Sequence <= maxSequence)
+                {
+                    _segments.Remove(node);
+                    _payloadBytes = Math.Max(0, _payloadBytes - seg.TotalBytes);
+                    seg.Evicted = true;
+                    if (seg.Pins == 0 && !seg.Released)
+                        ReleaseLocked(seg, ref toRelease);
+                }
+                node = next;
+            }
+        }
+        if (toRelease is not null)
+        {
+            foreach (var block in toRelease)
+                _pool.Return(block);
+        }
         _pool.Trim();
-        return new RamSegmentPin(this, drained);
     }
 
     internal void Unpin(RamSegment[] segments)
@@ -497,18 +562,6 @@ public sealed class RamSegmentStore : IDisposable
             if (seg.Pins == 0 && !seg.Released)
                 ReleaseLocked(seg, ref toRelease);
         }
-    }
-
-    private bool EvictOldestUnpinnedLocked()
-    {
-        List<byte[]>? toRelease = null;
-        var evicted = EvictOldestUnpinnedLocked(ref toRelease);
-        if (toRelease is not null)
-        {
-            foreach (var block in toRelease)
-                _pool.Return(block);
-        }
-        return evicted;
     }
 
     private bool EvictOldestUnpinnedLocked(ref List<byte[]>? toRelease)
