@@ -1056,9 +1056,6 @@ public partial class MainWindow : Window
             if (CaptureStatus.Text != recStatus)
                 CaptureStatus.Text = recStatus;
             CaptureStatus.ToolTip = recStatus;
-            if (CaptureHint.Text != clock)
-                CaptureHint.Text = clock;
-            BufferTickBar.Progress = 1;
             UpdateHudStatus();
             return;
         }
@@ -1068,7 +1065,7 @@ public partial class MainWindow : Window
         {
             var available = Math.Min(_activeDefaultDuration, (int)Math.Floor(buffered?.TotalSeconds ?? 0));
             var hint = available > 0
-                ? T($"Son {available} saniyeyi kaydet", $"Save the last {available} seconds")
+                ? T($"Son {available} saniyeyi kaydet", available == 1 ? "Save the last second" : $"Save the last {available} seconds")
                 : T("Görüntü bekleniyor…", "Waiting for frames…");
             if (CaptureHint.Text != hint)
                 CaptureHint.Text = hint;
@@ -1559,10 +1556,10 @@ public partial class MainWindow : Window
 
     private void ApplyDynamicLanguageRefresh()
     {
-        UpdateCaptureActions();
         RefreshAuxKeyChoices();
         RefreshDisplays(SelectedDxgiOutputIndex);
         UpdateReplayKeyLabel();
+        UpdateCaptureActions();
         UpdateQualitySummary();
         RefreshCaptureStatus();
         RefreshArchiveControls();

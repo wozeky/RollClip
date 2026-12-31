@@ -565,7 +565,7 @@ public partial class MainWindow
         ArmButton.Visibility = _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
         SessionRecordButton.Visibility = _armed ? Visibility.Collapsed : Visibility.Visible;
         SaveReplayButton.Visibility = _armed ? Visibility.Visible : Visibility.Collapsed;
-        ClipDurationPanel.Visibility = InstantScreenshotButton.Visibility =
+        ClipDurationPanel.Visibility = ClipDetails.Visibility = InstantScreenshotButton.Visibility =
             _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
         ArmButton.Content = _armed ? T("Anlık tekrarı kapat", "Disable instant replay")
                                    : T("Anlık tekrarı aç", "Enable instant replay");
@@ -577,11 +577,15 @@ public partial class MainWindow
             : _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
             : (string)FindResource("Str_HomeHeroTitle");
         if (_sessionRecording)
+        {
             KillBadge.Text = "";
-        if (!_armed && !_sessionRecording)
+            CaptureHint.Text = T("Durdurduğunda kayıt arşivine kaydedilir.",
+                "Your recording will be saved to the library when you stop.");
+        }
+        else if (!_armed)
             CaptureHint.Text = _settings.EditorOnly
                 ? T("Kayıt için ayarlardan editör modunu kapat.", "Turn off editor-only mode in Settings to record.")
-                : T("Son anları klip olarak sakla veya şimdiden itibaren kaydet.",
+                : T("Son anları klip olarak sakla veya şimdi kayda başla.",
                     "Save recent moments as clips or record from now on.");
         SaveReplayButton.Tag = _armed && !_hotkeyRegistered ? "Unavailable" : null;
         if (_armed && !_hotkeyRegistered)

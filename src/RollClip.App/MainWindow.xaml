@@ -186,6 +186,9 @@
       <Style TargetType="Ellipse">
        <Setter Property="Fill" Value="#3CFFFFFF"/>
        <Style.Triggers>
+        <DataTrigger Binding="{Binding Visibility, ElementName=ArmButton}" Value="Collapsed">
+         <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
+        </DataTrigger>
         <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
          <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
         </DataTrigger>
@@ -492,7 +495,7 @@
      </StackPanel>
 
      <!-- Single-Line Technical Telemetry + Auto-Upload Capsule -->
-     <local:ChromeGlass Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+     <local:ChromeGlass x:Name="ClipDetails" Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
                         HorizontalAlignment="Center" Width="560" Margin="0,14,0,0" local:MotionCraft.EnableTilt="True">
       <Grid Margin="16,8">
        <Grid.ColumnDefinitions>

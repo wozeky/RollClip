@@ -206,12 +206,12 @@ public partial class MainWindow
             SetReplayArmed(false);
             SetSessionRecordingState(true);
             if (ArmButton.IsVisible || SaveReplayButton.IsVisible || ReplayLength.IsVisible ||
-                InstantScreenshotButton.IsVisible || !DropMarkerButton.IsEnabled || !SessionRecordButton.IsVisible ||
+                InstantScreenshotButton.IsVisible || AutoUpload.IsVisible || !DropMarkerButton.IsEnabled || !SessionRecordButton.IsVisible ||
                 CanAnimateInterface || HomeGlow.HasAnimatedProperties)
                 throw new InvalidOperationException("Unexpected full recording actions or active background motion.");
             ExportPng("full-recording");
             SetSessionRecordingState(false);
-            if (!ReplayLength.IsVisible || !ReplayLength.IsEnabled || !ArmButton.IsVisible || !SessionRecordButton.IsVisible)
+            if (!AutoUpload.IsVisible || !ReplayLength.IsVisible || !ReplayLength.IsEnabled || !ArmButton.IsVisible || !SessionRecordButton.IsVisible)
                 throw new InvalidOperationException("Leaving recording did not restore both capture choices.");
             AutoUpload.IsChecked = false;
             VerifySwitch(ArmButton, "ArmTrack", "Led", false);
@@ -424,6 +424,13 @@ public partial class MainWindow
             LanguageChoice.SelectedIndex = 1;
             if (!SaveSettings() || _settings.English || !Equals(FindResource("Str_Settings"), "Ayarlar"))
                 throw new InvalidOperationException("Switching to Turkish in Settings did not apply.");
+            ShowPanel("home");
+            if (!Equals(ArmButton.Content, FindResource("Str_StartCapture")) ||
+                !Equals(SessionRecordButton.Content, FindResource("Str_FullSessionRec")) ||
+                !Equals(HomeHeroTitle.Text, FindResource("Str_HomeHeroTitle")))
+                throw new InvalidOperationException("Capture actions did not switch to Turkish.");
+            ExportPng("home-tr");
+            ShowPanel("settings");
             LanguageChoice.SelectedIndex = 0;
             if (!SaveSettings() || !_settings.English || !Equals(FindResource("Str_Settings"), "Settings"))
                 throw new InvalidOperationException("Switching back to English in Settings did not apply.");
