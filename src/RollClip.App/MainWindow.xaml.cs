@@ -348,9 +348,6 @@ public partial class MainWindow : Window
         if (!ReplayLength.IsVisible || DurationPillHost.ActualWidth <= 0 || ReplayLength.ActualWidth <= 0)
             return;
 
-        if (ReplayLength.Template.FindName("DurationScroll", ReplayLength) is System.Windows.Controls.ScrollViewer scroll)
-            scroll.ScrollToVerticalOffset(36.0 * index);
-
         double centerX;
         if (ReplayLength.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement container && container.ActualWidth > 0)
             centerX = container.TranslatePoint(new Point(container.ActualWidth / 2.0, 0), DurationPillHost).X;
@@ -724,12 +721,15 @@ public partial class MainWindow : Window
         bool locked = _settings.EditorOnly;
         ArmButton.IsEnabled = !locked && !_captureBusy && !_recovering && !_sessionRecording;
         SessionRecordButton.IsEnabled = !locked && !_captureBusy && !_recovering && !_armed;
-        CaptureTarget.IsEnabled = ChooseCaptureWindow.IsEnabled = !locked;
+        SyncSourceAvailability();
         if (locked) CaptureTarget.ItemsSource = null;
         if (!_armed && !_sessionRecording)
         {
             CaptureStatus.Text = locked ? T("Yalnızca editör", "Editor only") : T("Yakalama kapalı", "Capture off");
-            ArmButton.ToolTip = locked ? T("Ayarlar → Kayıt → Yalnızca editör", "Settings → Capture → Editor only") : null;
+            if (locked)
+                ArmButton.ToolTip = T("Ayarlar → Kayıt → Yalnızca editör", "Settings → Capture → Editor only");
+            else
+                ArmButton.ClearValue(FrameworkElement.ToolTipProperty);
         }
     }
 
@@ -1061,15 +1061,6 @@ public partial class MainWindow : Window
         }
 
         var buffered = _armed ? _capture?.BufferedDuration : null;
-        if (_armed)
-        {
-            var available = Math.Min(_activeDefaultDuration, (int)Math.Floor(buffered?.TotalSeconds ?? 0));
-            var hint = available > 0
-                ? T($"Son {available} saniyeyi kaydet", available == 1 ? "Save the last second" : $"Save the last {available} seconds")
-                : T("Görüntü bekleniyor…", "Waiting for frames…");
-            if (CaptureHint.Text != hint)
-                CaptureHint.Text = hint;
-        }
         string bufferInfo = "";
         if (_armed && _capture is { } activeCapture)
         {
@@ -1109,6 +1100,7 @@ public partial class MainWindow : Window
     private void SetCaptureBusy(bool busy)
     {
         _captureBusy = busy;
+        SyncSourceAvailability();
         if (busy)
         {
             StopGalleryPreview();
@@ -1397,7 +1389,7 @@ public partial class MainWindow : Window
     private bool SaveSettings()
     {
         var lockCapture = EditorOnly.IsChecked == true;
-        if (lockCapture && (_armed || _captureBusy))
+        if (lockCapture && (_armed || _sessionRecording || _captureBusy))
         {
             ShowErrorFeedback(T("Önce kaydı durdur.", "Stop capture first."), EditorOnly);
             return false;

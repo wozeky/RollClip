@@ -180,8 +180,10 @@ public partial class MainWindow
 
         if (liveGlassActive)
         {
-            FallbackBackdropLayer.Visibility = Visibility.Collapsed;
-            FallbackBackdropLayer.Opacity = 0.0;
+            // Keep the blue waves visible over busy desktops in the frosted preset.
+            bool frosted = _settings.GlassStyle == GlassStyleProfile.Frosted;
+            FallbackBackdropLayer.Visibility = frosted ? Visibility.Visible : Visibility.Collapsed;
+            FallbackBackdropLayer.Opacity = frosted ? 0.68 : 0.0;
             GlassTintVeil.Opacity = profile.VeilOpacity;
             GlassTopSheen.Opacity = _settings.GlassStyle == GlassStyleProfile.Crystal ? 0.90 : 0.70;
         }
@@ -211,7 +213,7 @@ public partial class MainWindow
             // Smoke tests or WARP/unsupported GPU fallback: full sculptural obsidian substrate.
             FallbackBackdropLayer.Visibility = Visibility.Visible;
             FallbackBackdropLayer.Opacity = 1.0;
-            GlassTintVeil.Opacity = 0.34;
+            GlassTintVeil.Opacity = 0.13;
             GlassTopSheen.Opacity = 0.65;
         }
 

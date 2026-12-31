@@ -33,10 +33,10 @@
  <sys:String x:Key="Str_Capture">Kayıt</sys:String>
  <sys:String x:Key="Str_CaptureOff">Kayıt kapalı</sys:String>
  <sys:String x:Key="Str_StartCapture">Anlık tekrarı aç</sys:String>
- <sys:String x:Key="Str_SaveReplayAction">Klip kaydet</sys:String>
+ <sys:String x:Key="Str_SaveReplayAction">KLİP AL</sys:String>
  <sys:String x:Key="Str_SaveReplayTip">Son klibi MP4 olarak kaydet</sys:String>
  <sys:String x:Key="Str_SaveReplayAria">Klip al · F8</sys:String>
- <sys:String x:Key="Str_ReplaySpecLabel">TEKRAR TUŞU</sys:String>
+ <sys:String x:Key="Str_ReplaySpecLabel">Klip tuşu</sys:String>
  <sys:String x:Key="Str_Sharing">Paylaşım</sys:String>
  <sys:String x:Key="Str_AutoUpload">Otomatik yükle</sys:String>
  <sys:String x:Key="Str_AutoUploadTip">Yeni klipleri seçili servise yükler ve MP4 pano modunu kapatır.</sys:String>
@@ -243,8 +243,8 @@
  <!-- Editorial & Monochrome Glass Labels -->
  <sys:String x:Key="Str_HomeHeroTitle">Anı yakala.</sys:String>
  <sys:String x:Key="Str_NavArchive">Arşiv</sys:String>
- <sys:String x:Key="Str_MicroCapture">KAYIT</sys:String>
- <sys:String x:Key="Str_MicroShare">PAYLAŞ</sys:String>
+ <sys:String x:Key="Str_MicroCapture">Anlık tekrar</sys:String>
+ <sys:String x:Key="Str_MicroShare">Paylaş</sys:String>
  <sys:String x:Key="Str_SettingsTabArchive">ARŞİV VE SİSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB HEDEF</sys:String>
  <sys:String x:Key="Str_TrimRange">KIRPMA</sys:String>
@@ -273,7 +273,7 @@
  <sys:String x:Key="Str_ClearCuts">Kesimleri temizle</sys:String>
  <sys:String x:Key="Str_ScanAudioSpikes">Ses zirveleri (tümü)</sys:String>
 
- <sys:String x:Key="Str_FullSessionRec">Tam kaydı başlat</sys:String>
+ <sys:String x:Key="Str_FullSessionRec">Tam kayıt</sys:String>
  <sys:String x:Key="Str_FullSessionRecTip">Çökme korumalı tam oturum MP4 kaydını başlat veya durdur</sys:String>
  <sys:String x:Key="Str_DropMarker">Anı işaretle</sys:String>
  <sys:String x:Key="Str_DropMarkerTip">Aktif kayda canlı zaman çizelgesi işareti ekle</sys:String>

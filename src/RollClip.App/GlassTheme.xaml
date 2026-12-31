@@ -31,7 +31,7 @@
  <!-- Switch Brushes (SolidColorBrush keys preserved for UI verification) -->
  <SolidColorBrush x:Key="SwitchOffBrush" Color="#28101420" po:Freeze="True"/>
  <SolidColorBrush x:Key="SwitchOnBrush" Color="#FFFFFF" po:Freeze="True"/>
- <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#F04444" po:Freeze="True"/>
+ <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#70DDB0" po:Freeze="True"/>
  <SolidColorBrush x:Key="SwitchRimBrush" Color="#68FFFFFF" po:Freeze="True"/>
 
  <!-- Multi-Stop Diagonal Specular Hairline Glass Rims (bright TL & BR, quiet mids) -->
@@ -522,7 +522,12 @@
     <ControlTemplate TargetType="Button">
      <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
       <Border x:Name="OuterHalo" CornerRadius="42" Background="#00FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1">
-       <Border x:Name="Keycap" Background="#FFFFFF" CornerRadius="41" Margin="1.5">
+       <Border x:Name="Keycap" CornerRadius="41" Margin="1.5">
+        <Border.Background>
+         <RadialGradientBrush Center=".4,.2" GradientOrigin=".4,.2" RadiusX=".82" RadiusY=".85">
+          <GradientStop Color="#FFFFFF"/><GradientStop Color="#EDF3FF" Offset=".72"/><GradientStop Color="#C6D6EB" Offset="1"/>
+         </RadialGradientBrush>
+        </Border.Background>
         <Grid>
          <Border x:Name="HoverSheen" CornerRadius="41" Background="#14000000" Opacity="0" IsHitTestVisible="False"/>
          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -550,7 +555,7 @@
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter TargetName="Keycap" Property="Background" Value="#DCE4E7ED"/>
+       <Setter TargetName="Keycap" Property="Opacity" Value="0.86"/>
        <Setter TargetName="OuterHalo" Property="BorderBrush" Value="#24FFFFFF"/>
        <Setter Property="Foreground" Value="#262930"/>
       </Trigger>
@@ -560,12 +565,11 @@
   </Setter>
  </Style>
 
- <!-- Instant replay toggle -->
+ <!-- Left Metaball Glass Circle (ArmButton, preserves ArmTrack + Led smoke contract) -->
  <Style x:Key="ArmSwitch" TargetType="Button">
-  <Setter Property="FontSize" Value="14"/>
-  <Setter Property="Foreground" Value="#FFFFFF"/>
-  <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
-  <Setter Property="FontWeight" Value="SemiBold"/>
+  <Setter Property="Width" Value="64"/>
+  <Setter Property="Height" Value="64"/>
+  <Setter Property="MinHeight" Value="64"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
   <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
@@ -575,30 +579,33 @@
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid RenderTransformOrigin="0.5,0.5">
-      <Border x:Name="OuterFace" CornerRadius="22" Background="{StaticResource ButtonFace}"
+      <Border x:Name="OuterFace" CornerRadius="32" Background="#26060C17"
               BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
        <Grid>
-        <Border CornerRadius="21" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-        <Border CornerRadius="21" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
-        <Border x:Name="Hover" CornerRadius="22" Background="#1AFFFFFF" Opacity="0" IsHitTestVisible="False"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-         <ContentPresenter VerticalAlignment="Center"/>
-         <Border x:Name="ArmTrack" Width="28" Height="14" CornerRadius="7" Margin="10,0,0,0"
+        <Border CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
+        <Border CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
+        <Border x:Name="Hover" CornerRadius="32" Background="#1AFFFFFF" Opacity="0" IsHitTestVisible="False"/>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+         <Border Width="22" Height="22" CornerRadius="11" BorderBrush="#72FFFFFF" BorderThickness="1.3" Background="#10FFFFFF">
+          <Ellipse x:Name="CoreDot" Width="8" Height="8" Fill="#8A8A94" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+         </Border>
+         <Border x:Name="ArmTrack" Width="28" Height="10" CornerRadius="5" Margin="0,5,0,0"
                  Background="{StaticResource SwitchOffBrush}" BorderBrush="#3CFFFFFF" BorderThickness="1">
-          <Ellipse x:Name="Led" Width="9" Height="9" Fill="#A1A1AA" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1.5,0"/>
+          <Ellipse x:Name="Led" Width="6" Height="6" Fill="#A1A1AA" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1.5,0"/>
          </Border>
         </StackPanel>
        </Grid>
       </Border>
-      <Border x:Name="FocusRing" CornerRadius="23" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
-      <Border x:Name="PointerGlint" CornerRadius="22" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="Tag" Value="Armed">
-       <Setter TargetName="OuterFace" Property="Background" Value="#2AF04444"/>
-       <Setter TargetName="OuterFace" Property="BorderBrush" Value="#B8F04444"/>
+       <Setter TargetName="OuterFace" Property="Background" Value="#142CC394"/>
+       <Setter TargetName="OuterFace" Property="BorderBrush" Value="#87B6FFDA"/>
+       <Setter TargetName="CoreDot" Property="Fill" Value="#B8FFE1"/>
        <Setter TargetName="ArmTrack" Property="Background" Value="{StaticResource ArmSwitchOnBrush}"/>
-       <Setter TargetName="ArmTrack" Property="BorderBrush" Value="#FFF04444"/>
+       <Setter TargetName="ArmTrack" Property="BorderBrush" Value="#91ECCB"/>
        <Setter TargetName="Led" Property="HorizontalAlignment" Value="Right"/>
        <Setter TargetName="Led" Property="Fill" Value="#FFFFFF"/>
       </Trigger>

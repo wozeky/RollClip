@@ -561,19 +561,21 @@ public partial class MainWindow
 
     private void UpdateCaptureActions()
     {
-        // Only offer a mode change after the current capture has been stopped.
-        ArmButton.Visibility = _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
-        SessionRecordButton.Visibility = _armed ? Visibility.Collapsed : Visibility.Visible;
-        SaveReplayButton.Visibility = _armed ? Visibility.Visible : Visibility.Collapsed;
-        ClipDurationPanel.Visibility = ClipDetails.Visibility = InstantScreenshotButton.Visibility =
-            _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
+        ReplayControls.Visibility = ClipDurationPanel.Visibility = ClipDetails.Visibility =
+            InstantScreenshotButton.Visibility = _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
+        CaptureHint.Visibility = _sessionRecording || _settings.EditorOnly ? Visibility.Visible : Visibility.Collapsed;
+        SyncSourceAvailability();
         ArmButton.Content = _armed ? T("Anlık tekrarı kapat", "Disable instant replay")
                                    : T("Anlık tekrarı aç", "Enable instant replay");
         SessionRecordButton.Content = _sessionRecording
-            ? T("■  Kaydı durdur", "■  Stop recording")
-            : T("Tam kaydı başlat", "Start full recording");
+            ? T("Kaydı durdur", "Stop recording")
+            : (string)FindResource("Str_FullSessionRec");
+        SessionRecordButton.ToolTip = _armed
+            ? T("Önce soldaki düğmeden anlık tekrarı kapat.", "Turn off instant replay on the left first.")
+            : (string)FindResource("Str_FullSessionRecTip");
+        SaveReplayButton.ToolTip = _armed ? (string)FindResource("Str_SaveReplayTip")
+            : T("Önce soldaki düğmeden anlık tekrarı aç.", "Enable instant replay on the left first.");
         HomeHeroTitle.Text = _sessionRecording ? T("Tam kayıt sürüyor", "Recording in progress")
-            : _armed ? T("Anlık tekrar açık", "Instant replay is on")
             : _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
             : (string)FindResource("Str_HomeHeroTitle");
         if (_sessionRecording)
@@ -582,14 +584,19 @@ public partial class MainWindow
             CaptureHint.Text = T("Durdurduğunda kayıt arşivine kaydedilir.",
                 "Your recording will be saved to the library when you stop.");
         }
-        else if (!_armed)
-            CaptureHint.Text = _settings.EditorOnly
-                ? T("Kayıt için ayarlardan editör modunu kapat.", "Turn off editor-only mode in Settings to record.")
-                : T("Son anları klip olarak sakla veya şimdi kayda başla.",
-                    "Save recent moments as clips or record from now on.");
-        SaveReplayButton.Tag = _armed && !_hotkeyRegistered ? "Unavailable" : null;
+        else if (_settings.EditorOnly)
+            CaptureHint.Text = T("Kayıt için ayarlardan editör modunu kapat.", "Turn off editor-only mode in Settings to record.");
         if (_armed && !_hotkeyRegistered)
+        {
+            SaveReplayButton.Content = "↓";
             System.Windows.Automation.AutomationProperties.SetName(SaveReplayButton, T("Klip kaydet", "Save clip"));
+        }
+    }
+
+    private void SyncSourceAvailability()
+    {
+        CaptureTarget.IsEnabled = ChooseCaptureWindow.IsEnabled =
+            !_settings.EditorOnly && !_captureBusy && !_armed && !_sessionRecording;
     }
 
     private string? ResolveFriendlyGameLabel(string? profileLabel, nint window)
