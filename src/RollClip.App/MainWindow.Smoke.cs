@@ -169,6 +169,12 @@ public partial class MainWindow
             UpdateLayout();
             if (!LiquidGlassEffect.IsShaderReady)
                 throw new InvalidOperationException("Liquid glass pixel shader failed to compile: " + LiquidGlassEffect.ShaderCompileError);
+            if (_settings.GlassStyle != GlassStyleProfile.Frosted || !CaptureActions.CrystalAccent ||
+                !ArmButton.IsVisible || !SessionRecordButton.IsVisible || !SaveReplayButton.IsVisible || SaveReplayButton.IsEnabled)
+                throw new InvalidOperationException("Expected both capture choices and frosted glass on first run.");
+            if (!CaptureActions.IsAncestorOf(ArmButton) || !CaptureActions.IsAncestorOf(SaveReplayButton) ||
+                !CaptureActions.IsAncestorOf(QuickUploadButton))
+                throw new InvalidOperationException("The glass surface must receive pointer events across all three controls.");
             ExportPng("");
             void VerifySwitch(System.Windows.Controls.Control control, string name, string knobName, bool on)
             {
@@ -196,8 +202,24 @@ public partial class MainWindow
             AutoUpload.IsChecked = true;
             VerifySwitch(ArmButton, "ArmTrack", "Led", true);
             VerifySwitch(AutoUpload, "Track", "Knob", true);
+            if (SessionRecordButton.IsEnabled || !SessionRecordButton.IsVisible || CaptureTarget.IsEnabled || !SaveReplayButton.IsVisible || !SaveReplayButton.IsEnabled ||
+                !InstantScreenshotButton.IsEnabled || !DropMarkerButton.IsEnabled || ReplayLength.IsEnabled)
+                throw new InvalidOperationException("Unexpected instant replay actions.");
+            var fillBeforeLayout = BufferTickBar.Progress;
+            UpdateDurationPill();
+            if (BufferTickBar.Progress != fillBeforeLayout)
+                throw new InvalidOperationException("Layout replaced live buffer progress with the selected duration.");
             ExportPng("switches-on");
             SetReplayArmed(false);
+            SetSessionRecordingState(true);
+            if (CaptureTarget.IsEnabled || ArmButton.IsVisible || SaveReplayButton.IsVisible || ReplayLength.IsVisible ||
+                InstantScreenshotButton.IsVisible || AutoUpload.IsVisible || !DropMarkerButton.IsEnabled || !SessionRecordButton.IsVisible ||
+                CanAnimateInterface || HomeGlow.HasAnimatedProperties)
+                throw new InvalidOperationException("Unexpected full recording actions or active background motion.");
+            ExportPng("full-recording");
+            SetSessionRecordingState(false);
+            if (!CaptureTarget.IsEnabled || !AutoUpload.IsVisible || !ReplayLength.IsVisible || !ReplayLength.IsEnabled || !ArmButton.IsVisible || !SessionRecordButton.IsVisible)
+                throw new InvalidOperationException("Leaving recording did not restore both capture choices.");
             AutoUpload.IsChecked = false;
             VerifySwitch(ArmButton, "ArmTrack", "Led", false);
             VerifySwitch(AutoUpload, "Track", "Knob", false);
@@ -308,6 +330,18 @@ public partial class MainWindow
             if (!ProviderChoice.IsVisible || !MotionEnabled.IsVisible || !RecordingQualityChoice.IsVisible
                 || !ReplayKeyChoice.IsVisible || SettingsPanel.HasAnimatedProperties || SettingsPanel.RenderTransform.HasAnimatedProperties)
                 throw new InvalidOperationException("Settings navigation failed.");
+            MarkerKeyChoice.SelectedIndex = 3; // F8 belongs to replay.
+            if (SaveSettings())
+                throw new InvalidOperationException("A marker key shadowed the replay key.");
+            MarkerKeyChoice.SelectedIndex = 2;
+            ScreenshotKeyChoice.SelectedIndex = 2; // Both F7.
+            if (SaveSettings())
+                throw new InvalidOperationException("A screenshot key shadowed the marker key.");
+            MarkerKeyChoice.SelectedIndex = ScreenshotKeyChoice.SelectedIndex = 0;
+            if (!SaveSettings() || _settings.MarkerKey != 0 || _settings.ScreenshotKey != 0)
+                throw new InvalidOperationException("Disabled shortcuts must not collide.");
+            MarkerKeyChoice.SelectedIndex = 2;
+            ScreenshotKeyChoice.SelectedIndex = 5;
             ReplayKeyChoice.SelectedIndex = 3; // F9
             RecordingQualityChoice.SelectedIndex = (int)RecordingQuality.Custom;
             CustomResolutionChoice.SelectedIndex = (int)RecordingResolution.P1440;
@@ -406,9 +440,34 @@ public partial class MainWindow
                 throw new InvalidOperationException("Clip clipboard and transition settings did not persist.");
             if (!_settings.English || LanguageChoice.SelectedIndex != 0)
                 throw new InvalidOperationException("English must be the default language.");
+            ReplayKeyChoice.SelectedIndex = 2;
+            RecordingQualityChoice.SelectedIndex = 0;
             LanguageChoice.SelectedIndex = 1;
             if (!SaveSettings() || _settings.English || !Equals(FindResource("Str_Settings"), "Ayarlar"))
                 throw new InvalidOperationException("Switching to Turkish in Settings did not apply.");
+            ShowPanel("home");
+            if (!Equals(ArmButton.Content, FindResource("Str_StartCapture")) ||
+                !Equals(SessionRecordButton.Content, FindResource("Str_FullSessionRec")) ||
+                !Equals(HomeHeroTitle.Text, FindResource("Str_HomeHeroTitle")))
+                throw new InvalidOperationException("Capture actions did not switch to Turkish.");
+            DismissToast();
+            StatusMessage.Text = "";
+            CaptureTarget.ItemsSource = new[] { new WindowsCapture.CaptureWindow(0, "Counter-Strike 2") };
+            CaptureTarget.SelectedIndex = 0;
+            UpdateLayout();
+            if (CaptureTarget.Text != "Counter-Strike 2" || SaveReplayButton.Content as string != "F8")
+                throw new InvalidOperationException("The home screen must show only the window title and the selected shortcut.");
+            var originalLength = ReplayLength.SelectedIndex;
+            ReplayLength.SelectedItem = 120;
+            ExportPng("home-tr", 1000, 700);
+            ReplayLength.SelectedIndex = originalLength;
+            EditorOnly.IsChecked = true;
+            await ToggleSessionRecordAsync();
+            if (_settings.EditorOnly || _sessionRecording || !StatusMessage.Text.Contains("Yalnızca editör"))
+                throw new InvalidOperationException("Pending editor-only mode must prevent starting a new session.");
+            EditorOnly.IsChecked = false;
+            CaptureTarget.ItemsSource = null;
+            ShowPanel("settings");
             LanguageChoice.SelectedIndex = 0;
             if (!SaveSettings() || !_settings.English || !Equals(FindResource("Str_Settings"), "Settings"))
                 throw new InvalidOperationException("Switching back to English in Settings did not apply.");

@@ -32,11 +32,11 @@
  <sys:String x:Key="Str_DurationUnit">SEC</sys:String>
  <sys:String x:Key="Str_Capture">Capture</sys:String>
  <sys:String x:Key="Str_CaptureOff">Capture off</sys:String>
- <sys:String x:Key="Str_StartCapture">Start capture</sys:String>
+ <sys:String x:Key="Str_StartCapture">Enable instant replay</sys:String>
  <sys:String x:Key="Str_SaveReplayAction">SAVE CLIP</sys:String>
  <sys:String x:Key="Str_SaveReplayTip">Save replay as MP4</sys:String>
  <sys:String x:Key="Str_SaveReplayAria">Save clip · F8</sys:String>
- <sys:String x:Key="Str_ReplaySpecLabel">REPLAY KEY</sys:String>
+ <sys:String x:Key="Str_ReplaySpecLabel">Clip key</sys:String>
  <sys:String x:Key="Str_Sharing">Sharing</sys:String>
  <sys:String x:Key="Str_AutoUpload">Auto-upload</sys:String>
  <sys:String x:Key="Str_AutoUploadTip">Uploads new clips to the selected service and turns off MP4 clipboard mode.</sys:String>
@@ -243,8 +243,8 @@
  <!-- Editorial & Monochrome Glass Labels -->
  <sys:String x:Key="Str_HomeHeroTitle">Capture the moment.</sys:String>
  <sys:String x:Key="Str_NavArchive">Library</sys:String>
- <sys:String x:Key="Str_MicroCapture">RECORD</sys:String>
- <sys:String x:Key="Str_MicroShare">SHARE</sys:String>
+ <sys:String x:Key="Str_MicroCapture">Instant replay</sys:String>
+ <sys:String x:Key="Str_MicroShare">Share</sys:String>
  <sys:String x:Key="Str_SettingsTabArchive">BACKUP &amp; SYSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">19 MB TARGET</sys:String>
  <sys:String x:Key="Str_TrimRange">TRIM</sys:String>
@@ -273,11 +273,11 @@
  <sys:String x:Key="Str_ClearCuts">Clear cuts</sys:String>
  <sys:String x:Key="Str_ScanAudioSpikes">Audio spikes (any)</sys:String>
 
- <sys:String x:Key="Str_FullSessionRec">Full rec</sys:String>
+ <sys:String x:Key="Str_FullSessionRec">Full recording</sys:String>
  <sys:String x:Key="Str_FullSessionRecTip">Start or stop crash-safe full-session MP4 recording</sys:String>
- <sys:String x:Key="Str_DropMarker">Marker</sys:String>
+ <sys:String x:Key="Str_DropMarker">Mark moment</sys:String>
  <sys:String x:Key="Str_DropMarkerTip">Drop a live timeline bookmark on the active recording</sys:String>
- <sys:String x:Key="Str_InstantScreenshot">PNG</sys:String>
+ <sys:String x:Key="Str_InstantScreenshot">Screenshot</sys:String>
  <sys:String x:Key="Str_InstantScreenshotTip">Capture an instant PNG screenshot from the live replay buffer</sys:String>
 
  <sys:String x:Key="Str_DxgiDisplayLabel">DXGI display output</sys:String>

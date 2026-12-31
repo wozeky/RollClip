@@ -126,7 +126,7 @@ public partial class MainWindow
                 _markerHotkeyRegistered = RegisterHotKey(source.Handle, MarkerHotkey, 0x4000, (uint)vk);
         }
 
-        if (_settings.ScreenshotKey is >= 6 and <= 12)
+        if (_armed && !_sessionRecording && _settings.ScreenshotKey is >= 6 and <= 12)
         {
             var vk = 0x70 + _settings.ScreenshotKey - 1;
             if (usedVks.Add(vk))
@@ -471,6 +471,12 @@ public partial class MainWindow
             return;
         }
 
+        if (EditorOnly.IsChecked == true)
+        {
+            StatusMessage.Text = T("Önce Yalnızca editör ayarını kaydet veya kaldır.", "Save or uncheck Editor only first.");
+            return;
+        }
+
         if (CaptureTarget.SelectedItem is not WindowsCapture.CaptureWindow target)
         {
             ShowErrorFeedback(T("Oyun yakalama bölümünden bir pencere seçin.", "Select a game window to capture first."), CaptureTarget);
@@ -548,7 +554,7 @@ public partial class MainWindow
         ArmButton.IsEnabled = !recording && !_captureBusy && !_settings.EditorOnly;
         DropMarkerButton.IsEnabled = (recording || _armed) && !_captureBusy;
         InstantScreenshotButton.IsEnabled = _armed && !recording && !_captureBusy && !_screenshotBusy;
-        UpdateSessionRecordButtonLabel();
+        UpdateCaptureActions();
         RegisterAuxHotkeys(recording || _armed);
         SyncLiveServices(recording || _armed);
         if (recording)
@@ -559,20 +565,46 @@ public partial class MainWindow
         UpdateInterfaceMotion();
     }
 
-    private void UpdateSessionRecordButtonLabel()
+    private void UpdateCaptureActions()
     {
-        if (SessionRecordButton is null)
-            return;
+        ReplayControls.Visibility = ClipDurationPanel.Visibility = ClipDetails.Visibility =
+            InstantScreenshotButton.Visibility = _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
+        CaptureHint.Visibility = _sessionRecording || _settings.EditorOnly ? Visibility.Visible : Visibility.Collapsed;
+        SyncSourceAvailability();
+        ArmButton.Content = _armed ? T("Anlık tekrarı kapat", "Disable instant replay")
+                                   : T("Anlık tekrarı aç", "Enable instant replay");
+        SessionRecordButton.Content = _sessionRecording
+            ? T("Kaydı durdur", "Stop recording")
+            : (string)FindResource("Str_FullSessionRec");
+        SessionRecordButton.ToolTip = _armed
+            ? T("Önce soldaki düğmeden anlık tekrarı kapat.", "Turn off instant replay on the left first.")
+            : (string)FindResource("Str_FullSessionRecTip");
+        SaveReplayButton.ToolTip = _armed ? (string)FindResource("Str_SaveReplayTip")
+            : T("Önce soldaki düğmeden anlık tekrarı aç.", "Enable instant replay on the left first.");
+        HomeHeroTitle.Text = _sessionRecording ? T("Tam kayıt sürüyor", "Recording in progress")
+            : _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
+            : (string)FindResource("Str_HomeHeroTitle");
         if (_sessionRecording)
         {
-            var elapsed = _capture?.SessionElapsed ?? TimeSpan.Zero;
-            var clock = FormatSessionClock(elapsed);
-            SessionRecordButton.Content = T($"■ Durdur · {clock}", $"■ Stop · {clock}");
+            KillBadge.Text = "";
+            CaptureHint.Text = T("Durdurduğunda kayıt arşivine kaydedilir.",
+                "Your recording will be saved to the library when you stop.");
         }
-        else
+        else if (_settings.EditorOnly)
+            CaptureHint.Text = T("Kayıt için ayarlardan editör modunu kapat.", "Turn off editor-only mode in Settings to record.");
+        if (_armed && !_hotkeyRegistered)
         {
-            SessionRecordButton.Content = T("Tam kayıt", "Full rec");
+            SaveReplayButton.Content = "↓";
+            SaveReplayButton.ToolTip = T($"{ReplayKeyLabel} kullanılamıyor. Klip almak için tıkla.",
+                $"{ReplayKeyLabel} unavailable. Click to save a clip.");
+            System.Windows.Automation.AutomationProperties.SetName(SaveReplayButton, T("Klip kaydet", "Save clip"));
         }
+    }
+
+    private void SyncSourceAvailability()
+    {
+        CaptureTarget.IsEnabled = ChooseCaptureWindow.IsEnabled =
+            !_settings.EditorOnly && !_captureBusy && !_armed && !_sessionRecording;
     }
 
     private string? ResolveFriendlyGameLabel(string? profileLabel, nint window)

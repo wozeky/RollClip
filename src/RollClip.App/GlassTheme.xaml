@@ -31,7 +31,7 @@
  <!-- Switch Brushes (SolidColorBrush keys preserved for UI verification) -->
  <SolidColorBrush x:Key="SwitchOffBrush" Color="#28101420" po:Freeze="True"/>
  <SolidColorBrush x:Key="SwitchOnBrush" Color="#FFFFFF" po:Freeze="True"/>
- <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#F04444" po:Freeze="True"/>
+ <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#70DDB0" po:Freeze="True"/>
  <SolidColorBrush x:Key="SwitchRimBrush" Color="#68FFFFFF" po:Freeze="True"/>
 
  <!-- Multi-Stop Diagonal Specular Hairline Glass Rims (bright TL & BR, quiet mids) -->
@@ -512,7 +512,7 @@
   <Setter Property="Height" Value="84"/>
   <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
-  <Setter Property="FontSize" Value="21"/>
+  <Setter Property="FontSize" Value="25"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
@@ -522,7 +522,12 @@
     <ControlTemplate TargetType="Button">
      <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
       <Border x:Name="OuterHalo" CornerRadius="42" Background="#00FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1">
-       <Border x:Name="Keycap" Background="#FFFFFF" CornerRadius="41" Margin="1.5">
+       <Border x:Name="Keycap" CornerRadius="41" Margin="1.5">
+        <Border.Background>
+         <RadialGradientBrush Center=".4,.2" GradientOrigin=".4,.2" RadiusX=".82" RadiusY=".85">
+          <GradientStop Color="#FFFFFF"/><GradientStop Color="#EDF3FF" Offset=".72"/><GradientStop Color="#C6D6EB" Offset="1"/>
+         </RadialGradientBrush>
+        </Border.Background>
         <Grid>
          <Border x:Name="HoverSheen" CornerRadius="41" Background="#14000000" Opacity="0" IsHitTestVisible="False"/>
          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -550,7 +555,7 @@
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter TargetName="Keycap" Property="Background" Value="#DCE4E7ED"/>
+       <Setter TargetName="Keycap" Property="Opacity" Value="0.86"/>
        <Setter TargetName="OuterHalo" Property="BorderBrush" Value="#24FFFFFF"/>
        <Setter Property="Foreground" Value="#262930"/>
       </Trigger>
@@ -574,7 +579,7 @@
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid RenderTransformOrigin="0.5,0.5">
-      <Border x:Name="OuterFace" CornerRadius="32" Background="{StaticResource ButtonFace}"
+      <Border x:Name="OuterFace" CornerRadius="32" Background="#26060C17"
               BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
        <Grid>
         <Border CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
@@ -596,11 +601,11 @@
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="Tag" Value="Armed">
-       <Setter TargetName="OuterFace" Property="Background" Value="#2AF04444"/>
-       <Setter TargetName="OuterFace" Property="BorderBrush" Value="#B8F04444"/>
-       <Setter TargetName="CoreDot" Property="Fill" Value="#F04444"/>
+       <Setter TargetName="OuterFace" Property="Background" Value="#142CC394"/>
+       <Setter TargetName="OuterFace" Property="BorderBrush" Value="#87B6FFDA"/>
+       <Setter TargetName="CoreDot" Property="Fill" Value="#B8FFE1"/>
        <Setter TargetName="ArmTrack" Property="Background" Value="{StaticResource ArmSwitchOnBrush}"/>
-       <Setter TargetName="ArmTrack" Property="BorderBrush" Value="#FFF04444"/>
+       <Setter TargetName="ArmTrack" Property="BorderBrush" Value="#91ECCB"/>
        <Setter TargetName="Led" Property="HorizontalAlignment" Value="Right"/>
        <Setter TargetName="Led" Property="Fill" Value="#FFFFFF"/>
       </Trigger>
@@ -1167,6 +1172,7 @@
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="Background" Value="{StaticResource WellSurfaceBrush}"/>
+  <Setter Property="BorderBrush" Value="{StaticResource GlassRim}"/>
   <Setter Property="MinHeight" Value="34"/>
   <Setter Property="Padding" Value="12,6"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -1174,14 +1180,15 @@
    <Setter.Value>
     <ControlTemplate TargetType="ComboBox">
      <Grid>
-      <ToggleButton x:Name="DropDownToggle" Style="{x:Null}" OverridesDefaultStyle="True" Focusable="False"
+      <ToggleButton x:Name="DropDownToggle" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    Style="{x:Null}" OverridesDefaultStyle="True" Focusable="False"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                     IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
        <ToggleButton.Template>
         <ControlTemplate TargetType="ToggleButton">
-         <Border x:Name="ComboBorder" CornerRadius="11" Background="{StaticResource WellSurfaceBrush}"
-                 BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
+         <Border x:Name="ComboBorder" CornerRadius="11" Background="{TemplateBinding Background}"
+                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
           <ContentControl x:Name="DropDownChevron" Style="{StaticResource FluentMeasuredIcon}" Content="&#x2304;"
                           Tag="{StaticResource FluentChevronDown}" Foreground="{StaticResource SecondaryTextBrush}"
                           HorizontalAlignment="Right" Margin="0,0,12,2" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">

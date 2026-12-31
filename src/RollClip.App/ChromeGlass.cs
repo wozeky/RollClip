@@ -36,6 +36,20 @@ public sealed class ChromeGlass : ContentControl
     public static readonly DependencyProperty BlurRadiusProperty = DependencyProperty.Register(
         nameof(BlurRadius), typeof(double), typeof(ChromeGlass), new PropertyMetadata(12d, Rebuild));
 
+    public static readonly DependencyProperty CrystalAccentProperty = DependencyProperty.Register(
+        nameof(CrystalAccent), typeof(bool), typeof(ChromeGlass), new PropertyMetadata(false, Rebuild));
+
+    public bool CrystalAccent
+    {
+        get => (bool)GetValue(CrystalAccentProperty);
+        set => SetValue(CrystalAccentProperty, value);
+    }
+
+    // Keep the frosted body for contrast, with clear optics only around the primary control.
+    private GlassProfileMetrics LensMetrics => CrystalAccent && ActiveStyleProfile == GlassStyleProfile.Frosted
+        ? GlassProfileMetrics.Resolve(GlassStyleProfile.Crystal, ReduceTransparency)
+        : ActiveMetrics;
+
     public double Radius
     {
         get => (double)GetValue(RadiusProperty);
@@ -259,6 +273,13 @@ public sealed class ChromeGlass : ContentControl
         var pt = new Point(nx, ny);
         _pressGlowBrush.GradientOrigin = pt;
         _pressGlowBrush.Center = pt;
+        if (CrystalAccent && _glassEffect is { } lens && MotionCraft.CanAnimate && !MotionCraft.CaptureActive)
+        {
+            // A grazing key light sweeps around the rim without moving text or sampling the desktop again.
+            var light = new Vector((nx - 0.5) * 2.0, -1.0 + ny * 0.65);
+            light.Normalize();
+            lens.LightDirection = new Point(light.X, light.Y);
+        }
     }
 
     private void AnimatePressGlow(double target, bool entering)
@@ -266,9 +287,11 @@ public sealed class ChromeGlass : ContentControl
         if (_pressGlowBorder is null)
             return;
 
-        if (!MotionCraft.CanAnimate)
+        if (MotionCraft.CaptureActive || !MotionCraft.CanAnimate)
         {
             MotionCraft.Springs.Cancel(this, "PressGlow");
+            if (MotionCraft.CaptureActive)
+                target = 0;
             ApplyPressGlowOpacity(target);
             return;
         }
@@ -296,6 +319,8 @@ public sealed class ChromeGlass : ContentControl
         _glowOpacity = Math.Clamp(opacity, 0.0, 1.0);
         if (_pressGlowBorder is null)
             return;
+        if (_glowOpacity <= 0.001 && CrystalAccent && _glassEffect is { } lens)
+            lens.LightDirection = LiquidGlassEffect.RestLight;
         _pressGlowBorder.Opacity = _glowOpacity;
         _pressGlowBorder.Visibility = _glowOpacity > 0.001 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -374,12 +399,12 @@ public sealed class ChromeGlass : ContentControl
         if (w < 4 || h < 4)
             return;
 
-        var metrics = ActiveMetrics;
+        var metrics = LensMetrics;
         var bevelWidth = Variant == GlassVariant.Surface
             ? Math.Clamp(Math.Min(w, h) * 0.20, 24, 48)
-            : Math.Clamp(Math.Min(w, h) * 0.48, 16, 36);
+            : Math.Clamp(Math.Min(w, h) * 0.14, 4, 8);
         var refractionFactor = Variant == GlassVariant.Elevated ? 1.12 : Variant == GlassVariant.Recessed ? 0.68 : 0.88;
-        var baseDispersionPx = Variant == GlassVariant.Elevated ? 8.5 : Variant == GlassVariant.Recessed ? 3.8 : 6.2;
+        var baseDispersionPx = Variant == GlassVariant.Surface ? 1.2 : 0.42;
         var baseRimIntensity = Variant == GlassVariant.Elevated ? 1.48 : Variant == GlassVariant.Recessed ? 0.84 : 1.18;
         var depthScale = Variant == GlassVariant.Elevated ? 1.25 : Variant == GlassVariant.Recessed ? 0.78 : 1.05;
 
@@ -388,7 +413,7 @@ public sealed class ChromeGlass : ContentControl
             h,
             Radius,
             bevelWidth,
-            bevelWidth * refractionFactor * metrics.RefractionMultiplier,
+            Math.Min(bevelWidth * refractionFactor * metrics.RefractionMultiplier, Variant == GlassVariant.Surface ? 48 : 10),
             baseDispersionPx * metrics.DispersionMultiplier,
             baseRimIntensity * metrics.RimMultiplier,
             metrics.DepthEffect * depthScale);
@@ -431,7 +456,7 @@ public sealed class ChromeGlass : ContentControl
                 Margin = new Thickness(-28),
                 Background = _backdropBrush
             };
-            var effectiveBlur = BlurRadius * metrics.BlurMultiplier;
+            var effectiveBlur = BlurRadius * LensMetrics.BlurMultiplier;
             if (effectiveBlur > 0.5)
             {
                 var blur = new BlurEffect
@@ -462,7 +487,7 @@ public sealed class ChromeGlass : ContentControl
         _material.Children.Add(new Border
         {
             CornerRadius = corner,
-            Background = BuildBodyBrush(Variant, metrics, LiveDesktopGlassActive)
+            Background = BuildBodyBrush(Variant, metrics, LiveDesktopGlassActive && !CrystalAccent)
         });
 
         // 2. Convex liquid dome gloss + bottom caustic internal reflection sheen
@@ -477,7 +502,7 @@ public sealed class ChromeGlass : ContentControl
         _material.Children.Add(new Border
         {
             CornerRadius = corner,
-            BorderBrush = BuildRimBrush(Variant, metrics),
+            BorderBrush = BuildRimBrush(Variant, LensMetrics),
             BorderThickness = new Thickness(1.15),
             Margin = new Thickness(0.5)
         });
@@ -530,7 +555,7 @@ public sealed class ChromeGlass : ContentControl
             MappingMode = BrushMappingMode.RelativeToBoundingBox,
             Center = new Point(0.5, 0.5),
             GradientOrigin = new Point(0.5, 0.5),
-            RadiusX = 0.54,
+            RadiusX = CrystalAccent ? 0.24 : 0.54,
             RadiusY = 0.74,
             GradientStops =
             {
@@ -543,6 +568,8 @@ public sealed class ChromeGlass : ContentControl
         {
             CornerRadius = corner,
             Background = _pressGlowBrush,
+            BorderBrush = CrystalAccent && metrics.EnableOpticalPipeline ? _pressGlowBrush : null,
+            BorderThickness = CrystalAccent ? new Thickness(1.5) : default,
             Opacity = _glowOpacity,
             Visibility = _glowOpacity > 0.001 ? Visibility.Visible : Visibility.Collapsed,
             IsHitTestVisible = false
