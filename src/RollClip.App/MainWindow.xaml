@@ -265,7 +265,7 @@
               <Setter Property="Fill" Value="#FF6868"/>
              </DataTrigger>
              <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
-              <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
+              <Setter Property="Fill" Value="{StaticResource ArmSwitchOnBrush}"/>
              </DataTrigger>
             </Style.Triggers>
            </Style>
@@ -297,7 +297,31 @@
        </Canvas.Resources>
        <local:ChromeGlass x:Name="CaptureActions" Width="256" Height="108" Radius="50" BlurRadius="6"
                           BackdropTarget="{Binding ElementName=BackdropStage}" Variant="Elevated"
-                          CrystalAccent="True" Clip="{StaticResource Cradle}"/>
+                          CrystalAccent="True" Clip="{StaticResource Cradle}">
+        <!-- Keep all three hit targets on the glass pointer event route. -->
+        <Canvas Width="256" Height="108" Background="Transparent">
+         <Button x:Name="ArmButton" Canvas.Left="12" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
+                 Style="{StaticResource ArmSwitch}" Content="{DynamicResource Str_StartCapture}" Click="Arm_Click">
+          <Button.Resources>
+           <SolidColorBrush x:Key="SwitchOnBrush" Color="#70DDB0"/>
+          </Button.Resources>
+         </Button>
+
+         <!-- Center Solid Pure White Circle: Save Replay Hotkey Trigger -->
+         <Button x:Name="SaveReplayButton" Canvas.Left="86" Canvas.Top="12" ToolTipService.ShowOnDisabled="True"
+                 Style="{StaticResource KeycapActionButton}" Content="F8" IsEnabled="False"
+                 Click="SaveReplay_Click" ToolTip="{DynamicResource Str_SaveReplayTip}"
+                 AutomationProperties.Name="{DynamicResource Str_SaveReplayAria}"/>
+
+         <!-- Right Glass Circle: Quick Share Latest Clip -->
+         <Button x:Name="QuickUploadButton" Canvas.Left="180" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
+                 Style="{StaticResource MetaballSideCircleButton}" IsEnabled="False" Click="LatestClip_Click"
+                 ToolTip="{DynamicResource Str_TrimAndShareLatestTip}"
+                 AutomationProperties.Name="{DynamicResource Str_ShareLatestClip}">
+          <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentUpload}" FontSize="20"/>
+         </Button>
+        </Canvas>
+       </local:ChromeGlass>
        <Path Data="{StaticResource Cradle}" StrokeThickness="1.5" IsHitTestVisible="False">
         <Path.Stroke>
          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -312,26 +336,6 @@
          </RadialGradientBrush>
         </Path.Fill>
        </Path>
-       <Button x:Name="ArmButton" Canvas.Left="12" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource ArmSwitch}" Content="{DynamicResource Str_StartCapture}" Click="Arm_Click">
-        <Button.Resources>
-         <SolidColorBrush x:Key="SwitchOnBrush" Color="#70DDB0"/>
-        </Button.Resources>
-       </Button>
-
-       <!-- Center Solid Pure White Circle: Save Replay Hotkey Trigger -->
-       <Button x:Name="SaveReplayButton" Canvas.Left="86" Canvas.Top="12" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource KeycapActionButton}" Content="F8" IsEnabled="False"
-               Click="SaveReplay_Click" ToolTip="{DynamicResource Str_SaveReplayTip}"
-               AutomationProperties.Name="{DynamicResource Str_SaveReplayAria}"/>
-
-       <!-- Right Glass Circle: Quick Share Latest Clip -->
-       <Button x:Name="QuickUploadButton" Canvas.Left="180" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource MetaballSideCircleButton}" IsEnabled="False" Click="LatestClip_Click"
-               ToolTip="{DynamicResource Str_TrimAndShareLatestTip}"
-               AutomationProperties.Name="{DynamicResource Str_ShareLatestClip}">
-        <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentUpload}" FontSize="20"/>
-       </Button>
       </Canvas>
       <Grid Width="306" Margin="0,4,0,0" IsHitTestVisible="False">
        <Grid.ColumnDefinitions>

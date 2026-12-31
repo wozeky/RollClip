@@ -172,6 +172,9 @@ public partial class MainWindow
             if (_settings.GlassStyle != GlassStyleProfile.Frosted || !CaptureActions.CrystalAccent ||
                 !ArmButton.IsVisible || !SessionRecordButton.IsVisible || !SaveReplayButton.IsVisible || SaveReplayButton.IsEnabled)
                 throw new InvalidOperationException("Expected both capture choices and frosted glass on first run.");
+            if (!CaptureActions.IsAncestorOf(ArmButton) || !CaptureActions.IsAncestorOf(SaveReplayButton) ||
+                !CaptureActions.IsAncestorOf(QuickUploadButton))
+                throw new InvalidOperationException("The glass surface must receive pointer events across all three controls.");
             ExportPng("");
             void VerifySwitch(System.Windows.Controls.Control control, string name, string knobName, bool on)
             {
