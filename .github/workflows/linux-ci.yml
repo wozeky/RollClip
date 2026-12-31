@@ -43,6 +43,13 @@ jobs:
                           raise SystemExit(f"NuGet advisory for {pkg['id']} in {project['path']}")
           print("NuGet dependency audit passed with 0 vulnerabilities.")
           PY
+      - name: Install Blood 0.0.28 and build native core
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.sh -o "$RUNNER_TEMP/install-blood.sh"
+          sh "$RUNNER_TEMP/install-blood.sh" --version 0.0.28
+          export PATH="$HOME/.blood/bin:$PATH"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          ./tools/build-blood-core.sh
       - name: Build solution
         run: dotnet build RollClip.slnx -c Release --no-restore
       - name: Install FFmpeg for integration tests

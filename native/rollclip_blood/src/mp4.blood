@@ -1,0 +1,335 @@
+namespace rollclip_blood
+
+const MP4_MAX_BOXES: i32 = 4096
+const MP4_MAX_FMP4_BOXES: i32 = 65536
+const MP4_MAX_TIMING_RUNS: u32 = 4096
+
+priv fn fourcc_eq(bytes: [u8], at: u64, a: u8, b: u8, c: u8, d: u8) -> bool {
+    bytes.len() >= at + 4 && bytes[at] == a && bytes[at + 1] == b && bytes[at + 2] == c && bytes[at + 3] == d
+}
+
+priv fn read_box_hdr(fd: std.os.Fd, pos: u64, end: u64) -> Option<(u64, u64, u64, u8, u8, u8, u8)> needs { std.sys.Fs } {
+    if pos + 8 > end {
+        return .None
+    }
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(16)
+    let got: u64 = std.sys.Fs.read_at(fd, pos, 8, mut buf) catch { std.sys.IoError { .. } => return .None }
+    if got < 8 {
+        return .None
+    }
+    let view: [u8] = buf.view_of()
+    let sz: u64 = std.bytes.load_u32_be(view, 0).to_u64()
+    let t0: u8 = view[4]
+    let t1: u8 = view[5]
+    let t2: u8 = view[6]
+    let t3: u8 = view[7]
+    let hdr_len: u64 = 8
+    if sz == 1 {
+        if pos + 16 > end { return .None }
+        let ext: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8)
+        let got2: u64 = std.sys.Fs.read_at(fd, pos + 8, 8, mut ext) catch { std.sys.IoError { .. } => return .None }
+        if got2 < 8 { return .None }
+        sz = std.bytes.load_u64_be(ext.view_of(), 0)
+        hdr_len = 16
+    } else if sz == 0 {
+        sz = end - pos
+    }
+    if sz < hdr_len || sz > end - pos {
+        return .None
+    }
+    .Some((pos + hdr_len, pos + sz, hdr_len, t0, t1, t2, t3))
+}
+
+priv fn read_mvhd_seconds(fd: std.os.Fd, start: u64, end: u64) -> Option<f64> needs { std.sys.Fs } {
+    if start >= end { return .None }
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32)
+    let want: u64 = std.num.min(32, end - start)
+    let got: u64 = std.sys.Fs.read_at(fd, start, want, mut buf) catch { std.sys.IoError { .. } => return .None }
+    if got < 1 { return .None }
+    let v: [u8] = buf.view_of()
+    let ver: u8 = v[0]
+    let off: u64 = if ver == 0 { 12 } else if ver == 1 { 20 } else { return .None }
+    let need: u64 = if ver == 0 { 8 } else { 12 }
+    if got < off + need { return .None }
+    let scale: u32 = std.bytes.load_u32_be(v, off)
+    let ticks: u64 = if ver == 0 {
+        std.bytes.load_u32_be(v, off + 4).to_u64()
+    } else {
+        std.bytes.load_u64_be(v, off + 4)
+    }
+    let unknown: u64 = if ver == 0 { 0xFFFF_FFFFu64 } else { std.u64.MAX }
+    if ticks == unknown || scale == 0 { return .None }
+    let secs: f64 = ticks.to_f64() / scale.to_f64()
+    if !std.f64.is_finite(secs) || secs <= 0.0 { return .None }
+    .Some(secs)
+}
+
+priv fn scan_duration_boxes(fd: std.os.Fd, start: u64, end: u64, in_movie: bool, mut rem: i32) -> Option<f64> needs { std.sys.Fs } {
+    let dur: Option<f64> = .None
+    let has_media: bool = false
+    let pos: u64 = start
+    while pos + 8 <= end {
+        if rem <= 0 { return .None }
+        rem -= 1
+        let .Some(hdr) = read_box_hdr(fd, pos, end) else { return .None }
+        let bstart: u64 = hdr.0
+        let bend: u64 = hdr.1
+        let t0: u8 = hdr.3
+        let t1: u8 = hdr.4
+        let t2: u8 = hdr.5
+        let t3: u8 = hdr.6
+        if !in_movie && t0 == 'm' && t1 == 'o' && t2 == 'o' && t3 == 'v' {
+            dur = scan_duration_boxes(fd, bstart, bend, true, mut rem)
+        } else if in_movie && t0 == 'm' && t1 == 'v' && t2 == 'h' && t3 == 'd' {
+            dur = read_mvhd_seconds(fd, bstart, bend)
+        } else if !in_movie && t0 == 'm' && t1 == 'd' && t2 == 'a' && t3 == 't' && bend > bstart {
+            has_media = true
+        }
+        pos = bend
+    }
+    if pos == end && (in_movie || has_media) { dur } else { .None }
+}
+
+priv fn count_audio_handlers(fd: std.os.Fd, start: u64, end: u64, depth: i32, mut rem: i32) -> i32 needs { std.sys.Fs } {
+    if depth > 8 || end < start + 8 { return 0 }
+    let count: i32 = 0
+    let pos: u64 = start
+    while pos + 8 <= end && rem > 0 {
+        rem -= 1
+        let .Some(hdr) = read_box_hdr(fd, pos, end) else { break }
+        let bstart: u64 = hdr.0
+        let bend: u64 = hdr.1
+        let t0: u8 = hdr.3
+        let t1: u8 = hdr.4
+        let t2: u8 = hdr.5
+        let t3: u8 = hdr.6
+        if t0 == 'h' && t1 == 'd' && t2 == 'l' && t3 == 'r' && bend >= bstart + 12 {
+            let pbuf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(12)
+            let got: u64 = std.sys.Fs.read_at(fd, bstart, 12, mut pbuf) catch { std.sys.IoError { .. } => 0 }
+            if got == 12 && fourcc_eq(pbuf.view_of(), 8, 's', 'o', 'u', 'n') {
+                count += 1
+            }
+        } else if (t0 == 'm' && t1 == 'o' && t2 == 'o' && t3 == 'v')
+            || (t0 == 't' && t1 == 'r' && t2 == 'a' && t3 == 'k')
+            || (t0 == 'm' && t1 == 'd' && t2 == 'i' && t3 == 'a') {
+            count += count_audio_handlers(fd, bstart, bend, depth + 1, mut rem)
+        }
+        pos = bend
+    }
+    count
+}
+
+priv fn find_child_box(fd: std.os.Fd, start: u64, end: u64, c0: u8, c1: u8, c2: u8, c3: u8, mut rem: i32) -> Option<(u64, u64)> needs { std.sys.Fs } {
+    let pos: u64 = start
+    while pos + 8 <= end && rem > 0 {
+        rem -= 1
+        let .Some(hdr) = read_box_hdr(fd, pos, end) else { return .None }
+        if hdr.3 == c0 && hdr.4 == c1 && hdr.5 == c2 && hdr.6 == c3 {
+            return .Some((hdr.0, hdr.1))
+        }
+        pos = hdr.1
+    }
+    .None
+}
+
+priv fn read_u32_be_at(fd: std.os.Fd, at: u64) -> Option<u32> needs { std.sys.Fs } {
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4)
+    let got: u64 = std.sys.Fs.read_at(fd, at, 4, mut buf) catch { std.sys.IoError { .. } => return .None }
+    if got < 4 { return .None }
+    .Some(std.bytes.load_u32_be(buf.view_of(), 0))
+}
+
+@export("rcb_mp4_read_duration_s")
+pub fn c_mp4_read_duration_s(path_bytes: [u8], mut out_s: [f64]) -> i32 {
+    if out_s.len() < 1 { return 0 }
+    let .Some(path) = strict_utf8(path_bytes) else { return 0 }
+    provide { std.sys.SystemFs } {
+        let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Read) catch { std.sys.IoError { .. } => return 0 }
+        defer std.sys.Fs.close_quiet(move fd)
+        let fsize: u64 = std.sys.Fs.size(fd) catch { std.sys.IoError { .. } => return 0 }
+        let rem: i32 = MP4_MAX_BOXES
+        let .Some(secs) = scan_duration_boxes(fd, 0, fsize, false, mut rem) else { return 0 }
+        out_s[0] = secs
+        1
+    }
+}
+
+@export("rcb_mp4_count_audio_tracks")
+pub fn c_mp4_count_audio_tracks(path_bytes: [u8]) -> i32 {
+    let .Some(path) = strict_utf8(path_bytes) else { return 0 }
+    provide { std.sys.SystemFs } {
+        let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Read) catch { std.sys.IoError { .. } => return 0 }
+        defer std.sys.Fs.close_quiet(move fd)
+        let fsize: u64 = std.sys.Fs.size(fd) catch { std.sys.IoError { .. } => return 0 }
+        let rem: i32 = MP4_MAX_BOXES
+        count_audio_handlers(fd, 0, fsize, 0, mut rem)
+    }
+}
+
+/// Reads Mp4FrameTiming directly from ISO-BMFF `moov/trak/mdia/minf/stbl/stts`.
+/// out_f64: [frame_seconds, last_frame_seconds]
+/// out_has_last[0]: 1 if last_frame_seconds is valid, 0 otherwise
+@export("rcb_mp4_read_frame_timing")
+pub fn c_mp4_read_frame_timing(path_bytes: [u8], mut out_f64: [f64], mut out_has_last: [i32]) -> i32 {
+    if out_f64.len() < 2 || out_has_last.len() < 1 { return 0 }
+    let .Some(path) = strict_utf8(path_bytes) else { return 0 }
+    provide { std.sys.SystemFs } {
+        let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Read) catch { std.sys.IoError { .. } => return 0 }
+        defer std.sys.Fs.close_quiet(move fd)
+        let fsize: u64 = std.sys.Fs.size(fd) catch { std.sys.IoError { .. } => return 0 }
+        let rem: i32 = MP4_MAX_BOXES
+        let .Some(moov) = find_child_box(fd, 0, fsize, 'm', 'o', 'o', 'v', mut rem) else { return 0 }
+        let pos: u64 = moov.0
+        while pos + 8 <= moov.1 && rem > 0 {
+            rem -= 1
+            let .Some(hdr) = read_box_hdr(fd, pos, moov.1) else { return 0 }
+            pos = hdr.1
+            if !(hdr.3 == 't' && hdr.4 == 'r' && hdr.5 == 'a' && hdr.6 == 'k') { continue }
+            let .Some(mdia) = find_child_box(fd, hdr.0, hdr.1, 'm', 'd', 'i', 'a', mut rem) else { continue }
+            let .Some(hdlr) = find_child_box(fd, mdia.0, mdia.1, 'h', 'd', 'l', 'r', mut rem) else { continue }
+            if hdlr.1 < hdlr.0 + 12 { continue }
+            let .Some(htype) = read_u32_be_at(fd, hdlr.0 + 8) else { continue }
+            if htype != 0x7669_6465u32 { continue } // "vide"
+
+            let .Some(mdhd) = find_child_box(fd, mdia.0, mdia.1, 'm', 'd', 'h', 'd', mut rem) else { return 0 }
+            if mdhd.1 < mdhd.0 + 4 { return 0 }
+            let .Some(vf) = read_u32_be_at(fd, mdhd.0) else { return 0 }
+            let ver: u32 = vf >> 24
+            let soff: u64 = if ver == 0 { 12 } else if ver == 1 { 20 } else { return 0 }
+            if mdhd.1 < mdhd.0 + soff + 4 { return 0 }
+            let .Some(scale) = read_u32_be_at(fd, mdhd.0 + soff) else { return 0 }
+            if scale == 0 { return 0 }
+
+            let .Some(minf) = find_child_box(fd, mdia.0, mdia.1, 'm', 'i', 'n', 'f', mut rem) else { return 0 }
+            let .Some(stbl) = find_child_box(fd, minf.0, minf.1, 's', 't', 'b', 'l', mut rem) else { return 0 }
+            let .Some(stts) = find_child_box(fd, stbl.0, stbl.1, 's', 't', 't', 's', mut rem) else { return 0 }
+            if stts.1 < stts.0 + 8 { return 0 }
+            let .Some(stts_vf) = read_u32_be_at(fd, stts.0) else { return 0 }
+            if stts_vf != 0 { return 0 }
+            let .Some(count) = read_u32_be_at(fd, stts.0 + 4) else { return 0 }
+            if count == 0 || (stts.1 - stts.0) != 8 + 8 * count.to_u64() { return 0 }
+
+            let limit: u32 = std.num.min(count, MP4_MAX_TIMING_RUNS)
+            let total_ticks: f64 = 0.0
+            let last_delta: u32 = 0
+            let deltas: Map<u32, i64> = Map.new()
+            let best_delta: u32 = 0
+            let best_freq: i64 = -1
+            for i in 0..limit.to_u64() {
+                let off: u64 = stts.0 + 8 + 8 * i
+                let .Some(samples) = read_u32_be_at(fd, off) else { return 0 }
+                let .Some(delta) = read_u32_be_at(fd, off + 4) else { return 0 }
+                if samples == 0 || delta == 0 { return 0 }
+                total_ticks += samples.to_f64() * delta.to_f64()
+                last_delta = delta
+                let prev: i64 = deltas.lookup(delta) ?? 0
+                let next: i64 = prev + samples.to_i64()
+                deltas.insert(delta, next)
+                if next > best_freq {
+                    best_freq = next
+                    best_delta = delta
+                }
+            }
+            let frame_s: f64 = best_delta.to_f64() / scale.to_f64()
+            if frame_s < 0.001 || frame_s > 1.0 { return 0 }
+            out_f64[0] = frame_s
+            if count <= MP4_MAX_TIMING_RUNS {
+                out_f64[1] = (total_ticks - last_delta.to_f64()) / scale.to_f64()
+                out_has_last[0] = 1
+            } else {
+                out_f64[1] = 0.0
+                out_has_last[0] = 0
+            }
+            return 1
+        }
+        0
+    }
+}
+
+/// Checks if a file is a recoverable fragmented MP4 (has valid ftyp, moov, and non-empty mdat).
+@export("rcb_mp4_is_recoverable_fmp4")
+pub fn c_mp4_is_recoverable_fmp4(path_bytes: [u8]) -> i32 {
+    let .Some(path) = strict_utf8(path_bytes) else { return 0 }
+    provide { std.sys.SystemFs } {
+        let fd: std.os.Fd = std.sys.Fs.open(path, std.sys.OpenHow.Read) catch { std.sys.IoError { .. } => return 0 }
+        defer std.sys.Fs.close_quiet(move fd)
+        let fsize: u64 = std.sys.Fs.size(fd) catch { std.sys.IoError { .. } => return 0 }
+        if fsize < 256 { return 0 }
+
+        let has_ftyp: bool = false
+        let has_moov: bool = false
+        let has_mdat: bool = false
+        let pos: u64 = 0
+        let boxes: i32 = 0
+        while pos + 8 <= fsize && boxes < MP4_MAX_FMP4_BOXES {
+            boxes += 1
+            let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8)
+            let got: u64 = std.sys.Fs.read_at(fd, pos, 8, mut buf) catch { std.sys.IoError { .. } => break }
+            if got < 8 { break }
+            let v: [u8] = buf.view_of()
+            let sz: u64 = std.bytes.load_u32_be(v, 0).to_u64()
+            let hdr_len: u64 = 8
+            let t0: u8 = v[4]
+            let t1: u8 = v[5]
+            let t2: u8 = v[6]
+            let t3: u8 = v[7]
+            if sz == 1 {
+                if pos + 16 > fsize { break }
+                let ext: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8)
+                let got2: u64 = std.sys.Fs.read_at(fd, pos + 8, 8, mut ext) catch { std.sys.IoError { .. } => break }
+                if got2 < 8 { break }
+                sz = std.bytes.load_u64_be(ext.view_of(), 0)
+                hdr_len = 16
+            } else if sz == 0 {
+                sz = fsize - pos
+            }
+            if sz < hdr_len { break }
+            if t0 == 'f' && t1 == 't' && t2 == 'y' && t3 == 'p' {
+                if pos + sz > fsize { break }
+                has_ftyp = true
+            } else if t0 == 'm' && t1 == 'o' && t2 == 'o' && t3 == 'v' {
+                if pos + sz > fsize { break }
+                has_moov = true
+            } else if t0 == 'm' && t1 == 'd' && t2 == 'a' && t3 == 't' {
+                let avail: u64 = std.num.min(fsize - pos, sz)
+                if avail > hdr_len { has_mdat = true }
+            }
+            if has_ftyp && has_moov && has_mdat {
+                return 1
+            }
+            if sz > fsize - pos { break }
+            pos += sz
+        }
+        if has_ftyp && has_moov && has_mdat { 1 } else { 0 }
+    }
+}
+
+@export("rcb_mp4_nearest_keyframe")
+pub fn c_mp4_nearest_keyframe(
+    start_s: f64,
+    has_edit_list: bool,
+    has_frame_s: bool,
+    frame_s: f64,
+    keyframes: [f64],
+    mut out_kf: [f64],
+) -> i32 {
+    if out_kf.len() < 1 || !std.f64.is_finite(start_s) || start_s < 0.0 {
+        return 0
+    }
+    if start_s <= 0.001 {
+        out_kf[0] = 0.0
+        return 1
+    }
+    if has_edit_list || keyframes.len() == 0 {
+        return 0
+    }
+    let fs: f64 = if has_frame_s { frame_s } else { 1.0 / 60.0 }
+    let tol: f64 = std.f64.min(0.015, fs * 0.5)
+    for i in 0..keyframes.len() {
+        if std.f64.abs(keyframes[i] - start_s) <= tol {
+            out_kf[0] = keyframes[i]
+            return 1
+        }
+    }
+    0
+}

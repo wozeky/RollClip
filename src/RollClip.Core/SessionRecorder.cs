@@ -18,6 +18,8 @@ public readonly record struct SessionFinalizeProgress(SessionFinalizeStage Stage
     {
         get
         {
+            if (BloodEngine.IsActive)
+                return BloodNative.rcb_session_finalize_fraction((int)Stage, Fraction);
             var clamped = double.IsFinite(Fraction) ? Math.Clamp(Fraction, 0, 1) : 0;
             return Stage switch
             {
@@ -284,6 +286,12 @@ public sealed class SessionRecorder : IAsyncDisposable
             var full = Path.GetFullPath(path);
             if (!File.Exists(full) || ClipStore.HasSymbolicLinkAncestor(full))
                 return false;
+
+            if (BloodEngine.IsActive)
+            {
+                var pathBytes = System.Text.Encoding.UTF8.GetBytes(full);
+                return BloodNative.rcb_mp4_is_recoverable_fmp4(ref pathBytes[0], (nuint)pathBytes.Length) == 1;
+            }
 
             using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (stream.Length < 256)

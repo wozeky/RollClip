@@ -67,6 +67,8 @@ public static class ReplayBufferPlanner
 
     public static long SafetyFloorBytes(long totalPhysicalBytes)
     {
+        if (BloodEngine.IsActive)
+            return BloodNative.rcb_policy_safety_floor(totalPhysicalBytes);
         if (totalPhysicalBytes <= 0)
             return SafetyFloorMinBytes;
         return Math.Clamp((long)(totalPhysicalBytes * SafetyFloorShare), SafetyFloorMinBytes, SafetyFloorMaxBytes);
@@ -75,6 +77,17 @@ public static class ReplayBufferPlanner
     public static long ConfiguredBudgetBytes(ReplayBufferSettings? settings, SystemMemorySnapshot? memory)
     {
         var normalized = (settings ?? ReplayBufferSettings.Default).Normalize();
+        if (BloodEngine.IsActive)
+        {
+            var hasMem = memory is { IsValid: true };
+            var snapVal = memory.GetValueOrDefault();
+            return BloodNative.rcb_policy_configured_budget(
+                normalized.ManualRamLimitMb.HasValue,
+                normalized.ManualRamLimitMb ?? 0,
+                hasMem,
+                snapVal.TotalPhysicalBytes,
+                snapVal.AvailablePhysicalBytes);
+        }
         if (normalized.ManualRamLimitMb is { } manualMb)
             return (long)manualMb << 20;
         if (memory is not { IsValid: true } snap)
@@ -85,6 +98,8 @@ public static class ReplayBufferPlanner
 
     public static double EstimatedBytesPerSecond(int videoMbps, int audioTracks)
     {
+        if (BloodEngine.IsActive)
+            return BloodNative.rcb_policy_estimated_bps(videoMbps, audioTracks);
         var videoBits = Math.Max(1, videoMbps) * 1_000_000d;
         var audioBits = Math.Max(0, audioTracks) * (double)AudioTrackBitsPerSecond;
         return (videoBits + audioBits) / 8d * ContainerOverhead;
@@ -101,6 +116,8 @@ public static class ReplayBufferPlanner
         int audioTracks,
         int blockSize = PooledBlockAllocator.DefaultBlockSize)
     {
+        if (BloodEngine.IsActive)
+            return BloodNative.rcb_policy_estimate_ring_bytes(retentionSeconds, videoMbps, audioTracks, blockSize);
         var seconds = Math.Max(1, retentionSeconds) + 2;
         var payload = (long)Math.Ceiling(seconds * EstimatedBytesPerSecond(videoMbps, audioTracks));
         var blockOverhead = seconds * (Math.Max(188, blockSize) / 2L);
@@ -116,6 +133,36 @@ public static class ReplayBufferPlanner
         int blockSize = PooledBlockAllocator.DefaultBlockSize)
     {
         var normalized = (settings ?? ReplayBufferSettings.Default).Normalize();
+        if (BloodEngine.IsActive)
+        {
+            var hasMem = memory is { IsValid: true };
+            var snapVal = memory.GetValueOrDefault();
+            Span<long> outBuf = stackalloc long[6];
+            if (BloodNative.rcb_policy_plan(
+                    (int)normalized.Mode,
+                    normalized.ManualRamLimitMb.HasValue,
+                    normalized.ManualRamLimitMb ?? 0,
+                    retentionSeconds,
+                    videoMbps,
+                    audioTracks,
+                    hasMem,
+                    snapVal.TotalPhysicalBytes,
+                    snapVal.AvailablePhysicalBytes,
+                    blockSize,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(outBuf),
+                    6) == 1)
+            {
+                return new ReplayBufferPlan(
+                    (ReplayBufferStorage)outBuf[0],
+                    (ReplayBufferReason)outBuf[1],
+                    outBuf[2],
+                    outBuf[3],
+                    (int)outBuf[4],
+                    outBuf[5] != 0);
+            }
+        }
+
+        // C# fallback
         var retention = Math.Max(1, retentionSeconds);
         var estimate = EstimateRingBytes(retention, videoMbps, audioTracks, blockSize);
         if (normalized.Mode == ReplayBufferMode.Disk)
@@ -141,8 +188,6 @@ public static class ReplayBufferPlanner
             return new(ReplayBufferStorage.Ram, ReplayBufferReason.FitsRam, estimate, budget, retention, false);
         }
 
-        // Explicit RAM mode: honor the user's choice up to the budget and OS safety floor;
-        // fall back safely to disk only when free memory cannot even hold the minimum ring.
         var ramBudget = Math.Min(configuredBudget, availableRoom);
         if (ramBudget < MinimumUsableRamBudgetBytes)
             return new(ReplayBufferStorage.DiskFallback, ReplayBufferReason.LowMemory, estimate, configuredBudget, retention, true);

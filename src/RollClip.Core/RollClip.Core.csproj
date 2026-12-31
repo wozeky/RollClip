@@ -7,4 +7,16 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RollClip.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../native/rollclip_blood/bin/linux-x64/librollclip_blood.so"
+          Condition="Exists('../../native/rollclip_blood/bin/linux-x64/librollclip_blood.so')"
+          Link="librollclip_blood.so"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/rollclip_blood/bin/win-x64/rollclip_blood.dll"
+          Condition="Exists('../../native/rollclip_blood/bin/win-x64/rollclip_blood.dll')"
+          Link="rollclip_blood.dll"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

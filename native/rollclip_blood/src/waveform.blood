@@ -1,0 +1,430 @@
+namespace rollclip_blood
+
+pub const WAVE_MIN_BUCKETS: u64 = 16
+pub const WAVE_MAX_BUCKETS: u64 = 512
+pub const WAVE_ACC_CAP: u64 = 4096
+
+@derive(Copy)
+pub struct SpikeCandidate {
+    pub time: f64
+    pub energy: f32
+}
+
+priv fn cmp_f32_asc(a: f32, b: f32) -> std.Ordering {
+    if a < b { .Less } else if a > b { .Greater } else { .Equal }
+}
+
+priv fn cmp_f64_asc(a: f64, b: f64) -> std.Ordering {
+    if a < b { .Less } else if a > b { .Greater } else { .Equal }
+}
+
+pub fn compute_envelope(pcm: [i16], bucket_count_raw: u64) -> Vec<f32> {
+    let bucket_count: u64 = std.num.clamp(bucket_count_raw, WAVE_MIN_BUCKETS, WAVE_MAX_BUCKETS)
+    let peaks: Vec<f32> = Vec.filled(bucket_count, 0.0)
+    let total: u64 = pcm.len()
+    if total == 0 {
+        return peaks
+    }
+    let global_max: f32 = 0.0
+    for i in 0..bucket_count {
+        let start: u64 = (i * total) / bucket_count
+        let end: u64 = ((i + 1) * total) / bucket_count
+        if end <= start {
+            end = std.num.min(total, start + 1)
+        }
+        let max_abs: i32 = 0
+        let sum_squares: f64 = 0.0
+        let count: u64 = end - start
+        for s in start..end {
+            let sample: i16 = pcm[s]
+            let abs_val: i32 = if sample == std.i16.MIN { 32768 } else { std.i32.abs(sample.to_i32()) }
+            if abs_val > max_abs { max_abs = abs_val }
+            let af: f64 = abs_val.to_f64()
+            sum_squares += af * af
+        }
+        let peak: f32 = (max_abs.to_f64() / 32768.0).to_f32()
+        let rms: f32 = if count > 0 {
+            (std.f64.sqrt(sum_squares / count.to_f64()) / 32768.0).to_f32()
+        } else {
+            0.0
+        }
+        let energy: f32 = (peak.to_f64() * 0.45 + rms.to_f64() * 0.55).to_f32()
+        peaks[i] = energy
+        if energy > global_max { global_max = energy }
+    }
+    if global_max > 0.0001 {
+        let inv_max: f64 = 1.0 / global_max.to_f64()
+        for i in 0..bucket_count {
+            peaks[i] = std.f32.clamp((peaks[i].to_f64() * inv_max).to_f32(), 0.0, 1.0)
+        }
+    } else {
+        for i in 0..bucket_count {
+            peaks[i] = 0.0
+        }
+    }
+    peaks
+}
+
+pub fn detect_spikes(
+    peaks: [f32],
+    duration_s: f64,
+    sensitivity: f64,
+    min_gap_s: f64,
+    start_s: f64,
+    has_end: bool,
+    end_s: f64,
+    max_markers: u64,
+) -> Vec<f64> {
+    let empty: Vec<f64> = []
+    let n: u64 = peaks.len()
+    if n == 0 || !std.f64.is_finite(duration_s) || duration_s <= 0.0 || max_markers == 0 {
+        return empty
+    }
+    let safe_start: f64 = if std.f64.is_finite(start_s) { start_s } else { 0.0 }
+    let range_start: f64 = std.f64.clamp(safe_start, 0.0, duration_s)
+    let range_end: f64 = if has_end && std.f64.is_finite(end_s) {
+        std.f64.clamp(end_s, range_start, duration_s)
+    } else {
+        duration_s
+    }
+    if range_end - range_start < 0.25 {
+        return empty
+    }
+    let max_idx: i64 = (n - 1).to_i64()
+    let raw_first: i64 = std.f64.floor(range_start / duration_s * n.to_f64()).to_i64()
+    let first_bucket: u64 = std.num.clamp(raw_first, 0, max_idx).to_u64()
+    let raw_last: i64 = std.f64.ceil(range_end / duration_s * n.to_f64()).to_i64() - 1
+    let last_bucket: u64 = std.num.clamp(raw_last, first_bucket.to_i64(), max_idx).to_u64()
+    let slice_count: u64 = last_bucket - first_bucket + 1
+    if slice_count < 3 {
+        return empty
+    }
+
+    let sorted: Vec<f32> = Vec.with_capacity(slice_count)
+    let max_peak: f32 = 0.0
+    for i in 0..slice_count {
+        let v: f32 = std.f32.clamp(peaks[first_bucket + i], 0.0, 1.0)
+        sorted.push(v)
+        if v > max_peak { max_peak = v }
+    }
+    if max_peak < 0.12 {
+        return empty
+    }
+
+    sorted.sort_by { a, b => cmp_f32_asc(a, b) }
+    let median: f32 = sorted[slice_count / 2]
+
+    let deviations: Vec<f32> = Vec.with_capacity(slice_count)
+    for i in 0..slice_count {
+        deviations.push(std.f32.abs(sorted[i] - median))
+    }
+    deviations.sort_by { a, b => cmp_f32_asc(a, b) }
+    let mad: f32 = deviations[slice_count / 2]
+
+    let sigma: f64 = std.f64.max(mad.to_f64() * 1.4826, 0.045)
+    let safe_sens: f64 = if std.f64.is_finite(sensitivity) { sensitivity } else { 2.6 }
+    let clamped_sens: f64 = std.f64.clamp(safe_sens, 1.0, 6.0)
+    let lo_thresh: f64 = std.f64.max(0.28, median.to_f64() + 0.14)
+    let threshold: f64 = std.f64.clamp(median.to_f64() + clamped_sens * sigma, lo_thresh, 0.96)
+    let safe_gap: f64 = if std.f64.is_finite(min_gap_s) { min_gap_s } else { 4.0 }
+    let gap: f64 = std.f64.clamp(safe_gap, 0.5, 60.0)
+
+    let candidates: Vec<SpikeCandidate> = []
+    for b in first_bucket..=last_bucket {
+        let v: f32 = std.f32.clamp(peaks[b], 0.0, 1.0)
+        if v.to_f64() < threshold { continue }
+        let prev: f32 = if b > first_bucket { peaks[b - 1] } else { 0.0 }
+        let next: f32 = if b < last_bucket { peaks[b + 1] } else { 0.0 }
+        if v < prev || v < next { continue }
+        let time: f64 = std.f64.clamp((b.to_f64() + 0.5) / n.to_f64() * duration_s, range_start, range_end)
+        let rounded: f64 = std.f64.round_ties_even(time * 100.0) / 100.0
+        candidates.push(SpikeCandidate { time: rounded, energy: v })
+    }
+
+    candidates.sort_by { a, b => cmp_f32_asc(b.energy, a.energy) }
+    let chosen: Vec<f64> = []
+    for i in 0..candidates.len() {
+        if chosen.len() >= max_markers { break }
+        let t: f64 = candidates[i].time
+        let ok: bool = for j in 0..chosen.len() {
+            if std.f64.abs(chosen[j] - t) < gap { break false }
+        } else {
+            true
+        }
+        if ok { chosen.push(t) }
+    }
+    chosen.sort_by { a, b => cmp_f64_asc(a, b) }
+    chosen
+}
+
+pub struct WaveAccState {
+    pub slot_peak: Vec<f32>
+    pub slot_sum_sq: Vec<f64>
+    pub slot_count: u64
+    pub samples_per_slot: u64
+    pub current_count: u64
+    pub current_peak: f32
+    pub current_sum_sq: f64
+    pub total_samples: i64
+    pub has_carry_byte: bool
+    pub carry_byte: u8
+}
+
+pub const WAVE_ACC_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<WaveAccState>>> =
+    std.hot.box_key<std.sync.Shared<std.sync.Mutex<WaveAccState>>>()
+
+priv fn acc_share(handle: u64) -> Option<std.sync.Shared<std.sync.Mutex<WaveAccState>>> needs { std.sys.Clock } {
+    if handle == 0u64 { return .None }
+    loop (spins: u64 = 0u64) {
+        match std.hot.try_with_box<
+            std.sync.Shared<std.sync.Mutex<WaveAccState>>,
+            std.sync.Shared<std.sync.Mutex<WaveAccState>>,
+        >(handle, |s: std.sync.Shared<std.sync.Mutex<WaveAccState>>| -> std.sync.Shared<std.sync.Mutex<WaveAccState>> {
+            s.share()
+        }) {
+            .Some(s) => return .Some(move s),
+            .None => match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<WaveAccState>>>(handle, WAVE_ACC_KEY) {
+                .Claimed { value: pair } => {
+                    let (lease, s) = move pair
+                    let copy: std.sync.Shared<std.sync.Mutex<WaveAccState>> = s.share()
+                    std.hot.box_restore(move lease, move s)
+                    return .Some(move copy)
+                },
+                .Invalid => return .None,
+                .Busy => {
+                    if spins >= FFI_BUSY_MAX_RETRIES { return .None }
+                    ffi_backoff(spins)
+                    continue(spins + 1u64)
+                },
+            },
+        }
+    }
+}
+
+priv fn acc_release(move s: std.sync.Shared<std.sync.Mutex<WaveAccState>>) {
+    std.sync.Shared.release_mutex_with<WaveAccState>(move s, |move st: WaveAccState| {
+        let _ = move st
+    })
+}
+
+priv fn acc_compact(mut st: WaveAccState) {
+    let half: u64 = st.slot_count / 2
+    for i in 0..half {
+        let a: u64 = i * 2
+        let b: u64 = a + 1
+        st.slot_peak[i] = std.f32.max(st.slot_peak[a], st.slot_peak[b])
+        st.slot_sum_sq[i] = st.slot_sum_sq[a] + st.slot_sum_sq[b]
+    }
+    st.slot_count = half
+    st.samples_per_slot *= 2
+}
+
+priv fn acc_add_sample(mut st: WaveAccState, sample: i16) {
+    st.total_samples += 1
+    let abs_i: i32 = if sample == std.i16.MIN { 32768 } else { std.i32.abs(sample.to_i32()) }
+    let abs_f: f32 = (abs_i.to_f64() / 32768.0).to_f32()
+    if abs_f > st.current_peak {
+        st.current_peak = abs_f
+    }
+    let af64: f64 = abs_f.to_f64()
+    st.current_sum_sq += af64 * af64
+    st.current_count += 1
+    if st.current_count >= st.samples_per_slot {
+        if st.slot_count >= WAVE_ACC_CAP {
+            acc_compact(mut st)
+        }
+        let idx: u64 = st.slot_count
+        st.slot_peak[idx] = st.current_peak
+        st.slot_sum_sq[idx] = st.current_sum_sq
+        st.slot_count += 1
+        st.current_peak = 0.0
+        st.current_sum_sq = 0.0
+        st.current_count = 0
+    }
+}
+
+priv fn acc_finish(st: WaveAccState, bucket_count_raw: u64) -> Vec<f32> {
+    let bucket_count: u64 = std.num.clamp(bucket_count_raw, WAVE_MIN_BUCKETS, WAVE_MAX_BUCKETS)
+    let peaks: Vec<f32> = Vec.filled(bucket_count, 0.0)
+    if st.total_samples == 0 {
+        return peaks
+    }
+    let total_slots: u64 = st.slot_count
+    let has_partial: bool = st.current_count > 0
+    let effective_slots: u64 = total_slots + (if has_partial { 1 } else { 0 })
+    if effective_slots == 0 {
+        return peaks
+    }
+    let energies: Vec<f32> = Vec.with_capacity(effective_slots)
+    let sps_f: f64 = st.samples_per_slot.to_f64()
+    for i in 0..total_slots {
+        let rms: f32 = std.f64.sqrt(st.slot_sum_sq[i] / sps_f).to_f32()
+        energies.push((st.slot_peak[i].to_f64() * 0.45 + rms.to_f64() * 0.55).to_f32())
+    }
+    if has_partial {
+        let rms: f32 = std.f64.sqrt(st.current_sum_sq / st.current_count.to_f64()).to_f32()
+        energies.push((st.current_peak.to_f64() * 0.45 + rms.to_f64() * 0.55).to_f32())
+    }
+    let global_max: f32 = 0.0
+    for b in 0..bucket_count {
+        let start: u64 = (b * effective_slots) / bucket_count
+        let end: u64 = ((b + 1) * effective_slots) / bucket_count
+        if end <= start {
+            end = std.num.min(effective_slots, start + 1)
+        }
+        let best: f32 = 0.0
+        for s in start..end {
+            if energies[s] > best {
+                best = energies[s]
+            }
+        }
+        peaks[b] = best
+        if best > global_max {
+            global_max = best
+        }
+    }
+    if global_max > 0.0001 {
+        let inv: f64 = 1.0 / global_max.to_f64()
+        for i in 0..bucket_count {
+            peaks[i] = std.f32.clamp((peaks[i].to_f64() * inv).to_f32(), 0.0, 1.0)
+        }
+    } else {
+        for i in 0..bucket_count {
+            peaks[i] = 0.0
+        }
+    }
+    peaks
+}
+
+@export("rcb_waveform_envelope")
+pub fn c_waveform_envelope(pcm: [i16], bucket_count: i32, mut out_peaks: [f32]) -> i64 {
+    let b: u64 = if bucket_count < 0 { 16 } else { bucket_count.to_u64() }
+    let peaks: Vec<f32> = compute_envelope(pcm, b)
+    let n: u64 = std.num.min(peaks.len(), out_peaks.len())
+    for i in 0..n {
+        out_peaks[i] = peaks[i]
+    }
+    peaks.len().to_i64()
+}
+
+@export("rcb_waveform_detect_spikes")
+pub fn c_waveform_detect_spikes(
+    peaks: [f32],
+    duration_s: f64,
+    sensitivity: f64,
+    min_gap_s: f64,
+    start_s: f64,
+    has_end: bool,
+    end_s: f64,
+    max_markers: i32,
+    mut out_spikes: [f64],
+) -> i64 {
+    let cap: u64 = if max_markers <= 0 { 0 } else { max_markers.to_u64() }
+    let spikes: Vec<f64> = detect_spikes(peaks, duration_s, sensitivity, min_gap_s, start_s, has_end, end_s, cap)
+    let n: u64 = std.num.min(spikes.len(), out_spikes.len())
+    for i in 0..n {
+        out_spikes[i] = spikes[i]
+    }
+    spikes.len().to_i64()
+}
+
+@export("rcb_wave_acc_create")
+pub fn c_wave_acc_create() -> u64 {
+    let st: WaveAccState = WaveAccState {
+        slot_peak: Vec.filled(WAVE_ACC_CAP, 0.0),
+        slot_sum_sq: Vec.filled(WAVE_ACC_CAP, 0.0),
+        slot_count: 0,
+        samples_per_slot: 1,
+        current_count: 0,
+        current_peak: 0.0,
+        current_sum_sq: 0.0,
+        total_samples: 0,
+        has_carry_byte: false,
+        carry_byte: 0,
+    }
+    let sh: std.sync.Shared<std.sync.Mutex<WaveAccState>> = std.sync.Shared.new_mutex<WaveAccState>(move st)
+    match std.hot.try_box_new_shared_with_key<std.sync.Shared<std.sync.Mutex<WaveAccState>>>(move sh, WAVE_ACC_KEY) {
+        .Ok(h) => h,
+        .Err(unboxed) => {
+            acc_release(move unboxed)
+            0u64
+        },
+    }
+}
+
+@export("rcb_wave_acc_feed_samples")
+pub fn c_wave_acc_feed_samples(handle: u64, samples: [i16]) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = acc_share(handle) else { return 0 }
+        std.sync.Shared.with_mutex<WaveAccState, ()>(sh, |mut st: WaveAccState| {
+            for i in 0..samples.len() {
+                acc_add_sample(mut st, samples[i])
+            }
+        })
+        acc_release(move sh)
+        1
+    }
+}
+
+@export("rcb_wave_acc_feed_s16le")
+pub fn c_wave_acc_feed_s16le(handle: u64, bytes: [u8]) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = acc_share(handle) else { return 0 }
+        std.sync.Shared.with_mutex<WaveAccState, ()>(sh, |mut st: WaveAccState| {
+            let offset: u64 = 0
+            if bytes.len() == 0 { return }
+            if st.has_carry_byte {
+                let lo: u16 = st.carry_byte.to_u16()
+                let hi: u16 = bytes[0].to_u16()
+                let raw: i16 = ((hi << 8) | lo).to_i16()
+                acc_add_sample(mut st, raw)
+                st.has_carry_byte = false
+                offset = 1
+            }
+            while offset + 1 < bytes.len() {
+                let sample: i16 = std.bytes.load_i16_le(bytes, offset)
+                acc_add_sample(mut st, sample)
+                offset += 2
+            }
+            if offset < bytes.len() {
+                st.carry_byte = bytes[offset]
+                st.has_carry_byte = true
+            }
+        })
+        acc_release(move sh)
+        1
+    }
+}
+
+@export("rcb_wave_acc_finish")
+pub fn c_wave_acc_finish(handle: u64, bucket_count: i32, mut out_peaks: [f32], mut out_total: [i64]) -> i64 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = acc_share(handle) else { return -1 }
+        let b: u64 = if bucket_count < 0 { 16 } else { bucket_count.to_u64() }
+        let res: (Vec<f32>, i64) = std.sync.Shared.with_mutex<WaveAccState, (Vec<f32>, i64)>(sh, |mut st: WaveAccState| -> (Vec<f32>, i64) {
+            (acc_finish(st, b), st.total_samples)
+        })
+        acc_release(move sh)
+        if out_total.len() >= 1 {
+            out_total[0] = res.1
+        }
+        let peaks: Vec<f32> = res.0
+        let n: u64 = std.num.min(peaks.len(), out_peaks.len())
+        for i in 0..n {
+            out_peaks[i] = peaks[i]
+        }
+        peaks.len().to_i64()
+    }
+}
+
+@export("rcb_wave_acc_destroy")
+pub fn c_wave_acc_destroy(handle: u64) -> i32 {
+    if handle == 0u64 { return 0 }
+    match std.hot.try_box_into_inner<std.sync.Shared<std.sync.Mutex<WaveAccState>>>(handle) {
+        .Some(sh) => {
+            acc_release(move sh)
+            1
+        },
+        .None => 0,
+    }
+}

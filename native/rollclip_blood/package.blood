@@ -1,0 +1,11 @@
+/// RollClip Blood Edition native core library (`rollclip_blood.dll` / `librollclip_blood.so`).
+/// Built as a zero-unsafe C-ABI CDylib with thread-safe `std.hot` + `std.sync.Shared<Mutex<T>>`
+/// handles, native `std.sys.Fs`, `std.sys.Clock`, `std.sys.Process`, and `std.tasks.PoolTasks`.
+Package {
+    name: "rollclip_blood"
+    version: "2.3.0"
+    src: "src"
+    caps: [.Clock, .Env, .Fs, .Process, .Scheduler]
+    test_caps: [.Clock, .Env, .Fs, .Process, .Scheduler]
+    ffi: Ffi { symbols: ["rcb_*"] }
+}

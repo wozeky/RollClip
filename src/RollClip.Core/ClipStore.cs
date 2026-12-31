@@ -539,6 +539,18 @@ public static class AtomicJson
     public static void Write<T>(string path, T value)
     {
         path = Path.GetFullPath(path);
+        if (BloodEngine.IsActive)
+        {
+            var pathBytes = System.Text.Encoding.UTF8.GetBytes(path);
+            var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(value);
+            if (jsonBytes.Length > 0 &&
+                BloodNative.rcb_clipstore_atomic_write(
+                    ref pathBytes[0], (nuint)pathBytes.Length,
+                    ref jsonBytes[0], (nuint)jsonBytes.Length) == 1)
+            {
+                return;
+            }
+        }
         if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
             Directory.CreateDirectory(directory);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

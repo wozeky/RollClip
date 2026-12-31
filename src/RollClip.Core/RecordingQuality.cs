@@ -59,7 +59,28 @@ public readonly record struct RecordingFormat(int Width, int Height, int Fps, in
     {
         var normalizedQuality = Enum.IsDefined(quality) ? quality : RecordingQuality.High;
         var normalizedCustom = (custom ?? CustomRecordingSettings.Default).Normalize();
+        if (BloodEngine.IsActive)
+        {
+            Span<int> outBuf = stackalloc int[5];
+            var hasSrc = sourceSize.HasValue;
+            var srcVal = sourceSize.GetValueOrDefault();
+            if (BloodNative.rcb_format_resolve(
+                    (int)normalizedQuality,
+                    (int)normalizedCustom.Resolution,
+                    normalizedCustom.Fps,
+                    normalizedCustom.BitrateMbps.HasValue,
+                    normalizedCustom.BitrateMbps ?? 0,
+                    hasSrc,
+                    srcVal.Width,
+                    srcVal.Height,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(outBuf),
+                    5) == 1)
+            {
+                return new(outBuf[0], outBuf[1], outBuf[2], outBuf[3], outBuf[4]);
+            }
+        }
 
+        // C# fallback
         int? heightCap;
         int fps;
         switch (normalizedQuality)
@@ -108,6 +129,8 @@ public readonly record struct RecordingFormat(int Width, int Height, int Fps, in
 
     public static int AutoBitrateMbps(int width, int height, int fps)
     {
+        if (BloodEngine.IsActive)
+            return BloodNative.rcb_format_auto_bitrate(width, height, fps);
         var w = Math.Max(2, width);
         var h = Math.Max(2, height);
         var f = Math.Max(1, fps);

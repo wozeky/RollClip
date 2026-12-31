@@ -1,0 +1,976 @@
+namespace rollclip_blood
+
+pub const DEFAULT_BLOCK_SIZE: u64 = 65_536
+pub const DEFAULT_MAX_FREE_BLOCKS: u64 = 1024
+
+pub struct BloodSegment {
+    pub sequence: i64
+    pub start_seconds: f64
+    pub end_seconds: f64
+    pub total_bytes: i64
+    pub blocks: Vec<Vec<u8>>
+    pub last_block_used: u64
+    pub psi_header: Vec<u8>
+    pub starts_with_pat: bool
+    pub closed_timestamp: i64
+    pub start_pts_90k: i64
+    pub video_pid: i32
+    pub pmt_pid: i32
+    pub pins: i32
+    pub evicted: bool
+    pub released: bool
+}
+
+pub struct PinRecord {
+    pub pin_id: i64
+    pub seqs: Vec<i64>
+}
+
+pub struct RamStoreState {
+    pub block_size: u64
+    pub max_free_blocks: u64
+    pub free_blocks: Vec<Vec<u8>>
+    pub total_allocations: i64
+    pub rented_blocks: i64
+    pub budget_bytes: i64
+    pub held_blocks: i64
+    pub peak_held_blocks: i64
+    pub payload_bytes: i64
+    pub next_sequence: i64
+    pub next_pin_id: i64
+    pub last_rent_oom: bool
+    pub disposed: bool
+    pub segments: Vec<BloodSegment>
+    pub staged: Vec<BloodSegment>
+    pub pinned_orphans: Vec<BloodSegment>
+    pub active_pins: Vec<PinRecord>
+}
+
+pub const STORE_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<RamStoreState>>> =
+    std.hot.box_key<std.sync.Shared<std.sync.Mutex<RamStoreState>>>()
+
+pub fn store_share(handle: u64) -> Option<std.sync.Shared<std.sync.Mutex<RamStoreState>>> needs { std.sys.Clock } {
+    if handle == 0u64 {
+        return .None
+    }
+    loop (spins: u64 = 0u64) {
+        match std.hot.try_with_box<
+            std.sync.Shared<std.sync.Mutex<RamStoreState>>,
+            std.sync.Shared<std.sync.Mutex<RamStoreState>>,
+        >(handle, |s: std.sync.Shared<std.sync.Mutex<RamStoreState>>| -> std.sync.Shared<std.sync.Mutex<RamStoreState>> {
+            s.share()
+        }) {
+            .Some(s) => return .Some(move s),
+            .None => match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<RamStoreState>>>(handle, STORE_KEY) {
+                .Claimed { value: pair } => {
+                    let (lease, s) = move pair
+                    let copy: std.sync.Shared<std.sync.Mutex<RamStoreState>> = s.share()
+                    std.hot.box_restore(move lease, move s)
+                    return .Some(move copy)
+                },
+                .Invalid => return .None,
+                .Busy => {
+                    if spins >= FFI_BUSY_MAX_RETRIES {
+                        return .None
+                    }
+                    ffi_backoff(spins)
+                    continue(spins + 1u64)
+                },
+            },
+        }
+    }
+}
+
+pub fn store_release_shared(move s: std.sync.Shared<std.sync.Mutex<RamStoreState>>) {
+    std.sync.Shared.release_mutex_with<RamStoreState>(move s, |move st: RamStoreState| {
+        let _ = move st
+    })
+}
+
+priv fn pool_rent_locked(mut st: RamStoreState) -> Vec<u8> {
+    if st.free_blocks.len() > 0 {
+        let blk: Vec<u8> = st.free_blocks.pop() catch {
+            NotFound {} => Vec.filled(st.block_size, 0)
+        }
+        st.rented_blocks += 1
+        return blk
+    }
+    st.total_allocations += 1
+    st.rented_blocks += 1
+    Vec.filled(st.block_size, 0)
+}
+
+priv fn pool_return_locked(mut st: RamStoreState, move block: Vec<u8>) {
+    if block.len() != st.block_size {
+        return
+    }
+    if st.rented_blocks > 0 {
+        st.rented_blocks -= 1
+    }
+    if st.free_blocks.len() < st.max_free_blocks {
+        st.free_blocks.push(move block)
+    }
+}
+
+priv fn release_segment_blocks_locked(mut st: RamStoreState, mut seg: BloodSegment) {
+    if seg.released {
+        return
+    }
+    seg.released = true
+    let count: i64 = seg.blocks.len().to_i64()
+    if st.held_blocks >= count {
+        st.held_blocks -= count
+    } else {
+        st.held_blocks = 0
+    }
+    while seg.blocks.len() > 0 {
+        let blk: Vec<u8> = seg.blocks.pop() catch {
+            NotFound {} => break
+        }
+        pool_return_locked(mut st, move blk)
+    }
+    seg.last_block_used = 0
+}
+
+priv fn evict_oldest_unpinned_locked(mut st: RamStoreState) -> bool {
+    let i: u64 = 0
+    while i < st.segments.len() {
+        if st.segments[i].pins == 0 {
+            let seg: BloodSegment = st.segments.remove(i) catch {
+                NotFound {} => return false
+            }
+            if st.payload_bytes >= seg.total_bytes {
+                st.payload_bytes -= seg.total_bytes
+            } else {
+                st.payload_bytes = 0
+            }
+            seg.evicted = true
+            release_segment_blocks_locked(mut st, mut seg)
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+priv fn prune_by_retention_locked(mut st: RamStoreState, retention_s: f64, latest_end: f64) {
+    while st.segments.len() > 1 {
+        let first_end: f64 = st.segments[0].end_seconds
+        if first_end <= latest_end - retention_s + 0.05 {
+            let seg: BloodSegment = st.segments.remove(0) catch {
+                NotFound {} => break
+            }
+            if st.payload_bytes >= seg.total_bytes {
+                st.payload_bytes -= seg.total_bytes
+            } else {
+                st.payload_bytes = 0
+            }
+            seg.evicted = true
+            if seg.pins == 0 && !seg.released {
+                release_segment_blocks_locked(mut st, mut seg)
+            } else {
+                st.pinned_orphans.push(move seg)
+            }
+            continue
+        }
+        break
+    }
+}
+
+pub fn store_rent_block_locked(mut st: RamStoreState) -> Option<Vec<u8>> {
+    st.last_rent_oom = false
+    if st.disposed {
+        return .None
+    }
+    let bsize: i64 = st.block_size.to_i64()
+    while (st.held_blocks + 1) * bsize > st.budget_bytes {
+        if !evict_oldest_unpinned_locked(mut st) {
+            break
+        }
+    }
+    if (st.held_blocks + 1) * bsize > st.budget_bytes {
+        return .None
+    }
+    st.held_blocks += 1
+    if st.held_blocks > st.peak_held_blocks {
+        st.peak_held_blocks = st.held_blocks
+    }
+    .Some(pool_rent_locked(mut st))
+}
+
+pub fn store_return_unused_locked(mut st: RamStoreState, move blocks: Vec<Vec<u8>>) {
+    if blocks.len() == 0 {
+        return
+    }
+    let count: i64 = blocks.len().to_i64()
+    if st.held_blocks >= count {
+        st.held_blocks -= count
+    } else {
+        st.held_blocks = 0
+    }
+    while blocks.len() > 0 {
+        let blk: Vec<u8> = blocks.pop() catch {
+            NotFound {} => break
+        }
+        pool_return_locked(mut st, move blk)
+    }
+}
+
+pub fn store_stage_segment_locked(mut st: RamStoreState, move seg: BloodSegment) {
+    st.staged.push(move seg)
+}
+
+pub fn store_next_seq_locked(mut st: RamStoreState) -> i64 {
+    st.next_sequence += 1
+    st.next_sequence
+}
+
+priv fn find_seg_index(segs: [BloodSegment], seq: i64) -> Option<u64> {
+    for i in 0..segs.len() {
+        if segs[i].sequence == seq {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn commit_segment_locked(mut st: RamStoreState, move seg: BloodSegment, retention_s: f64) -> bool {
+    if st.disposed {
+        release_segment_blocks_locked(mut st, mut seg)
+        return false
+    }
+    let latest_end: f64 = seg.end_seconds
+    st.payload_bytes += seg.total_bytes
+    st.segments.push(move seg)
+    prune_by_retention_locked(mut st, retention_s, latest_end)
+    let bsize: i64 = st.block_size.to_i64()
+    while st.held_blocks * bsize > st.budget_bytes && st.segments.len() > 1 {
+        if !evict_oldest_unpinned_locked(mut st) {
+            break
+        }
+    }
+    true
+}
+
+priv fn find_and_read_meta(seg: BloodSegment, mut out_i64: [i64], mut out_f64: [f64]) {
+    if out_i64.len() >= 9 {
+        out_i64[0] = seg.total_bytes
+        out_i64[1] = seg.blocks.len().to_i64()
+        out_i64[2] = seg.psi_header.len().to_i64()
+        out_i64[3] = if seg.starts_with_pat { 1 } else { 0 }
+        out_i64[4] = seg.closed_timestamp
+        out_i64[5] = seg.start_pts_90k
+        out_i64[6] = seg.video_pid.to_i64()
+        out_i64[7] = seg.pmt_pid.to_i64()
+        out_i64[8] = seg.last_block_used.to_i64()
+    }
+    if out_f64.len() >= 2 {
+        out_f64[0] = seg.start_seconds
+        out_f64[1] = seg.end_seconds
+    }
+}
+
+priv fn find_and_copy_chunk(seg: BloodSegment, chunk_idx: u64, mut out_buf: [u8]) -> i64 {
+    if chunk_idx >= seg.blocks.len() {
+        return -1
+    }
+    let len: u64 = if chunk_idx + 1 == seg.blocks.len() {
+        seg.last_block_used
+    } else {
+        seg.blocks[chunk_idx].len()
+    }
+    if out_buf.len() < len {
+        return len.to_i64()
+    }
+    for i in 0..len {
+        out_buf[i] = seg.blocks[chunk_idx][i]
+    }
+    len.to_i64()
+}
+
+priv fn find_and_copy_full(seg: BloodSegment, include_psi: bool, max_bytes: i64, mut out_buf: [u8]) -> i64 {
+    let prefix_len: u64 = if include_psi && !seg.starts_with_pat { seg.psi_header.len() } else { 0 }
+    if seg.total_bytes < 0 || seg.total_bytes > max_bytes - prefix_len.to_i64() {
+        return 0
+    }
+    let total: u64 = prefix_len + seg.total_bytes.to_u64()
+    if out_buf.len() < total {
+        return -total.to_i64()
+    }
+    let offset: u64 = 0
+    if prefix_len > 0 {
+        for i in 0..prefix_len {
+            out_buf[offset + i] = seg.psi_header[i]
+        }
+        offset += prefix_len
+    }
+    for b in 0..seg.blocks.len() {
+        let len: u64 = if b + 1 == seg.blocks.len() {
+            seg.last_block_used
+        } else {
+            seg.blocks[b].len()
+        }
+        for i in 0..len {
+            out_buf[offset + i] = seg.blocks[b][i]
+        }
+        offset += len
+    }
+    total.to_i64()
+}
+
+priv fn copy_segment_bytes(seg: BloodSegment, include_psi: bool) -> Vec<u8> {
+    let prefix_len: u64 = if include_psi && !seg.starts_with_pat { seg.psi_header.len() } else { 0 }
+    let total: u64 = prefix_len + seg.total_bytes.to_u64()
+    let out: Vec<u8> = Vec.with_capacity(total)
+    if prefix_len > 0 {
+        for k in 0..prefix_len {
+            out.push(seg.psi_header[k])
+        }
+    }
+    for b in 0..seg.blocks.len() {
+        let len: u64 = if b + 1 == seg.blocks.len() { seg.last_block_used } else { seg.blocks[b].len() }
+        for k in 0..len {
+            out.push(seg.blocks[b][k])
+        }
+    }
+    out
+}
+
+priv fn collect_segment_bytes_for_file(st: RamStoreState, seq: i64, include_psi: bool) -> Option<Vec<u8>> {
+    if find_seg_index(st.segments, seq) is .Some(i) {
+        return .Some(copy_segment_bytes(st.segments[i], include_psi))
+    }
+    if find_seg_index(st.staged, seq) is .Some(i) {
+        return .Some(copy_segment_bytes(st.staged[i], include_psi))
+    }
+    if find_seg_index(st.pinned_orphans, seq) is .Some(i) {
+        return .Some(copy_segment_bytes(st.pinned_orphans[i], include_psi))
+    }
+    .None
+}
+
+/// Creates a thread-safe Blood RamSegmentStore and returns an opaque handle (`0` on failure).
+@export("rcb_store_create")
+pub fn c_store_create(budget_bytes: i64, block_size: i32, max_free_blocks: i32) -> u64 {
+    let bsize: u64 = if block_size < 188 { 188 } else { block_size.to_u64() }
+    let max_free: u64 = if max_free_blocks < 0 { 0 } else { max_free_blocks.to_u64() }
+    let min_budget: i64 = bsize.to_i64() * 4
+    let actual_budget: i64 = if budget_bytes > min_budget { budget_bytes } else { min_budget }
+
+    let st: RamStoreState = RamStoreState {
+        block_size: bsize,
+        max_free_blocks: max_free,
+        free_blocks: [],
+        total_allocations: 0,
+        rented_blocks: 0,
+        budget_bytes: actual_budget,
+        held_blocks: 0,
+        peak_held_blocks: 0,
+        payload_bytes: 0,
+        next_sequence: 0,
+        next_pin_id: 0,
+        last_rent_oom: false,
+        disposed: false,
+        segments: [],
+        staged: [],
+        pinned_orphans: [],
+        active_pins: [],
+    }
+    let sh: std.sync.Shared<std.sync.Mutex<RamStoreState>> = std.sync.Shared.new_mutex<RamStoreState>(move st)
+    match std.hot.try_box_new_shared_with_key<std.sync.Shared<std.sync.Mutex<RamStoreState>>>(move sh, STORE_KEY) {
+        .Ok(h) => h,
+        .Err(unboxed) => {
+            store_release_shared(move unboxed)
+            0u64
+        },
+    }
+}
+
+@export("rcb_store_destroy")
+pub fn c_store_destroy(handle: u64) -> i32 {
+    if handle == 0u64 {
+        return 0
+    }
+    match std.hot.try_box_into_inner<std.sync.Shared<std.sync.Mutex<RamStoreState>>>(handle) {
+        .Some(sh) => {
+            std.sync.Shared.with_mutex<RamStoreState, ()>(sh, |mut st: RamStoreState| {
+                st.disposed = true
+                while st.segments.len() > 0 {
+                    let seg: BloodSegment = st.segments.pop() catch { NotFound {} => break }
+                    seg.evicted = true
+                    release_segment_blocks_locked(mut st, mut seg)
+                }
+                while st.staged.len() > 0 {
+                    let seg: BloodSegment = st.staged.pop() catch { NotFound {} => break }
+                    release_segment_blocks_locked(mut st, mut seg)
+                }
+                while st.pinned_orphans.len() > 0 {
+                    let seg: BloodSegment = st.pinned_orphans.pop() catch { NotFound {} => break }
+                    release_segment_blocks_locked(mut st, mut seg)
+                }
+                st.payload_bytes = 0
+                st.free_blocks.clear()
+                st.active_pins.clear()
+            })
+            store_release_shared(move sh)
+            1
+        },
+        .None => 0,
+    }
+}
+
+@export("rcb_store_stats")
+pub fn c_store_stats(handle: u64, mut out_i64: [i64]) -> i32 {
+    if out_i64.len() < 9 {
+        return 0
+    }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        std.sync.Shared.with_mutex<RamStoreState, ()>(sh, |mut st: RamStoreState| {
+            let bsize: i64 = st.block_size.to_i64()
+            let blocked: i64 = 0
+            if (st.held_blocks + 1) * bsize > st.budget_bytes && st.segments.len() > 0 && st.segments[0].pins > 0 {
+                blocked = 1
+            }
+            out_i64[0] = st.budget_bytes
+            out_i64[1] = st.held_blocks * bsize
+            out_i64[2] = st.peak_held_blocks * bsize
+            out_i64[3] = st.payload_bytes
+            out_i64[4] = st.segments.len().to_i64()
+            out_i64[5] = st.total_allocations
+            out_i64[6] = st.free_blocks.len().to_i64()
+            out_i64[7] = blocked
+            out_i64[8] = bsize
+        })
+        store_release_shared(move sh)
+        1
+    }
+}
+
+@export("rcb_store_next_sequence")
+pub fn c_store_next_sequence(handle: u64) -> i64 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return -1
+        }
+        let seq: i64 = std.sync.Shared.with_mutex<RamStoreState, i64>(sh, |mut st: RamStoreState| -> i64 {
+            store_next_seq_locked(mut st)
+        })
+        store_release_shared(move sh)
+        seq
+    }
+}
+
+@export("rcb_store_commit_staged")
+pub fn c_store_commit_staged(handle: u64, seq: i64, retention_s: f64) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let ok: i32 = std.sync.Shared.with_mutex<RamStoreState, i32>(sh, |mut st: RamStoreState| -> i32 {
+            let .Some(idx) = find_seg_index(st.staged, seq) else {
+                return 0
+            }
+            let seg: BloodSegment = st.staged.remove(idx) catch {
+                NotFound {} => return 0
+            }
+            if commit_segment_locked(mut st, move seg, retention_s) { 1 } else { 0 }
+        })
+        store_release_shared(move sh)
+        ok
+    }
+}
+
+@export("rcb_store_discard_staged")
+pub fn c_store_discard_staged(handle: u64, seq: i64) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let ok: i32 = std.sync.Shared.with_mutex<RamStoreState, i32>(sh, |mut st: RamStoreState| -> i32 {
+            let .Some(idx) = find_seg_index(st.staged, seq) else {
+                return 0
+            }
+            let seg: BloodSegment = st.staged.remove(idx) catch {
+                NotFound {} => return 0
+            }
+            release_segment_blocks_locked(mut st, mut seg)
+            1
+        })
+        store_release_shared(move sh)
+        ok
+    }
+}
+
+@export("rcb_store_shrink_budget")
+pub fn c_store_shrink_budget(handle: u64, new_budget: i64) -> i64 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let freed: i64 = std.sync.Shared.with_mutex<RamStoreState, i64>(sh, |mut st: RamStoreState| -> i64 {
+            let bsize: i64 = st.block_size.to_i64()
+            let before: i64 = st.held_blocks
+            let min_b: i64 = bsize * 4
+            st.budget_bytes = if new_budget > min_b { new_budget } else { min_b }
+            while st.held_blocks * bsize > st.budget_bytes && evict_oldest_unpinned_locked(mut st) {}
+            st.free_blocks.clear()
+            if before > st.held_blocks { (before - st.held_blocks) * bsize } else { 0 }
+        })
+        store_release_shared(move sh)
+        freed
+    }
+}
+
+@export("rcb_store_set_staging_budget")
+pub fn c_store_set_staging_budget(handle: u64, staging_bytes: i64) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        std.sync.Shared.with_mutex<RamStoreState, ()>(sh, |mut st: RamStoreState| {
+            let min_b: i64 = st.block_size.to_i64() * 4
+            st.budget_bytes = if staging_bytes > min_b { staging_bytes } else { min_b }
+        })
+        store_release_shared(move sh)
+        1
+    }
+}
+
+@export("rcb_store_trim_pool")
+pub fn c_store_trim_pool(handle: u64) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        std.sync.Shared.with_mutex<RamStoreState, ()>(sh, |mut st: RamStoreState| {
+            st.free_blocks.clear()
+        })
+        store_release_shared(move sh)
+        1
+    }
+}
+
+@export("rcb_store_drop_older_than")
+pub fn c_store_drop_older_than(handle: u64, max_seq: i64) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let dropped: i32 = std.sync.Shared.with_mutex<RamStoreState, i32>(sh, |mut st: RamStoreState| -> i32 {
+            let count: i32 = 0
+            let i: u64 = 0
+            while i < st.segments.len() {
+                if st.segments[i].sequence <= max_seq {
+                    let seg: BloodSegment = st.segments.remove(i) catch { NotFound {} => break }
+                    if st.payload_bytes >= seg.total_bytes {
+                        st.payload_bytes -= seg.total_bytes
+                    } else {
+                        st.payload_bytes = 0
+                    }
+                    seg.evicted = true
+                    if seg.pins == 0 && !seg.released {
+                        release_segment_blocks_locked(mut st, mut seg)
+                    } else {
+                        st.pinned_orphans.push(move seg)
+                    }
+                    count += 1
+                    continue
+                }
+                i += 1
+            }
+            st.free_blocks.clear()
+            count
+        })
+        store_release_shared(move sh)
+        dropped
+    }
+}
+
+@export("rcb_store_window_summary")
+pub fn c_store_window_summary(handle: u64, mut out_f64: [f64], mut out_i64: [i64]) -> i32 {
+    if out_f64.len() < 1 || out_i64.len() < 2 {
+        return 0
+    }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let ok: i32 = std.sync.Shared.with_mutex<RamStoreState, i32>(sh, |mut st: RamStoreState| -> i32 {
+            if st.segments.len() == 0 {
+                return 0
+            }
+            let first: f64 = st.segments[0].start_seconds
+            let last_idx: u64 = st.segments.len() - 1
+            let last_end: f64 = st.segments[last_idx].end_seconds
+            let buffered: f64 = if last_end > first { last_end - first } else { 0.0 }
+            out_f64[0] = buffered
+            out_i64[0] = st.segments[last_idx].sequence
+            out_i64[1] = st.segments[last_idx].closed_timestamp
+            1
+        })
+        store_release_shared(move sh)
+        ok
+    }
+}
+
+@export("rcb_store_pin_selected")
+pub fn c_store_pin_selected(
+    handle: u64,
+    buffer_s: i32,
+    has_req: bool,
+    req_s: i32,
+    mut out_pin_id: [i64],
+    mut out_seqs: [i64],
+) -> i64 {
+    if out_pin_id.len() < 1 {
+        return 0
+    }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let count: i64 = std.sync.Shared.with_mutex<RamStoreState, i64>(sh, |mut st: RamStoreState| -> i64 {
+            if st.disposed || st.segments.len() == 0 {
+                return 0
+            }
+            let last_idx: u64 = st.segments.len() - 1
+            let latest_end: f64 = st.segments[last_idx].end_seconds
+            let full_window: bool = !has_req || req_s >= buffer_s
+            let clamped_req: i32 = if req_s > 1 { req_s } else { 1 }
+            let cutoff: f64 = if full_window { std.f64.NEG_INFINITY } else { latest_end - clamped_req.to_f64() + 0.05 }
+
+            let seqs: Vec<i64> = []
+            for i in 0..st.segments.len() {
+                if full_window || st.segments[i].end_seconds > cutoff {
+                    seqs.push(st.segments[i].sequence)
+                }
+            }
+            if seqs.len() == 0 {
+                return 0
+            }
+            if seqs.len() > out_seqs.len() {
+                return -seqs.len().to_i64()
+            }
+            for i in 0..st.segments.len() {
+                let s: i64 = st.segments[i].sequence
+                for k in 0..seqs.len() {
+                    if seqs[k] == s {
+                        st.segments[i].pins += 1
+                        break
+                    }
+                }
+            }
+            st.next_pin_id += 1
+            let pid: i64 = st.next_pin_id
+            out_pin_id[0] = pid
+            for k in 0..seqs.len() {
+                out_seqs[k] = seqs[k]
+            }
+            let n: i64 = seqs.len().to_i64()
+            st.active_pins.push(PinRecord { pin_id: pid, seqs: move seqs })
+            n
+        })
+        store_release_shared(move sh)
+        count
+    }
+}
+
+@export("rcb_store_pin_all")
+pub fn c_store_pin_all(handle: u64, mut out_pin_id: [i64], mut out_seqs: [i64]) -> i64 {
+    if out_pin_id.len() < 1 {
+        return 0
+    }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let count: i64 = std.sync.Shared.with_mutex<RamStoreState, i64>(sh, |mut st: RamStoreState| -> i64 {
+            if st.disposed || st.segments.len() == 0 {
+                return 0
+            }
+            if st.segments.len() > out_seqs.len() {
+                return -st.segments.len().to_i64()
+            }
+            let seqs: Vec<i64> = Vec.with_capacity(st.segments.len())
+            for i in 0..st.segments.len() {
+                st.segments[i].pins += 1
+                let s: i64 = st.segments[i].sequence
+                seqs.push(s)
+                out_seqs[i] = s
+            }
+            st.next_pin_id += 1
+            let pid: i64 = st.next_pin_id
+            out_pin_id[0] = pid
+            let n: i64 = seqs.len().to_i64()
+            st.active_pins.push(PinRecord { pin_id: pid, seqs: move seqs })
+            n
+        })
+        store_release_shared(move sh)
+        count
+    }
+}
+
+@export("rcb_store_pin_by_seq")
+pub fn c_store_pin_by_seq(handle: u64, seq: i64, mut out_pin_id: [i64]) -> i32 {
+    if out_pin_id.len() < 1 {
+        return 0
+    }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let ok: i32 = std.sync.Shared.with_mutex<RamStoreState, i32>(sh, |mut st: RamStoreState| -> i32 {
+            if st.disposed {
+                return 0
+            }
+            let .Some(idx) = find_seg_index(st.segments, seq) else {
+                return 0
+            }
+            st.segments[idx].pins += 1
+            st.next_pin_id += 1
+            let pid: i64 = st.next_pin_id
+            out_pin_id[0] = pid
+            let seqs: Vec<i64> = [seq]
+            st.active_pins.push(PinRecord { pin_id: pid, seqs: move seqs })
+            1
+        })
+        store_release_shared(move sh)
+        ok
+    }
+}
+
+@export("rcb_store_unpin")
+pub fn c_store_unpin(handle: u64, pin_id: i64) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let ok: i32 = std.sync.Shared.with_mutex<RamStoreState, i32>(sh, |mut st: RamStoreState| -> i32 {
+            let p_idx: Option<u64> = .None
+            for i in 0..st.active_pins.len() {
+                if st.active_pins[i].pin_id == pin_id {
+                    p_idx = .Some(i)
+                    break
+                }
+            }
+            let .Some(found) = p_idx else {
+                return 0
+            }
+            let rec: PinRecord = st.active_pins.remove(found) catch {
+                NotFound {} => return 0
+            }
+            for k in 0..rec.seqs.len() {
+                let target_seq: i64 = rec.seqs[k]
+                if find_seg_index(st.segments, target_seq) is .Some(si) {
+                    if st.segments[si].pins > 0 {
+                        st.segments[si].pins -= 1
+                    }
+                    if st.segments[si].pins == 0 && st.segments[si].evicted && !st.segments[si].released {
+                        let seg: BloodSegment = st.segments.remove(si) catch { NotFound {} => continue }
+                        release_segment_blocks_locked(mut st, mut seg)
+                    }
+                } else if find_seg_index(st.pinned_orphans, target_seq) is .Some(oi) {
+                    if st.pinned_orphans[oi].pins > 0 {
+                        st.pinned_orphans[oi].pins -= 1
+                    }
+                    if st.pinned_orphans[oi].pins == 0 {
+                        let seg: BloodSegment = st.pinned_orphans.remove(oi) catch { NotFound {} => continue }
+                        release_segment_blocks_locked(mut st, mut seg)
+                    }
+                }
+            }
+            1
+        })
+        store_release_shared(move sh)
+        ok
+    }
+}
+
+@derive(Copy)
+priv struct SegMetaCopy {
+    pub total_bytes: i64
+    pub chunk_count: i64
+    pub psi_len: i64
+    pub starts_with_pat: i64
+    pub closed_ts: i64
+    pub start_pts_90k: i64
+    pub video_pid: i64
+    pub pmt_pid: i64
+    pub last_block_used: i64
+    pub start_s: f64
+    pub end_s: f64
+}
+
+priv fn capture_seg_meta(seg: BloodSegment) -> SegMetaCopy {
+    SegMetaCopy {
+        total_bytes: seg.total_bytes,
+        chunk_count: seg.blocks.len().to_i64(),
+        psi_len: seg.psi_header.len().to_i64(),
+        starts_with_pat: if seg.starts_with_pat { 1 } else { 0 },
+        closed_ts: seg.closed_timestamp,
+        start_pts_90k: seg.start_pts_90k,
+        video_pid: seg.video_pid.to_i64(),
+        pmt_pid: seg.pmt_pid.to_i64(),
+        last_block_used: seg.last_block_used.to_i64(),
+        start_s: seg.start_seconds,
+        end_s: seg.end_seconds,
+    }
+}
+
+@export("rcb_store_segment_meta")
+pub fn c_store_segment_meta(handle: u64, seq: i64, mut out_i64: [i64], mut out_f64: [f64]) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return 0
+        }
+        let meta_opt: Option<SegMetaCopy> = std.sync.Shared.with_mutex<RamStoreState, Option<SegMetaCopy>>(sh, |mut st: RamStoreState| -> Option<SegMetaCopy> {
+            if find_seg_index(st.segments, seq) is .Some(i) {
+                return .Some(capture_seg_meta(st.segments[i]))
+            }
+            if find_seg_index(st.staged, seq) is .Some(i) {
+                return .Some(capture_seg_meta(st.staged[i]))
+            }
+            if find_seg_index(st.pinned_orphans, seq) is .Some(i) {
+                return .Some(capture_seg_meta(st.pinned_orphans[i]))
+            }
+            .None
+        })
+        store_release_shared(move sh)
+        let .Some(m) = meta_opt else {
+            return 0
+        }
+        if out_i64.len() >= 9 {
+            out_i64[0] = m.total_bytes
+            out_i64[1] = m.chunk_count
+            out_i64[2] = m.psi_len
+            out_i64[3] = m.starts_with_pat
+            out_i64[4] = m.closed_ts
+            out_i64[5] = m.start_pts_90k
+            out_i64[6] = m.video_pid
+            out_i64[7] = m.pmt_pid
+            out_i64[8] = m.last_block_used
+        }
+        if out_f64.len() >= 2 {
+            out_f64[0] = m.start_s
+            out_f64[1] = m.end_s
+        }
+        1
+    }
+}
+
+@export("rcb_store_segment_psi")
+pub fn c_store_segment_psi(handle: u64, seq: i64, mut out_psi: [u8]) -> i64 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return -1
+        }
+        let psi_opt: Option<Vec<u8>> = std.sync.Shared.with_mutex<RamStoreState, Option<Vec<u8>>>(sh, |mut st: RamStoreState| -> Option<Vec<u8>> {
+            if find_seg_index(st.segments, seq) is .Some(i) {
+                return .Some(st.segments[i].psi_header.clone())
+            }
+            if find_seg_index(st.staged, seq) is .Some(i) {
+                return .Some(st.staged[i].psi_header.clone())
+            }
+            if find_seg_index(st.pinned_orphans, seq) is .Some(i) {
+                return .Some(st.pinned_orphans[i].psi_header.clone())
+            }
+            .None
+        })
+        store_release_shared(move sh)
+        let .Some(psi) = psi_opt else {
+            return -1
+        }
+        write_bytes_out(psi, mut out_psi)
+    }
+}
+
+priv fn clone_chunk(seg: BloodSegment, chunk_idx: u64) -> Option<Vec<u8>> {
+    if chunk_idx >= seg.blocks.len() {
+        return .None
+    }
+    let len: u64 = if chunk_idx + 1 == seg.blocks.len() { seg.last_block_used } else { seg.blocks[chunk_idx].len() }
+    .Some(seg.blocks[chunk_idx].slice(0, len))
+}
+
+@export("rcb_store_read_chunk")
+pub fn c_store_read_chunk(handle: u64, seq: i64, chunk_idx: i32, mut out_buf: [u8]) -> i64 {
+    if chunk_idx < 0 {
+        return -1
+    }
+    let ci: u64 = chunk_idx.to_u64()
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return -1
+        }
+        let data_opt: Option<Vec<u8>> = std.sync.Shared.with_mutex<RamStoreState, Option<Vec<u8>>>(sh, |mut st: RamStoreState| -> Option<Vec<u8>> {
+            if find_seg_index(st.segments, seq) is .Some(i) {
+                return clone_chunk(st.segments[i], ci)
+            }
+            if find_seg_index(st.staged, seq) is .Some(i) {
+                return clone_chunk(st.staged[i], ci)
+            }
+            if find_seg_index(st.pinned_orphans, seq) is .Some(i) {
+                return clone_chunk(st.pinned_orphans[i], ci)
+            }
+            .None
+        })
+        store_release_shared(move sh)
+        let .Some(data) = data_opt else {
+            return -1
+        }
+        write_bytes_out(data, mut out_buf)
+    }
+}
+
+@export("rcb_store_copy_segment")
+pub fn c_store_copy_segment(handle: u64, seq: i64, include_psi: bool, max_bytes: i32, mut out_buf: [u8]) -> i64 {
+    let cap: i64 = if max_bytes <= 0 { std.i32.MAX.to_i64() } else { max_bytes.to_i64() }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = store_share(handle) else {
+            return -1
+        }
+        let data_opt: Option<Vec<u8>> = std.sync.Shared.with_mutex<RamStoreState, Option<Vec<u8>>>(sh, |mut st: RamStoreState| -> Option<Vec<u8>> {
+            collect_segment_bytes_for_file(st, seq, include_psi)
+        })
+        store_release_shared(move sh)
+        let .Some(data) = data_opt else {
+            return -1
+        }
+        if data.len().to_i64() > cap {
+            return 0
+        }
+        if out_buf.len() < data.len() {
+            return -data.len().to_i64()
+        }
+        write_bytes_out(data, mut out_buf)
+    }
+}
+
+@export("rcb_store_write_segment_file")
+pub fn c_store_write_segment_file(handle: u64, seq: i64, include_psi: bool, path_bytes: [u8]) -> i64 {
+    let .Some(path) = strict_utf8(path_bytes) else {
+        return -1
+    }
+    provide { std.sys.Clock.Live, std.sys.SystemFs } {
+        let .Some(sh) = store_share(handle) else {
+            return -1
+        }
+        let data_opt: Option<Vec<u8>> = std.sync.Shared.with_mutex<RamStoreState, Option<Vec<u8>>>(sh, |mut st: RamStoreState| -> Option<Vec<u8>> {
+            collect_segment_bytes_for_file(st, seq, include_psi)
+        })
+        store_release_shared(move sh)
+        let .Some(data) = data_opt else {
+            return -2
+        }
+        let len: i64 = data.len().to_i64()
+        try {
+            std.sys.Fs.write_atomic(path, data)?
+            len
+        } catch {
+            std.sys.IoError { .. } => -3
+        }
+    }
+}

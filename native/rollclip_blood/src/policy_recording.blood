@@ -1,0 +1,572 @@
+namespace rollclip_blood
+
+// ReplayBufferMode: 0=Auto, 1=Ram, 2=Disk
+// ReplayBufferStorage: 0=Disk, 1=Ram, 2=DiskFallback
+// ReplayBufferReason: 0=FitsRam, 1=RamChosen, 2=DiskChosen, 3=OverBudget, 4=LowMemory, 5=MemoryPressureFallback
+
+pub const DEFAULT_FALLBACK_BUDGET_BYTES: i64 = 2048 * 1024 * 1024
+pub const AUTO_MAX_DYNAMIC_BUDGET_BYTES: i64 = 4096 * 1024 * 1024
+pub const DYNAMIC_RAM_SHARE: f64 = 0.20
+pub const SAFETY_FLOOR_SHARE: f64 = 0.10
+pub const SAFETY_FLOOR_MIN_BYTES: i64 = 1536 * 1024 * 1024
+pub const SAFETY_FLOOR_MAX_BYTES: i64 = 3072 * 1024 * 1024
+pub const AUTO_MIN_TOTAL_PHYS_BYTES: i64 = 12 * 1024 * 1024 * 1024
+pub const AUTO_GAME_HEADROOM_BYTES: i64 = 2048 * 1024 * 1024
+pub const SOFT_PRESSURE_MARGIN_BYTES: i64 = 512 * 1024 * 1024
+pub const MIN_USABLE_RAM_BUDGET_BYTES: i64 = 64 * 1024 * 1024
+pub const CONTAINER_OVERHEAD: f64 = 1.15
+pub const AUDIO_TRACK_BPS: f64 = 160000.0
+pub const MIN_MANUAL_RAM_MB: i32 = 256
+pub const MAX_MANUAL_RAM_MB: i32 = 16384
+
+pub fn round_away_from_zero(x: f64) -> i64 {
+    if x >= 0.0 {
+        std.f64.floor(x + 0.5).to_i64()
+    } else {
+        std.f64.ceil(x - 0.5).to_i64()
+    }
+}
+
+pub fn safety_floor_bytes(total_phys_bytes: i64) -> i64 {
+    if total_phys_bytes <= 0 {
+        return SAFETY_FLOOR_MIN_BYTES
+    }
+    let raw: i64 = (total_phys_bytes.to_f64() * SAFETY_FLOOR_SHARE).to_i64()
+    std.num.clamp(raw, SAFETY_FLOOR_MIN_BYTES, SAFETY_FLOOR_MAX_BYTES)
+}
+
+pub fn configured_budget_bytes(has_manual: bool, manual_mb: i32, has_mem: bool, total_phys: i64, avail_phys: i64) -> i64 {
+    if has_manual {
+        let clamped_mb: i32 = std.num.clamp(manual_mb, MIN_MANUAL_RAM_MB, MAX_MANUAL_RAM_MB)
+        return clamped_mb.to_i64() * 1024 * 1024
+    }
+    if !has_mem || total_phys <= 0 || avail_phys < 0 || avail_phys > total_phys {
+        return DEFAULT_FALLBACK_BUDGET_BYTES
+    }
+    let share: i64 = (total_phys.to_f64() * DYNAMIC_RAM_SHARE).to_i64()
+    std.num.clamp(share, MIN_MANUAL_RAM_MB.to_i64() * 1024 * 1024, AUTO_MAX_DYNAMIC_BUDGET_BYTES)
+}
+
+pub fn estimated_bytes_per_second(video_mbps: i32, audio_tracks: i32) -> f64 {
+    let v: f64 = std.num.max(1, video_mbps).to_f64() * 1000000.0
+    let a: f64 = std.num.max(0, audio_tracks).to_f64() * AUDIO_TRACK_BPS
+    (v + a) / 8.0 * CONTAINER_OVERHEAD
+}
+
+pub fn estimate_ring_bytes(retention_s: i32, video_mbps: i32, audio_tracks: i32, block_size: i32) -> i64 {
+    let secs: i64 = std.num.max(1, retention_s).to_i64() + 2
+    let payload: i64 = std.f64.ceil(secs.to_f64() * estimated_bytes_per_second(video_mbps, audio_tracks)).to_i64()
+    let bsize: i64 = std.num.max(188, block_size).to_i64()
+    payload + secs * (bsize / 2)
+}
+
+@export("rcb_policy_safety_floor")
+pub fn c_policy_safety_floor(total_phys_bytes: i64) -> i64 {
+    safety_floor_bytes(total_phys_bytes)
+}
+
+@export("rcb_policy_configured_budget")
+pub fn c_policy_configured_budget(has_manual: bool, manual_mb: i32, has_mem: bool, total_phys: i64, avail_phys: i64) -> i64 {
+    configured_budget_bytes(has_manual, manual_mb, has_mem, total_phys, avail_phys)
+}
+
+@export("rcb_policy_estimated_bps")
+pub fn c_policy_estimated_bps(video_mbps: i32, audio_tracks: i32) -> f64 {
+    estimated_bytes_per_second(video_mbps, audio_tracks)
+}
+
+@export("rcb_policy_estimate_ring_bytes")
+pub fn c_policy_estimate_ring_bytes(retention_s: i32, video_mbps: i32, audio_tracks: i32, block_size: i32) -> i64 {
+    estimate_ring_bytes(retention_s, video_mbps, audio_tracks, block_size)
+}
+
+/// out_i64: [storage, reason, estimated_bytes, budget_bytes, retention_seconds, exceeds_budget(0/1)]
+@export("rcb_policy_plan")
+pub fn c_policy_plan(
+    mode: i32,
+    has_manual: bool,
+    manual_mb: i32,
+    retention_s: i32,
+    video_mbps: i32,
+    audio_tracks: i32,
+    has_mem: bool,
+    total_phys: i64,
+    avail_phys: i64,
+    block_size: i32,
+    mut out_i64: [i64],
+) -> i32 {
+    if out_i64.len() < 6 {
+        return 0
+    }
+    let norm_mode: i32 = if mode >= 0 && mode <= 2 { mode } else { 0 }
+    let retention: i32 = std.num.max(1, retention_s)
+    let estimate: i64 = estimate_ring_bytes(retention, video_mbps, audio_tracks, block_size)
+    let valid_mem: bool = has_mem && total_phys > 0 && avail_phys >= 0 && avail_phys <= total_phys
+
+    let storage: i64 = 0
+    let reason: i64 = 2
+    let budget: i64 = 0
+    let exceeds: i64 = 0
+
+    if norm_mode == 2 {
+        storage = 0
+        reason = 2
+        budget = 0
+        exceeds = 0
+    } else {
+        let cfg_budget: i64 = configured_budget_bytes(has_manual, manual_mb, valid_mem, total_phys, avail_phys)
+        let avail_room: i64 = if valid_mem {
+            let floor: i64 = safety_floor_bytes(total_phys)
+            if avail_phys > floor { avail_phys - floor } else { 0 }
+        } else {
+            std.i64.MAX
+        }
+
+        if norm_mode == 0 {
+            if valid_mem && (total_phys < AUTO_MIN_TOTAL_PHYS_BYTES || avail_room < estimate + AUTO_GAME_HEADROOM_BYTES) {
+                storage = 0
+                reason = 4
+                budget = cfg_budget
+                exceeds = 0
+            } else if estimate > cfg_budget {
+                storage = 0
+                reason = 3
+                budget = cfg_budget
+                exceeds = 1
+            } else {
+                let capped: i64 = std.num.min(cfg_budget, avail_room)
+                storage = 1
+                reason = 0
+                budget = std.num.max(MIN_USABLE_RAM_BUDGET_BYTES, capped)
+                exceeds = 0
+            }
+        } else {
+            let ram_budget: i64 = std.num.min(cfg_budget, avail_room)
+            if ram_budget < MIN_USABLE_RAM_BUDGET_BYTES {
+                storage = 2
+                reason = 4
+                budget = cfg_budget
+                exceeds = 1
+            } else {
+                storage = 1
+                reason = 1
+                budget = ram_budget
+                exceeds = if estimate > ram_budget { 1 } else { 0 }
+            }
+        }
+    }
+
+    out_i64[0] = storage
+    out_i64[1] = reason
+    out_i64[2] = estimate
+    out_i64[3] = budget
+    out_i64[4] = retention.to_i64()
+    out_i64[5] = exceeds
+    1
+}
+
+/// Evaluates memory pressure for live ReplayRecorder adaptive ring control.
+/// action: 0=None, 1=Shrink, 2=StartMigrationToDisk
+/// out_i64: [action, target_budget, new_pressure_streak]
+@export("rcb_policy_eval_pressure")
+pub fn c_policy_eval_pressure(
+    total_phys: i64,
+    avail_phys: i64,
+    bytes_in_use: i64,
+    current_budget: i64,
+    block_size: i32,
+    pressure_streak: i32,
+    last_rent_oom: bool,
+    mut out_i64: [i64],
+) -> i32 {
+    if out_i64.len() < 3 || total_phys <= 0 || avail_phys < 0 || avail_phys > total_phys {
+        return 0
+    }
+    let floor: i64 = safety_floor_bytes(total_phys)
+    let soft_threshold: i64 = floor + SOFT_PRESSURE_MARGIN_BYTES
+    let bsize: i64 = std.num.max(188, block_size).to_i64()
+
+    if avail_phys < floor {
+        let next_streak: i32 = pressure_streak + 1
+        let deficit: i64 = floor - avail_phys
+        let raw_target: i64 = if bytes_in_use > deficit { bytes_in_use - deficit } else { 0 }
+        let target: i64 = std.num.max(bsize * 4, raw_target)
+        out_i64[1] = target
+        out_i64[2] = next_streak.to_i64()
+        if next_streak >= 3 || target < MIN_USABLE_RAM_BUDGET_BYTES || last_rent_oom {
+            out_i64[0] = 2
+        } else {
+            out_i64[0] = 1
+        }
+        return 1
+    }
+
+    out_i64[2] = 0
+    if avail_phys < soft_threshold {
+        let headroom: i64 = avail_phys - floor
+        let desired: i64 = std.num.min(current_budget, bytes_in_use + headroom)
+        let safe_budget: i64 = std.num.max(MIN_USABLE_RAM_BUDGET_BYTES, desired)
+        if safe_budget < current_budget {
+            out_i64[0] = 1
+            out_i64[1] = safe_budget
+            return 1
+        }
+    }
+    out_i64[0] = 0
+    out_i64[1] = current_budget
+    1
+}
+
+// --- RecordingFormat (RecordingQuality.cs) ---
+
+@export("rcb_format_auto_bitrate")
+pub fn c_format_auto_bitrate(width: i32, height: i32, fps: i32) -> i32 {
+    let w: f64 = std.num.max(2, width).to_f64()
+    let h: f64 = std.num.max(2, height).to_f64()
+    let f: f64 = std.num.max(1, fps).to_f64()
+    let pixel_ratio: f64 = (w * h) / (1920.0 * 1080.0)
+    let raw: f64 = 12.0 * std.f64.pow(pixel_ratio, 0.90) * std.f64.pow(f / 60.0, 0.65)
+    let rounded: i64 = round_away_from_zero(raw)
+    std.num.clamp(rounded, 4, 150).to_i32()
+}
+
+/// quality: 0=High, 1=Balanced, 2=Light, 3=Custom
+/// res: 0=P720, 1=P1080, 2=P1440, 3=P2160, 4=Native
+/// out_i32: [width, height, fps, mbps, max_mbps]
+@export("rcb_format_resolve")
+pub fn c_format_resolve(
+    quality: i32,
+    res: i32,
+    custom_fps: i32,
+    has_manual_mbps: bool,
+    manual_mbps: i32,
+    has_src_size: bool,
+    src_w: i32,
+    src_h: i32,
+    mut out_i32: [i32],
+) -> i32 {
+    if out_i32.len() < 5 {
+        return 0
+    }
+    let norm_q: i32 = if quality >= 0 && quality <= 3 { quality } else { 0 }
+    let norm_res: i32 = if res >= 0 && res <= 4 { res } else { 1 }
+    let norm_fps: i32 = if custom_fps == 30 || custom_fps == 60 || custom_fps == 120 || custom_fps == 144 {
+        custom_fps
+    } else {
+        60
+    }
+    let has_cap: bool = true
+    let height_cap: i32 = 1080
+    let fps: i32 = 60
+
+    if norm_q == 2 {
+        height_cap = 720
+        fps = 30
+    } else if norm_q == 1 {
+        height_cap = 1080
+        fps = 30
+    } else if norm_q == 3 {
+        fps = norm_fps
+        if norm_res == 0 { height_cap = 720 }
+        else if norm_res == 1 { height_cap = 1080 }
+        else if norm_res == 2 { height_cap = 1440 }
+        else if norm_res == 3 { height_cap = 2160 }
+        else { has_cap = false }
+    }
+
+    let w: i32 = 0
+    let h: i32 = 0
+    if has_src_size && src_w >= 2 && src_h >= 2 {
+        if !has_cap || src_h <= height_cap {
+            w = src_w & ~1
+            h = src_h & ~1
+        } else {
+            let th: i32 = height_cap & ~1
+            let scaled_w: i32 = round_away_from_zero(src_w.to_f64() * th.to_f64() / src_h.to_f64() / 2.0).to_i32() * 2
+            w = std.num.max(2, scaled_w)
+            h = th
+        }
+    } else if !has_cap {
+        w = 0
+        h = 0
+    } else if height_cap == 720 {
+        w = 1280
+        h = 720
+    } else if height_cap == 1440 {
+        w = 2560
+        h = 1440
+    } else if height_cap == 2160 {
+        w = 3840
+        h = 2160
+    } else {
+        w = 1920
+        h = 1080
+    }
+
+    let mbps: i32 = 12
+    let max_mbps: i32 = 14
+    if norm_q == 2 {
+        mbps = 4
+        max_mbps = 6
+    } else if norm_q == 1 {
+        mbps = 8
+        max_mbps = 10
+    } else if norm_q == 3 {
+        let bw: i32 = if w > 0 { w } else { 1920 }
+        let bh: i32 = if h > 0 { h } else { 1080 }
+        mbps = if has_manual_mbps && manual_mbps > 0 {
+            std.num.clamp(manual_mbps, 2, 150)
+        } else {
+            c_format_auto_bitrate(bw, bh, fps)
+        }
+        max_mbps = std.num.max(mbps + 2, round_away_from_zero(mbps.to_f64() * 1.2).to_i32())
+    }
+
+    out_i32[0] = w
+    out_i32[1] = h
+    out_i32[2] = fps
+    out_i32[3] = mbps
+    out_i32[4] = max_mbps
+    1
+}
+
+// --- CapturePipeline (CapturePipeline.cs) ---
+
+@export("rcb_capture_is_device_unavailable")
+pub fn c_capture_is_device_unavailable(details_bytes: [u8]) -> i32 {
+    let .Some(d) = strict_utf8(details_bytes) else { return 0 }
+    if ascii_contains_ignore_case(d, "Failed to create D3D11VA device") { 1 } else { 0 }
+}
+
+@export("rcb_capture_is_encoder_unavailable")
+pub fn c_capture_is_encoder_unavailable(encoder_bytes: [u8], details_bytes: [u8]) -> i32 {
+    let .Some(enc) = strict_utf8(encoder_bytes) else { return 0 }
+    let .Some(d) = strict_utf8(details_bytes) else { return 0 }
+    if d.trim().len() == 0 { return 0 }
+    if enc == "h264_nvenc" {
+        if ascii_contains_ignore_case(d, "nvencodeapi64.dll")
+            || ascii_contains_ignore_case(d, "nvcuda.dll")
+            || ascii_contains_ignore_case(d, "No capable devices found")
+            || ascii_contains_ignore_case(d, "minimum required Nvidia driver")
+            || ascii_contains_ignore_case(d, "Cannot load nvcuda") {
+            return 1
+        }
+    } else if enc == "h264_amf" {
+        if ascii_contains_ignore_case(d, "amfrt64.dll")
+            || ascii_contains_ignore_case(d, "AMF failed to initialise")
+            || ascii_contains_ignore_case(d, "DLL amfrt64.dll failed to open")
+            || ascii_contains_ignore_case(d, "CreateComponent(AMFVideoEncoderVCE_AVC) failed") {
+            return 1
+        }
+    } else if enc == "h264_qsv" {
+        if ascii_contains_ignore_case(d, "Error creating a MFX session")
+            || ascii_contains_ignore_case(d, "Error initializing an MFX session")
+            || ascii_contains_ignore_case(d, "MFX_ERR_UNSUPPORTED") {
+            return 1
+        }
+    }
+    0
+}
+
+priv fn push_json_attempt(
+    mut out: str,
+    mut first: bool,
+    source: i32,
+    encoder: str,
+    zero_copy: bool,
+    inputs: Vec<str>,
+    args: Vec<str>,
+) {
+    if !first { out.push(",") }
+    first = false
+    out.push("{\"source\":${source},\"encoder\":\"${encoder}\",\"zeroCopy\":${if zero_copy { "true" } else { "false" }},\"inputs\":[")
+    for i in 0..inputs.len() {
+        if i > 0 { out.push(",") }
+        out.push("\"")
+        json_escape_into(mut out, inputs[i])
+        out.push("\"")
+    }
+    out.push("],\"args\":[")
+    for i in 0..args.len() {
+        if i > 0 { out.push(",") }
+        out.push("\"")
+        json_escape_into(mut out, args[i])
+        out.push("\"")
+    }
+    out.push("]}")
+}
+
+priv fn push_encoder_args(mut args: Vec<str>, encoder: str) {
+    args.push("-c:v")
+    args.push(encoder.clone())
+    if encoder == "h264_nvenc" {
+        args.push("-preset"); args.push("p4"); args.push("-tune"); args.push("ll"); args.push("-rc"); args.push("cbr")
+    } else if encoder == "h264_amf" {
+        args.push("-usage"); args.push("lowlatency"); args.push("-quality"); args.push("speed"); args.push("-rc"); args.push("cbr")
+    } else if encoder == "h264_qsv" {
+        args.push("-preset"); args.push("medium")
+    } else if encoder == "h264_mf" {
+        args.push("-hw_encoding"); args.push("0")
+    }
+}
+
+priv fn push_common_encoding_args(mut args: Vec<str>, fps: i32, mbps: i32, max_mbps: i32) {
+    let fps_s: str = "${fps}"
+    let br_s: str = "${mbps}M"
+    let max_s: str = "${max_mbps}M"
+    args.push("-r"); args.push(fps_s.clone())
+    args.push("-fps_mode"); args.push("cfr")
+    args.push("-b:v"); args.push(br_s)
+    args.push("-maxrate"); args.push(max_s.clone())
+    args.push("-bufsize"); args.push(max_s)
+    args.push("-g"); args.push(fps_s)
+    args.push("-bf"); args.push("0")
+    args.push("-force_key_frames"); args.push("expr:gte(t,n_forced)")
+}
+
+priv fn cpu_scale_filter(w: i32, h: i32, needs_scale: bool, has_known_even_src: bool, has_src: bool) -> str {
+    if !needs_scale {
+        return if has_known_even_src { "" } else { "scale=trunc(iw/2)*2:trunc(ih/2)*2" }
+    }
+    if w > 0 && h > 0 && has_src {
+        return "scale=${w}:${h}:flags=bilinear"
+    }
+    if h > 0 {
+        return "scale=-2:'min(trunc(ih/2)*2,${h})':flags=bilinear"
+    }
+    "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+}
+
+/// method: 0=Auto, 1=Wgc, 2=Dxgi, 3=Gdi
+/// Writes JSON array of capture attempts into `out_json`.
+/// Returns required byte count if `out_json` is too small, or bytes written on success.
+@export("rcb_capture_build_attempts")
+pub fn c_capture_build_attempts(
+    method: i32,
+    hwnd_bytes: [u8],
+    w: i32,
+    h: i32,
+    fps: i32,
+    mbps: i32,
+    max_mbps: i32,
+    has_src_size: bool,
+    src_w: i32,
+    src_h: i32,
+    wgc_unavailable: bool,
+    dxgi_output_idx: i32,
+    mut out_json: [u8],
+) -> i64 {
+    let .Some(hwnd) = strict_utf8(hwnd_bytes) else { return -1 }
+    let has_valid_src: bool = has_src_size && src_w >= 2 && src_h >= 2
+    let has_even_src: bool = has_valid_src && (src_w & 1) == 0 && (src_h & 1) == 0
+    let needs_scale: bool = w > 0 && h > 0 && (!has_valid_src || src_w != w || src_h != h)
+    let supports_sw: bool = h > 0 && h <= 1080 && fps <= 60
+    let hw_encoders: [str; 3] = ["h264_nvenc", "h264_amf", "h264_qsv"]
+
+    let out: str = "["
+    let first: bool = true
+
+    let methods: Vec<i32> = if method == 0 { [1, 3] } else { [method] }
+    for m_idx in 0..methods.len() {
+        let src_kind: i32 = methods[m_idx]
+        if src_kind == 1 {
+            if wgc_unavailable { continue }
+            let filter: str = if needs_scale {
+                "gfxcapture=hwnd=${hwnd}:max_framerate=${fps}:width=${w}:height=${h}:resize_mode=scale_aspect:display_border=1"
+            } else {
+                "gfxcapture=hwnd=${hwnd}:max_framerate=${fps}:display_border=1"
+            }
+            let inputs: Vec<str> = ["-f", "lavfi", "-i", filter]
+            for e_idx in 0..3 {
+                let enc: str = hw_encoders[e_idx]
+                if enc == "h264_qsv" {
+                    let a1: Vec<str> = ["-vf", "hwmap=mode=direct:derive_device=qsv,format=qsv"]
+                    push_encoder_args(mut a1, enc)
+                    push_common_encoding_args(mut a1, fps, mbps, max_mbps)
+                    push_json_attempt(mut out, mut first, 1, enc, true, inputs, a1)
+
+                    let a2: Vec<str> = ["-vf", "hwdownload,format=bgra,format=nv12"]
+                    push_encoder_args(mut a2, enc)
+                    push_common_encoding_args(mut a2, fps, mbps, max_mbps)
+                    push_json_attempt(mut out, mut first, 1, enc, false, inputs, a2)
+                } else {
+                    let a: Vec<str> = []
+                    push_encoder_args(mut a, enc)
+                    push_common_encoding_args(mut a, fps, mbps, max_mbps)
+                    push_json_attempt(mut out, mut first, 1, enc, true, inputs, a)
+                }
+            }
+            if supports_sw {
+                let asw: Vec<str> = ["-vf", "hwdownload,format=bgra,format=nv12"]
+                push_encoder_args(mut asw, "h264_mf")
+                push_common_encoding_args(mut asw, fps, mbps, max_mbps)
+                push_json_attempt(mut out, mut first, 1, "h264_mf", false, inputs, asw)
+            }
+        } else if src_kind == 2 {
+            let clamped_out: i32 = std.num.clamp(dxgi_output_idx, 0, 15)
+            let inputs: Vec<str> = ["-f", "lavfi", "-i", "ddagrab=output_idx=${clamped_out}:framerate=${fps}:draw_mouse=0"]
+            let cpu_scale: str = cpu_scale_filter(w, h, needs_scale, has_even_src, has_valid_src)
+            let cpu_vf: str = if cpu_scale.len() == 0 {
+                "hwdownload,format=bgra,format=nv12"
+            } else {
+                "hwdownload,format=bgra,${cpu_scale},format=nv12"
+            }
+            for e_idx in 0..3 {
+                let enc: str = hw_encoders[e_idx]
+                if !needs_scale && has_even_src {
+                    let a: Vec<str> = if enc == "h264_qsv" { ["-vf", "hwmap=mode=direct:derive_device=qsv,format=qsv"] } else { [] }
+                    push_encoder_args(mut a, enc)
+                    push_common_encoding_args(mut a, fps, mbps, max_mbps)
+                    push_json_attempt(mut out, mut first, 2, enc, true, inputs, a)
+                } else if needs_scale && w > 0 && h > 0 {
+                    let vf: str = if enc == "h264_qsv" {
+                        "hwmap=mode=direct:derive_device=qsv,scale_qsv=w=${w}:h=${h}:format=nv12"
+                    } else {
+                        "scale_d3d11=width=${w}:height=${h}"
+                    }
+                    let a: Vec<str> = ["-vf", vf]
+                    push_encoder_args(mut a, enc)
+                    push_common_encoding_args(mut a, fps, mbps, max_mbps)
+                    push_json_attempt(mut out, mut first, 2, enc, true, inputs, a)
+                } else if !needs_scale {
+                    let a: Vec<str> = if enc == "h264_qsv" { ["-vf", "hwmap=mode=direct:derive_device=qsv,format=qsv"] } else { [] }
+                    push_encoder_args(mut a, enc)
+                    push_common_encoding_args(mut a, fps, mbps, max_mbps)
+                    push_json_attempt(mut out, mut first, 2, enc, true, inputs, a)
+                }
+                let acpu: Vec<str> = ["-vf", cpu_vf.clone()]
+                push_encoder_args(mut acpu, enc)
+                push_common_encoding_args(mut acpu, fps, mbps, max_mbps)
+                push_json_attempt(mut out, mut first, 2, enc, false, inputs, acpu)
+            }
+            if supports_sw {
+                let asw: Vec<str> = ["-vf", cpu_vf.clone()]
+                push_encoder_args(mut asw, "h264_mf")
+                push_common_encoding_args(mut asw, fps, mbps, max_mbps)
+                push_json_attempt(mut out, mut first, 2, "h264_mf", false, inputs, asw)
+            }
+        } else if src_kind == 3 {
+            let skip_hw: bool = method == 0 && wgc_unavailable
+            let inputs: Vec<str> = ["-f", "gdigrab", "-framerate", "${fps}", "-draw_mouse", "0", "-i", "hwnd=${hwnd}"]
+            let cpu_scale: str = cpu_scale_filter(w, h, needs_scale, has_even_src, has_valid_src)
+            let vf: str = if cpu_scale.len() == 0 { "format=nv12" } else { "${cpu_scale},format=nv12" }
+            if !skip_hw {
+                for e_idx in 0..3 {
+                    let enc: str = hw_encoders[e_idx]
+                    let a: Vec<str> = ["-vf", vf.clone()]
+                    push_encoder_args(mut a, enc)
+                    push_common_encoding_args(mut a, fps, mbps, max_mbps)
+                    push_json_attempt(mut out, mut first, 3, enc, false, inputs, a)
+                }
+            }
+            if supports_sw {
+                let asw: Vec<str> = ["-vf", vf.clone()]
+                push_encoder_args(mut asw, "h264_mf")
+                push_common_encoding_args(mut asw, fps, mbps, max_mbps)
+                push_json_attempt(mut out, mut first, 3, "h264_mf", false, inputs, asw)
+            }
+        }
+    }
+    out.push("]")
+    write_str_out(out, mut out_json)
+}

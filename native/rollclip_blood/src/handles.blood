@@ -1,0 +1,133 @@
+namespace rollclip_blood
+
+pub const ABI_VERSION: u32 = 1u32
+pub const FFI_BUSY_MAX_RETRIES: u64 = 20_000u64
+
+pub fn ffi_backoff(spins: u64) needs { std.sys.Clock } {
+    if spins < 64u64 {
+        let _ = std.u64.black_box(spins)
+    } else {
+        std.sys.Clock.sleep(std.time.nanos(50_000u64))
+    }
+}
+
+pub fn strict_utf8(raw: [u8]) -> Option<str> {
+    try {
+        Option.Some(std.text.from_utf8_slice(raw)?)
+    } catch {
+        std.Malformed { .. } => Option.None,
+    }
+}
+
+pub fn write_bytes_out(src: [u8], mut out: [u8]) -> i64 {
+    if out.len() < src.len() {
+        return src.len().to_i64()
+    }
+    for i in 0..src.len() {
+        out[i] = src[i]
+    }
+    src.len().to_i64()
+}
+
+pub fn write_str_out(s: str, mut out: [u8]) -> i64 {
+    let bytes: Vec<u8> = std.bytes.of_str(s)
+    write_bytes_out(bytes, mut out)
+}
+
+pub fn json_escape_into(mut out: str, s: str) {
+    let bytes: Vec<u8> = std.bytes.of_str(s)
+    for i in 0..bytes.len() {
+        let b: u8 = bytes[i]
+        if b == '"' {
+            out.push("\\\"")
+        } else if b == '\\' {
+            out.push("\\\\")
+        } else if b == '\n' {
+            out.push("\\n")
+        } else if b == '\r' {
+            out.push("\\r")
+        } else if b == '\t' {
+            out.push("\\t")
+        } else if b < 0x20 {
+            out.push(" ")
+        } else {
+            out.push(std.text.from_utf8_slice(bytes[i..i + 1]) catch { std.Malformed { .. } => "?" })
+        }
+    }
+}
+
+pub fn ascii_eq_ignore_case(a: str, b: str) -> bool {
+    std.text.eq_ignore_ascii_case(a, b)
+}
+
+pub fn ascii_contains_ignore_case(haystack: str, needle: str) -> bool {
+    if needle.len() == 0 {
+        return true
+    }
+    let h: str = std.text.ascii_lower_str(haystack)
+    let n: str = std.text.ascii_lower_str(needle)
+    h.contains(n)
+}
+
+/// Exported ABI version (`1`).
+@export("rcb_abi_version")
+pub fn c_abi_version() -> u32 {
+    ABI_VERSION
+}
+
+/// Writes the Blood native engine description into `out`.
+/// Returns required byte length if `out` is too small, or bytes written on success.
+@export("rcb_engine_info")
+pub fn c_engine_info(mut out: [u8]) -> i32 {
+    let info: str = "Blood Native Core 0.0.28 (ABI v1, zero-unsafe, std.sync.Shared+Mutex, std.tasks.PoolTasks)"
+    write_str_out(info, mut out).to_i32()
+}
+
+/// Demonstrates real multi-worker parallel computation in Blood via `std.tasks.PoolTasks`
+/// callable safely across the C ABI boundary.
+@export("rcb_parallel_envelope_checksum")
+pub fn c_parallel_envelope_checksum(values: [f32]) -> f64 {
+    if values.len() == 0 {
+        return 0.0
+    }
+    let n: u64 = values.len()
+    let chunks: u64 = if n >= 4096 { 4 } else { 1 }
+    if chunks == 1 {
+        let sum: f64 = 0.0
+        for i in 0..n {
+            let v: f64 = std.f32.abs(values[i]).to_f64()
+            sum += v * v
+        }
+        return std.f64.sqrt(sum / n.to_f64())
+    }
+    // Split into 4 fixed ranges and run concurrently on Blood's PoolTasks carrier pool.
+    let part_size: u64 = (n + chunks - 1) / chunks
+    let partials: Vec<Vec<f32>> = Vec.with_capacity(chunks)
+    for c in 0..chunks {
+        let s: u64 = c * part_size
+        if s >= n {
+            break
+        }
+        let e: u64 = std.num.min(n, s + part_size)
+        let slice_vec: Vec<f32> = Vec.with_capacity(e - s)
+        for i in s..e {
+            slice_vec.push(values[i])
+        }
+        partials.push(move slice_vec)
+    }
+    provide { std.sys.Clock.Live, std.tasks.PoolTasks } {
+        let sums: Vec<f64> = std.tasks.par_map(partials, |part: Vec<f32>| -> f64 {
+            let local: f64 = 0.0
+            for j in 0..part.len() {
+                let v: f64 = std.f32.abs(part[j]).to_f64()
+                local += v * v
+            }
+            local
+        })
+        let total: f64 = 0.0
+        for k in 0..sums.len() {
+            total += sums[k]
+        }
+        std.f64.sqrt(total / n.to_f64())
+    }
+}

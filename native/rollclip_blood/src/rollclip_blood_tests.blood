@@ -1,0 +1,143 @@
+namespace rollclip_blood
+
+test "abi version and engine info" {
+    assert c_abi_version() == 1u32
+    let buf: Vec<u8> = Vec.filled(256, 0)
+    let n: i32 = c_engine_info(mut buf)
+    assert n > 10
+}
+
+test "property envelope normalized in unit range" (seed: u64, mut random: std.Tape) {
+    let _s: u64 = seed
+    let count: u64 = 16 + random.pick(200)
+    let pcm: Vec<i16> = Vec.with_capacity(count)
+    for _ in 0..count {
+        let raw: i64 = random.pick(65536).to_i64() - 32768
+        pcm.push(raw.to_i16())
+    }
+    let buckets: u64 = 16 + random.pick(496)
+    let peaks: Vec<f32> = compute_envelope(pcm, buckets)
+    assert peaks.len() == buckets
+    for i in 0..peaks.len() {
+        assert peaks[i] >= 0.0
+        assert peaks[i] <= 1.0
+    }
+}
+
+test "property pts delta 33bit wraparound" (seed: u64, mut random: std.Tape) {
+    let _s: u64 = seed
+    let mask33: i64 = (1 << 33) - 1
+    let reference: i64 = (random.pick(1000000000) % (1 << 33)).to_i64()
+    let step: i64 = random.pick(90000000).to_i64()
+    let wrapped: i64 = (reference + step) & mask33
+    assert pts_delta_90k(wrapped, reference) == step
+}
+
+test "waveform streaming accumulator handles i16 min and compacts" {
+    let acc: u64 = c_wave_acc_create()
+    assert acc != 0u64
+    let samples: Vec<i16> = Vec.filled(5000, 1200)
+    samples[100] = std.i16.MIN
+    assert c_wave_acc_feed_samples(acc, samples) == 1
+    let peaks: Vec<f32> = Vec.filled(32, 0.0)
+    let total: [i64; 1] = [0]
+    let n: i64 = c_wave_acc_finish(acc, 32, mut peaks, mut total)
+    assert n == 32
+    assert total[0] == 5000
+    assert peaks[0] > 0.5
+    assert c_wave_acc_destroy(acc) == 1
+}
+
+test "ram store and segmenter stage commit pin unpin lifecycle" {
+    let store: u64 = c_store_create(4096 * 20, 4096, 64)
+    assert store != 0u64
+    let seg: u64 = c_seg_create(store)
+    assert seg != 0u64
+
+    // Build 2 minimal 188-byte H.264 GOPs
+    let gop_pkts: u64 = 4
+    let stream: Vec<u8> = Vec.filled(gop_pkts * 188 * 2, 0)
+    for g in 0..2u64 {
+        let base: u64 = g * gop_pkts * 188
+        // PAT
+        stream[base + 0] = 0x47; stream[base + 1] = 0x40; stream[base + 2] = 0x00; stream[base + 3] = 0x10
+        stream[base + 5] = 0x00; stream[base + 6] = 0xB0; stream[base + 7] = 0x0D
+        stream[base + 13] = 0x00; stream[base + 14] = 0x01; stream[base + 15] = 0xF0; stream[base + 16] = 0x00
+        // PMT
+        let p: u64 = base + 188
+        stream[p + 0] = 0x47; stream[p + 1] = 0x50; stream[p + 2] = 0x00; stream[p + 3] = 0x10
+        stream[p + 5] = 0x02; stream[p + 6] = 0xB0; stream[p + 7] = 0x17
+        stream[p + 17] = 0x1B; stream[p + 18] = 0xE1; stream[p + 19] = 0x00
+        // Video keyframe
+        let k: u64 = base + 376
+        let pts90k: i64 = (g.to_i64()) * 90000
+        stream[k + 0] = 0x47; stream[k + 1] = 0x41; stream[k + 2] = 0x00; stream[k + 3] = 0x30
+        stream[k + 4] = 0x01; stream[k + 5] = 0x40
+        stream[k + 6] = 0x00; stream[k + 7] = 0x00; stream[k + 8] = 0x01; stream[k + 9] = 0xE0
+        stream[k + 12] = 0x80; stream[k + 13] = 0x80; stream[k + 14] = 0x05
+        stream[k + 15] = (0x21 | (((pts90k >> 30) & 0x07) << 1)).to_u8()
+        stream[k + 16] = ((pts90k >> 22) & 0xFF).to_u8()
+        stream[k + 17] = (0x01 | (((pts90k >> 15) & 0x7F) << 1)).to_u8()
+        stream[k + 18] = ((pts90k >> 7) & 0xFF).to_u8()
+        stream[k + 19] = (0x01 | ((pts90k & 0x7F) << 1)).to_u8()
+        // Payload
+        let d: u64 = base + 564
+        stream[d + 0] = 0x47; stream[d + 1] = 0x01; stream[d + 2] = 0x00; stream[d + 3] = 0x11
+    }
+
+    let seqs: [i64; 8] = [0; 8]
+    let count: i64 = c_seg_feed(seg, stream, 12345, mut seqs)
+    assert count == 1
+    assert c_store_commit_staged(store, seqs[0], 10.0) == 1
+
+    let pin_id: [i64; 1] = [0]
+    let pinned_seqs: [i64; 8] = [0; 8]
+    let pn: i64 = c_store_pin_selected(store, 10, false, 0, mut pin_id, mut pinned_seqs)
+    assert pn == 1
+    assert pin_id[0] > 0
+    assert c_store_unpin(store, pin_id[0]) == 1
+
+    assert c_seg_destroy(seg) == 1
+    assert c_store_destroy(store) == 1
+}
+
+test "policy planner auto selects ram on healthy 16gb" {
+    let out: [i64; 6] = [0; 6]
+    let ok: i32 = c_policy_plan(0, false, 0, 60, 12, 2, true, 16 * 1024 * 1024 * 1024, 10 * 1024 * 1024 * 1024, 65536, mut out)
+    assert ok == 1
+    assert out[0] == 1 // Ram
+    assert out[1] == 0 // FitsRam
+}
+
+test "timeline normalize and kept segments" {
+    let starts: [f64; 2] = [2.0, 5.0]
+    let ends: [f64; 2] = [4.0, 7.0]
+    let ks: [f64; 8] = [0.0; 8]
+    let ke: [f64; 8] = [0.0; 8]
+    let n: i64 = c_timeline_kept_segments(0.0, 10.0, starts, ends, mut ks, mut ke)
+    assert n == 3
+    assert ks[0] == 0.0
+    assert ke[0] == 2.0
+    assert ks[2] == 7.0
+    assert ke[2] == 10.0
+}
+
+test "parallel envelope checksum matches sequential" {
+    let vals: Vec<f32> = Vec.filled(8192, 0.5)
+    let res: f64 = c_parallel_envelope_checksum(vals)
+    assert std.f64.abs(res - 0.5) < 0.0001
+}
+
+test "clipstore atomic write and read roundtrip" {
+    provide { std.sys.Host } {
+        let td: std.r#test.TempDir = std.r#test.TempDir.with_prefix("rcb-cs-")?
+        let p: str = td.join("clips.json") ?? ""
+        assert p.len() > 0
+        let payload: Vec<u8> = std.bytes.of_str("[{\"id\":\"abc\"}]")
+        assert c_clipstore_atomic_write(std.bytes.of_str(p), payload) == 1
+        let buf: Vec<u8> = Vec.filled(256, 0)
+        let got: i64 = c_clipstore_read_file(std.bytes.of_str(p), 1024, mut buf)
+        assert got == payload.len().to_i64()
+        std.r#test.TempDir.close(move td)?
+    }
+}
