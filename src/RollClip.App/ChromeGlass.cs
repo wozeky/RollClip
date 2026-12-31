@@ -449,7 +449,6 @@ public sealed class ChromeGlass : ContentControl
             return;
         }
 
-
         if (!force && !_lastBackdropRect.IsEmpty &&
             Math.Abs(rect.X - _lastBackdropRect.X) < 0.5 &&
             Math.Abs(rect.Y - _lastBackdropRect.Y) < 0.5 &&

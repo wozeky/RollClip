@@ -134,7 +134,7 @@ public partial class MainWindow
 
         const int width = 512, height = 216, frames = 17;
         var strip = new WriteableBitmap(width, height * frames, 96, 96, PixelFormats.Pbgra32, null);
-        var face = (Visual)VisualTreeHelper.GetParent(CaptureActions);
+        var face = (FrameworkElement)VisualTreeHelper.GetParent(CaptureActions);
         var origin = new Point(44, 54);
         var pixels = new byte[width * height * 4];
         var initial = new byte[pixels.Length];
@@ -146,7 +146,8 @@ public partial class MainWindow
             dc.DrawRectangle(new VisualBrush(face)
             {
                 ViewboxUnits = BrushMappingMode.Absolute,
-                Viewbox = area,
+                // A VisualBrush includes the sampled canvas' 1.2x layout transform.
+                Viewbox = face.LayoutTransform.TransformBounds(area),
                 Stretch = Stretch.Fill
             }, null, area);
         }
@@ -158,7 +159,13 @@ public partial class MainWindow
             frame.Render(drawing);
             frame.CopyPixels(pixels, width * 4, 0);
             if (i == 0)
+            {
+                var right = ((height / 2 + 1) * width - 1) * 4;
+                if (!pixels.AsSpan(right, 4).SequenceEqual(pixels.AsSpan(0, 4)) ||
+                    pixels.AsSpan(right - 20 * 4, 4).SequenceEqual(pixels.AsSpan(0, 4)))
+                    throw new InvalidOperationException("Glass preview is missing or crops the share button.");
                 pixels.CopyTo(initial, 0);
+            }
             if (i == 2 && pixels.AsSpan().SequenceEqual(initial))
                 throw new InvalidOperationException("No visible response to a glass press.");
             if (i == frames - 1 && !pixels.AsSpan().SequenceEqual(initial))
