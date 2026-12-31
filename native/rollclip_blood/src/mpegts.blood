@@ -1,0 +1,647 @@
+namespace rollclip_blood
+
+pub const TS_PACKET_SIZE: u64 = 188
+const TS_SYNC_BYTE: u8 = 0x47
+const TS_PAT_PID: i32 = 0
+const TS_CLOCK_HZ: f64 = 90000.0
+
+pub struct TsSegmenterState {
+    pub store: std.sync.Shared<std.sync.Mutex<RamStoreState>>
+    pub carry: Vec<u8>
+    pub carry_len: u64
+    pub pmt_pid: i32
+    pub video_pid: i32
+    pub video_stream_type: u8
+    pub has_pat: bool
+    pub pat_packet: Vec<u8>
+    pub has_pmt: bool
+    pub pmt_packet: Vec<u8>
+    pub psi_header: Vec<u8>
+    pub has_unwrapped_pts: bool
+    pub last_pts_90k: i64
+    pub first_pts_90k: i64
+    pub has_open: bool
+    pub open_blocks: Vec<Vec<u8>>
+    pub open_last_block_used: u64
+    pub open_bytes: i64
+    pub open_start_seconds: f64
+    pub open_start_pts_90k: i64
+    pub open_psi_header: Vec<u8>
+    pub open_starts_with_pat: bool
+    pub open_corrupted: bool
+    pub pending_psi: Vec<u8>
+    pub pending_psi_bytes: u64
+    pub budget_exhausted: bool
+    pub dropped_segments: i64
+}
+
+pub const SEG_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<TsSegmenterState>>> =
+    std.hot.box_key<std.sync.Shared<std.sync.Mutex<TsSegmenterState>>>()
+
+priv fn seg_share(handle: u64) -> Option<std.sync.Shared<std.sync.Mutex<TsSegmenterState>>> needs { std.sys.Clock } {
+    if handle == 0u64 {
+        return .None
+    }
+    loop (spins: u64 = 0u64) {
+        match std.hot.try_with_box<
+            std.sync.Shared<std.sync.Mutex<TsSegmenterState>>,
+            std.sync.Shared<std.sync.Mutex<TsSegmenterState>>,
+        >(handle, |s: std.sync.Shared<std.sync.Mutex<TsSegmenterState>>| -> std.sync.Shared<std.sync.Mutex<TsSegmenterState>> {
+            s.share()
+        }) {
+            .Some(s) => return .Some(move s),
+            .None => match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<TsSegmenterState>>>(handle, SEG_KEY) {
+                .Claimed { value: pair } => {
+                    let (lease, s) = move pair
+                    let copy: std.sync.Shared<std.sync.Mutex<TsSegmenterState>> = s.share()
+                    std.hot.box_restore(move lease, move s)
+                    return .Some(move copy)
+                },
+                .Invalid => return .None,
+                .Busy => {
+                    if spins >= FFI_BUSY_MAX_RETRIES {
+                        return .None
+                    }
+                    ffi_backoff(spins)
+                    continue(spins + 1u64)
+                },
+            },
+        }
+    }
+}
+
+priv fn seg_release_shared(move s: std.sync.Shared<std.sync.Mutex<TsSegmenterState>>) {
+    std.sync.Shared.release_mutex_with<TsSegmenterState>(move s, |move st: TsSegmenterState| {
+        let TsSegmenterState { store, .. } = move st
+        store_release_shared(move store)
+    })
+}
+
+pub fn pts_delta_90k(pts_90k: i64, ref_90k: i64) -> i64 {
+    let mask33: i64 = (1 << 33) - 1
+    let delta: i64 = (pts_90k - (ref_90k & mask33)) & mask33
+    let half33: i64 = 1 << 32
+    if delta >= half33 {
+        delta - (1 << 33)
+    } else {
+        delta
+    }
+}
+
+priv fn is_video_stream_type(stream_type: u8) -> bool {
+    stream_type == 0x01 || stream_type == 0x02 || stream_type == 0x10 || stream_type == 0x1B || stream_type == 0x24
+}
+
+priv fn try_get_payload_offset(packet: [u8]) -> Option<u64> {
+    let afc: u8 = (packet[3] >> 4) & 0x03
+    if afc == 1 {
+        return .Some(4)
+    }
+    if afc == 3 {
+        let adapt_len: u64 = packet[4].to_u64()
+        let offset: u64 = 5 + adapt_len
+        if offset < TS_PACKET_SIZE {
+            return .Some(offset)
+        }
+    }
+    .None
+}
+
+priv fn try_read_pes_pts_90k_at(packet: [u8], payload_offset: u64) -> Option<i64> {
+    let pts_dts_flags: u8 = (packet[payload_offset + 7] >> 6) & 0x03
+    if (pts_dts_flags & 0x02) != 0 && payload_offset + 14 <= TS_PACKET_SIZE {
+        let b9: i64 = (packet[payload_offset + 9] & 0x0E).to_i64()
+        let b10: i64 = packet[payload_offset + 10].to_i64()
+        let b11: i64 = (packet[payload_offset + 11] & 0xFE).to_i64()
+        let b12: i64 = packet[payload_offset + 12].to_i64()
+        let b13: i64 = (packet[payload_offset + 13] >> 1).to_i64()
+        return .Some((b9 << 29) | (b10 << 22) | (b11 << 14) | (b12 << 7) | b13)
+    }
+    .None
+}
+
+priv fn contains_video_keyframe_start_code(packet: [u8], payload_offset: u64, stream_type: u8) -> bool {
+    let pes_hdr_len: u64 = packet[payload_offset + 8].to_u64()
+    let es_start: u64 = payload_offset + 9 + pes_hdr_len
+    if es_start + 3 >= TS_PACKET_SIZE {
+        return false
+    }
+    let i: u64 = es_start
+    while i + 3 < TS_PACKET_SIZE {
+        if packet[i] == 0 && packet[i + 1] == 0 {
+            let nal_pos: u64 = 0
+            let found: bool = false
+            if packet[i + 2] == 1 {
+                nal_pos = i + 3
+                found = true
+            } else if packet[i + 2] == 0 && i + 4 < TS_PACKET_SIZE && packet[i + 3] == 1 {
+                nal_pos = i + 4
+                found = true
+            }
+            if found {
+                let code: u8 = packet[nal_pos]
+                if stream_type == 0x24 {
+                    let hevc_nal: u8 = (code >> 1) & 0x3F
+                    if hevc_nal == 19 || hevc_nal == 20 || hevc_nal == 21 || hevc_nal == 32 {
+                        return true
+                    }
+                } else {
+                    let h264_nal: u8 = code & 0x1F
+                    if h264_nal == 5 || h264_nal == 7 || code == 0xB3 {
+                        return true
+                    }
+                }
+            }
+        }
+        i += 1
+    }
+    false
+}
+
+priv fn rebuild_psi_header(mut seg: TsSegmenterState) {
+    if !seg.has_pat || !seg.has_pmt {
+        return
+    }
+    if seg.psi_header.len() == TS_PACKET_SIZE * 2 {
+        let same_pat: bool = std.bytes.eq(seg.pat_packet[4..TS_PACKET_SIZE], seg.psi_header[4..TS_PACKET_SIZE])
+        let same_pmt: bool = std.bytes.eq(seg.pmt_packet[4..TS_PACKET_SIZE], seg.psi_header[TS_PACKET_SIZE + 4..TS_PACKET_SIZE * 2])
+        if same_pat && same_pmt {
+            return
+        }
+    }
+    let combined: Vec<u8> = Vec.filled(TS_PACKET_SIZE * 2, 0)
+    combined.copy_from_slice(0, seg.pat_packet, 0, TS_PACKET_SIZE)
+    combined.copy_from_slice(TS_PACKET_SIZE, seg.pmt_packet, 0, TS_PACKET_SIZE)
+    seg.psi_header = move combined
+}
+
+priv fn update_pat(mut seg: TsSegmenterState, packet: [u8], pusi: bool) {
+    if !pusi {
+        return
+    }
+    seg.pat_packet.copy_from_slice(0, packet, 0, TS_PACKET_SIZE)
+    seg.has_pat = true
+    rebuild_psi_header(mut seg)
+    let .Some(offset) = try_get_payload_offset(packet) else { return }
+    if offset >= TS_PACKET_SIZE { return }
+    let pointer: u64 = packet[offset].to_u64()
+    let section: u64 = offset + 1 + pointer
+    if section + 12 > TS_PACKET_SIZE || packet[section] != 0x00 { return }
+    let section_len: u64 = ((packet[section + 1] & 0x0F).to_u64() << 8) | packet[section + 2].to_u64()
+    if section + 3 + section_len < 4 { return }
+    let i: u64 = section + 8
+    let end: u64 = std.num.min(TS_PACKET_SIZE, section + 3 + section_len - 4)
+    while i + 4 <= end {
+        let prog_num: i32 = (packet[i].to_i32() << 8) | packet[i + 1].to_i32()
+        let pid: i32 = ((packet[i + 2] & 0x1F).to_i32() << 8) | packet[i + 3].to_i32()
+        if prog_num != 0 && pid != 0 {
+            seg.pmt_pid = pid
+            return
+        }
+        i += 4
+    }
+}
+
+priv fn update_pmt(mut seg: TsSegmenterState, packet: [u8], pusi: bool) {
+    if !pusi {
+        return
+    }
+    seg.pmt_packet.copy_from_slice(0, packet, 0, TS_PACKET_SIZE)
+    seg.has_pmt = true
+    rebuild_psi_header(mut seg)
+    let .Some(offset) = try_get_payload_offset(packet) else { return }
+    if offset >= TS_PACKET_SIZE { return }
+    let pointer: u64 = packet[offset].to_u64()
+    let section: u64 = offset + 1 + pointer
+    if section + 12 > TS_PACKET_SIZE || packet[section] != 0x02 { return }
+    let section_len: u64 = ((packet[section + 1] & 0x0F).to_u64() << 8) | packet[section + 2].to_u64()
+    let prog_info_len: u64 = ((packet[section + 10] & 0x0F).to_u64() << 8) | packet[section + 11].to_u64()
+    if section + 3 + section_len < 4 { return }
+    let pos: u64 = section + 12 + prog_info_len
+    let end: u64 = std.num.min(TS_PACKET_SIZE, section + 3 + section_len - 4)
+    while pos + 5 <= end {
+        let stream_type: u8 = packet[pos]
+        let es_pid: i32 = ((packet[pos + 1] & 0x1F).to_i32() << 8) | packet[pos + 2].to_i32()
+        let es_info_len: u64 = ((packet[pos + 3] & 0x0F).to_u64() << 8) | packet[pos + 4].to_u64()
+        if is_video_stream_type(stream_type) {
+            seg.video_pid = es_pid
+            seg.video_stream_type = stream_type
+            return
+        }
+        pos += 5 + es_info_len
+    }
+}
+
+priv fn extract_pts_seconds(mut seg: TsSegmenterState, packet: [u8], payload_offset: u64) -> (f64, i64) {
+    if try_read_pes_pts_90k_at(packet, payload_offset) is .Some(raw_pts) {
+        if !seg.has_unwrapped_pts {
+            seg.has_unwrapped_pts = true
+            seg.first_pts_90k = raw_pts
+            seg.last_pts_90k = raw_pts
+            return (0.0, raw_pts)
+        }
+        let delta: i64 = pts_delta_90k(raw_pts, seg.last_pts_90k)
+        if delta > 0 {
+            seg.last_pts_90k += delta
+        }
+        let secs: f64 = std.f64.max(0.0, (seg.last_pts_90k - seg.first_pts_90k).to_f64() / TS_CLOCK_HZ)
+        return (secs, raw_pts)
+    }
+    let fallback: f64 = if !seg.has_open { 0.0 } else { seg.open_start_seconds + 1.0 }
+    (fallback, -1)
+}
+
+priv fn is_video_keyframe_start(mut seg: TsSegmenterState, packet: [u8], pid: i32) -> Option<(f64, i64)> {
+    let .Some(payload_offset) = try_get_payload_offset(packet) else { return .None }
+    if payload_offset + 9 > TS_PACKET_SIZE { return .None }
+    if packet[payload_offset] != 0 || packet[payload_offset + 1] != 0 || packet[payload_offset + 2] != 1 || (packet[payload_offset + 3] & 0xF0) != 0xE0 {
+        return .None
+    }
+    if seg.video_pid < 0 {
+        seg.video_pid = pid
+    } else if pid != seg.video_pid {
+        return .None
+    }
+    let has_adapt: bool = (packet[3] & 0x20) != 0
+    let is_rai: bool = has_adapt && packet[4] > 0 && (packet[5] & 0x40) != 0
+    if !is_rai && !contains_video_keyframe_start_code(packet, payload_offset, seg.video_stream_type) {
+        return .None
+    }
+    .Some(extract_pts_seconds(mut seg, packet, payload_offset))
+}
+
+priv fn discard_open_locked(mut seg: TsSegmenterState, clear_pending: bool) {
+    if seg.has_open {
+        let blocks: Vec<Vec<u8>> = std.mem.take(mut seg.open_blocks)
+        if blocks.len() > 0 {
+            std.sync.Shared.with_mutex<RamStoreState, ()>(seg.store, |mut st: RamStoreState| {
+                store_return_unused_locked(mut st, move blocks)
+            })
+        }
+        seg.has_open = false
+    }
+    seg.open_last_block_used = 0
+    seg.open_bytes = 0
+    seg.open_corrupted = false
+    if clear_pending {
+        seg.pending_psi_bytes = 0
+    }
+}
+
+priv fn append_bytes_locked(mut seg: TsSegmenterState, bytes: [u8]) {
+    if !seg.has_open || seg.open_corrupted || bytes.len() == 0 {
+        return
+    }
+    let bsize: u64 = std.sync.Shared.with_mutex<RamStoreState, u64>(seg.store, |mut st: RamStoreState| -> u64 {
+        st.block_size
+    })
+    let total: u64 = bytes.len()
+    let offset: u64 = 0
+    while offset < total {
+        if seg.open_blocks.len() == 0 || seg.open_last_block_used == bsize {
+            let rented: Option<Vec<u8>> = std.sync.Shared.with_mutex<RamStoreState, Option<Vec<u8>>>(seg.store, |mut st: RamStoreState| -> Option<Vec<u8>> {
+                store_rent_block_locked(mut st)
+            })
+            match rented {
+                .None => {
+                    seg.budget_exhausted = true
+                    seg.dropped_segments += 1
+                    seg.open_corrupted = true
+                    let blocks: Vec<Vec<u8>> = std.mem.take(mut seg.open_blocks)
+                    if blocks.len() > 0 {
+                        std.sync.Shared.with_mutex<RamStoreState, ()>(seg.store, |mut st: RamStoreState| {
+                            store_return_unused_locked(mut st, move blocks)
+                        })
+                    }
+                    seg.has_open = false
+                    seg.open_last_block_used = 0
+                    seg.open_bytes = 0
+                    return
+                },
+                .Some(blk) => {
+                    seg.open_blocks.push(move blk)
+                    seg.open_last_block_used = 0
+                },
+            }
+        }
+        let last_idx: u64 = seg.open_blocks.len() - 1
+        let space: u64 = seg.open_blocks[last_idx].len() - seg.open_last_block_used
+        let to_copy: u64 = std.num.min(space, total - offset)
+        seg.open_blocks[last_idx].copy_from_slice(seg.open_last_block_used, bytes, offset, to_copy)
+        seg.open_last_block_used += to_copy
+        seg.open_bytes += to_copy.to_i64()
+        offset += to_copy
+    }
+}
+
+priv fn buffer_or_append_psi(mut seg: TsSegmenterState, packet: [u8]) {
+    if seg.pending_psi_bytes + TS_PACKET_SIZE <= seg.pending_psi.len() {
+        seg.pending_psi.copy_from_slice(seg.pending_psi_bytes, packet, 0, TS_PACKET_SIZE)
+        seg.pending_psi_bytes += TS_PACKET_SIZE
+        return
+    }
+    if seg.has_open {
+        let tmp: Vec<u8> = seg.pending_psi.slice(0, seg.pending_psi_bytes)
+        append_bytes_locked(mut seg, tmp)
+    }
+    seg.pending_psi.copy_from_slice(0, packet, 0, TS_PACKET_SIZE)
+    seg.pending_psi_bytes = TS_PACKET_SIZE
+}
+
+priv fn start_new_segment(mut seg: TsSegmenterState, start_s: f64, start_pts: i64) {
+    seg.has_open = true
+    seg.open_blocks = []
+    seg.open_last_block_used = 0
+    seg.open_bytes = 0
+    seg.open_start_seconds = start_s
+    seg.open_start_pts_90k = start_pts
+    seg.open_psi_header = seg.psi_header.clone()
+    let pending_pid: i32 = if seg.pending_psi_bytes >= TS_PACKET_SIZE {
+        ((seg.pending_psi[1] & 0x1F).to_i32() << 8) | seg.pending_psi[2].to_i32()
+    } else {
+        -1
+    }
+    seg.open_starts_with_pat = seg.pending_psi_bytes >= TS_PACKET_SIZE && pending_pid == TS_PAT_PID
+    seg.open_corrupted = false
+    seg.budget_exhausted = false
+}
+
+priv fn process_packet(mut seg: TsSegmenterState, packet: [u8], closed_ts: i64, mut completed_seqs: Vec<i64>) {
+    if (packet[1] & 0x80) != 0 {
+        return
+    }
+    let pusi: bool = (packet[1] & 0x40) != 0
+    let pid: i32 = ((packet[1] & 0x1F).to_i32() << 8) | packet[2].to_i32()
+
+    if pid == TS_PAT_PID {
+        update_pat(mut seg, packet, pusi)
+        buffer_or_append_psi(mut seg, packet)
+        return
+    }
+    if seg.pmt_pid >= 0 && pid == seg.pmt_pid {
+        update_pmt(mut seg, packet, pusi)
+        buffer_or_append_psi(mut seg, packet)
+        return
+    }
+
+    if pusi {
+        if is_video_keyframe_start(mut seg, packet, pid) is .Some(pair) {
+            let pts_s: f64 = pair.0
+            let raw_pts: i64 = pair.1
+            let next_start_s: f64 = pts_s
+            if seg.has_open && !seg.open_corrupted && seg.open_bytes > 0 {
+                let end_s: f64 = if pts_s > seg.open_start_seconds { pts_s } else { seg.open_start_seconds + 1.0 }
+                next_start_s = std.f64.max(pts_s, end_s)
+                let blocks: Vec<Vec<u8>> = std.mem.take(mut seg.open_blocks)
+                let psi: Vec<u8> = std.mem.take(mut seg.open_psi_header)
+                let start_s: f64 = seg.open_start_seconds
+                let total_b: i64 = seg.open_bytes
+                let last_used: u64 = seg.open_last_block_used
+                let starts_pat: bool = seg.open_starts_with_pat
+                let spts: i64 = seg.open_start_pts_90k
+                let vpid: i32 = seg.video_pid
+                let ppid: i32 = seg.pmt_pid
+                let seq: i64 = std.sync.Shared.with_mutex<RamStoreState, i64>(seg.store, |mut st: RamStoreState| -> i64 {
+                    let s: i64 = store_next_seq_locked(mut st)
+                    let completed: BloodSegment = BloodSegment {
+                        sequence: s,
+                        start_seconds: start_s,
+                        end_seconds: end_s,
+                        total_bytes: total_b,
+                        blocks: move blocks,
+                        last_block_used: last_used,
+                        psi_header: move psi,
+                        starts_with_pat: starts_pat,
+                        closed_timestamp: closed_ts,
+                        start_pts_90k: spts,
+                        video_pid: vpid,
+                        pmt_pid: ppid,
+                        pins: 0,
+                        evicted: false,
+                        released: false,
+                    }
+                    store_stage_segment_locked(mut st, move completed)
+                    s
+                })
+                completed_seqs.push(seq)
+                seg.has_open = false
+                seg.open_last_block_used = 0
+                seg.open_bytes = 0
+            } else if seg.has_open {
+                discard_open_locked(mut seg, false)
+            }
+
+            start_new_segment(mut seg, next_start_s, raw_pts)
+            if seg.pending_psi_bytes > 0 {
+                let tmp: Vec<u8> = seg.pending_psi.slice(0, seg.pending_psi_bytes)
+                append_bytes_locked(mut seg, tmp)
+                seg.pending_psi_bytes = 0
+            }
+            append_bytes_locked(mut seg, packet)
+            return
+        }
+    }
+
+    if seg.pending_psi_bytes > 0 {
+        if seg.has_open {
+            let tmp: Vec<u8> = seg.pending_psi.slice(0, seg.pending_psi_bytes)
+            append_bytes_locked(mut seg, tmp)
+        }
+        seg.pending_psi_bytes = 0
+    }
+    if seg.has_open {
+        append_bytes_locked(mut seg, packet)
+    }
+}
+
+priv fn resync_carry(mut seg: TsSegmenterState) {
+    if std.bytes.find_byte_opt(seg.carry, TS_SYNC_BYTE) is .Some(sync) {
+        if sync > 0 && sync < TS_PACKET_SIZE {
+            let tail_len: u64 = TS_PACKET_SIZE - sync
+            seg.carry.copy_within(0, sync, tail_len)
+            seg.carry_len = tail_len
+        }
+    }
+}
+
+@export("rcb_seg_create")
+pub fn c_seg_create(store_handle: u64) -> u64 {
+    provide { std.sys.Clock.Live } {
+        let .Some(store_sh) = store_share(store_handle) else {
+            return 0u64
+        }
+        let st: TsSegmenterState = TsSegmenterState {
+            store: move store_sh,
+            carry: Vec.filled(TS_PACKET_SIZE, 0),
+            carry_len: 0,
+            pmt_pid: -1,
+            video_pid: -1,
+            video_stream_type: 0,
+            has_pat: false,
+            pat_packet: Vec.filled(TS_PACKET_SIZE, 0),
+            has_pmt: false,
+            pmt_packet: Vec.filled(TS_PACKET_SIZE, 0),
+            psi_header: [],
+            has_unwrapped_pts: false,
+            last_pts_90k: 0,
+            first_pts_90k: 0,
+            has_open: false,
+            open_blocks: [],
+            open_last_block_used: 0,
+            open_bytes: 0,
+            open_start_seconds: 0.0,
+            open_start_pts_90k: -1,
+            open_psi_header: [],
+            open_starts_with_pat: false,
+            open_corrupted: false,
+            pending_psi: Vec.filled(TS_PACKET_SIZE * 2, 0),
+            pending_psi_bytes: 0,
+            budget_exhausted: false,
+            dropped_segments: 0,
+        }
+        let sh: std.sync.Shared<std.sync.Mutex<TsSegmenterState>> = std.sync.Shared.new_mutex<TsSegmenterState>(move st)
+        match std.hot.try_box_new_shared_with_key<std.sync.Shared<std.sync.Mutex<TsSegmenterState>>>(move sh, SEG_KEY) {
+            .Ok(h) => h,
+            .Err(unboxed) => {
+                seg_release_shared(move unboxed)
+                0u64
+            },
+        }
+    }
+}
+
+@export("rcb_seg_destroy")
+pub fn c_seg_destroy(seg_handle: u64) -> i32 {
+    if seg_handle == 0u64 {
+        return 0
+    }
+    match std.hot.try_box_into_inner<std.sync.Shared<std.sync.Mutex<TsSegmenterState>>>(seg_handle) {
+        .Some(sh) => {
+            std.sync.Shared.with_mutex<TsSegmenterState, ()>(sh, |mut seg: TsSegmenterState| {
+                discard_open_locked(mut seg, true)
+            })
+            seg_release_shared(move sh)
+            1
+        },
+        .None => 0,
+    }
+}
+
+@export("rcb_seg_feed")
+pub fn c_seg_feed(seg_handle: u64, data: [u8], closed_ts: i64, mut out_seqs: [i64]) -> i64 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = seg_share(seg_handle) else {
+            return -1
+        }
+        let completed: Vec<i64> = std.sync.Shared.with_mutex<TsSegmenterState, Vec<i64>>(sh, |mut seg: TsSegmenterState| -> Vec<i64> {
+            let seqs: Vec<i64> = []
+            let total: u64 = data.len()
+            let offset: u64 = 0
+
+            while seg.carry_len > 0 {
+                let needed: u64 = TS_PACKET_SIZE - seg.carry_len
+                if total - offset < needed {
+                    let copy_len: u64 = total - offset
+                    seg.carry.copy_from_slice(seg.carry_len, data, offset, copy_len)
+                    seg.carry_len += copy_len
+                    return seqs
+                }
+                seg.carry.copy_from_slice(seg.carry_len, data, offset, needed)
+                offset += needed
+                seg.carry_len = 0
+                if seg.carry[0] == TS_SYNC_BYTE {
+                    let pkt: Vec<u8> = seg.carry.clone()
+                    process_packet(mut seg, pkt, closed_ts, mut seqs)
+                    break
+                }
+                resync_carry(mut seg)
+            }
+
+            while offset + TS_PACKET_SIZE <= total {
+                if data[offset] != TS_SYNC_BYTE {
+                    let next_pos: u64 = std.bytes.find_byte(data, offset, total, TS_SYNC_BYTE)
+                    if next_pos == total {
+                        return seqs
+                    }
+                    offset = next_pos
+                    if offset + TS_PACKET_SIZE > total {
+                        break
+                    }
+                }
+                process_packet(mut seg, data[offset..offset + TS_PACKET_SIZE], closed_ts, mut seqs)
+                offset += TS_PACKET_SIZE
+            }
+
+            let remaining: u64 = total - offset
+            if remaining > 0 {
+                seg.carry.copy_from_slice(0, data, offset, remaining)
+                seg.carry_len = remaining
+            }
+            seqs
+        })
+        seg_release_shared(move sh)
+        let n: u64 = std.num.min(completed.len(), out_seqs.len())
+        for i in 0..n {
+            out_seqs[i] = completed[i]
+        }
+        completed.len().to_i64()
+    }
+}
+
+@export("rcb_seg_discard_open")
+pub fn c_seg_discard_open(seg_handle: u64, clear_pending_psi: bool) -> i32 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = seg_share(seg_handle) else {
+            return 0
+        }
+        std.sync.Shared.with_mutex<TsSegmenterState, ()>(sh, |mut seg: TsSegmenterState| {
+            discard_open_locked(mut seg, clear_pending_psi)
+        })
+        seg_release_shared(move sh)
+        1
+    }
+}
+
+@export("rcb_seg_status")
+pub fn c_seg_status(seg_handle: u64, mut out_i64: [i64]) -> i32 {
+    if out_i64.len() < 2 {
+        return 0
+    }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = seg_share(seg_handle) else {
+            return 0
+        }
+        std.sync.Shared.with_mutex<TsSegmenterState, ()>(sh, |mut seg: TsSegmenterState| {
+            out_i64[0] = if seg.budget_exhausted { 1 } else { 0 }
+            out_i64[1] = seg.dropped_segments
+        })
+        seg_release_shared(move sh)
+        1
+    }
+}
+
+@export("rcb_ts_pts_delta_90k")
+pub fn c_ts_pts_delta_90k(pts_90k: i64, ref_90k: i64) -> i64 {
+    pts_delta_90k(pts_90k, ref_90k)
+}
+
+@export("rcb_ts_try_read_packet_pts_90k")
+pub fn c_ts_try_read_packet_pts_90k(packet: [u8], mut out_pts: [i64]) -> i32 {
+    if out_pts.len() < 1 || packet.len() < TS_PACKET_SIZE || packet[0] != TS_SYNC_BYTE || (packet[1] & 0x40) == 0 {
+        return 0
+    }
+    let .Some(payload_offset) = try_get_payload_offset(packet) else {
+        return 0
+    }
+    if payload_offset + 14 > TS_PACKET_SIZE {
+        return 0
+    }
+    if packet[payload_offset] != 0 || packet[payload_offset + 1] != 0 || packet[payload_offset + 2] != 1 {
+        return 0
+    }
+    let .Some(raw) = try_read_pes_pts_90k_at(packet, payload_offset) else {
+        return 0
+    }
+    out_pts[0] = raw
+    1
+}

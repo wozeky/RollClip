@@ -28,6 +28,19 @@ public static class AudioWaveform
         if (pcm.IsEmpty)
             return peaks;
 
+        if (BloodEngine.IsActive)
+        {
+            var n = BloodNative.rcb_waveform_envelope(
+                ref System.Runtime.InteropServices.MemoryMarshal.GetReference(pcm),
+                (nuint)pcm.Length,
+                bucketCount,
+                ref System.Runtime.InteropServices.MemoryMarshal.GetReference(peaks.AsSpan()),
+                (nuint)peaks.Length);
+            if (n == bucketCount)
+                return peaks;
+        }
+
+        // C# fallback (used only when ROLLCLIP_DISABLE_BLOOD=1 or native library is absent)
         var globalMax = 0f;
         for (var i = 0; i < bucketCount; i++)
         {
@@ -86,6 +99,20 @@ public static class AudioWaveform
         if (peaks.Count == 0 || !double.IsFinite(durationSeconds) || durationSeconds <= 0 || maxMarkers <= 0)
             return [];
 
+        if (BloodEngine.IsActive)
+        {
+            var arr = peaks as float[] ?? peaks.ToArray();
+            var outSpikes = new double[maxMarkers];
+            var n = BloodNative.rcb_waveform_detect_spikes(
+                ref arr[0], (nuint)arr.Length,
+                durationSeconds, sensitivity, minGapSeconds,
+                startSeconds, endSeconds.HasValue, endSeconds ?? 0.0, maxMarkers,
+                ref outSpikes[0], (nuint)outSpikes.Length);
+            if (n >= 0 && n <= outSpikes.Length)
+                return n == 0 ? [] : outSpikes[..(int)n];
+        }
+
+        // C# fallback
         var rangeStart = Math.Clamp(double.IsFinite(startSeconds) ? startSeconds : 0, 0, durationSeconds);
         var rangeEnd = endSeconds is { } rawEnd && double.IsFinite(rawEnd)
             ? Math.Clamp(rawEnd, rangeStart, durationSeconds)
@@ -282,6 +309,7 @@ public static class AudioWaveform
     internal sealed class StreamingAccumulator
     {
         private const int Capacity = 4096;
+        private ulong _bloodHandle;
         private readonly float[] _slotPeak = new float[Capacity];
         private readonly double[] _slotSumSq = new double[Capacity];
         private int _slotCount;
@@ -289,12 +317,46 @@ public static class AudioWaveform
         private int _currentCount;
         private float _currentPeak;
         private double _currentSumSq;
+        private readonly short[] _batchBuf = new short[256];
+        private int _batchLen;
+
+        public StreamingAccumulator()
+        {
+            if (BloodEngine.IsActive)
+                _bloodHandle = BloodNative.rcb_wave_acc_create();
+        }
+
+        ~StreamingAccumulator()
+        {
+            var h = Interlocked.Exchange(ref _bloodHandle, 0);
+            if (h != 0)
+            {
+                try { BloodNative.rcb_wave_acc_destroy(h); }
+                catch { }
+            }
+        }
 
         public long TotalSamples { get; private set; }
+
+        private void FlushBloodBatch()
+        {
+            if (_batchLen > 0 && _bloodHandle != 0)
+            {
+                BloodNative.rcb_wave_acc_feed_samples(_bloodHandle, ref _batchBuf[0], (nuint)_batchLen);
+                _batchLen = 0;
+            }
+        }
 
         public void AddSample(short sample)
         {
             TotalSamples++;
+            if (_bloodHandle != 0)
+            {
+                _batchBuf[_batchLen++] = sample;
+                if (_batchLen == _batchBuf.Length)
+                    FlushBloodBatch();
+                return;
+            }
             var abs = (sample == short.MinValue ? 32768 : Math.Abs(sample)) / 32768f;
             if (abs > _currentPeak)
                 _currentPeak = abs;
@@ -307,6 +369,16 @@ public static class AudioWaveform
 
         public void AddSamples(ReadOnlySpan<short> samples)
         {
+            if (_bloodHandle != 0 && !samples.IsEmpty)
+            {
+                FlushBloodBatch();
+                TotalSamples += samples.Length;
+                BloodNative.rcb_wave_acc_feed_samples(
+                    _bloodHandle,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(samples),
+                    (nuint)samples.Length);
+                return;
+            }
             for (var i = 0; i < samples.Length; i++)
                 AddSample(samples[i]);
         }
@@ -317,6 +389,15 @@ public static class AudioWaveform
             var peaks = new float[bucketCount];
             if (TotalSamples == 0)
                 return peaks;
+
+            if (_bloodHandle != 0)
+            {
+                FlushBloodBatch();
+                long total = 0;
+                var n = BloodNative.rcb_wave_acc_finish(_bloodHandle, bucketCount, ref peaks[0], (nuint)peaks.Length, ref total, 1);
+                if (n == bucketCount)
+                    return peaks;
+            }
 
             var totalSlots = _slotCount;
             var hasPartial = _currentCount > 0;

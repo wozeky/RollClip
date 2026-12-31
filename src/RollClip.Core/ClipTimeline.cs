@@ -23,6 +23,26 @@ public static class ClipTimeline
         if (cuts is null || cuts.Count == 0 || !double.IsFinite(rangeStart) || !double.IsFinite(rangeEnd) || rangeEnd <= rangeStart)
             return [];
 
+        if (BloodEngine.IsActive)
+        {
+            var starts = new double[cuts.Count];
+            var ends = new double[cuts.Count];
+            for (var i = 0; i < cuts.Count; i++) { starts[i] = cuts[i].Start; ends[i] = cuts[i].End; }
+            var outStarts = new double[cuts.Count];
+            var outEnds = new double[cuts.Count];
+            var n = BloodNative.rcb_timeline_normalize_cuts(
+                rangeStart, rangeEnd,
+                ref starts[0], (nuint)starts.Length, ref ends[0], (nuint)ends.Length,
+                ref outStarts[0], (nuint)outStarts.Length, ref outEnds[0], (nuint)outEnds.Length);
+            if (n >= 0 && n <= outStarts.Length)
+            {
+                var list = new List<TimeSegment>((int)n);
+                for (var i = 0; i < n; i++) list.Add(new TimeSegment(outStarts[i], outEnds[i]));
+                return list;
+            }
+        }
+
+        // C# fallback
         var valid = new List<TimeSegment>(cuts.Count);
         foreach (var raw in cuts)
         {
@@ -57,6 +77,27 @@ public static class ClipTimeline
         if (!double.IsFinite(rangeStart) || !double.IsFinite(rangeEnd) || rangeEnd <= rangeStart)
             return [];
 
+        if (BloodEngine.IsActive)
+        {
+            var cLen = cuts?.Count ?? 0;
+            var starts = cLen > 0 ? new double[cLen] : new double[1];
+            var ends = cLen > 0 ? new double[cLen] : new double[1];
+            for (var i = 0; i < cLen; i++) { starts[i] = cuts![i].Start; ends[i] = cuts[i].End; }
+            var outStarts = new double[cLen + 1];
+            var outEnds = new double[cLen + 1];
+            var n = BloodNative.rcb_timeline_kept_segments(
+                rangeStart, rangeEnd,
+                ref starts[0], (nuint)cLen, ref ends[0], (nuint)cLen,
+                ref outStarts[0], (nuint)outStarts.Length, ref outEnds[0], (nuint)outEnds.Length);
+            if (n >= 0 && n <= outStarts.Length)
+            {
+                var list = new List<TimeSegment>((int)n);
+                for (var i = 0; i < n; i++) list.Add(new TimeSegment(outStarts[i], outEnds[i]));
+                return list;
+            }
+        }
+
+        // C# fallback
         var normalized = NormalizeCuts(rangeStart, rangeEnd, cuts);
         if (normalized.Count == 0)
             return [new TimeSegment(rangeStart, rangeEnd)];
@@ -89,6 +130,20 @@ public static class ClipTimeline
         if (!double.IsFinite(originalTime))
             return null;
 
+        if (BloodEngine.IsActive && kept.Count > 0)
+        {
+            var starts = new double[kept.Count];
+            var ends = new double[kept.Count];
+            for (var i = 0; i < kept.Count; i++) { starts[i] = kept[i].Start; ends[i] = kept[i].End; }
+            double outTime = 0;
+            return BloodNative.rcb_timeline_map_timestamp(
+                originalTime,
+                ref starts[0], (nuint)starts.Length, ref ends[0], (nuint)ends.Length,
+                ref outTime, 1) == 1
+                ? outTime
+                : null;
+        }
+
         double offset = 0;
         foreach (var segment in kept)
         {
@@ -105,6 +160,22 @@ public static class ClipTimeline
 
     public static double[] MapBookmarks(IEnumerable<double> bookmarks, IReadOnlyList<TimeSegment> kept)
     {
+        if (BloodEngine.IsActive && kept.Count > 0)
+        {
+            var bm = bookmarks as double[] ?? bookmarks.ToArray();
+            if (bm.Length == 0) return [];
+            var starts = new double[kept.Count];
+            var ends = new double[kept.Count];
+            for (var i = 0; i < kept.Count; i++) { starts[i] = kept[i].Start; ends[i] = kept[i].End; }
+            var outMapped = new double[bm.Length];
+            var n = BloodNative.rcb_timeline_map_bookmarks(
+                ref bm[0], (nuint)bm.Length,
+                ref starts[0], (nuint)starts.Length, ref ends[0], (nuint)ends.Length,
+                ref outMapped[0], (nuint)outMapped.Length);
+            if (n >= 0 && n <= outMapped.Length)
+                return outMapped[..(int)n];
+        }
+
         var mapped = new List<double>();
         foreach (var bookmark in bookmarks)
         {

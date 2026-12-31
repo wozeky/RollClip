@@ -49,6 +49,16 @@ jobs:
               }
             }
           }
+      - name: Install Blood 0.0.28 and build Windows x64 native core
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "install-blood.ps1"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.ps1" -OutFile $installer
+          & pwsh -NoProfile -ExecutionPolicy Bypass -File $installer -Version 0.0.28 -NoPathUpdate
+          $bloodBin = Join-Path $env:LOCALAPPDATA "Programs\Blood\bin"
+          $bloodBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:PATH = "$bloodBin;$env:PATH"
+          & ./tools/Build-BloodCore.ps1
       - name: Build
         run: dotnet build RollClip.slnx -c Release --no-restore
       - name: Install pinned FFmpeg for integration tests
@@ -336,6 +346,7 @@ jobs:
             'RollClip.exe',
             'RollClip.dll',
             'RollClip.Core.dll',
+            'rollclip_blood.dll',
             'RollClip.runtimeconfig.json',
             'Assets/ChromeLoop.mp4',
             'Assets/ChromeLoopOverlay.mp4',
@@ -436,7 +447,7 @@ jobs:
             if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
             throw "Silent installer smoke failed: $($process.ExitCode)"
           }
-          foreach ($file in 'RollClip.exe', 'ffmpeg/bin/ffmpeg.exe', 'unins000.exe') {
+          foreach ($file in 'RollClip.exe', 'rollclip_blood.dll', 'ffmpeg/bin/ffmpeg.exe', 'unins000.exe') {
             if (-not (Test-Path -LiteralPath (Join-Path $install $file))) { throw "Installed file missing: $file" }
           }
           if ($signed) {
@@ -447,6 +458,27 @@ jobs:
           if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $install 'RollClip.exe'))) {
             throw "Silent uninstaller smoke failed."
           }
+      - name: Package experimental Blood Edition Windows bundle
+        shell: pwsh
+        run: |
+          $bundle = New-Item -ItemType Directory -Force ./artifacts/blood-experimental
+          $zipPath = Join-Path $bundle.FullName 'RollClip-BloodEdition-win-x64.zip'
+          Compress-Archive -Path './artifacts/win-x64/*' -DestinationPath $zipPath -Force
+          $setupDst = Join-Path $bundle.FullName 'RollClip-BloodEdition-Setup-win-x64.exe'
+          Copy-Item -LiteralPath './artifacts/installer/RollClip-Setup-win-x64.exe' -Destination $setupDst -Force
+          Copy-Item -LiteralPath './native/rollclip_blood/include/rollclip_blood.h' -Destination (Join-Path $bundle.FullName 'rollclip_blood.h') -Force
+          Copy-Item -LiteralPath './docs/BLOOD_EDITION.md' -Destination (Join-Path $bundle.FullName 'BLOOD_EDITION.md') -Force
+          $lines = foreach ($name in 'RollClip-BloodEdition-win-x64.zip', 'RollClip-BloodEdition-Setup-win-x64.exe') {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $bundle.FullName $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          $lines | Set-Content -LiteralPath (Join-Path $bundle.FullName 'SHA256SUMS.txt') -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: RollClip-BloodEdition-Experimental-win-x64
+          path: artifacts/blood-experimental/
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: RollClip-Setup-win-x64

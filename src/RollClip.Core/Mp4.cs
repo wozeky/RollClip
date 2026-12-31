@@ -18,6 +18,18 @@ public sealed record Mp4VideoInfo(
     {
         if (!double.IsFinite(startSeconds) || startSeconds < 0)
             return null;
+        if (BloodEngine.IsActive)
+        {
+            var kf = KeyframeSeconds ?? [];
+            var dummy = new double[1];
+            ref var kfRef = ref (kf.Length > 0 ? ref kf[0] : ref dummy[0]);
+            double outKf = 0;
+            return BloodNative.rcb_mp4_nearest_keyframe(
+                startSeconds, HasEditList, FrameSeconds.HasValue, FrameSeconds ?? 0,
+                ref kfRef, (nuint)kf.Length, ref outKf, 1) == 1
+                ? outKf
+                : null;
+        }
         if (startSeconds <= 0.001)
             return 0;
         if (HasEditList || KeyframeSeconds is null || KeyframeSeconds.Length == 0)
@@ -63,6 +75,18 @@ public static class Mp4
 
     public static TimeSpan? ReadDuration(string path)
     {
+        if (BloodEngine.IsActive && !string.IsNullOrWhiteSpace(path) && File.Exists(path))
+        {
+            var pathBytes = Encoding.UTF8.GetBytes(Path.GetFullPath(path));
+            double secs = 0;
+            if (BloodNative.rcb_mp4_read_duration_s(ref pathBytes[0], (nuint)pathBytes.Length, ref secs, 1) == 1 &&
+                double.IsFinite(secs) && secs > 0 && secs < TimeSpan.MaxValue.TotalSeconds - 1)
+            {
+                var ts = TimeSpan.FromSeconds(secs);
+                return ts > TimeSpan.Zero ? ts : null;
+            }
+            return null;
+        }
         using var stream = File.OpenRead(path);
         var remainingBoxes = MaxBoxes;
         return ReadBoxes(stream, stream.Length, inMovie: false, ref remainingBoxes);
@@ -102,6 +126,11 @@ public static class Mp4
 
     public static int CountAudioTracks(string path)
     {
+        if (BloodEngine.IsActive && !string.IsNullOrWhiteSpace(path))
+        {
+            var pathBytes = Encoding.UTF8.GetBytes(Path.GetFullPath(path));
+            return BloodNative.rcb_mp4_count_audio_tracks(ref pathBytes[0], (nuint)pathBytes.Length);
+        }
         try
         {
             using var stream = File.OpenRead(path);

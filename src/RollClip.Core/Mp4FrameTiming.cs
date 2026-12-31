@@ -13,6 +13,20 @@ public sealed record Mp4FrameTiming(double FrameSeconds, double? LastFrameSecond
 
     public static Mp4FrameTiming? Read(string path)
     {
+        if (BloodEngine.IsActive && !string.IsNullOrWhiteSpace(path))
+        {
+            var pathBytes = System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path));
+            Span<double> outF64 = stackalloc double[2];
+            int hasLast = 0;
+            if (BloodNative.rcb_mp4_read_frame_timing(
+                    ref pathBytes[0], (nuint)pathBytes.Length,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(outF64), 2,
+                    ref hasLast, 1) == 1)
+            {
+                return new Mp4FrameTiming(outF64[0], hasLast == 1 ? outF64[1] : null);
+            }
+            return null;
+        }
         try
         {
             using var stream = File.OpenRead(path);

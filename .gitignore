@@ -21,3 +21,6 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+native/rollclip_blood/bin/
+native/rollclip_blood/include/
+.blood/

@@ -25,6 +25,8 @@ public sealed class PooledBlockAllocator
 
     public int BlockSize { get; }
 
+    internal int MaxFreeBlocks => _maxFreeBlocks;
+
     public int FreeBlocks
     {
         get { lock (_lock) return _free.Count; }
@@ -92,6 +94,9 @@ public sealed class RamSegment
     internal int Pins;
     internal bool Evicted;
     internal bool Released;
+    internal readonly ulong BloodStoreHandle;
+    private readonly int _bloodChunkCount;
+    private readonly byte[] _bloodPsiHeader;
 
     internal RamSegment(
         long sequence,
@@ -119,6 +124,39 @@ public sealed class RamSegment
         StartPts90k = startPts90k;
         VideoPid = videoPid;
         PmtPid = pmtPid;
+        _bloodPsiHeader = psiHeader;
+    }
+
+    internal RamSegment(
+        ulong bloodStoreHandle,
+        long sequence,
+        double startSeconds,
+        double endSeconds,
+        long totalBytes,
+        int chunkCount,
+        int lastBlockUsed,
+        byte[] psiHeader,
+        bool startsWithPat,
+        long closedTimestamp,
+        long startPts90k,
+        int videoPid,
+        int pmtPid)
+    {
+        BloodStoreHandle = bloodStoreHandle;
+        _bloodChunkCount = chunkCount;
+        Sequence = sequence;
+        StartSeconds = startSeconds;
+        EndSeconds = endSeconds;
+        TotalBytes = totalBytes;
+        Blocks = [];
+        LastBlockUsed = lastBlockUsed;
+        PsiHeader = psiHeader;
+        StartsWithPat = startsWithPat;
+        ClosedTimestamp = closedTimestamp;
+        StartPts90k = startPts90k;
+        VideoPid = videoPid;
+        PmtPid = pmtPid;
+        _bloodPsiHeader = psiHeader;
     }
 
     public long Sequence { get; }
@@ -132,11 +170,27 @@ public sealed class RamSegment
     public long StartPts90k { get; }
     public int VideoPid { get; }
     public int PmtPid { get; }
+    internal bool IsBloodBacked => BloodStoreHandle != 0;
 
-    public int ChunkCount => Blocks.Count;
+    public int ChunkCount => IsBloodBacked ? _bloodChunkCount : Blocks.Count;
 
     public ReadOnlyMemory<byte> GetChunk(int index)
     {
+        if (IsBloodBacked)
+        {
+            var probe = new byte[PooledBlockAllocator.DefaultBlockSize];
+            var len = BloodNative.rcb_store_read_chunk(BloodStoreHandle, Sequence, index, ref probe[0], (nuint)probe.Length);
+            if (len < 0)
+                return ReadOnlyMemory<byte>.Empty;
+            if (len > probe.Length)
+            {
+                probe = new byte[len];
+                len = BloodNative.rcb_store_read_chunk(BloodStoreHandle, Sequence, index, ref probe[0], (nuint)probe.Length);
+                if (len < 0 || len > probe.Length)
+                    return ReadOnlyMemory<byte>.Empty;
+            }
+            return new ReadOnlyMemory<byte>(probe, 0, (int)len);
+        }
         var block = Blocks[index];
         var length = index == Blocks.Count - 1 ? LastBlockUsed : block.Length;
         return new ReadOnlyMemory<byte>(block, 0, length);
@@ -144,6 +198,25 @@ public sealed class RamSegment
 
     public int CopyToBuffer(ref byte[] destination, bool includePsiPrefix, int maxBytes = int.MaxValue)
     {
+        if (IsBloodBacked)
+        {
+            var prefix = includePsiPrefix && !StartsWithPat ? PsiHeader.Length : 0;
+            if (TotalBytes < 0 || TotalBytes > (long)maxBytes - prefix)
+                return 0;
+            var expected = prefix + (int)TotalBytes;
+            if (destination.Length < expected)
+            {
+                var doubled = (long)destination.Length * 2;
+                var targetLen = (int)Math.Min((long)maxBytes, Math.Max((long)expected, doubled));
+                destination = GC.AllocateUninitializedArray<byte>(targetLen);
+            }
+            if (destination.Length == 0)
+                return 0;
+            var written = BloodNative.rcb_store_copy_segment(
+                BloodStoreHandle, Sequence, includePsiPrefix, maxBytes,
+                ref destination[0], (nuint)destination.Length);
+            return written > 0 && written <= destination.Length ? (int)written : 0;
+        }
         var prefixLen = includePsiPrefix && !StartsWithPat ? PsiHeader.Length : 0;
         if (TotalBytes < 0 || TotalBytes > (long)maxBytes - prefixLen)
             return 0;
@@ -168,17 +241,36 @@ public sealed class RamSegment
         }
         return total;
     }
+
+    internal bool TryWriteBloodToFile(string path, bool includePsiPrefix, out long writtenBytes)
+    {
+        writtenBytes = 0;
+        if (!IsBloodBacked)
+            return false;
+        var pathBytes = System.Text.Encoding.UTF8.GetBytes(path);
+        var res = BloodNative.rcb_store_write_segment_file(
+            BloodStoreHandle, Sequence, includePsiPrefix,
+            ref pathBytes[0], (nuint)pathBytes.Length);
+        if (res >= 0)
+        {
+            writtenBytes = res;
+            return true;
+        }
+        return false;
+    }
 }
 
 public sealed class RamSegmentPin : IDisposable
 {
     private RamSegmentStore? _store;
     private readonly RamSegment[] _segments;
+    private readonly long _bloodPinId;
 
-    internal RamSegmentPin(RamSegmentStore store, RamSegment[] segments)
+    internal RamSegmentPin(RamSegmentStore store, RamSegment[] segments, long bloodPinId = 0)
     {
         _store = store;
         _segments = segments;
+        _bloodPinId = bloodPinId;
     }
 
     public IReadOnlyList<RamSegment> Segments => _segments;
@@ -186,7 +278,12 @@ public sealed class RamSegmentPin : IDisposable
     public void Dispose()
     {
         var store = Interlocked.Exchange(ref _store, null);
-        store?.Unpin(_segments);
+        if (store is null)
+            return;
+        if (_bloodPinId > 0)
+            store.UnpinBlood(_bloodPinId);
+        else
+            store.Unpin(_segments);
     }
 }
 
@@ -198,6 +295,8 @@ public sealed class RamSegmentStore : IDisposable
     private readonly object _lock = new();
     private readonly LinkedList<RamSegment> _segments = new();
     private readonly PooledBlockAllocator _pool;
+    private ulong _bloodHandle;
+    private readonly int _bloodBlockSize;
     private long _budgetBytes;
     private long _heldBlocks;
     private long _peakHeldBlocks;
@@ -208,45 +307,158 @@ public sealed class RamSegmentStore : IDisposable
     public RamSegmentStore(long budgetBytes, PooledBlockAllocator? pool = null)
     {
         _pool = pool ?? new PooledBlockAllocator();
+        _bloodBlockSize = _pool.BlockSize;
         _budgetBytes = Math.Max(_pool.BlockSize * 4L, budgetBytes);
+        if (BloodEngine.IsActive)
+        {
+            _bloodHandle = BloodNative.rcb_store_create(_budgetBytes, _pool.BlockSize, _pool.MaxFreeBlocks);
+        }
     }
 
-    public int BlockSize => _pool.BlockSize;
+    internal ulong BloodHandle => Volatile.Read(ref _bloodHandle);
+
+    internal RamSegment? MaterializeBloodSegment(long seq)
+    {
+        var h = BloodHandle;
+        if (h == 0)
+            return null;
+        Span<long> i64 = stackalloc long[9];
+        Span<double> f64 = stackalloc double[2];
+        if (BloodNative.rcb_store_segment_meta(
+                h, seq,
+                ref System.Runtime.InteropServices.MemoryMarshal.GetReference(i64), 9,
+                ref System.Runtime.InteropServices.MemoryMarshal.GetReference(f64), 2) != 1)
+            return null;
+        var psiLen = (int)i64[2];
+        byte[] psi = [];
+        if (psiLen > 0)
+        {
+            psi = new byte[psiLen];
+            var got = BloodNative.rcb_store_segment_psi(h, seq, ref psi[0], (nuint)psi.Length);
+            if (got != psiLen)
+                psi = [];
+        }
+        return new RamSegment(
+            h,
+            seq,
+            f64[0],
+            f64[1],
+            i64[0],
+            (int)i64[1],
+            (int)i64[8],
+            psi,
+            i64[3] != 0,
+            i64[4],
+            i64[5],
+            (int)i64[6],
+            (int)i64[7]);
+    }
+
+    internal void DiscardBloodStaged(long seq)
+    {
+        var h = BloodHandle;
+        if (h != 0)
+            BloodNative.rcb_store_discard_staged(h, seq);
+    }
+
+    internal void UnpinBlood(long pinId)
+    {
+        var h = BloodHandle;
+        if (h != 0 && pinId > 0)
+            BloodNative.rcb_store_unpin(h, pinId);
+    }
+
+    private bool TryGetBloodStats(Span<long> stats)
+    {
+        var h = BloodHandle;
+        if (h == 0) return false;
+        return BloodNative.rcb_store_stats(
+            h, ref System.Runtime.InteropServices.MemoryMarshal.GetReference(stats), 9) == 1;
+    }
+
+    public int BlockSize => _bloodBlockSize;
 
     public long BudgetBytes
     {
-        get { lock (_lock) return _budgetBytes; }
+        get
+        {
+            Span<long> s = stackalloc long[9];
+            if (TryGetBloodStats(s)) return s[0];
+            lock (_lock) return _budgetBytes;
+        }
     }
 
     public long BytesInUse
     {
-        get { lock (_lock) return _heldBlocks * _pool.BlockSize; }
+        get
+        {
+            Span<long> s = stackalloc long[9];
+            if (TryGetBloodStats(s)) return s[1];
+            lock (_lock) return _heldBlocks * _pool.BlockSize;
+        }
     }
 
     public long PeakBytesInUse
     {
-        get { lock (_lock) return _peakHeldBlocks * _pool.BlockSize; }
+        get
+        {
+            Span<long> s = stackalloc long[9];
+            if (TryGetBloodStats(s)) return s[2];
+            lock (_lock) return _peakHeldBlocks * _pool.BlockSize;
+        }
     }
 
     public long PayloadBytes
     {
-        get { lock (_lock) return _payloadBytes; }
+        get
+        {
+            Span<long> s = stackalloc long[9];
+            if (TryGetBloodStats(s)) return s[3];
+            lock (_lock) return _payloadBytes;
+        }
     }
 
     public int SegmentCount
     {
-        get { lock (_lock) return _segments.Count; }
+        get
+        {
+            Span<long> s = stackalloc long[9];
+            if (TryGetBloodStats(s)) return (int)s[4];
+            lock (_lock) return _segments.Count;
+        }
     }
 
-    public long TotalPoolAllocations => _pool.TotalAllocations;
+    public long TotalPoolAllocations
+    {
+        get
+        {
+            Span<long> s = stackalloc long[9];
+            if (TryGetBloodStats(s)) return s[5];
+            return _pool.TotalAllocations;
+        }
+    }
 
-    public int FreePooledBlocks => _pool.FreeBlocks;
+    public int FreePooledBlocks
+    {
+        get
+        {
+            Span<long> s = stackalloc long[9];
+            if (TryGetBloodStats(s)) return (int)s[6];
+            return _pool.FreeBlocks;
+        }
+    }
 
     public bool LastRentOutOfMemory => Volatile.Read(ref _lastRentOom) != 0;
     private int _lastRentOom;
 
     public long NextSequence()
     {
+        var h = BloodHandle;
+        if (h != 0)
+        {
+            var seq = BloodNative.rcb_store_next_sequence(h);
+            if (seq > 0) return seq;
+        }
         lock (_lock) return ++_nextSequence;
     }
 
@@ -254,6 +466,8 @@ public sealed class RamSegmentStore : IDisposable
     // its oldest segment and evict newer frames from the middle of the replay.
     internal bool WriterBlockedByPins()
     {
+        Span<long> s = stackalloc long[9];
+        if (TryGetBloodStats(s)) return s[7] != 0;
         lock (_lock)
         {
             if ((_heldBlocks + 1) * _pool.BlockSize <= _budgetBytes)
@@ -345,6 +559,12 @@ public sealed class RamSegmentStore : IDisposable
 
     public bool CommitSegment(RamSegment segment, double retentionSeconds)
     {
+        if (segment.IsBloodBacked)
+        {
+            var h = BloodHandle;
+            if (h == 0) return false;
+            return BloodNative.rcb_store_commit_staged(h, segment.Sequence, retentionSeconds) == 1;
+        }
         List<byte[]>? toRelease = null;
         lock (_lock)
         {
@@ -378,6 +598,9 @@ public sealed class RamSegmentStore : IDisposable
 
     public long ShrinkBudget(long newBudgetBytes)
     {
+        var h = BloodHandle;
+        if (h != 0)
+            return BloodNative.rcb_store_shrink_budget(h, newBudgetBytes);
         List<byte[]>? toRelease = null;
         long freedBlocks;
         lock (_lock)
@@ -402,12 +625,48 @@ public sealed class RamSegmentStore : IDisposable
     /// </summary>
     public void SetStagingBudget(long stagingBytes)
     {
+        var h = BloodHandle;
+        if (h != 0)
+        {
+            BloodNative.rcb_store_set_staging_budget(h, stagingBytes);
+            return;
+        }
         lock (_lock)
             _budgetBytes = Math.Max(_pool.BlockSize * 4L, stagingBytes);
     }
 
     public RamSegmentPin? PinSelected(int bufferSeconds, int? requestedSeconds)
     {
+        var h = BloodHandle;
+        if (h != 0)
+        {
+            long pinId = 0;
+            var seqs = new long[512];
+            var n = BloodNative.rcb_store_pin_selected(
+                h, bufferSeconds, requestedSeconds.HasValue, requestedSeconds ?? 0,
+                ref pinId, 1, ref seqs[0], (nuint)seqs.Length);
+            if (n < 0)
+            {
+                seqs = new long[-n];
+                n = BloodNative.rcb_store_pin_selected(
+                    h, bufferSeconds, requestedSeconds.HasValue, requestedSeconds ?? 0,
+                    ref pinId, 1, ref seqs[0], (nuint)seqs.Length);
+            }
+            if (n <= 0 || pinId <= 0)
+                return null;
+            var mat = new List<RamSegment>((int)n);
+            for (var i = 0; i < n; i++)
+            {
+                if (MaterializeBloodSegment(seqs[i]) is { } seg)
+                    mat.Add(seg);
+            }
+            if (mat.Count == 0)
+            {
+                BloodNative.rcb_store_unpin(h, pinId);
+                return null;
+            }
+            return new RamSegmentPin(this, mat.ToArray(), pinId);
+        }
         lock (_lock)
         {
             if (_disposed || _segments.Count == 0)
@@ -430,6 +689,20 @@ public sealed class RamSegmentStore : IDisposable
 
     public RamSegmentPin? PinSingle(long sequence)
     {
+        var h = BloodHandle;
+        if (h != 0)
+        {
+            long pinId = 0;
+            if (BloodNative.rcb_store_pin_by_seq(h, sequence, ref pinId, 1) != 1 || pinId <= 0)
+                return null;
+            var seg = MaterializeBloodSegment(sequence);
+            if (seg is null)
+            {
+                BloodNative.rcb_store_unpin(h, pinId);
+                return null;
+            }
+            return new RamSegmentPin(this, [seg], pinId);
+        }
         lock (_lock)
         {
             if (_disposed)
@@ -448,6 +721,18 @@ public sealed class RamSegmentStore : IDisposable
 
     public (double BufferedSeconds, long LatestSequence)? GetWindowSummary()
     {
+        var h = BloodHandle;
+        if (h != 0)
+        {
+            Span<double> f64 = stackalloc double[1];
+            Span<long> i64 = stackalloc long[2];
+            if (BloodNative.rcb_store_window_summary(
+                    h,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(f64), 1,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(i64), 2) == 1)
+                return (f64[0], i64[0]);
+            return null;
+        }
         lock (_lock)
         {
             if (_segments.Count == 0)
@@ -466,6 +751,27 @@ public sealed class RamSegmentStore : IDisposable
     /// </summary>
     public RamSegmentPin PinAllSnapshot()
     {
+        var h = BloodHandle;
+        if (h != 0)
+        {
+            long pinId = 0;
+            var seqs = new long[512];
+            var n = BloodNative.rcb_store_pin_all(h, ref pinId, 1, ref seqs[0], (nuint)seqs.Length);
+            if (n < 0)
+            {
+                seqs = new long[-n];
+                n = BloodNative.rcb_store_pin_all(h, ref pinId, 1, ref seqs[0], (nuint)seqs.Length);
+            }
+            if (n <= 0 || pinId <= 0)
+                return new RamSegmentPin(this, []);
+            var mat = new List<RamSegment>((int)n);
+            for (var i = 0; i < n; i++)
+            {
+                if (MaterializeBloodSegment(seqs[i]) is { } seg)
+                    mat.Add(seg);
+            }
+            return new RamSegmentPin(this, mat.ToArray(), pinId);
+        }
         RamSegment[] snapshot;
         lock (_lock)
         {
@@ -489,6 +795,12 @@ public sealed class RamSegmentStore : IDisposable
     /// </summary>
     public void EvictThrough(long maxSequence)
     {
+        var h = BloodHandle;
+        if (h != 0)
+        {
+            BloodNative.rcb_store_drop_older_than(h, maxSequence);
+            return;
+        }
         List<byte[]>? toRelease = null;
         lock (_lock)
         {
@@ -536,10 +848,19 @@ public sealed class RamSegmentStore : IDisposable
         }
     }
 
-    public void TrimPool() => _pool.Trim();
+    public void TrimPool()
+    {
+        var h = BloodHandle;
+        if (h != 0)
+            BloodNative.rcb_store_trim_pool(h);
+        _pool.Trim();
+    }
 
     public void Dispose()
     {
+        var h = Interlocked.Exchange(ref _bloodHandle, 0);
+        if (h != 0)
+            BloodNative.rcb_store_destroy(h);
         List<byte[]>? toRelease = null;
         lock (_lock)
         {

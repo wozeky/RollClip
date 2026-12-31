@@ -148,8 +148,12 @@ public sealed class ReplayDiagnostics
             var format = _videoFormat is { } video
                 ? FormattableString.Invariant($"{video.Width}x{video.Height} @ {video.Fps} FPS")
                 : "Not set";
+            var coreEngine = BloodEngine.IsActive
+                ? "Blood Native Core (ABI v1)"
+                : "C# Managed Fallback";
             return string.Join(Environment.NewLine,
                 $"RollClip {formattedVersion} · Diagnostics report",
+                $"Core engine: {coreEngine}",
                 $"Capture status: {_captureStatus}",
                 $"Capture method: {_source}",
                 $"Encoder: {_encoder}",

@@ -299,7 +299,9 @@ public sealed class ReplayRecorder : IAsyncDisposable
                     for (var i = index; i < completed.Count; i++)
                     {
                         var orphan = completed[i];
-                        if (orphan.Blocks.Count > 0 && !orphan.Released)
+                        if (orphan.IsBloodBacked)
+                            store.DiscardBloodStaged(orphan.Sequence);
+                        else if (orphan.Blocks.Count > 0 && !orphan.Released)
                             store.ReturnUnusedWriterBlocks(orphan.Blocks);
                     }
                     completed.Clear();
@@ -347,8 +349,31 @@ public sealed class ReplayRecorder : IAsyncDisposable
         if (memory is not { IsValid: true } snap)
             return;
 
-        var floor = ReplayBufferPlanner.SafetyFloorBytes(snap.TotalPhysicalBytes);
         var currentInUse = store.BytesInUse;
+        if (BloodEngine.IsActive)
+        {
+            Span<long> eval = stackalloc long[3];
+            if (BloodNative.rcb_policy_eval_pressure(
+                    snap.TotalPhysicalBytes,
+                    snap.AvailablePhysicalBytes,
+                    currentInUse,
+                    store.BudgetBytes,
+                    store.BlockSize,
+                    _pressureStreak,
+                    store.LastRentOutOfMemory,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(eval),
+                    3) == 1)
+            {
+                _pressureStreak = (int)eval[2];
+                if (eval[0] == 2)
+                    StartMigration(store, eval[1]);
+                else if (eval[0] == 1)
+                    store.ShrinkBudget(eval[1]);
+                return;
+            }
+        }
+
+        var floor = ReplayBufferPlanner.SafetyFloorBytes(snap.TotalPhysicalBytes);
         var softThreshold = floor + ReplayBufferPlanner.SoftPressureMarginBytes;
 
         if (snap.AvailablePhysicalBytes < floor)
@@ -489,7 +514,10 @@ public sealed class ReplayRecorder : IAsyncDisposable
         var dir = _directory;
         if (dir is null)
         {
-            store.ReturnUnusedWriterBlocks(ramSegment.Blocks);
+            if (ramSegment.IsBloodBacked)
+                store.DiscardBloodStaged(ramSegment.Sequence);
+            else
+                store.ReturnUnusedWriterBlocks(ramSegment.Blocks);
             return;
         }
 
@@ -512,7 +540,10 @@ public sealed class ReplayRecorder : IAsyncDisposable
         }
         finally
         {
-            store.ReturnUnusedWriterBlocks(ramSegment.Blocks);
+            if (ramSegment.IsBloodBacked)
+                store.DiscardBloodStaged(ramSegment.Sequence);
+            else
+                store.ReturnUnusedWriterBlocks(ramSegment.Blocks);
             store.TrimPool();
         }
         Interlocked.Add(ref _tempDiskBytesWritten, written);
@@ -558,6 +589,8 @@ public sealed class ReplayRecorder : IAsyncDisposable
 
     private static async Task<long> WriteSegmentFileAsync(string path, RamSegment segment, CancellationToken cancellationToken)
     {
+        if (segment.IsBloodBacked && segment.TryWriteBloodToFile(path, includePsiPrefix: true, out var bloodWritten))
+            return bloodWritten;
         long written = 0;
         await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read,
             PooledBlockAllocator.DefaultBlockSize, FileOptions.Asynchronous | FileOptions.SequentialScan);

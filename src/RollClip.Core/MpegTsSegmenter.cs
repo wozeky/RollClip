@@ -16,6 +16,8 @@ public sealed class MpegTsSegmenter : IDisposable
     private const double ClockHz = 90_000d;
 
     private readonly RamSegmentStore _store;
+    private ulong _bloodHandle;
+    private readonly long[] _bloodSeqScratch = new long[64];
     private readonly byte[] _carry = new byte[PacketSize];
     private int _carryLength;
 
@@ -45,10 +47,45 @@ public sealed class MpegTsSegmenter : IDisposable
     public MpegTsSegmenter(RamSegmentStore store)
     {
         _store = store;
+        var sh = store.BloodHandle;
+        if (sh != 0)
+            _bloodHandle = BloodNative.rcb_seg_create(sh);
     }
 
-    public bool BudgetExhausted { get; private set; }
-    public long DroppedSegments { get; private set; }
+    private bool _budgetExhausted;
+    private long _droppedSegments;
+
+    public bool BudgetExhausted
+    {
+        get
+        {
+            var h = Volatile.Read(ref _bloodHandle);
+            if (h != 0)
+            {
+                Span<long> st = stackalloc long[2];
+                if (BloodNative.rcb_seg_status(h, ref System.Runtime.InteropServices.MemoryMarshal.GetReference(st), 2) == 1)
+                    return st[0] != 0;
+            }
+            return _budgetExhausted;
+        }
+        private set => _budgetExhausted = value;
+    }
+
+    public long DroppedSegments
+    {
+        get
+        {
+            var h = Volatile.Read(ref _bloodHandle);
+            if (h != 0)
+            {
+                Span<long> st = stackalloc long[2];
+                if (BloodNative.rcb_seg_status(h, ref System.Runtime.InteropServices.MemoryMarshal.GetReference(st), 2) == 1)
+                    return st[1];
+            }
+            return _droppedSegments;
+        }
+        private set => _droppedSegments = value;
+    }
 
     /// <summary>
     /// Feeds a chunk of MPEG-TS bytes from FFmpeg stdout and invokes <paramref name="onSegment"/>
@@ -56,6 +93,31 @@ public sealed class MpegTsSegmenter : IDisposable
     /// </summary>
     public void Feed(ReadOnlySpan<byte> data, Action<RamSegment> onSegment)
     {
+        var h = Volatile.Read(ref _bloodHandle);
+        if (h != 0)
+        {
+            if (data.IsEmpty)
+                return;
+            var closedTs = Stopwatch.GetTimestamp();
+            var maxPossible = data.Length / PacketSize + 1;
+            var seqBuf = maxPossible > _bloodSeqScratch.Length ? new long[maxPossible] : _bloodSeqScratch;
+            var count = BloodNative.rcb_seg_feed(
+                h,
+                ref System.Runtime.InteropServices.MemoryMarshal.GetReference(data),
+                (nuint)data.Length,
+                closedTs,
+                ref seqBuf[0],
+                (nuint)seqBuf.Length);
+            var deliver = (int)Math.Min(count, seqBuf.Length);
+            for (var i = 0; i < deliver; i++)
+            {
+                if (_store.MaterializeBloodSegment(seqBuf[i]) is { } seg)
+                    onSegment(seg);
+            }
+            return;
+        }
+
+        // C# fallback
         var offset = 0;
 
         while (_carryLength > 0)
@@ -103,6 +165,12 @@ public sealed class MpegTsSegmenter : IDisposable
 
     public void DiscardOpenSegment(bool clearPendingPsi = true)
     {
+        var h = Volatile.Read(ref _bloodHandle);
+        if (h != 0)
+        {
+            BloodNative.rcb_seg_discard_open(h, clearPendingPsi);
+            return;
+        }
         if (_openBlocks is not null)
         {
             _store.ReturnUnusedWriterBlocks(_openBlocks);
@@ -115,7 +183,14 @@ public sealed class MpegTsSegmenter : IDisposable
             _pendingPsiBytes = 0;
     }
 
-    public void Dispose() => DiscardOpenSegment();
+    public void Dispose()
+    {
+        var h = Interlocked.Exchange(ref _bloodHandle, 0);
+        if (h != 0)
+            BloodNative.rcb_seg_destroy(h);
+        else
+            DiscardOpenSegment();
+    }
 
     private void ResyncCarry(ReadOnlySpan<byte> buffer)
     {
@@ -444,6 +519,19 @@ public sealed class MpegTsSegmenter : IDisposable
     internal static bool TryReadPacketPts90k(ReadOnlySpan<byte> packet, out long rawPts90k)
     {
         rawPts90k = -1;
+        if (BloodEngine.IsActive && !packet.IsEmpty)
+        {
+            long val = 0;
+            if (BloodNative.rcb_ts_try_read_packet_pts_90k(
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(packet),
+                    (nuint)packet.Length,
+                    ref val, 1) == 1)
+            {
+                rawPts90k = val;
+                return true;
+            }
+            return false;
+        }
         if (packet.Length < PacketSize || packet[0] != SyncByte || (packet[1] & 0x40) == 0)
             return false;
         if (!TryGetPayloadOffset(packet, out var payloadOffset))
@@ -457,6 +545,8 @@ public sealed class MpegTsSegmenter : IDisposable
 
     internal static long PtsDelta90k(long pts90k, long reference90k)
     {
+        if (BloodEngine.IsActive)
+            return BloodNative.rcb_ts_pts_delta_90k(pts90k, reference90k);
         const long mask33 = (1L << 33) - 1;
         var delta = (pts90k - (reference90k & mask33)) & mask33;
         if (delta >= (1L << 32))

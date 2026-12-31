@@ -1,0 +1,357 @@
+namespace rollclip_blood
+
+pub const TIMELINE_MIN_SEG_S: f64 = 0.05
+pub const DISCORD_BYTES: i64 = 19_000_000
+pub const EXPORT_AUDIO_RATE: i64 = 96_000
+
+@derive(Copy)
+pub struct SegPair {
+    pub start: f64
+    pub end: f64
+}
+
+priv fn cmp_seg_start(a: SegPair, b: SegPair) -> std.Ordering {
+    if a.start < b.start { .Less } else if a.start > b.start { .Greater } else { .Equal }
+}
+
+priv fn cmp_f64_t(a: f64, b: f64) -> std.Ordering {
+    if a < b { .Less } else if a > b { .Greater } else { .Equal }
+}
+
+pub fn normalize_cuts_internal(range_start: f64, range_end: f64, starts: [f64], ends: [f64]) -> Vec<SegPair> {
+    let empty: Vec<SegPair> = []
+    let count: u64 = std.num.min(starts.len(), ends.len())
+    if count == 0 || !std.f64.is_finite(range_start) || !std.f64.is_finite(range_end) || range_end <= range_start {
+        return empty
+    }
+    let valid: Vec<SegPair> = []
+    for i in 0..count {
+        let rs: f64 = starts[i]
+        let re: f64 = ends[i]
+        if !std.f64.is_finite(rs) || !std.f64.is_finite(re) { continue }
+        let s: f64 = std.f64.clamp(rs, range_start, range_end)
+        let e: f64 = std.f64.clamp(re, range_start, range_end)
+        if e - s >= TIMELINE_MIN_SEG_S {
+            valid.push(SegPair { start: s, end: e })
+        }
+    }
+    if valid.len() == 0 {
+        return empty
+    }
+    valid.sort_by { a, b => cmp_seg_start(a, b) }
+    let merged: Vec<SegPair> = [valid[0]]
+    for i in 1..valid.len() {
+        let last_idx: u64 = merged.len() - 1
+        let last: SegPair = merged[last_idx]
+        let next: SegPair = valid[i]
+        if next.start <= last.end + 0.01 {
+            merged[last_idx] = SegPair { start: last.start, end: std.f64.max(last.end, next.end) }
+        } else {
+            merged.push(next)
+        }
+    }
+    merged
+}
+
+pub fn kept_segments_internal(range_start: f64, range_end: f64, starts: [f64], ends: [f64]) -> Vec<SegPair> {
+    let empty: Vec<SegPair> = []
+    if !std.f64.is_finite(range_start) || !std.f64.is_finite(range_end) || range_end <= range_start {
+        return empty
+    }
+    let norm: Vec<SegPair> = normalize_cuts_internal(range_start, range_end, starts, ends)
+    if norm.len() == 0 {
+        return [SegPair { start: range_start, end: range_end }]
+    }
+    let kept: Vec<SegPair> = []
+    let cursor: f64 = range_start
+    for i in 0..norm.len() {
+        let cut: SegPair = norm[i]
+        if cut.start - cursor >= TIMELINE_MIN_SEG_S {
+            kept.push(SegPair { start: cursor, end: cut.start })
+        }
+        cursor = std.f64.max(cursor, cut.end)
+    }
+    if range_end - cursor >= TIMELINE_MIN_SEG_S {
+        kept.push(SegPair { start: cursor, end: range_end })
+    }
+    kept
+}
+
+@export("rcb_timeline_normalize_cuts")
+pub fn c_timeline_normalize_cuts(
+    range_start: f64,
+    range_end: f64,
+    starts: [f64],
+    ends: [f64],
+    mut out_starts: [f64],
+    mut out_ends: [f64],
+) -> i64 {
+    let res: Vec<SegPair> = normalize_cuts_internal(range_start, range_end, starts, ends)
+    let cap: u64 = std.num.min(out_starts.len(), out_ends.len())
+    let n: u64 = std.num.min(res.len(), cap)
+    for i in 0..n {
+        out_starts[i] = res[i].start
+        out_ends[i] = res[i].end
+    }
+    res.len().to_i64()
+}
+
+@export("rcb_timeline_kept_segments")
+pub fn c_timeline_kept_segments(
+    range_start: f64,
+    range_end: f64,
+    starts: [f64],
+    ends: [f64],
+    mut out_starts: [f64],
+    mut out_ends: [f64],
+) -> i64 {
+    let res: Vec<SegPair> = kept_segments_internal(range_start, range_end, starts, ends)
+    let cap: u64 = std.num.min(out_starts.len(), out_ends.len())
+    let n: u64 = std.num.min(res.len(), cap)
+    for i in 0..n {
+        out_starts[i] = res[i].start
+        out_ends[i] = res[i].end
+    }
+    res.len().to_i64()
+}
+
+@export("rcb_timeline_map_timestamp")
+pub fn c_timeline_map_timestamp(
+    original_time: f64,
+    kept_starts: [f64],
+    kept_ends: [f64],
+    mut out_time: [f64],
+) -> i32 {
+    if out_time.len() < 1 || !std.f64.is_finite(original_time) {
+        return 0
+    }
+    let count: u64 = std.num.min(kept_starts.len(), kept_ends.len())
+    let offset: f64 = 0.0
+    for i in 0..count {
+        let s: f64 = kept_starts[i]
+        let e: f64 = kept_ends[i]
+        if original_time >= s - 0.001 && original_time <= e + 0.001 {
+            let clamped: f64 = std.f64.clamp(original_time, s, e)
+            out_time[0] = std.f64.round_ties_even((offset + (clamped - s)) * 1000.0) / 1000.0
+            return 1
+        }
+        if e > s {
+            offset += e - s
+        }
+    }
+    0
+}
+
+@export("rcb_timeline_map_bookmarks")
+pub fn c_timeline_map_bookmarks(
+    bookmarks: [f64],
+    kept_starts: [f64],
+    kept_ends: [f64],
+    mut out_mapped: [f64],
+) -> i64 {
+    let mapped: Vec<f64> = []
+    let tmp: [f64; 1] = [0.0]
+    for i in 0..bookmarks.len() {
+        if c_timeline_map_timestamp(bookmarks[i], kept_starts, kept_ends, mut tmp) == 1 {
+            let shifted: f64 = tmp[0]
+            let distinct: bool = for j in 0..mapped.len() {
+                if std.f64.abs(mapped[j] - shifted) < 0.02 { break false }
+            } else {
+                true
+            }
+            if distinct {
+                mapped.push(shifted)
+            }
+        }
+    }
+    mapped.sort_by { a, b => cmp_f64_t(a, b) }
+    let n: u64 = std.num.min(mapped.len(), out_mapped.len())
+    for i in 0..n {
+        out_mapped[i] = mapped[i]
+    }
+    mapped.len().to_i64()
+}
+
+// --- ClipExport ---
+
+@export("rcb_export_share_limit")
+pub fn c_export_share_limit(preset: i64, webhook: bool, mut out_val: [i64]) -> i32 {
+    if out_val.len() < 1 { return 0 }
+    if webhook {
+        out_val[0] = if preset == 0 { DISCORD_BYTES } else { std.num.min(preset, DISCORD_BYTES) }
+        return 1
+    }
+    if preset == 0 {
+        out_val[0] = 0
+        return 0
+    }
+    out_val[0] = preset
+    1
+}
+
+@export("rcb_export_video_budget")
+pub fn c_export_video_budget(seconds: f64, bytes: i64, mute: bool) -> i32 {
+    if !std.f64.is_finite(seconds) || seconds < 0.25 || bytes <= 0 {
+        return -1
+    }
+    let audio_allow: f64 = if mute { 0.0 } else { EXPORT_AUDIO_RATE.to_f64() }
+    let cap: f64 = if bytes <= DISCORD_BYTES { 8_000_000.0 } else { 50_000_000.0 }
+    let raw: f64 = bytes.to_f64() * 0.95 * 8.0 / seconds - audio_allow
+    std.f64.clamp(raw, 0.0, cap).to_i32()
+}
+
+/// layout: 0=Original, 1=PortraitCrop, 2=PortraitFit
+@export("rcb_export_video_filter")
+pub fn c_export_video_filter(layout: i32, height: i32, mut out_utf8: [u8]) -> i64 {
+    let f: str = if layout == 0 {
+        if height <= 0 {
+            "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p"
+        } else {
+            "scale=-2:'min(trunc(ih/2)*2,${height})':flags=bilinear,format=yuv420p"
+        }
+    } else {
+        let w: i32 = if height <= 480 { 468 } else if height <= 720 { 720 } else { 1080 }
+        let h: i32 = if height <= 480 { 832 } else if height <= 720 { 1280 } else { 1920 }
+        let frame: str = if layout == 1 {
+            "increase:force_divisible_by=2,crop=${w}:${h}"
+        } else {
+            "decrease:force_divisible_by=2,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black"
+        }
+        "scale=${w}:${h}:force_original_aspect_ratio=${frame},setsar=1,format=yuv420p"
+    }
+    write_str_out(f, mut out_utf8)
+}
+
+@export("rcb_export_audio_filter")
+pub fn c_export_audio_filter(main_pct: i32, mic_pct: i32, has_mic: bool, mut out_utf8: [u8]) -> i64 {
+    let main_s: str = std.text.fmt_f64_fixed(main_pct.to_f64() / 100.0, 2)
+    let f: str = if !has_mic {
+        "volume=${main_s}"
+    } else {
+        let mic_s: str = std.text.fmt_f64_fixed(mic_pct.to_f64() / 100.0, 2)
+        "[0:a:0]volume=${main_s}[main];[0:a:1]volume=${mic_s}[mic];[main][mic]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.98:level=0:latency=1[a]"
+    }
+    write_str_out(f, mut out_utf8)
+}
+
+// --- ClipMerge ---
+
+/// Evaluates whether two MP4 profiles (serialized as compact fields + codec/hash strings)
+/// can be losslessly stream-copied together.
+/// ints per profile (5): [width, height, has_edit_list(0/1), timescale, audio_count]
+/// fps[i], video_codecs/pixfmts/hashes separated by '\n'.
+@export("rcb_merge_resolve_target")
+pub fn c_merge_resolve_target(widths: [i32], heights: [i32], fps: [f64], mut out_i32: [i32]) -> i32 {
+    if out_i32.len() < 3 { return 0 }
+    let max_w: i32 = 0
+    let max_h: i32 = 0
+    let nw: u64 = std.num.min(widths.len(), heights.len())
+    for i in 0..nw {
+        if widths[i] > max_w { max_w = widths[i] }
+        if heights[i] > max_h { max_h = heights[i] }
+    }
+    if max_w < 2 || max_h < 2 {
+        out_i32[0] = 1920
+        out_i32[1] = 1080
+    } else {
+        out_i32[0] = max_w & ~1
+        out_i32[1] = max_h & ~1
+    }
+    let max_fps: f64 = 0.0
+    for i in 0..fps.len() {
+        if std.f64.is_finite(fps[i]) && fps[i] > max_fps {
+            max_fps = fps[i]
+        }
+    }
+    out_i32[2] = if max_fps <= 0.0 {
+        60
+    } else {
+        std.num.clamp(std.f64.round_ties_even(max_fps).to_i32(), 24, 144)
+    }
+    1
+}
+
+/// Checks core numeric & string eligibility for lossless clip merging.
+/// Returns 1 if stream-copy eligible, 0 otherwise.
+priv fn json_array_len(c: std.json.Cursor) -> Option<u64> {
+    let it: std.json.Cursor = c
+    let count: u64 = 0
+    loop {
+        let next: Option<std.json.Cursor> = it.next_elem() catch { std.json.Bad { .. } => return .None }
+        if next.is_none() {
+            return .Some(count)
+        }
+        count += 1
+    }
+}
+
+priv fn read_merge_prof(cur: std.json.Cursor, idx: u64) -> Option<(i64, i64, bool, i64, f64, str, str, str, u64)> {
+    let p: std.json.Cursor = cur.index(idx) catch { std.json.Bad { .. } => return .None }
+    let w: i64 = p.field("w").as_i64() catch { std.json.Bad { .. } => return .None }
+    let h: i64 = p.field("h").as_i64() catch { std.json.Bad { .. } => return .None }
+    let el: bool = p.field("el").as_bool() catch { std.json.Bad { .. } => return .None }
+    let ts: i64 = p.field("ts").as_i64() catch { std.json.Bad { .. } => return .None }
+    let fps_v: f64 = p.field("fps").as_f64() catch { std.json.Bad { .. } => return .None }
+    let vc: str = p.field("vc").as_str() catch { std.json.Bad { .. } => return .None }
+    let pf: str = p.field("pf").as_str() catch { std.json.Bad { .. } => return .None }
+    let vh: str = p.field("vh").as_str() catch { std.json.Bad { .. } => return .None }
+    let ac_cur: std.json.Cursor = p.field("ac") catch { std.json.Bad { .. } => return .None }
+    let .Some(ac) = json_array_len(ac_cur) else { return .None }
+    if w <= 0 || h <= 0 || el || ts <= 0 || !std.f64.is_finite(fps_v) || fps_v <= 0.0 || vc.trim().len() == 0 || pf.trim().len() == 0 {
+        return .None
+    }
+    .Some((w, h, el, ts, fps_v, vc, pf, vh, ac))
+}
+
+@export("rcb_merge_can_stream_copy_json")
+pub fn c_merge_can_stream_copy_json(spec_json_bytes: [u8]) -> i32 {
+    let .Some(text) = strict_utf8(spec_json_bytes) else { return 0 }
+    let raw: Vec<u8> = std.bytes.of_str(text)
+    let cur: std.json.Cursor = std.json.Cursor.new(raw)
+    let .Some(count) = json_array_len(cur) else { return 0 }
+    if count < 2 { return 0 }
+
+    let .Some(first) = read_merge_prof(cur, 0) else { return 0 }
+    let first_audio: std.json.Cursor = cur.index(0).field("ac") catch { std.json.Bad { .. } => return 0 }
+    for t in 0..first.8 {
+        let fa: std.json.Cursor = first_audio.index(t) catch { std.json.Bad { .. } => return 0 }
+        let ael: bool = fa.field("el").as_bool() catch { std.json.Bad { .. } => return 0 }
+        let acodec: str = fa.field("c").as_str() catch { std.json.Bad { .. } => return 0 }
+        let sr: i64 = fa.field("sr").as_i64() catch { std.json.Bad { .. } => return 0 }
+        let ch: i64 = fa.field("ch").as_i64() catch { std.json.Bad { .. } => return 0 }
+        let ats: i64 = fa.field("ts").as_i64() catch { std.json.Bad { .. } => return 0 }
+        if ael || acodec.trim().len() == 0 || sr <= 0 || ch <= 0 || ats <= 0 { return 0 }
+    }
+
+    for i in 1..count {
+        let .Some(c) = read_merge_prof(cur, i) else { return 0 }
+        if c.0 != first.0 || c.1 != first.1 || c.3 != first.3 || c.8 != first.8 { return 0 }
+        if !ascii_eq_ignore_case(c.5, first.5) || !ascii_eq_ignore_case(c.6, first.6) { return 0 }
+        if std.f64.abs(c.4 - first.4) > 0.05 { return 0 }
+        if (first.7.len() > 0 || c.7.len() > 0) && c.7 != first.7 { return 0 }
+
+        let ca_arr: std.json.Cursor = cur.index(i).field("ac") catch { std.json.Bad { .. } => return 0 }
+        for t in 0..first.8 {
+            let fa: std.json.Cursor = first_audio.index(t) catch { std.json.Bad { .. } => return 0 }
+            let ca: std.json.Cursor = ca_arr.index(t) catch { std.json.Bad { .. } => return 0 }
+            let ca_el: bool = ca.field("el").as_bool() catch { std.json.Bad { .. } => return 0 }
+            let fa_c: str = fa.field("c").as_str() catch { std.json.Bad { .. } => return 0 }
+            let ca_c: str = ca.field("c").as_str() catch { std.json.Bad { .. } => return 0 }
+            let fa_sr: i64 = fa.field("sr").as_i64() catch { std.json.Bad { .. } => return 0 }
+            let ca_sr: i64 = ca.field("sr").as_i64() catch { std.json.Bad { .. } => return 0 }
+            let fa_ch: i64 = fa.field("ch").as_i64() catch { std.json.Bad { .. } => return 0 }
+            let ca_ch: i64 = ca.field("ch").as_i64() catch { std.json.Bad { .. } => return 0 }
+            let fa_ts: i64 = fa.field("ts").as_i64() catch { std.json.Bad { .. } => return 0 }
+            let ca_ts: i64 = ca.field("ts").as_i64() catch { std.json.Bad { .. } => return 0 }
+            let fa_h: str = fa.field("h").as_str() catch { std.json.Bad { .. } => return 0 }
+            let ca_h: str = ca.field("h").as_str() catch { std.json.Bad { .. } => return 0 }
+            let fa_cl: str = fa.field("cl").as_str() catch { std.json.Bad { .. } => return 0 }
+            let ca_cl: str = ca.field("cl").as_str() catch { std.json.Bad { .. } => return 0 }
+            if ca_el || ca_c.trim().len() == 0 || ca_sr <= 0 || ca_ch <= 0 || ca_ts <= 0 { return 0 }
+            if !ascii_eq_ignore_case(fa_c, ca_c) || fa_sr != ca_sr || fa_ch != ca_ch || fa_ts != ca_ts { return 0 }
+            if (fa_h.len() > 0 || ca_h.len() > 0) && fa_h != ca_h { return 0 }
+            if fa_cl.trim().len() > 0 && ca_cl.trim().len() > 0 && !ascii_eq_ignore_case(fa_cl, ca_cl) { return 0 }
+        }
+    }
+    1
+}

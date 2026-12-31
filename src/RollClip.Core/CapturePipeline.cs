@@ -22,6 +22,56 @@ public static class CapturePipeline
         bool wgcUnavailable = false,
         int dxgiOutputIndex = 0)
     {
+        windowHandle ??= "";
+        if (BloodEngine.IsActive)
+        {
+            var hwndBytes = System.Text.Encoding.UTF8.GetBytes(windowHandle);
+            var buf = new byte[8192];
+            var hasSrc = sourceSize.HasValue;
+            var srcVal = sourceSize.GetValueOrDefault();
+            var dummy = new byte[1];
+            ref var hwndRef = ref (hwndBytes.Length > 0 ? ref hwndBytes[0] : ref dummy[0]);
+            var len = BloodNative.rcb_capture_build_attempts(
+                (int)method, ref hwndRef, (nuint)hwndBytes.Length,
+                format.Width, format.Height, format.Fps, format.Mbps, format.MaxMbps,
+                hasSrc, srcVal.Width, srcVal.Height, wgcUnavailable, dxgiOutputIndex,
+                ref buf[0], (nuint)buf.Length);
+            if (len > buf.Length)
+            {
+                buf = new byte[len];
+                len = BloodNative.rcb_capture_build_attempts(
+                    (int)method, ref hwndRef, (nuint)hwndBytes.Length,
+                    format.Width, format.Height, format.Fps, format.Mbps, format.MaxMbps,
+                    hasSrc, srcVal.Width, srcVal.Height, wgcUnavailable, dxgiOutputIndex,
+                    ref buf[0], (nuint)buf.Length);
+            }
+            if (len > 0 && len <= buf.Length)
+            {
+                var doc = System.Text.Json.JsonDocument.Parse(buf.AsMemory(0, (int)len));
+                using (doc)
+                {
+                    var result = new List<CaptureAttempt>(doc.RootElement.GetArrayLength());
+                    foreach (var el in doc.RootElement.EnumerateArray())
+                    {
+                        var src = (CaptureMethod)el.GetProperty("source").GetInt32();
+                        var enc = el.GetProperty("encoder").GetString() ?? "";
+                        var zc = el.GetProperty("zeroCopy").GetBoolean();
+                        var inputsEl = el.GetProperty("inputs");
+                        var inputs = new string[inputsEl.GetArrayLength()];
+                        var idx = 0;
+                        foreach (var a in inputsEl.EnumerateArray()) inputs[idx++] = a.GetString() ?? "";
+                        var argsEl = el.GetProperty("args");
+                        var args = new string[argsEl.GetArrayLength()];
+                        idx = 0;
+                        foreach (var a in argsEl.EnumerateArray()) args[idx++] = a.GetString() ?? "";
+                        result.Add(new CaptureAttempt(src, enc, zc, inputs, args));
+                    }
+                    return result;
+                }
+            }
+        }
+
+        // C# fallback
         var methods = method == CaptureMethod.Auto
             ? new[] { CaptureMethod.Wgc, CaptureMethod.Gdi }
             : [method];
@@ -48,13 +98,31 @@ public static class CapturePipeline
         return attempts;
     }
 
-    public static bool IsDeviceUnavailable(string details) =>
-        details.Contains("Failed to create D3D11VA device", StringComparison.OrdinalIgnoreCase);
+    public static bool IsDeviceUnavailable(string details)
+    {
+        if (BloodEngine.IsActive)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(details ?? "");
+            var dummy = new byte[1];
+            ref var ptr = ref (bytes.Length > 0 ? ref bytes[0] : ref dummy[0]);
+            return BloodNative.rcb_capture_is_device_unavailable(ref ptr, (nuint)bytes.Length) == 1;
+        }
+        return details.Contains("Failed to create D3D11VA device", StringComparison.OrdinalIgnoreCase);
+    }
 
     public static bool IsEncoderUnavailable(string encoder, string details)
     {
         if (string.IsNullOrWhiteSpace(details))
             return false;
+        if (BloodEngine.IsActive)
+        {
+            var encBytes = System.Text.Encoding.UTF8.GetBytes(encoder ?? "");
+            var detBytes = System.Text.Encoding.UTF8.GetBytes(details);
+            var dummy = new byte[1];
+            ref var eRef = ref (encBytes.Length > 0 ? ref encBytes[0] : ref dummy[0]);
+            return BloodNative.rcb_capture_is_encoder_unavailable(
+                ref eRef, (nuint)encBytes.Length, ref detBytes[0], (nuint)detBytes.Length) == 1;
+        }
         return encoder switch
         {
             "h264_nvenc" => details.Contains("nvencodeapi64.dll", StringComparison.OrdinalIgnoreCase)

@@ -28,6 +28,34 @@ public static class ClipMerge
         if (profiles.Count < MinClips)
             return false;
 
+        if (BloodEngine.IsActive)
+        {
+            var payload = profiles.Select(p => new
+            {
+                w = p.Width,
+                h = p.Height,
+                el = p.HasEditList,
+                ts = (long)p.VideoTimescale,
+                fps = p.Fps,
+                vc = p.VideoCodec ?? "",
+                pf = p.PixelFormat ?? "",
+                vh = p.VideoConfigHash ?? "",
+                ac = p.AudioTracks.Select(a => new
+                {
+                    el = a.HasEditList,
+                    c = a.Codec ?? "",
+                    sr = a.SampleRate,
+                    ch = a.Channels,
+                    ts = (long)a.Timescale,
+                    h = a.ConfigHash ?? "",
+                    cl = a.ChannelLayout ?? ""
+                }).ToArray()
+            }).ToArray();
+            var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(payload);
+            return BloodNative.rcb_merge_can_stream_copy_json(ref json[0], (nuint)json.Length) == 1;
+        }
+
+        // C# fallback
         var first = profiles[0];
         if (!IsCopyEligible(first))
             return false;
@@ -104,6 +132,24 @@ public static class ClipMerge
 
     public static (int Width, int Height) ResolveTargetDimensions(IReadOnlyList<Mp4MediaProfile> profiles)
     {
+        if (BloodEngine.IsActive && profiles.Count > 0)
+        {
+            var ws = new int[profiles.Count];
+            var hs = new int[profiles.Count];
+            var fps = new double[profiles.Count];
+            for (var i = 0; i < profiles.Count; i++)
+            {
+                ws[i] = profiles[i].Width;
+                hs[i] = profiles[i].Height;
+                fps[i] = profiles[i].Fps;
+            }
+            Span<int> outBuf = stackalloc int[3];
+            if (BloodNative.rcb_merge_resolve_target(
+                    ref ws[0], (nuint)ws.Length, ref hs[0], (nuint)hs.Length,
+                    ref fps[0], (nuint)fps.Length,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(outBuf), 3) == 1)
+                return (outBuf[0], outBuf[1]);
+        }
         var maxW = 0;
         var maxH = 0;
         foreach (var profile in profiles)
@@ -132,6 +178,24 @@ public static class ClipMerge
 
     public static int ResolveTargetFps(IReadOnlyList<Mp4MediaProfile> profiles)
     {
+        if (BloodEngine.IsActive && profiles.Count > 0)
+        {
+            var ws = new int[profiles.Count];
+            var hs = new int[profiles.Count];
+            var fps = new double[profiles.Count];
+            for (var i = 0; i < profiles.Count; i++)
+            {
+                ws[i] = profiles[i].Width;
+                hs[i] = profiles[i].Height;
+                fps[i] = profiles[i].Fps;
+            }
+            Span<int> outBuf = stackalloc int[3];
+            if (BloodNative.rcb_merge_resolve_target(
+                    ref ws[0], (nuint)ws.Length, ref hs[0], (nuint)hs.Length,
+                    ref fps[0], (nuint)fps.Length,
+                    ref System.Runtime.InteropServices.MemoryMarshal.GetReference(outBuf), 3) == 1)
+                return outBuf[2];
+        }
         var maxFps = 0d;
         foreach (var profile in profiles)
         {

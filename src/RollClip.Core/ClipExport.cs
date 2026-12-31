@@ -17,6 +17,13 @@ public readonly record struct ExportMix(VideoLayout Layout, int MainPercent, int
 
     internal string VideoFilter(int height)
     {
+        if (BloodEngine.IsActive)
+        {
+            var buf = new byte[256];
+            var n = BloodNative.rcb_export_video_filter((int)Layout, height, ref buf[0], (nuint)buf.Length);
+            if (n > 0 && n <= buf.Length)
+                return System.Text.Encoding.UTF8.GetString(buf, 0, (int)n);
+        }
         if (Layout == VideoLayout.Original)
         {
             return height <= 0
@@ -32,6 +39,13 @@ public readonly record struct ExportMix(VideoLayout Layout, int MainPercent, int
 
     internal string AudioFilter(bool mic)
     {
+        if (BloodEngine.IsActive)
+        {
+            var buf = new byte[256];
+            var n = BloodNative.rcb_export_audio_filter(MainPercent, MicPercent, mic, ref buf[0], (nuint)buf.Length);
+            if (n > 0 && n <= buf.Length)
+                return System.Text.Encoding.UTF8.GetString(buf, 0, (int)n);
+        }
         var main = FormattableString.Invariant($"volume={MainPercent / 100.0:F2}");
         if (!mic) return main;
         return FormattableString.Invariant($"[0:a:0]{main}[main];[0:a:1]volume={MicPercent / 100.0:F2}[mic];[main][mic]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.98:level=0:latency=1[a]");
@@ -50,8 +64,15 @@ public static class ClipExport
             ("50 MB", 50_000_000L), ("100 MB", 100_000_000L), ("500 MB", 500_000_000L) });
 
     // Zero denotes original quality. Webhook attachments still need a size budget.
-    public static long? ShareLimit(long preset, bool webhook) =>
-        webhook ? (preset == 0 ? DiscordBytes : Math.Min(preset, DiscordBytes)) : (preset == 0 ? null : preset);
+    public static long? ShareLimit(long preset, bool webhook)
+    {
+        if (BloodEngine.IsActive)
+        {
+            long val = 0;
+            return BloodNative.rcb_export_share_limit(preset, webhook, ref val, 1) == 1 ? val : null;
+        }
+        return webhook ? (preset == 0 ? DiscordBytes : Math.Min(preset, DiscordBytes)) : (preset == 0 ? null : preset);
+    }
 
     private const int AudioRate = 96_000;
     private const int MinimumVideoRate = 550_000;
@@ -63,6 +84,11 @@ public static class ClipExport
         if (!double.IsFinite(seconds) || seconds < 0.25)
             throw new ArgumentOutOfRangeException(nameof(seconds));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
+        if (BloodEngine.IsActive)
+        {
+            var r = BloodNative.rcb_export_video_budget(seconds, bytes, mute);
+            if (r >= 0) return r;
+        }
         var audioAllowance = mute ? 0 : AudioRate;
         var cap = bytes <= DiscordBytes ? 8_000_000 : 50_000_000;
         return (int)Math.Clamp(bytes * 0.95 * 8 / seconds - audioAllowance, 0, cap);

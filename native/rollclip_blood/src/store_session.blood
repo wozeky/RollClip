@@ -1,0 +1,231 @@
+namespace rollclip_blood
+
+// --- ClipStore crash-safe atomic persistence + thread-safe index ---
+
+pub struct ClipStoreHandleState {
+    pub path: str
+    pub entries: Map<str, str>
+}
+
+pub const CLIPSTORE_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>> =
+    std.hot.box_key<std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>>()
+
+priv fn cs_share(handle: u64) -> Option<std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>> needs { std.sys.Clock } {
+    if handle == 0u64 { return .None }
+    loop (spins: u64 = 0u64) {
+        match std.hot.try_with_box<
+            std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>,
+            std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>,
+        >(handle, |s: std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>| -> std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>> {
+            s.share()
+        }) {
+            .Some(s) => return .Some(move s),
+            .None => match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>>(handle, CLIPSTORE_KEY) {
+                .Claimed { value: pair } => {
+                    let (lease, s) = move pair
+                    let copy: std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>> = s.share()
+                    std.hot.box_restore(move lease, move s)
+                    return .Some(move copy)
+                },
+                .Invalid => return .None,
+                .Busy => {
+                    if spins >= FFI_BUSY_MAX_RETRIES { return .None }
+                    ffi_backoff(spins)
+                    continue(spins + 1u64)
+                },
+            },
+        }
+    }
+}
+
+priv fn cs_release(move s: std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>) {
+    std.sync.Shared.release_mutex_with<ClipStoreHandleState>(move s, |move st: ClipStoreHandleState| {
+        let _ = move st
+    })
+}
+
+/// Crash-safe atomic write via Blood's built-in `std.sys.Fs.write_atomic` (temp + fsync/rename).
+@export("rcb_clipstore_atomic_write")
+pub fn c_clipstore_atomic_write(path_bytes: [u8], data: [u8]) -> i32 {
+    let .Some(path) = strict_utf8(path_bytes) else { return -1 }
+    provide { std.sys.SystemFs } {
+        try {
+            let p_opt: Option<str> = try {
+                Option.Some(std.path.parent(path)?)
+            } catch {
+                NotFound {} => Option.None,
+            }
+            let .Some(parent) = p_opt else {
+                std.sys.Fs.write_atomic(path, data)?
+                return 1
+            }
+            if parent.len() > 0 {
+                std.sys.Fs.make_dir_all(parent) catch { std.sys.IoError { .. } => () }
+            }
+            std.sys.Fs.write_atomic(path, data)?
+            1
+        } catch {
+            std.sys.IoError { .. } => -2
+        }
+    }
+}
+
+/// Symlink-safe bounded file read via Blood's `std.sys.Fs.read_regular_bounded_nofollow`.
+@export("rcb_clipstore_read_file")
+pub fn c_clipstore_read_file(path_bytes: [u8], max_bytes: i64, mut out_buf: [u8]) -> i64 {
+    let .Some(path) = strict_utf8(path_bytes) else { return -1 }
+    if max_bytes <= 0 { return -1 }
+    provide { std.sys.SystemFs } {
+        let mem: std.bytes.Bytes = try {
+            std.sys.Fs.read_regular_bounded_nofollow(path, max_bytes.to_u64())?
+        } catch {
+            std.sys.IoError { .. } => return -2
+        }
+        let view: [u8] = mem.view_of()
+        if out_buf.len() < view.len() {
+            return -view.len().to_i64()
+        }
+        write_bytes_out(view, mut out_buf)
+    }
+}
+
+@export("rcb_clipstore_open")
+pub fn c_clipstore_open(path_bytes: [u8]) -> u64 {
+    let .Some(path) = strict_utf8(path_bytes) else { return 0u64 }
+    let st: ClipStoreHandleState = ClipStoreHandleState {
+        path: path,
+        entries: Map.new(),
+    }
+    let sh: std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>> = std.sync.Shared.new_mutex<ClipStoreHandleState>(move st)
+    match std.hot.try_box_new_shared_with_key<std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>>(move sh, CLIPSTORE_KEY) {
+        .Ok(h) => h,
+        .Err(unboxed) => {
+            cs_release(move unboxed)
+            0u64
+        },
+    }
+}
+
+@export("rcb_clipstore_put")
+pub fn c_clipstore_put(handle: u64, key_bytes: [u8], val_bytes: [u8]) -> i32 {
+    let .Some(k) = strict_utf8(key_bytes) else { return 0 }
+    let .Some(v) = strict_utf8(val_bytes) else { return 0 }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = cs_share(handle) else { return 0 }
+        std.sync.Shared.with_mutex<ClipStoreHandleState, ()>(sh, |mut st: ClipStoreHandleState| {
+            st.entries.insert(k, v)
+        })
+        cs_release(move sh)
+        1
+    }
+}
+
+@export("rcb_clipstore_remove")
+pub fn c_clipstore_remove(handle: u64, key_bytes: [u8]) -> i32 {
+    let .Some(k) = strict_utf8(key_bytes) else { return 0 }
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = cs_share(handle) else { return 0 }
+        let removed: i32 = std.sync.Shared.with_mutex<ClipStoreHandleState, i32>(sh, |mut st: ClipStoreHandleState| -> i32 {
+            if st.entries.remove(k).is_some() { 1 } else { 0 }
+        })
+        cs_release(move sh)
+        removed
+    }
+}
+
+@export("rcb_clipstore_count")
+pub fn c_clipstore_count(handle: u64) -> i64 {
+    provide { std.sys.Clock.Live } {
+        let .Some(sh) = cs_share(handle) else { return -1 }
+        let n: i64 = std.sync.Shared.with_mutex<ClipStoreHandleState, i64>(sh, |mut st: ClipStoreHandleState| -> i64 {
+            st.entries.len().to_i64()
+        })
+        cs_release(move sh)
+        n
+    }
+}
+
+@export("rcb_clipstore_close")
+pub fn c_clipstore_close(handle: u64) -> i32 {
+    if handle == 0u64 { return 0 }
+    match std.hot.try_box_into_inner<std.sync.Shared<std.sync.Mutex<ClipStoreHandleState>>>(handle) {
+        .Some(sh) => {
+            cs_release(move sh)
+            1
+        },
+        .None => 0,
+    }
+}
+
+// --- SessionRecorder helpers ---
+
+/// stage: 0=StoppingEncoder, 1=Remuxing, 2=Verifying
+@export("rcb_session_finalize_fraction")
+pub fn c_session_finalize_fraction(stage: i32, fraction: f64) -> f64 {
+    let clamped: f64 = if std.f64.is_finite(fraction) { std.f64.clamp(fraction, 0.0, 1.0) } else { 0.0 }
+    if stage == 0 {
+        clamped * 0.10
+    } else if stage == 1 {
+        0.10 + clamped * 0.85
+    } else if stage == 2 {
+        0.95 + clamped * 0.05
+    } else {
+        clamped
+    }
+}
+
+/// Parses FFmpeg `-progress pipe:1` `out_time_us=` or `out_time_ms=` line into microseconds.
+@export("rcb_session_parse_progress_us")
+pub fn c_session_parse_progress_us(line_bytes: [u8], mut out_us: [i64]) -> i32 {
+    if out_us.len() < 1 { return 0 }
+    let .Some(line) = strict_utf8(line_bytes) else { return 0 }
+    let trimmed: str = line.trim()
+    if trimmed.starts_with("out_time_us=") {
+        let val_s: str = trimmed[12..trimmed.len()].trim()
+        let v: i64 = std.num.parse_i64(val_s) catch {
+            std.Malformed { .. } => return 0,
+            std.Overflow {} => return 0,
+        }
+        if v >= 0 {
+            out_us[0] = v
+            return 1
+        }
+    } else if trimmed.starts_with("out_time_ms=") {
+        let val_s: str = trimmed[12..trimmed.len()].trim()
+        let v: i64 = std.num.parse_i64(val_s) catch {
+            std.Malformed { .. } => return 0,
+            std.Overflow {} => return 0,
+        }
+        if v >= 0 {
+            out_us[0] = v
+            return 1
+        }
+    }
+    0
+}
+
+// --- Native Blood FFmpeg Process Integration ---
+
+/// Invokes FFmpeg directly from Blood via `std.sys.Process.run` (zero C# subprocess overhead)
+/// and writes the first line of `ffmpeg -version` into `out_utf8`.
+@export("rcb_ffmpeg_probe_version")
+pub fn c_ffmpeg_probe_version(ffmpeg_bytes: [u8], mut out_utf8: [u8]) -> i64 {
+    let .Some(exe) = strict_utf8(ffmpeg_bytes) else { return -1 }
+    if exe.trim().len() == 0 { return -1 }
+    provide { std.sys.SystemProcess } {
+        let cmd: std.sys.Command = std.sys.command(exe)
+        cmd.args = ["-hide_banner", "-version"]
+        cmd.stdout = std.sys.Stream.Capture
+        cmd.stderr = std.sys.Stream.Capture
+        cmd.timeout_ns = 10_000_000_000u64
+        let out: std.sys.Output = try {
+            std.sys.Process.run(cmd)?
+        } catch {
+            std.sys.IoError { .. } => return -2,
+            std.sys.Nonzero { .. } => return -3,
+        }
+        let lines: Vec<str> = out.stdout.lines()
+        let first: str = if lines.len() > 0 { lines[0].clone() } else { out.stdout.trim().clone() }
+        write_str_out(first, mut out_utf8)
+    }
+}
