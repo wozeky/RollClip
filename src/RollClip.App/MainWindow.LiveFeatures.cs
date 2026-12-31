@@ -126,7 +126,7 @@ public partial class MainWindow
                 _markerHotkeyRegistered = RegisterHotKey(source.Handle, MarkerHotkey, 0x4000, (uint)vk);
         }
 
-        if (_settings.ScreenshotKey is >= 6 and <= 12)
+        if (_armed && !_sessionRecording && _settings.ScreenshotKey is >= 6 and <= 12)
         {
             var vk = 0x70 + _settings.ScreenshotKey - 1;
             if (usedVks.Add(vk))
@@ -471,6 +471,12 @@ public partial class MainWindow
             return;
         }
 
+        if (EditorOnly.IsChecked == true)
+        {
+            StatusMessage.Text = T("Önce Yalnızca editör ayarını kaydet veya kaldır.", "Save or uncheck Editor only first.");
+            return;
+        }
+
         if (CaptureTarget.SelectedItem is not WindowsCapture.CaptureWindow target)
         {
             ShowErrorFeedback(T("Oyun yakalama bölümünden bir pencere seçin.", "Select a game window to capture first."), CaptureTarget);
@@ -589,6 +595,8 @@ public partial class MainWindow
         if (_armed && !_hotkeyRegistered)
         {
             SaveReplayButton.Content = "↓";
+            SaveReplayButton.ToolTip = T($"{ReplayKeyLabel} kullanılamıyor. Klip almak için tıkla.",
+                $"{ReplayKeyLabel} unavailable. Click to save a clip.");
             System.Windows.Automation.AutomationProperties.SetName(SaveReplayButton, T("Klip kaydet", "Save clip"));
         }
     }

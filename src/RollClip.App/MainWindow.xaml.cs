@@ -344,7 +344,8 @@ public partial class MainWindow : Window
         if (index < 0 || count <= 0)
             return;
 
-        BufferTickBar.Progress = (index + 1.0) / count;
+        if (!_armed)
+            BufferTickBar.Progress = (index + 1.0) / count;
         if (!ReplayLength.IsVisible || DurationPillHost.ActualWidth <= 0 || ReplayLength.ActualWidth <= 0)
             return;
 
@@ -725,7 +726,7 @@ public partial class MainWindow : Window
         if (locked) CaptureTarget.ItemsSource = null;
         if (!_armed && !_sessionRecording)
         {
-            CaptureStatus.Text = locked ? T("Yalnızca editör", "Editor only") : T("Yakalama kapalı", "Capture off");
+            CaptureStatus.Text = locked ? T("Yalnızca editör", "Editor only") : (string)FindResource("Str_CaptureOff");
             if (locked)
                 ArmButton.ToolTip = T("Ayarlar → Kayıt → Yalnızca editör", "Settings → Capture → Editor only");
             else
@@ -867,7 +868,13 @@ public partial class MainWindow : Window
 
     private async Task WatchCaptureAsync(WindowsCapture capture)
     {
-        try { await capture.Completion; }
+        try
+        {
+            await capture.Completion;
+            // Intentional stops detach the capture before waiting for the encoder.
+            if (_capture == capture && !_shutdown.IsCancellationRequested)
+                throw new CaptureException(T("Kayıt işlemi beklenmedik şekilde sona erdi.", "The recorder exited unexpectedly."));
+        }
         catch (Exception error) when (IsReplayError(error))
         {
             if (_capture != capture)
@@ -1074,15 +1081,15 @@ public partial class MainWindow : Window
             };
         }
         var status = _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
-            : !_armed ? T("Yakalama kapalı", "Capture off") : buffered is { } duration
+            : !_armed ? (string)FindResource("Str_CaptureOff") : buffered is { } duration
             ? T($"Hazır · Tampon: {Math.Floor(duration.TotalSeconds):0} sn{bufferInfo}", $"Ready · Buffer: {Math.Floor(duration.TotalSeconds):0} s{bufferInfo}")
             : T("Yeni görüntü gelmiyor", "No new frames");
         KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
             : _killSession is null ? " · AUTO !"
             : _lastSignal > 0 && Environment.TickCount64 - _lastSignal < 5000 ? " · OCR" : " · OCR …";
-        CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");
+        CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : status + Environment.NewLine + KillStatus.Text;
         if (_armed)
             BufferTickBar.Progress = buffered is { } fill ? Math.Clamp(fill.TotalSeconds / Math.Max(1, _activeDefaultDuration), 0, 1) : 0;
         if (CaptureStatus.Text != status)
@@ -1428,6 +1435,27 @@ public partial class MainWindow : Window
                 $"Primary hotkey (F{primaryKey}) conflicts with an extra shortcut."), ReplayKeyChoice);
             return false;
         }
+        var markerKey = ReadAuxKeyChoice(MarkerKeyChoice);
+        var screenshotKey = ReadAuxKeyChoice(ScreenshotKeyChoice);
+        // Legacy profiles may already have a collision. Keep unrelated saves and recording available.
+        if (primaryKey != _settings.ReplayKey || markerKey != _settings.MarkerKey ||
+            screenshotKey != _settings.ScreenshotKey || !_shortcutDraft.SequenceEqual(_settings.Shortcuts ?? []))
+        {
+            bool UsedForReplay(int key) => key == primaryKey ||
+                _shortcutDraft.Any(item => !item.Ctrl && !item.Shift && item.Key == 0x70 + key - 1);
+            if (markerKey != 0 && UsedForReplay(markerKey))
+            {
+                ShowErrorFeedback(T($"F{markerKey} klip almak için kullanılıyor. İşaret için başka tuş seç.",
+                    $"F{markerKey} saves a clip. Choose another marker key."), MarkerKeyChoice);
+                return false;
+            }
+            if (screenshotKey != 0 && (screenshotKey == markerKey || UsedForReplay(screenshotKey)))
+            {
+                ShowErrorFeedback(T($"F{screenshotKey} zaten kullanılıyor. Ekran görüntüsü için başka tuş seç.",
+                    $"F{screenshotKey} is already in use. Choose another screenshot key."), ScreenshotKeyChoice);
+                return false;
+            }
+        }
         if (AutoCleanup.IsChecked == true && !_settings.AutoCleanup &&
             MessageBox.Show(this, T("Favori olmayan, yerel yedeği doğrulanmış eski klipler sınır aşılınca silinebilir. Etkinleştirilsin mi?",
                 "Older non-favorite clips with a verified local backup may be deleted when over the limit. Enable?"),
@@ -1492,7 +1520,7 @@ public partial class MainWindow : Window
                 KillGap.SelectedIndex switch { 1 => 5, 2 => 7, _ => 3 }, lockCapture, KillThreshold.SelectedIndex == 3,
                 KillThreshold.SelectedIndex == 4, KillThreshold.SelectedIndex >= 3 && KillLength.SelectedIndex == 2,
                 customQuality, selectedBufferMode, manualRamLimitMb,
-                SelectedDxgiOutputIndex, ReadAuxKeyChoice(MarkerKeyChoice), ReadAuxKeyChoice(ScreenshotKeyChoice),
+                SelectedDxgiOutputIndex, markerKey, screenshotKey,
                 HudEnabled.IsChecked == true, hudCorner, GamepadEnabled.IsChecked == true, gamepadPreset,
                 !lockCapture && AutoKnownGames.IsChecked == true, RecycleBinDelete.IsChecked != false);
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);

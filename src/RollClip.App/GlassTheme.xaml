@@ -512,7 +512,7 @@
   <Setter Property="Height" Value="84"/>
   <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
-  <Setter Property="FontSize" Value="21"/>
+  <Setter Property="FontSize" Value="25"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
@@ -1172,6 +1172,7 @@
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="Background" Value="{StaticResource WellSurfaceBrush}"/>
+  <Setter Property="BorderBrush" Value="{StaticResource GlassRim}"/>
   <Setter Property="MinHeight" Value="34"/>
   <Setter Property="Padding" Value="12,6"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -1179,14 +1180,15 @@
    <Setter.Value>
     <ControlTemplate TargetType="ComboBox">
      <Grid>
-      <ToggleButton x:Name="DropDownToggle" Style="{x:Null}" OverridesDefaultStyle="True" Focusable="False"
+      <ToggleButton x:Name="DropDownToggle" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    Style="{x:Null}" OverridesDefaultStyle="True" Focusable="False"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                     IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
        <ToggleButton.Template>
         <ControlTemplate TargetType="ToggleButton">
-         <Border x:Name="ComboBorder" CornerRadius="11" Background="{StaticResource WellSurfaceBrush}"
-                 BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
+         <Border x:Name="ComboBorder" CornerRadius="11" Background="{TemplateBinding Background}"
+                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
           <ContentControl x:Name="DropDownChevron" Style="{StaticResource FluentMeasuredIcon}" Content="&#x2304;"
                           Tag="{StaticResource FluentChevronDown}" Foreground="{StaticResource SecondaryTextBrush}"
                           HorizontalAlignment="Right" Margin="0,0,12,2" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
