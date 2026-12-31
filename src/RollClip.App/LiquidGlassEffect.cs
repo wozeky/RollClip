@@ -43,6 +43,17 @@ public sealed class LiquidGlassEffect : ShaderEffect
         DependencyProperty.Register(nameof(DepthEffect), typeof(double), typeof(LiquidGlassEffect),
             new UIPropertyMetadata(0.32, PixelShaderConstantCallback(6)));
 
+    internal static readonly Point RestLight = new(-0.56, -0.83);
+    public static readonly DependencyProperty LightDirectionProperty =
+        DependencyProperty.Register(nameof(LightDirection), typeof(Point), typeof(LiquidGlassEffect),
+            new UIPropertyMetadata(RestLight, PixelShaderConstantCallback(7)));
+
+    public Point LightDirection
+    {
+        get => (Point)GetValue(LightDirectionProperty);
+        set => SetValue(LightDirectionProperty, value);
+    }
+
     private static readonly Lock ShaderLock = new();
     private static PixelShader? _sharedShader;
     private static volatile bool _compileAttempted;
@@ -63,6 +74,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
         float2 OpticsParams : register(c4);
         float  RimIntensity : register(c5);
         float  DepthEffect  : register(c6);
+        float2 LightDir     : register(c7);
 
         float circleMap(float x)
         {
@@ -92,7 +104,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float2 grad = rawGrad * rsqrt(dot(rawGrad, rawGrad) + 0.0001);
 
             float2 dirInv = grad * (bevel * InvPanelSize);
-            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - (uv - 0.5) * (0.045 + DepthEffect * 0.055));
+            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - (uv - 0.5) * (0.010 + DepthEffect * 0.020));
 
             float cornerWeight = (p.x * p.y) / max(halfSize.x * halfSize.y, 1.0);
             float dispSign = (cornerWeight >= 0.0) ? 1.0 : -1.0;
@@ -117,7 +129,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
             col = lerp(float3(luma, luma, luma), col, 1.48);
 
-            float ndl = dot(nDir, float2(-0.56, -0.83));
+            float ndl = dot(nDir, LightDir);
             float topSpec = saturate(ndl);
             float botSpec = saturate(-ndl);
             float spec = (topSpec * topSpec * topSpec) + (botSpec * botSpec * botSpec) * 0.78;
@@ -139,6 +151,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
         float2 OpticsParams : register(c4);
         float  RimIntensity : register(c5);
         float  DepthEffect  : register(c6);
+        float2 LightDir     : register(c7);
 
         float4 main(float2 uv : TEXCOORD0) : COLOR
         {
@@ -159,7 +172,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
 
             float2 grad = nDir + rel * DepthEffect;
             float2 dirInv = grad * (bevel * InvPanelSize);
-            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - rel * 0.045);
+            float2 baseUv = saturate(uv - dirInv * OpticsParams.x - rel * 0.015);
             float dispFactor = rel.x * rel.y * 0.75 + fresnel * 0.45;
             float2 dispUv = dirInv * (OpticsParams.y * dispFactor);
 
@@ -168,7 +181,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float  cB = tex2D(input, saturate(baseUv - dispUv)).b;
             float3 col = float3(cR, cG.g, cB);
 
-            float ndl = dot(nDir, float2(-0.56, -0.83));
+            float ndl = dot(nDir, LightDir);
             float topSpec = saturate(ndl);
             float botSpec = saturate(-ndl);
             float spec = topSpec * topSpec * topSpec + botSpec * botSpec * 0.65;
@@ -190,6 +203,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
         UpdateShaderValue(OpticsParamsProperty);
         UpdateShaderValue(RimIntensityProperty);
         UpdateShaderValue(DepthEffectProperty);
+        UpdateShaderValue(LightDirectionProperty);
     }
 
     public Brush Input

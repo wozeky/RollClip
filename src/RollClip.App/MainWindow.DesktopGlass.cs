@@ -63,7 +63,7 @@ public partial class MainWindow
     {
         // SourceInitialized runs before persisted preferences are loaded.
         // Never start the decorative desktop sampler even briefly in editor-only mode.
-        if (!_capturePreferencesLoaded || _settings.EditorOnly || _shutdown.IsCancellationRequested ||
+        if (!_capturePreferencesLoaded || _settings.EditorOnly || _sessionRecording || _shutdown.IsCancellationRequested ||
             _captureCleanupCount > 0 || !CanSampleDesktop(_armed, _captureBusy, _capture is not null, IsVisible, WindowState == WindowState.Minimized))
             return false;
         if (DesktopGlassFaulted || _captureSmoke || _materialSmoke || !profile.EnableLiveDesktopGlass)

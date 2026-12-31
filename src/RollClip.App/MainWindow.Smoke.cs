@@ -169,6 +169,9 @@ public partial class MainWindow
             UpdateLayout();
             if (!LiquidGlassEffect.IsShaderReady)
                 throw new InvalidOperationException("Liquid glass pixel shader failed to compile: " + LiquidGlassEffect.ShaderCompileError);
+            if (_settings.GlassStyle != GlassStyleProfile.Frosted || !CaptureActions.CrystalAccent ||
+                !ArmButton.IsVisible || !SessionRecordButton.IsVisible || SaveReplayButton.IsVisible)
+                throw new InvalidOperationException("Expected both capture choices and frosted glass on first run.");
             ExportPng("");
             void VerifySwitch(System.Windows.Controls.Control control, string name, string knobName, bool on)
             {
@@ -196,8 +199,20 @@ public partial class MainWindow
             AutoUpload.IsChecked = true;
             VerifySwitch(ArmButton, "ArmTrack", "Led", true);
             VerifySwitch(AutoUpload, "Track", "Knob", true);
+            if (SessionRecordButton.IsVisible || !SaveReplayButton.IsVisible || !SaveReplayButton.IsEnabled ||
+                !InstantScreenshotButton.IsEnabled || !DropMarkerButton.IsEnabled || ReplayLength.IsEnabled)
+                throw new InvalidOperationException("Unexpected instant replay actions.");
             ExportPng("switches-on");
             SetReplayArmed(false);
+            SetSessionRecordingState(true);
+            if (ArmButton.IsVisible || SaveReplayButton.IsVisible || ReplayLength.IsVisible ||
+                InstantScreenshotButton.IsVisible || !DropMarkerButton.IsEnabled || !SessionRecordButton.IsVisible ||
+                CanAnimateInterface || HomeGlow.HasAnimatedProperties)
+                throw new InvalidOperationException("Unexpected full recording actions or active background motion.");
+            ExportPng("full-recording");
+            SetSessionRecordingState(false);
+            if (!ReplayLength.IsVisible || !ReplayLength.IsEnabled || !ArmButton.IsVisible || !SessionRecordButton.IsVisible)
+                throw new InvalidOperationException("Leaving recording did not restore both capture choices.");
             AutoUpload.IsChecked = false;
             VerifySwitch(ArmButton, "ArmTrack", "Led", false);
             VerifySwitch(AutoUpload, "Track", "Knob", false);

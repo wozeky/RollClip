@@ -32,8 +32,8 @@
  <sys:String x:Key="Str_DurationUnit">SN</sys:String>
  <sys:String x:Key="Str_Capture">Kayıt</sys:String>
  <sys:String x:Key="Str_CaptureOff">Kayıt kapalı</sys:String>
- <sys:String x:Key="Str_StartCapture">Kaydı başlat</sys:String>
- <sys:String x:Key="Str_SaveReplayAction">KLİP KAYDET</sys:String>
+ <sys:String x:Key="Str_StartCapture">Anlık tekrarı aç</sys:String>
+ <sys:String x:Key="Str_SaveReplayAction">Klip kaydet</sys:String>
  <sys:String x:Key="Str_SaveReplayTip">Son klibi MP4 olarak kaydet</sys:String>
  <sys:String x:Key="Str_SaveReplayAria">Klip al · F8</sys:String>
  <sys:String x:Key="Str_ReplaySpecLabel">TEKRAR TUŞU</sys:String>
@@ -273,11 +273,11 @@
  <sys:String x:Key="Str_ClearCuts">Kesimleri temizle</sys:String>
  <sys:String x:Key="Str_ScanAudioSpikes">Ses zirveleri (tümü)</sys:String>
 
- <sys:String x:Key="Str_FullSessionRec">Tam kayıt</sys:String>
+ <sys:String x:Key="Str_FullSessionRec">Tam kaydı başlat</sys:String>
  <sys:String x:Key="Str_FullSessionRecTip">Çökme korumalı tam oturum MP4 kaydını başlat veya durdur</sys:String>
- <sys:String x:Key="Str_DropMarker">İşaret</sys:String>
+ <sys:String x:Key="Str_DropMarker">Anı işaretle</sys:String>
  <sys:String x:Key="Str_DropMarkerTip">Aktif kayda canlı zaman çizelgesi işareti ekle</sys:String>
- <sys:String x:Key="Str_InstantScreenshot">PNG</sys:String>
+ <sys:String x:Key="Str_InstantScreenshot">Ekran görüntüsü</sys:String>
  <sys:String x:Key="Str_InstantScreenshotTip">Canlı tekrar tamponundan anlık PNG ekran görüntüsü al</sys:String>
 
  <sys:String x:Key="Str_DxgiDisplayLabel">DXGI ekran çıkışı</sys:String>

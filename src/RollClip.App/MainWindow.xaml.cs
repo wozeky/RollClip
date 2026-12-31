@@ -122,7 +122,7 @@ public partial class MainWindow : Window
     private bool _movieReady;
     private bool _movieFailed;
     private bool _moviePlaying;
-    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke || _motionDemo) && !_captureBusy && !_armed
+    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke || _motionDemo) && !_captureBusy && !_armed && !_sessionRecording
         && (_materialSmoke || _motionDemo || (IsVisible && IsActive && WindowState != WindowState.Minimized
         && SystemParameters.ClientAreaAnimation && RenderCapability.Tier != 0));
 
@@ -138,7 +138,7 @@ public partial class MainWindow : Window
     {
         SyncDesktopGlass();
 
-        if (_armed || (!_materialSmoke && !_settings.Motion))
+        if (_armed || _sessionRecording || (!_materialSmoke && !_settings.Motion))
         {
             StopInterfaceMotion();
             if (ChromeMovie.Source is not null)
@@ -613,6 +613,7 @@ public partial class MainWindow : Window
             InitializeShortcuts();
             InitializeLiveTools();
             UpdateReplayKeyLabel();
+            UpdateCaptureActions();
             _store = new ClipStore(Path.Combine(_root, "library.json"));
             InitializeGallery();
             _queue = new UploadQueue(_store,
@@ -727,7 +728,7 @@ public partial class MainWindow : Window
         if (locked) CaptureTarget.ItemsSource = null;
         if (!_armed && !_sessionRecording)
         {
-            CaptureStatus.Text = locked ? T("Yalnızca editör", "Editor only") : T("Kayıt kapalı", "Capture off");
+            CaptureStatus.Text = locked ? T("Yalnızca editör", "Editor only") : T("Yakalama kapalı", "Capture off");
             ArmButton.ToolTip = locked ? T("Ayarlar → Kayıt → Yalnızca editör", "Settings → Capture → Editor only") : null;
         }
     }
@@ -996,7 +997,6 @@ public partial class MainWindow : Window
         ReplayLength.IsEnabled = !armed && !_sessionRecording;
         UpdateReplayKeyLabel();
         ArmButton.Tag = armed ? "Armed" : null;
-        ArmButton.Content = armed ? T("Kaydı durdur", "Stop capture") : T("Kaydı başlat", "Start capture");
         if (_windowSource is not null)
         {
             if (armed && !_hotkeyRegistered)
@@ -1024,6 +1024,7 @@ public partial class MainWindow : Window
             _bufferTimer.Start();
         else
             _bufferTimer.Stop();
+        UpdateCaptureActions();
         RefreshCaptureStatus();
         UpdateInterfaceMotion();
     }
@@ -1047,7 +1048,6 @@ public partial class MainWindow : Window
 
     private void RefreshCaptureStatus()
     {
-        UpdateSessionRecordButtonLabel();
         if (_sessionRecording)
         {
             var elapsed = _capture?.SessionElapsed ?? TimeSpan.Zero;
@@ -1056,12 +1056,23 @@ public partial class MainWindow : Window
             if (CaptureStatus.Text != recStatus)
                 CaptureStatus.Text = recStatus;
             CaptureStatus.ToolTip = recStatus;
+            if (CaptureHint.Text != clock)
+                CaptureHint.Text = clock;
             BufferTickBar.Progress = 1;
             UpdateHudStatus();
             return;
         }
 
         var buffered = _armed ? _capture?.BufferedDuration : null;
+        if (_armed)
+        {
+            var available = Math.Min(_activeDefaultDuration, (int)Math.Floor(buffered?.TotalSeconds ?? 0));
+            var hint = available > 0
+                ? T($"Son {available} saniyeyi kaydet", $"Save the last {available} seconds")
+                : T("Görüntü bekleniyor…", "Waiting for frames…");
+            if (CaptureHint.Text != hint)
+                CaptureHint.Text = hint;
+        }
         string bufferInfo = "";
         if (_armed && _capture is { } activeCapture)
         {
@@ -1075,7 +1086,7 @@ public partial class MainWindow : Window
             };
         }
         var status = _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
-            : !_armed ? T("Kayıt kapalı", "Capture off") : buffered is { } duration
+            : !_armed ? T("Yakalama kapalı", "Capture off") : buffered is { } duration
             ? T($"Hazır · Tampon: {Math.Floor(duration.TotalSeconds):0} sn{bufferInfo}", $"Ready · Buffer: {Math.Floor(duration.TotalSeconds):0} s{bufferInfo}")
             : T("Yeni görüntü gelmiyor", "No new frames");
         KillBadge.Text = !_armed || !_settings.AutoKills || _killGame.Length == 0 ? ""
@@ -1507,6 +1518,7 @@ public partial class MainWindow : Window
             if (lockChanged || languageChanged)
             {
                 ApplyEditorLock();
+                UpdateCaptureActions();
                 if (lockChanged && !lockCapture && _smokeMarker is null)
                     RefreshWindows_Click(this, new RoutedEventArgs());
             }
@@ -1547,8 +1559,7 @@ public partial class MainWindow : Window
 
     private void ApplyDynamicLanguageRefresh()
     {
-        ArmButton.Content = _armed ? T("Kaydı durdur", "Stop capture") : T("Kaydı başlat", "Start capture");
-        UpdateSessionRecordButtonLabel();
+        UpdateCaptureActions();
         RefreshAuxKeyChoices();
         RefreshDisplays(SelectedDxgiOutputIndex);
         UpdateReplayKeyLabel();
@@ -1652,6 +1663,7 @@ public partial class MainWindow : Window
         if (_armed)
             RegisterExtraShortcuts(true);
         RegisterAuxHotkeys(_armed || _sessionRecording);
+        UpdateCaptureActions();
         RefreshCaptureStatus();
     }
 
@@ -1950,7 +1962,7 @@ public partial class MainWindow : Window
         bool AutoGame = false, string? AutoGameProcess = null, CaptureMethod Method = CaptureMethod.Auto,
         bool SaveSound = true, bool SaveNotice = false, bool English = true, ReplayShortcut[]? Shortcuts = null, CaptureAudio? Audio = null,
         long QuotaBytes = 0, bool AutoCleanup = false, bool KeepUnshared = true, bool AutoUpdates = false, bool IncludePreviews = false, bool InterfaceSounds = true,
-        bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Default, bool ReduceTransparency = false,
+        bool CopySavedClip = false, bool SmoothTransitions = true, GlassStyleProfile GlassStyle = GlassStyleProfile.Frosted, bool ReduceTransparency = false,
         [property: System.Text.Json.Serialization.JsonPropertyName("VideoAutoKills")] bool AutoKills = false, int KillMinimum = 1, bool KillLong = false, string? KillAlias = null, int KillGapSeconds = 3, bool EditorOnly = false, bool AceOnly = false, bool ClutchOnly = false, bool DynamicRound = false,
         CustomRecordingSettings? CustomQuality = null,
         ReplayBufferMode BufferMode = ReplayBufferMode.Auto,

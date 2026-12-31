@@ -117,8 +117,8 @@ public partial class MainWindow
             await Task.Delay(620);
             ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
             await Task.Delay(520);
-            await MotionCraft.DemoPressAsync(SaveReplayButton);
-            ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
+            await MotionCraft.DemoPressAsync(ArmButton);
+            ShowSuccessFeedback($"Instant replay · {ReplayKeyLabel}", ArmButton);
             await Task.Delay(720);
             DismissToast();
             await Task.Delay(420);

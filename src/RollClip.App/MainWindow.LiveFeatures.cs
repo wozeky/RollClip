@@ -548,7 +548,7 @@ public partial class MainWindow
         ArmButton.IsEnabled = !recording && !_captureBusy && !_settings.EditorOnly;
         DropMarkerButton.IsEnabled = (recording || _armed) && !_captureBusy;
         InstantScreenshotButton.IsEnabled = _armed && !recording && !_captureBusy && !_screenshotBusy;
-        UpdateSessionRecordButtonLabel();
+        UpdateCaptureActions();
         RegisterAuxHotkeys(recording || _armed);
         SyncLiveServices(recording || _armed);
         if (recording)
@@ -559,20 +559,33 @@ public partial class MainWindow
         UpdateInterfaceMotion();
     }
 
-    private void UpdateSessionRecordButtonLabel()
+    private void UpdateCaptureActions()
     {
-        if (SessionRecordButton is null)
-            return;
+        // Only offer a mode change after the current capture has been stopped.
+        ArmButton.Visibility = _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
+        SessionRecordButton.Visibility = _armed ? Visibility.Collapsed : Visibility.Visible;
+        SaveReplayButton.Visibility = _armed ? Visibility.Visible : Visibility.Collapsed;
+        ClipDurationPanel.Visibility = InstantScreenshotButton.Visibility =
+            _sessionRecording ? Visibility.Collapsed : Visibility.Visible;
+        ArmButton.Content = _armed ? T("Anlık tekrarı kapat", "Disable instant replay")
+                                   : T("Anlık tekrarı aç", "Enable instant replay");
+        SessionRecordButton.Content = _sessionRecording
+            ? T("■  Kaydı durdur", "■  Stop recording")
+            : T("Tam kaydı başlat", "Start full recording");
+        HomeHeroTitle.Text = _sessionRecording ? T("Tam kayıt sürüyor", "Recording in progress")
+            : _armed ? T("Anlık tekrar açık", "Instant replay is on")
+            : _settings.EditorOnly ? T("Yalnızca editör", "Editor only")
+            : (string)FindResource("Str_HomeHeroTitle");
         if (_sessionRecording)
-        {
-            var elapsed = _capture?.SessionElapsed ?? TimeSpan.Zero;
-            var clock = FormatSessionClock(elapsed);
-            SessionRecordButton.Content = T($"■ Durdur · {clock}", $"■ Stop · {clock}");
-        }
-        else
-        {
-            SessionRecordButton.Content = T("Tam kayıt", "Full rec");
-        }
+            KillBadge.Text = "";
+        if (!_armed && !_sessionRecording)
+            CaptureHint.Text = _settings.EditorOnly
+                ? T("Kayıt için ayarlardan editör modunu kapat.", "Turn off editor-only mode in Settings to record.")
+                : T("Son anları klip olarak sakla veya şimdiden itibaren kaydet.",
+                    "Save recent moments as clips or record from now on.");
+        SaveReplayButton.Tag = _armed && !_hotkeyRegistered ? "Unavailable" : null;
+        if (_armed && !_hotkeyRegistered)
+            System.Windows.Automation.AutomationProperties.SetName(SaveReplayButton, T("Klip kaydet", "Save clip"));
     }
 
     private string? ResolveFriendlyGameLabel(string? profileLabel, nint window)

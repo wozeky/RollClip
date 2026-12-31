@@ -291,9 +291,15 @@
        </Button>
 
        <ComboBox x:Name="CaptureTarget" Grid.Column="1" Tag="{DynamicResource Str_SelectGameWindow}"
-                 DisplayMemberPath="Title" Margin="8,0"
+                 TextSearch.TextPath="Title" Margin="8,0"
                  AutomationProperties.Name="{DynamicResource Str_CaptureWindowAria}"
-                 ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
+                 ToolTip="{DynamicResource Str_CaptureGameWindowTip}">
+        <ComboBox.ItemTemplate>
+         <DataTemplate>
+          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+         </DataTemplate>
+        </ComboBox.ItemTemplate>
+       </ComboBox>
 
        <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#26FFFFFF" BorderThickness="1"
                Padding="11,6" VerticalAlignment="Center" MaxWidth="318">
@@ -307,6 +313,9 @@
            <Style TargetType="Ellipse">
             <Setter Property="Fill" Value="#7A7E8A"/>
             <Style.Triggers>
+             <DataTrigger Binding="{Binding Visibility, ElementName=ArmButton}" Value="Collapsed">
+              <Setter Property="Fill" Value="#FF6868"/>
+             </DataTrigger>
              <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
               <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
              </DataTrigger>
@@ -315,95 +324,67 @@
           </Ellipse.Style>
          </Ellipse>
          <TextBlock x:Name="CaptureStatus" Grid.Column="1" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource BodyFont}"
-                    FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"
+                    FontSize="12" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"/>
         </Grid>
        </Border>
       </Grid>
      </local:ChromeGlass>
 
-     <!-- Editorial Display Headline (#14 Shimmer Text + #13 Text Reveal) -->
-     <StackPanel HorizontalAlignment="Center" Margin="0,24,0,18">
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource BodyFont}" FontSize="10" Foreground="#8A8E99"
-                  local:MotionCraft.ShimmerText="True"/>
-       <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
-       <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
-       <TextBlock x:Name="KillBadge" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#C4EBDB"
+     <StackPanel HorizontalAlignment="Center" Margin="0,26,0,20">
+      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}"
+                 FontWeight="SemiBold" FontSize="38" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" HorizontalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,7,0,0">
+       <TextBlock x:Name="CaptureHint" FontSize="14" Foreground="#E1E5ED"/>
+       <TextBlock x:Name="KillBadge" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="#C4EBDB"
                   ToolTip="{Binding Text, ElementName=KillStatus}"/>
       </StackPanel>
-      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="40"
-                 Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
      </StackPanel>
 
-     <!-- Sculptural 3-Button Liquid Metaball Control Cluster -->
-     <StackPanel HorizontalAlignment="Center">
-      <Canvas Width="256" Height="108">
-       <!-- Soft ambient halo + smooth C1-tangent liquid metaball glass cradle -->
-       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
-             Stroke="#55000000" StrokeThickness="3" IsHitTestVisible="False"/>
-       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
-             Stroke="{StaticResource AccentRim}" StrokeThickness="1.35">
-        <Path.Fill>
-         <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
-          <GradientStop Color="#6622283A" Offset="0"/>
-          <GradientStop Color="#7E0B0D14" Offset="0.6"/>
-          <GradientStop Color="#6E1A2030" Offset="1"/>
-         </LinearGradientBrush>
-        </Path.Fill>
-       </Path>
-       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
-             Opacity="0.65" IsHitTestVisible="False">
-        <Path.Fill>
-         <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-          <GradientStop Color="#44FFFFFF" Offset="0"/>
-          <GradientStop Color="#00FFFFFF" Offset="0.45"/>
-          <GradientStop Color="#1ADCEEFF" Offset="1"/>
-         </LinearGradientBrush>
-        </Path.Fill>
-       </Path>
-
-       <!-- Left Glass Circle: Capture On/Off (preserves VerifySwitch ArmTrack + Led) -->
-       <Button x:Name="ArmButton" Canvas.Left="12" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
+     <!-- One optical layer behind the actions. Keep text outside the shader. -->
+     <local:ChromeGlass x:Name="CaptureActions" Variant="Elevated" CrystalAccent="True" Radius="29" BlurRadius="6"
+                        Width="492" Height="58" BackdropTarget="{Binding ElementName=BackdropStage}">
+      <Grid Margin="7">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+       </Grid.ColumnDefinitions>
+       <Button x:Name="ArmButton" Width="236" Margin="0,0,6,0" ToolTipService.ShowOnDisabled="True"
                Style="{StaticResource ArmSwitch}" Content="{DynamicResource Str_StartCapture}" Click="Arm_Click">
         <Button.Resources>
          <SolidColorBrush x:Key="SwitchOnBrush" Color="#F04444"/>
         </Button.Resources>
        </Button>
-
-       <!-- Center Solid Pure White Circle: Save Replay Hotkey Trigger -->
-       <Button x:Name="SaveReplayButton" Canvas.Left="86" Canvas.Top="12" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource KeycapActionButton}" Content="F8" IsEnabled="False"
-               Click="SaveReplay_Click" ToolTip="{DynamicResource Str_SaveReplayTip}"
-               AutomationProperties.Name="{DynamicResource Str_SaveReplayAria}"/>
-
-       <!-- Right Glass Circle: Quick Share Latest Clip -->
-       <Button x:Name="QuickUploadButton" Canvas.Left="180" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource MetaballSideCircleButton}" IsEnabled="False" Click="LatestClip_Click"
-               ToolTip="{DynamicResource Str_TrimAndShareLatestTip}"
-               AutomationProperties.Name="{DynamicResource Str_ShareLatestClip}">
-        <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentUpload}" FontSize="20"/>
+       <Button x:Name="SessionRecordButton" Grid.Column="1" Style="{StaticResource GlassButton}"
+               Content="{DynamicResource Str_FullSessionRec}" Click="SessionRecord_Click" FontSize="14"
+               HorizontalContentAlignment="Center" ToolTip="{DynamicResource Str_FullSessionRecTip}"
+               AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+       <Button x:Name="SaveReplayButton" Grid.Column="1" Visibility="Collapsed" IsEnabled="False"
+               Style="{StaticResource PrimaryPillButton}" Content="F8" FontFamily="{StaticResource MonoStrongFont}"
+               FontWeight="SemiBold" FontSize="14" Click="SaveReplay_Click" ToolTip="{DynamicResource Str_SaveReplayTip}"
+               AutomationProperties.Name="{DynamicResource Str_SaveReplayAria}">
+        <Button.ContentTemplate>
+         <DataTemplate>
+          <StackPanel Orientation="Horizontal">
+           <TextBlock Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource BodyStrongFont}" FontSize="13"
+                      Foreground="#10131B" VerticalAlignment="Center"/>
+           <Border x:Name="ShortcutBadge" CornerRadius="5" Background="#160A1020" Padding="6,1" Margin="10,0,0,0">
+            <TextBlock Text="{Binding}" Foreground="#10131B"/>
+           </Border>
+          </StackPanel>
+          <DataTemplate.Triggers>
+           <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Value="Unavailable">
+            <Setter TargetName="ShortcutBadge" Property="Visibility" Value="Collapsed"/>
+           </DataTrigger>
+          </DataTemplate.Triggers>
+         </DataTemplate>
+        </Button.ContentTemplate>
        </Button>
-      </Canvas>
-
-      <!-- Aligned Micro Labels -->
-      <Grid Width="256" Margin="0,4,0,0" IsHitTestVisible="False">
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="88"/>
-        <ColumnDefinition Width="80"/>
-        <ColumnDefinition Width="88"/>
-       </Grid.ColumnDefinitions>
-       <TextBlock Text="{DynamicResource Str_MicroCapture}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
-       <TextBlock Grid.Column="1" Text="{DynamicResource Str_ReplaySpecLabel}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
-       <TextBlock Grid.Column="2" Text="{DynamicResource Str_MicroShare}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
       </Grid>
-     </StackPanel>
+     </local:ChromeGlass>
 
      <!-- Dotted Glass Pill Duration Selector (#1 3D Tilt + LiquidPress + #2 Number Pop-In) -->
-     <StackPanel HorizontalAlignment="Center" Margin="0,20,0,0">
+     <StackPanel x:Name="ClipDurationPanel" HorizontalAlignment="Center" Margin="0,20,0,0">
       <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
                          Width="492" Height="50" local:MotionCraft.EnableTilt="True" local:MotionCraft.LiquidPress="True">
        <Grid>
@@ -494,13 +475,13 @@
        </Grid.ColumnDefinitions>
        <TextBlock Text="{DynamicResource Str_ClipLength}" FontSize="12.5" Margin="20,0,14,0" Opacity="0"/>
        <UniformGrid Grid.Column="1" Rows="1">
-        <TextBlock Text="15" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="30" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="60" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#9A9EA8" HorizontalAlignment="Center"/>
-        <TextBlock Text="120" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="180" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="300" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="600" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
+        <TextBlock Text="15" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB5C3" HorizontalAlignment="Center"/>
+        <TextBlock Text="30" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB5C3" HorizontalAlignment="Center"/>
+        <TextBlock Text="60" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB5C3" HorizontalAlignment="Center"/>
+        <TextBlock Text="120" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB5C3" HorizontalAlignment="Center"/>
+        <TextBlock Text="180" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB5C3" HorizontalAlignment="Center"/>
+        <TextBlock Text="300" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB5C3" HorizontalAlignment="Center"/>
+        <TextBlock Text="600" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#AEB5C3" HorizontalAlignment="Center"/>
        </UniformGrid>
        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="14,0,20,0" Opacity="0">
         <TextBlock Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
@@ -536,16 +517,15 @@
       </Grid>
      </local:ChromeGlass>
 
-     <!-- Secondary Live Actions Strip: Full-Session Record · Live Marker · Instant PNG -->
-     <WrapPanel HorizontalAlignment="Center" Margin="0,10,0,0">
-      <Button x:Name="SessionRecordButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_FullSessionRec}"
-              Click="SessionRecord_Click" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,4"
-              ToolTip="{DynamicResource Str_FullSessionRecTip}" AutomationProperties.Name="{DynamicResource Str_FullSessionRec}"/>
+     <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+      <Button x:Name="QuickUploadButton" Style="{StaticResource GlassButton}" IsEnabled="False" Click="LatestClip_Click"
+              Content="{DynamicResource Str_ShareLatestClip}" Margin="0,0,8,4" ToolTipService.ShowOnDisabled="True"
+              ToolTip="{DynamicResource Str_TrimAndShareLatestTip}" AutomationProperties.Name="{DynamicResource Str_ShareLatestClip}"/>
       <Button x:Name="DropMarkerButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DropMarker}"
-              Click="DropMarker_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,4"
+              Click="DropMarker_Click" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Margin="0,0,8,4"
               ToolTip="{DynamicResource Str_DropMarkerTip}" AutomationProperties.Name="{DynamicResource Str_DropMarker}"/>
       <Button x:Name="InstantScreenshotButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_InstantScreenshot}"
-              Click="InstantScreenshot_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,0,4"
+              Click="InstantScreenshot_Click" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Margin="0,0,0,4"
               ToolTip="{DynamicResource Str_InstantScreenshotTip}" AutomationProperties.Name="{DynamicResource Str_InstantScreenshot}"/>
      </WrapPanel>
     </StackPanel>
@@ -557,7 +537,7 @@
     <local:ChromeGlass Variant="Surface" Radius="24" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}">
      <Grid>
       <Grid.ColumnDefinitions>
-       <ColumnDefinition Width="222"/>
+       <ColumnDefinition Width="252"/>
        <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
 
