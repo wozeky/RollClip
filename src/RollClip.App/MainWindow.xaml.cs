@@ -137,6 +137,7 @@ public partial class MainWindow : Window
     private void UpdateInterfaceMotion()
     {
         SyncDesktopGlass();
+        CaptureActions?.SetCaptureMotion(_settings.Motion && CanAnimateInterface);
 
         if (_armed || _sessionRecording || (!_materialSmoke && !_settings.Motion))
         {
