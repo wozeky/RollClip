@@ -300,34 +300,6 @@
                           CrystalAccent="True" Clip="{StaticResource Cradle}">
         <!-- Keep all three hit targets on the glass pointer event route. -->
         <Canvas Width="256" Height="108" Background="Transparent">
-         <!-- The same contour provides a glass edge on software-rendered windows. -->
-         <Path Data="{StaticResource Cradle}" IsHitTestVisible="False" StrokeThickness="9">
-          <Path.Stroke>
-           <LinearGradientBrush StartPoint="0,0.10" EndPoint="1,0.86">
-            <GradientStop Color="#9AE5FBFF" Offset="0"/>
-            <GradientStop Color="#124D88D2" Offset="0.19"/>
-            <GradientStop Color="#75ABDDFF" Offset="0.31"/>
-            <GradientStop Color="#174C6799" Offset="0.43"/>
-            <GradientStop Color="#107BA3F5" Offset="0.58"/>
-            <GradientStop Color="#55ABCFFF" Offset="0.72"/>
-            <GradientStop Color="#143C639F" Offset="0.82"/>
-            <GradientStop Color="#AAC9EDFF" Offset="1"/>
-           </LinearGradientBrush>
-          </Path.Stroke>
-          <Path.Fill>
-           <RadialGradientBrush Center=".82,.99" GradientOrigin=".82,.99" RadiusX=".37" RadiusY=".52">
-            <GradientStop Color="#6670B3FF"/><GradientStop Color="#005A80C7" Offset="1"/>
-           </RadialGradientBrush>
-          </Path.Fill>
-         </Path>
-         <Path Data="M 8,40 Q 53,18 104,40 T 251,59 L 251,0 H 8 Z" IsHitTestVisible="False">
-          <Path.Fill>
-           <LinearGradientBrush StartPoint="0,0" EndPoint=".05,1">
-            <GradientStop Color="#34DEFAFF"/><GradientStop Color="#05BFE8FF" Offset="0.73"/>
-            <GradientStop Color="#22A3D3FF" Offset="1"/>
-           </LinearGradientBrush>
-          </Path.Fill>
-         </Path>
          <Button x:Name="ArmButton" Canvas.Left="12" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
                  Style="{StaticResource ArmSwitch}" Content="{DynamicResource Str_StartCapture}" Click="Arm_Click">
           <Button.Resources>
@@ -350,14 +322,12 @@
          </Button>
         </Canvas>
        </local:ChromeGlass>
-       <Path Data="{StaticResource Cradle}" StrokeThickness="1.35" IsHitTestVisible="False">
+       <Path Data="{StaticResource Cradle}" StrokeThickness="1.5" IsHitTestVisible="False">
         <Path.Stroke>
-         <LinearGradientBrush StartPoint="0,0" EndPoint=".14,1">
-          <GradientStop Color="#FFFFFFFF" Offset="0.03"/>
-          <GradientStop Color="#99CEF3FF" Offset="0.28"/>
-          <GradientStop Color="#47B8D5FF" Offset="0.53"/>
-          <GradientStop Color="#9589A8E9" Offset="0.79"/>
-          <GradientStop Color="#EBDEFAFF" Offset="1"/>
+         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#DEF2FFFF" Offset="0"/>
+          <GradientStop Color="#38B8D5FF" Offset="0.45"/>
+          <GradientStop Color="#90CEE4FF" Offset="1"/>
          </LinearGradientBrush>
         </Path.Stroke>
         <Path.Fill>

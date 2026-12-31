@@ -126,58 +126,6 @@ public partial class MainWindow
         _smokeDecoder = "reused H.264";
     }
 
-    // Sample the actual WPF control at fixed phases, independent of CI frame timing.
-    private void VerifyCaptureLens()
-    {
-        if (LiquidGlassEffect.ActiveShaderProfile == "ps_3_0" && !LiquidGlassEffect.CaptureShaderReady)
-            throw new InvalidOperationException("Capture lens compilation failed: " + LiquidGlassEffect.CaptureShaderError);
-
-        const int width = 512, height = 216, frames = 17;
-        var strip = new WriteableBitmap(width, height * frames, 96, 96, PixelFormats.Pbgra32, null);
-        var face = (FrameworkElement)VisualTreeHelper.GetParent(CaptureActions);
-        var origin = new Point(44, 54);
-        var pixels = new byte[width * height * 4];
-        var initial = new byte[pixels.Length];
-        var drawing = new DrawingVisual();
-        using (var dc = drawing.RenderOpen())
-        {
-            var area = new Rect(0, 0, 256, 108);
-            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(12, 17, 28)), null, area);
-            dc.DrawRectangle(new VisualBrush(face)
-            {
-                ViewboxUnits = BrushMappingMode.Absolute,
-                // A VisualBrush includes the sampled canvas' 1.2x layout transform.
-                Viewbox = face.LayoutTransform.TransformBounds(area),
-                Stretch = Stretch.Fill
-            }, null, area);
-        }
-
-        for (int i = 0; i < frames; i++)
-        {
-            CaptureActions.RenderWaveFrame(origin, (double)i / (frames - 1));
-            var frame = new RenderTargetBitmap(width, height, 192, 192, PixelFormats.Pbgra32);
-            frame.Render(drawing);
-            frame.CopyPixels(pixels, width * 4, 0);
-            if (i == 0)
-            {
-                var right = ((height / 2 + 1) * width - 1) * 4;
-                if (!pixels.AsSpan(right, 4).SequenceEqual(pixels.AsSpan(0, 4)) ||
-                    pixels.AsSpan(right - 20 * 4, 4).SequenceEqual(pixels.AsSpan(0, 4)))
-                    throw new InvalidOperationException("Glass preview is missing or crops the share button.");
-                pixels.CopyTo(initial, 0);
-            }
-            if (i == 2 && pixels.AsSpan().SequenceEqual(initial))
-                throw new InvalidOperationException("No visible response to a glass press.");
-            if (i == frames - 1 && !pixels.AsSpan().SequenceEqual(initial))
-                throw new InvalidOperationException("Glass did not return to rest.");
-            strip.WritePixels(new Int32Rect(0, i * height, width, height), pixels, width * 4, 0);
-        }
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(strip));
-        using var output = File.Create(Path.ChangeExtension(_smokeMarker!, "glass-frames.png"));
-        encoder.Save(output);
-    }
-
     private async void OnSmokeRendered(object? sender, EventArgs args)
     {
         ContentRendered -= OnSmokeRendered;
@@ -251,8 +199,6 @@ public partial class MainWindow
                 CanSampleDesktop(false, false, false, true, true))
                 throw new InvalidOperationException("Unexpected desktop glass capture state.");
             SetReplayArmed(true);
-            if (CaptureActions.StartWave(new Point(44, 54)))
-                throw new InvalidOperationException("Decorative wave started during replay.");
             AutoUpload.IsChecked = true;
             VerifySwitch(ArmButton, "ArmTrack", "Led", true);
             VerifySwitch(AutoUpload, "Track", "Knob", true);
@@ -514,7 +460,6 @@ public partial class MainWindow
             var originalLength = ReplayLength.SelectedIndex;
             ReplayLength.SelectedItem = 120;
             ExportPng("home-tr", 1000, 700);
-            VerifyCaptureLens();
             ReplayLength.SelectedIndex = originalLength;
             EditorOnly.IsChecked = true;
             await ToggleSessionRecordAsync();

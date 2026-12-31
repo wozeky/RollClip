@@ -54,78 +54,6 @@ public sealed class LiquidGlassEffect : ShaderEffect
         set => SetValue(LightDirectionProperty, value);
     }
 
-    private static readonly DependencyProperty WaveOriginProperty =
-        DependencyProperty.Register("WaveOrigin", typeof(Point), typeof(LiquidGlassEffect),
-            new UIPropertyMetadata(default(Point), PixelShaderConstantCallback(8)));
-    private static readonly DependencyProperty WaveProperty =
-        DependencyProperty.Register("Wave", typeof(Point), typeof(LiquidGlassEffect),
-            new UIPropertyMetadata(default(Point), PixelShaderConstantCallback(9)));
-
-    internal void SetWave(Point origin, double radius, double amplitude)
-    {
-        if (PixelShader != _captureShader)
-            return;
-        if ((Point)GetValue(WaveOriginProperty) != origin)
-            SetValue(WaveOriginProperty, origin);
-        SetValue(WaveProperty, new Point(radius, amplitude));
-    }
-
-    private static PixelShader? _captureShader;
-    internal static bool CaptureShaderReady => _captureShader is not null;
-    internal static string? CaptureShaderError { get; private set; }
-
-    // Mirror one half of the 256 x 108 Cradle path. Its joining arc touches both
-    // circular lobes, so the edge normal stays continuous across each seam.
-    private const string CaptureLensSource = """
-        sampler2D backdrop : register(s0);
-        float2 Optics : register(c4);
-        float Rim : register(c5);
-        float2 LightDir : register(c7);
-        float2 Origin : register(c8);
-        float2 Wave : register(c9);
-
-        float4 main(float2 uv : TEXCOORD0) : COLOR
-        {
-            const float2 size = float2(256, 108);
-            float2 pos = uv * size;
-            float2 local = pos - size * 0.5;
-            float2 p = abs(local);
-
-            // Intersect the circles of radii 48+22 and 38+22, 84 units apart.
-            const float joinX = (70.0 * 70.0 - 60.0 * 60.0 + 84.0 * 84.0) / 168.0;
-            const float joinY = sqrt(70.0 * 70.0 - joinX * joinX);
-            bool middle = p.x * joinY <= p.y * joinX;
-            bool side = (84.0 - p.x) * joinY <= p.y * (84.0 - joinX);
-            float2 delta = middle ? p : (side ? p - float2(84, 0) : p - float2(joinX, joinY));
-            float orientation = middle || side ? 1.0 : -1.0;
-            float len = sqrt(dot(delta, delta) + 0.0001);
-            float depth = orientation * ((middle ? 48.0 : (side ? 38.0 : 22.0)) - len);
-            float2 normal = delta * (orientation / len) * sign(local);
-            float edge = saturate(1.0 - depth / 8.0);
-            float curve = edge * edge * (0.5 + 0.5 * edge);
-            float2 bend = -normal * (curve * Optics.x);
-
-            // Two adjacent slopes bend the background in opposite directions.
-            float2 ray = pos - Origin;
-            float r = sqrt(dot(ray, ray) + 0.01);
-            float phase = (r - Wave.x) / 13.0;
-            float band = saturate(1.0 - phase * phase);
-            float crest = band * band * Wave.y;
-            bend += ray * (phase * crest * 15.0 / r);
-
-            float2 sampleUv = uv + bend / size;
-            float2 prism = normal * (curve * Optics.y) / size;
-            float4 center = tex2D(backdrop, saturate(sampleUv));
-            float3 rgb = float3(tex2D(backdrop, saturate(sampleUv + prism)).r,
-                center.g, tex2D(backdrop, saturate(sampleUv - prism)).b);
-            float facing = dot(normal, LightDir);
-            float flash = pow(abs(facing), 5.0) * (facing > 0 ? 1.0 : 0.62);
-            float shine = Rim * curve * (0.074 + flash * (0.16 + curve * 0.32));
-            rgb = rgb * (1.12 + 0.42 * curve) + float3(0.66, 0.85, 1.0) * (shine + crest * 0.18);
-            return float4(min(saturate(rgb), center.aaa), center.a);
-        }
-        """;
-
     private static readonly Lock ShaderLock = new();
     private static PixelShader? _sharedShader;
     private static volatile bool _compileAttempted;
@@ -276,11 +204,6 @@ public sealed class LiquidGlassEffect : ShaderEffect
         UpdateShaderValue(RimIntensityProperty);
         UpdateShaderValue(DepthEffectProperty);
         UpdateShaderValue(LightDirectionProperty);
-        if (shader == _captureShader)
-        {
-            UpdateShaderValue(WaveOriginProperty);
-            UpdateShaderValue(WaveProperty);
-        }
     }
 
     public Brush Input
@@ -367,14 +290,14 @@ public sealed class LiquidGlassEffect : ShaderEffect
             DepthEffect = clampedDepth;
     }
 
-    internal static LiquidGlassEffect? TryCreate(bool captureLens = false)
+    internal static LiquidGlassEffect? TryCreate()
     {
         if (!EnsureCompiled() || _sharedShader is null)
             return null;
 
         try
         {
-            return new LiquidGlassEffect(captureLens ? _captureShader ?? _sharedShader : _sharedShader);
+            return new LiquidGlassEffect(_sharedShader);
         }
         catch (Exception error)
         {
@@ -405,8 +328,6 @@ public sealed class LiquidGlassEffect : ShaderEffect
                 if (canRunPs30 && TryCompileProfile(HlslSource, "ps_3_0", out var ps30Shader, out ps30Error))
                 {
                     _sharedShader = ps30Shader;
-                    if (!TryCompileProfile(CaptureLensSource, "ps_3_0", out _captureShader, out var captureError))
-                        CaptureShaderError = captureError;
                     ActiveShaderProfile = "ps_3_0";
                     ShaderCompileError = null;
                     _shaderReady = true;

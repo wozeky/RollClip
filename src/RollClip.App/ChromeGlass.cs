@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using RollClip.Core;
@@ -148,7 +147,6 @@ public sealed class ChromeGlass : ContentControl
             _backdropSettleTimer?.Stop();
             _isHovered = false;
             _isPressed = false;
-            StopWave();
             MotionCraft.Springs.Cancel(this, "PressGlow");
             ApplyPressGlowOpacity(0.0);
         };
@@ -170,7 +168,6 @@ public sealed class ChromeGlass : ContentControl
                 _backdropSettleTimer?.Stop();
                 _isHovered = false;
                 _isPressed = false;
-                StopWave();
                 MotionCraft.Springs.Cancel(this, "PressGlow");
                 ApplyPressGlowOpacity(0.0);
             }
@@ -223,69 +220,6 @@ public sealed class ChromeGlass : ContentControl
         return timer;
     }
 
-    private static readonly DependencyProperty WaveProgressProperty =
-        DependencyProperty.Register("WaveProgress", typeof(double), typeof(ChromeGlass),
-            new PropertyMetadata(1d, (d, e) => ((ChromeGlass)d).DrawWave((double)e.NewValue)));
-
-    private RadialGradientBrush? _waveBrush;
-    private Point _waveOrigin;
-    private bool _motionEnabled;
-
-    internal void SetCaptureMotion(bool enabled)
-    {
-        var allow = enabled && MotionCraft.CanAnimate && !MotionCraft.CaptureActive;
-        if (_motionEnabled == allow)
-            return;
-        _motionEnabled = allow;
-        if (!allow)
-        {
-            StopWave();
-            MotionCraft.Springs.Cancel(this, "PressGlow");
-            ApplyPressGlowOpacity(0);
-        }
-    }
-
-    internal bool StartWave(Point origin)
-    {
-        if (!_motionEnabled || !MotionCraft.CanAnimate || MotionCraft.CaptureActive ||
-            !IsVisible || _waveBrush is null)
-            return false;
-        _waveOrigin = origin;
-        var wave = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(480))
-        {
-            FillBehavior = FillBehavior.Stop
-        };
-        BeginAnimation(WaveProgressProperty, wave, HandoffBehavior.SnapshotAndReplace);
-        return true;
-    }
-
-    private void StopWave()
-    {
-        if (_waveBrush is null)
-            return;
-        BeginAnimation(WaveProgressProperty, null);
-    }
-
-    // Deterministic phases are also used by the offscreen WPF rendering test.
-    internal void RenderWaveFrame(Point origin, double progress)
-    {
-        _waveOrigin = origin;
-        DrawWave(progress);
-    }
-
-    private void DrawWave(double progress)
-    {
-        if (_waveBrush is null)
-            return;
-        var t = Math.Clamp(progress, 0, 1);
-        var radius = 4 + (Math.Max(_waveOrigin.X, ActualWidth - _waveOrigin.X) + 34) * t * (1.55 - 0.55 * t);
-        var strength = Math.Min(1, 14 * t) * (1 - t * t);
-        _glassEffect?.SetWave(_waveOrigin, radius, strength);
-        _waveBrush.Center = _waveBrush.GradientOrigin = _waveOrigin;
-        _waveBrush.RadiusX = _waveBrush.RadiusY = radius;
-        _waveBrush.Opacity = strength;
-    }
-
     private void OnPointerEnter(object sender, MouseEventArgs e)
     {
         _isHovered = true;
@@ -303,10 +237,7 @@ public sealed class ChromeGlass : ContentControl
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
         _isPressed = true;
-        var origin = e.GetPosition(this);
-        UpdatePressGlowPosition(origin);
-        if (CrystalAccent)
-            StartWave(origin);
+        UpdatePressGlowPosition(e.GetPosition(this));
         AnimatePressGlow(target: 0.92, entering: true);
     }
 
@@ -342,7 +273,7 @@ public sealed class ChromeGlass : ContentControl
         var pt = new Point(nx, ny);
         _pressGlowBrush.GradientOrigin = pt;
         _pressGlowBrush.Center = pt;
-        if (CrystalAccent && _motionEnabled && _glassEffect is { } lens && MotionCraft.CanAnimate && !MotionCraft.CaptureActive)
+        if (CrystalAccent && _glassEffect is { } lens && MotionCraft.CanAnimate && !MotionCraft.CaptureActive)
         {
             // A grazing key light sweeps around the rim without moving text or sampling the desktop again.
             var light = new Vector((nx - 0.5) * 2.0, -1.0 + ny * 0.65);
@@ -356,10 +287,10 @@ public sealed class ChromeGlass : ContentControl
         if (_pressGlowBorder is null)
             return;
 
-        if (MotionCraft.CaptureActive || !MotionCraft.CanAnimate || (CrystalAccent && !_motionEnabled))
+        if (MotionCraft.CaptureActive || !MotionCraft.CanAnimate)
         {
             MotionCraft.Springs.Cancel(this, "PressGlow");
-            if (MotionCraft.CaptureActive || (CrystalAccent && !_motionEnabled))
+            if (MotionCraft.CaptureActive)
                 target = 0;
             ApplyPressGlowOpacity(target);
             return;
@@ -435,20 +366,18 @@ public sealed class ChromeGlass : ContentControl
             FindCommonVisualAncestor(target) is null)
             return;
 
-        // The capture control has a layout scale. Transform the bleed too, otherwise
-        // the background shifts under the lens when the control is scaled.
-        const double bleed = 28;
-        Rect rect;
+        Point origin;
         try
         {
-            rect = TransformToVisual(target).TransformBounds(
-                new Rect(-bleed, -bleed, ActualWidth + bleed * 2, ActualHeight + bleed * 2));
+            origin = TransformToVisual(target).Transform(new Point(0, 0));
         }
         catch (InvalidOperationException)
         {
             return;
         }
 
+        const double bleed = 28;
+        var rect = new Rect(origin.X - bleed, origin.Y - bleed, ActualWidth + bleed * 2, ActualHeight + bleed * 2);
         if (!force && !_lastBackdropRect.IsEmpty &&
             Math.Abs(rect.X - _lastBackdropRect.X) < 0.5 &&
             Math.Abs(rect.Y - _lastBackdropRect.Y) < 0.5 &&
@@ -494,8 +423,6 @@ public sealed class ChromeGlass : ContentControl
     {
         if (_material is null)
             return;
-        StopWave();
-        _waveBrush = null;
         _material.Children.Clear();
         _material.IsHitTestVisible = false;
         _backdropBrush = null;
@@ -511,9 +438,10 @@ public sealed class ChromeGlass : ContentControl
         var innerCorner = new CornerRadius(Math.Max(0, Radius - 1.5));
 
         // 0. Local optical refraction: clipped backdrop blur + lens shader.
-        // Only the small cradle retains local optics over live glass. Its input is
-        // the existing WPF backdrop, never a second desktop capture.
-        if (metrics.EnableOpticalPipeline && (CrystalAccent || !LiveDesktopGlassActive) && BackdropTarget is { } target)
+        // Skipped when live window-level desktop glass is active (so panels float translucently over
+        // real GPU-refracted desktop pixels instead of painting an opaque dark VisualBrush box)
+        // and disabled in Lite & ReduceTransparency modes.
+        if (metrics.EnableOpticalPipeline && !LiveDesktopGlassActive && BackdropTarget is { } target)
         {
             _backdropBrush = new VisualBrush(target)
             {
@@ -540,12 +468,12 @@ public sealed class ChromeGlass : ContentControl
                 backdropBorder.Effect = blur;
             }
 
-            _glassEffect = LiquidGlassEffect.TryCreate(CrystalAccent);
+            _glassEffect = LiquidGlassEffect.TryCreate();
             var lensHost = new Grid
             {
                 ClipToBounds = true,
                 Background = BackdropFallbackBrush,
-                Opacity = LiveDesktopGlassActive ? 0.50 : Variant == GlassVariant.Recessed ? 0.92 : 1.0,
+                Opacity = Variant == GlassVariant.Recessed ? 0.92 : 1.0,
                 Effect = _glassEffect
             };
             lensHost.Children.Add(backdropBorder);
@@ -647,25 +575,6 @@ public sealed class ChromeGlass : ContentControl
             IsHitTestVisible = false
         };
         _material.Children.Add(_pressGlowBorder);
-
-        if (CrystalAccent && metrics.EnableOpticalPipeline)
-        {
-            // Keep the crest visible even on uniform backgrounds and software rendering.
-            _waveBrush = new RadialGradientBrush
-            {
-                MappingMode = BrushMappingMode.Absolute,
-                Opacity = 0,
-                GradientStops =
-                {
-                    new GradientStop(Color.FromArgb(0, 116, 183, 255), 0.62),
-                    new GradientStop(Color.FromArgb(88, 102, 166, 248), 0.84),
-                    new GradientStop(Color.FromArgb(188, 220, 249, 255), 0.92),
-                    new GradientStop(Color.FromArgb(32, 119, 187, 255), 0.95),
-                    new GradientStop(Color.FromArgb(0, 119, 187, 255), 1)
-                }
-            };
-            _material.Children.Add(new Border { Background = _waveBrush });
-        }
     }
 
     private static LinearGradientBrush BuildBodyBrush(GlassVariant variant, GlassProfileMetrics metrics, bool liveDesktopGlass)

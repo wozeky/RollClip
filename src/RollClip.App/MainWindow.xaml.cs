@@ -86,7 +86,6 @@ public partial class MainWindow : Window
         Activated += (_, _) => UpdateInterfaceMotion();
         Deactivated += (_, _) =>
         {
-            CaptureActions?.SetCaptureMotion(false);
             StopInterfaceMotion();
             SyncDesktopGlass();
         };
@@ -138,7 +137,6 @@ public partial class MainWindow : Window
     private void UpdateInterfaceMotion()
     {
         SyncDesktopGlass();
-        CaptureActions?.SetCaptureMotion(_settings.Motion && CanAnimateInterface);
 
         if (_armed || _sessionRecording || (!_materialSmoke && !_settings.Motion))
         {
@@ -530,7 +528,6 @@ public partial class MainWindow : Window
             AtomicJson.Write(Path.Combine(_root, "settings.json"), settings);
             Volatile.Write(ref _settings, settings);
             SyncMotionCraft();
-            CaptureActions.SetCaptureMotion(_settings.Motion && CanAnimateInterface);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
