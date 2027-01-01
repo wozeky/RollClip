@@ -90,38 +90,68 @@ void Composite(uint3 id:SV_DispatchThreadID) {
     float3 bg=source[id.xy].rgb;
     bool bar=p.y>310;
     float d=field(p,bar);
-    float3 c=bg*(1-.42*exp2(-abs(field(p-float2(0,8),bar))*.074));
+    // Outside only: a narrow contact umbra and a broader offset penumbra.
+    float spread=max(0,field(p-float2(0,12),bar));
+    float shade=.29*exp2(-spread*spread/510)+.22*exp2(-max(d,0)*.22);
+    float3 c=bg*(1-shade);
     if(d<1) {
         float2 e=float2(.75,0);
         float2 g=float2(field(p+e,bar)-field(p-e,bar),field(p+e.yx,bar)-field(p-e.yx,bar));
+        // Opposing gradients cancel inside a union. A normalized direction
+        // alone turns this saddle into a false highlight and a split lens.
+        float confidence=smoothstep(.18,.91,length(g)/1.5);
         g*=rsqrt(max(.00001,dot(g,g)));
-        float b=bar?22:32;
-        float t=saturate(-d/b), slope=1-t;
+        float b=bar?13:19;
+        float t=saturate(-d/b);
+        float slope=(1-t)*lerp(1,confidence,smoothstep(0,3,-d));
         float3 n=float3(g*slope,sqrt(max(.0001,1-slope*slope)));
-        float thickness=b*(.96+.27*n.z);
+        float thickness=b*(1.23+.26*n.z);
         float2 q=p+g*(.15*b*smoothstep(.76,1,slope));
         float3 refr=float3(readAt(q+ray(n,1.45,thickness)).r,
                            readAt(q+ray(n,1.49,thickness)).g,
                            readAt(q+ray(n,1.53,thickness)).b);
         float3 fill=lerp(soft[id.xy/2].rgb,wide[id.xy/4].rgb,.68);
         float brightness=history[int2(bar?1:0,0)].r;
-        float3 glass=lerp(fill,refr,.21+.73*slope);
-        glass=lerp(luma(glass).xxx,glass,1.22)*lerp(.85,.34,smoothstep(.03,.35,brightness));
-        glass+=float3(.023,.029,.045)+coarse[min(id.xy/8,uint2(119,66))].rgb*.09;
-        float facing=dot(g,normalize(float2(-.55+hover*.9,-1)));
+        float3 glass=lerp(fill,refr,.35+.58*slope);
+        glass=max(0,lerp(luma(glass).xxx,glass,1.31))*lerp(.91,.34,smoothstep(.03,.35,brightness));
+        float3 ambient=coarse[min(id.xy/8,uint2(119,66))].rgb;
+        glass+=float3(.006,.009,.016)+ambient*.06;
+        float2 lightDir=normalize(float2(-1+.32*hover,-1));
+        float facing=dot(g,lightDir);
+        float key=pow(saturate(facing),7);
+        float bounce=pow(saturate(-facing),9);
+        float3 edge=lerp(ambient,readAt(p+g*4),.52);
+        float peak=max(max(edge.r,edge.g),edge.b);
+        float3 chroma=saturate(lerp(luma(edge).xxx,edge,1.4)/max(.001,peak));
+        float3 lightColor=lerp(float3(1,1,1),chroma,.63*smoothstep(.012,.18,peak));
         float rim=.04+.96*pow(1-n.z,5);
-        glass+=(rim+.43*exp2(min(0,d)*.93))*(.23+.77*abs(facing));
-        glass+=pow(saturate(dot(n,normalize(float3(-.4+.8*hover,-.6,.67)))),20)*.22;
-        glass+=float3(.13,.21,.31)*hover*exp2(-length(p-leftFace.xy)*.023);
+        float wall=exp2(min(0,d)*1.28);
+        glass*=1-.33*wall;
+        glass+=lightColor*(.02+1.12*key+.69*bounce)*(rim*slope+.81*wall);
+        glass+=edge*.28*slope;
+        float3 specDir=normalize(float3(lightDir,.76));
+        glass+=lightColor*pow(saturate(dot(n,specDir)),28)*.17*confidence;
         c=lerp(c,glass,saturate(.5-d));
     }
     if(bar) {
         float2 center=float2(slider,rail.y);
         float2 v=p-center;
-        float r=length(v)/29;
-        if(r<1) {
-            float3 lens=readAt(center+v*(.65+.15*r*r));
-            c=lerp(c,lens,.62)+.085+.48*pow(r,14)+.33*exp2(-length(v+float2(9,17))*.18);
+        // Motion along the rail only. The center remains on rail.y.
+        float speed=abs(sin(seconds*1.57079633));
+        float2 radii=float2(29+6*speed,29-2*speed);
+        float2 uv=v/radii;
+        float r=length(uv);
+        if(r<1.025) {
+            float2 normal=uv/max(.0001,r);
+            float2 samplePos=center+v*(.54+.23*r*r-.055*speed);
+            float3 lens=readAt(samplePos);
+            float lit=dot(normal,normalize(float2(-.78,-1)));
+            float shine=pow(saturate(lit),6)+.64*pow(saturate(-lit),7);
+            float ring=pow(saturate(r),14);
+            float3 drop=lerp(c,lens,.79)+float3(.014,.024,.04)*(1.52-.52*speed);
+            drop+=float3(.81,.93,1)*(.065+.93*shine)*ring;
+            drop+=.53*exp2(-dot(uv+float2(.32,.62),uv+float2(.32,.62))*37);
+            c=lerp(c,drop,saturate(.5+(1-r)*28));
         }
     }
     // Offscreen composite is opaque; no transparent WPF host in phase one.
