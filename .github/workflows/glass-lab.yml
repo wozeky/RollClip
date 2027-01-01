@@ -24,24 +24,47 @@ jobs:
           & "$bin/ffmpeg.exe" -version
       - run: ./tools/RollClip.LiquidGlass/run.ps1
         shell: pwsh
-      - name: Render real WPF Home through WARP
+      - name: Render real WPF Home, Library, and Settings through WARP
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet build src/RollClip.App/RollClip.App.csproj -c Release -o "$env:RUNNER_TEMP/home-app"
+          $outRoot = (Resolve-Path tools/RollClip.LiquidGlass/out).Path
+          $fixtures = Join-Path $outRoot 'rollclip-replay'
+          New-Item -ItemType Directory -Force -Path $fixtures | Out-Null
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -vf "hue=h=210:s=0.42,eq=brightness=-0.32:contrast=1.25,drawbox=x=0:y=0:w=iw:h=ih:color=#0B1020@0.35:t=fill" -shortest -c:v h264_mf -b:v 4M -pix_fmt yuv420p -c:a aac -movflags +faststart (Join-Path $fixtures 'replay-0.mp4')
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -vf "hue=h=275:s=0.38,eq=brightness=-0.34:contrast=1.28,drawbox=x=0:y=0:w=iw:h=ih:color=#110C22@0.35:t=fill" -shortest -c:v h264_mf -b:v 4M -pix_fmt yuv420p -c:a aac -movflags +faststart (Join-Path $fixtures 'replay-1.mp4')
           $env:ROLLCLIP_HOME_LAB='1'
           foreach ($mode in 'opaque','layered') {
             $env:ROLLCLIP_OPAQUE = if ($mode -eq 'opaque') {'1'} else {'0'}
-            $dir = Join-Path (Resolve-Path tools/RollClip.LiquidGlass/out) $mode
+            $dir = Join-Path $outRoot $mode
             $p = Start-Process "$env:RUNNER_TEMP/home-app/RollClip.exe" -ArgumentList "--glass-bench", "`"$dir`"" -PassThru
-            if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'Home timeout' }
-            if (Test-Path "$dir/glass-benchmark-error.txt") { Get-Content "$dir/glass-benchmark-error.txt"; throw 'Home failed' }
-            if ($p.ExitCode -ne 0) { throw "Home failed $($p.ExitCode)" }
+            if (!$p.WaitForExit(240000)) { $p.Kill(); throw 'Glass bench timeout' }
+            if (Test-Path "$dir/glass-benchmark-error.txt") { Get-Content "$dir/glass-benchmark-error.txt"; throw 'Glass bench failed' }
+            if ($p.ExitCode -ne 0) { throw "Glass bench failed $($p.ExitCode)" }
             Get-Content "$dir/home.txt"
           }
-          ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1000x750 -framerate 60 -i "$dir/home.bgra" -c:v h264_mf -b:v 14M -pix_fmt yuv420p -movflags +faststart "$dir/home.mp4"
-          Remove-Item "$dir/home.bgra"
+          $layered = Join-Path $outRoot 'layered'
+          $expected = [ordered]@{ home = 210; library = 120; settings = 120 }
+          $listFile = Join-Path $layered 'list.txt'
+          Remove-Item -LiteralPath $listFile -ErrorAction SilentlyContinue
+          foreach ($entry in $expected.GetEnumerator()) {
+            $raw = Join-Path $layered "$($entry.Key).bgra"
+            $mp4 = Join-Path $layered "$($entry.Key).mp4"
+            ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1000x750 -framerate 60 -i $raw -c:v h264_mf -b:v 14M -pix_fmt yuv420p -movflags +faststart $mp4
+            $progress = ffmpeg -v error -xerror -progress pipe:1 -i $mp4 -f null -
+            $count = ($progress | Where-Object { $_ -match '^frame=' } | Select-Object -Last 1) -replace '^frame=', ''
+            if ($count -ne "$($entry.Value)") { throw "Unexpected frame count for $($entry.Key): $count (expected $($entry.Value))" }
+            Add-Content -Path $listFile -Value "file '$($entry.Key).mp4'"
+            Remove-Item -LiteralPath $raw
+          }
+          ffmpeg -v error -y -f concat -safe 0 -i $listFile -c copy -movflags +faststart (Join-Path $layered 'showcase.mp4')
+          $showProg = ffmpeg -v error -xerror -progress pipe:1 -i (Join-Path $layered 'showcase.mp4') -f null -
+          $showCount = ($showProg | Where-Object { $_ -match '^frame=' } | Select-Object -Last 1) -replace '^frame=', ''
+          if ($showCount -ne '450') { throw "Unexpected showcase frame count: $showCount" }
+          Remove-Item -LiteralPath $listFile
+          Remove-Item -LiteralPath $fixtures -Recurse -Force
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: RollClip-Glass-Lab

@@ -17,6 +17,24 @@ public enum AppleGlassRenderMode
 }
 
 /// <summary>
+/// Material profile indices shared with the native D3D11/HLSL stage renderer (<c>Home.hlsl</c>).
+/// </summary>
+public enum StageGlassMaterial : uint
+{
+    /// <summary>Clear Liquid Glass for floating hero controls, top navigation, and action docks.</summary>
+    Clear = 0,
+
+    /// <summary>Regular Liquid Glass with richer satin diffusion and gentler refraction for sidebars, toolbars, and toasts.</summary>
+    Regular = 1,
+
+    /// <summary>Calm frosted content sheet with subtle edge-only bevel for scrollable forms and settings panes.</summary>
+    FrostedSheet = 2,
+
+    /// <summary>Stained-glass accent tint over Clear Liquid Glass optics (e.g. armed capture toggle).</summary>
+    Accent = 3
+}
+
+/// <summary>
 /// Resolved <c>LiquidGlass.Skia.GlassSurfaceOptions</c>-compatible material parameters
 /// fitted to real iPhone iOS 26/27 measurements in <c>shayann07/liquidglass</c>.
 /// </summary>
@@ -274,4 +292,109 @@ public static class AppleLiquidGlassSpec
             PullReleaseDampingX: 0.30,
             GlowInSeconds: 0.09,
             FreeGlowSeconds: 0.35);
+
+    // Independent continuous-corner superellipse constants (Liquid Glass Engineering spec, not Apple constants).
+    public const double ContinuousCornerExtent = 1.528;
+    public const double ContinuousCornerExponent = 3.26;
+
+    /// <summary>
+    /// Computes the continuous-corner superellipse extent and exponent for a rectangle of
+    /// size (<paramref name="width"/>, <paramref name="height"/>) and nominal corner radius.
+    /// Smoothly blends exponent from <c>3.26</c> toward <c>2.0</c> as the shape approaches a capsule.
+    /// </summary>
+    public static (double Extent, double Exponent) ComputeSuperellipseParams(double width, double height, double radius)
+    {
+        if (!double.IsFinite(width) || !double.IsFinite(height) || !double.IsFinite(radius))
+            return (0.0, 2.0);
+
+        var halfMin = Math.Max(0.0, Math.Min(width, height) * 0.5);
+        if (halfMin <= 0.0)
+            return (0.0, 2.0);
+
+        if (radius < 0.0)
+            return (halfMin, 2.0);
+
+        var raw = ContinuousCornerExtent * radius;
+        var extent = Math.Min(raw, halfMin);
+        var ratio = Math.Clamp((raw / halfMin - 0.75) / 0.25, 0.0, 1.0);
+        var smooth = ratio * ratio * (3.0 - 2.0 * ratio);
+        var exponent = ContinuousCornerExponent + (2.0 - ContinuousCornerExponent) * smooth;
+        return (extent, exponent);
+    }
+
+    /// <summary>
+    /// Evaluates the signed distance (negative inside) and outward unit normal for a centered
+    /// continuous-corner superellipse rectangle, mirroring <c>Home.hlsl</c>.
+    /// </summary>
+    public static (double Distance, double Nx, double Ny) EvaluateSuperellipseSdf(
+        double px, double py, double width, double height, double radius)
+    {
+        if (!double.IsFinite(px) || !double.IsFinite(py) || !double.IsFinite(width) || !double.IsFinite(height))
+            return (0.0, 0.0, -1.0);
+
+        var safeW = Math.Max(width, 0.001);
+        var safeH = Math.Max(height, 0.001);
+        var (e, n) = ComputeSuperellipseParams(safeW, safeH, radius);
+        var sx = px < 0.0 ? -1.0 : 1.0;
+        var sy = py < 0.0 ? -1.0 : 1.0;
+        var qx = Math.Abs(px) - (safeW * 0.5 - e);
+        var qy = Math.Abs(py) - (safeH * 0.5 - e);
+
+        if (qx > 0.0 && qy > 0.0)
+        {
+            var k = Math.Max(qx, qy);
+            var ux = qx / k;
+            var uy = qy / k;
+            var m = k * Math.Pow(Math.Pow(ux, n) + Math.Pow(uy, n), 1.0 / n);
+            if (m < 1e-6)
+            {
+                const double invSqrt2 = 0.7071067811865476;
+                return (-e, sx * invSqrt2, sy * invSqrt2);
+            }
+            var gx = Math.Pow(qx / m, n - 1.0);
+            var gy = Math.Pow(qy / m, n - 1.0);
+            var gl = double.Hypot(gx, gy);
+            if (gl <= 1e-6)
+                return (m - e, sx, 0.0);
+            return ((m - e) / gl, sx * gx / gl, sy * gy / gl);
+        }
+
+        if (qx > qy)
+            return (qx - e, sx, 0.0);
+
+        return (qy - e, 0.0, sy);
+    }
+
+    /// <summary>
+    /// Policy gate determining whether the native D3D11/HLSL stage glass renderer should run
+    /// across Home, Library, and Settings. Guarantees zero overhead during capture, recording,
+    /// high-contrast, reduced-transparency, minimized, or inactive states.
+    /// </summary>
+    public static bool ShouldEnableStageGlass(
+        GlassStyleProfile style,
+        bool reduceTransparency,
+        bool highContrast,
+        bool isLoaded,
+        bool isVisible,
+        bool isActive,
+        bool isMinimized,
+        bool isCaptureBusy,
+        bool isReplayArmed,
+        bool isSessionRecording,
+        bool hasActiveCapture,
+        bool homeVisible,
+        bool libraryVisible,
+        bool settingsVisible)
+        => style == GlassStyleProfile.AppleLiquidGlass
+            && !reduceTransparency
+            && !highContrast
+            && isLoaded
+            && isVisible
+            && isActive
+            && !isMinimized
+            && !isCaptureBusy
+            && !isReplayArmed
+            && !isSessionRecording
+            && !hasActiveCapture
+            && (homeVisible || libraryVisible || settingsVisible);
 }

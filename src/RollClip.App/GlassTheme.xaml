@@ -207,6 +207,26 @@
       <Trigger Property="IsEnabled" Value="False">
        <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+        <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Pill"/>
+       </MultiDataTrigger.Conditions>
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Bevel" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="BottomCaustic" Property="Visibility" Value="Collapsed"/>
+      </MultiDataTrigger>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+        <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Inline"/>
+       </MultiDataTrigger.Conditions>
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Bevel" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="BottomCaustic" Property="Visibility" Value="Collapsed"/>
+      </MultiDataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -339,6 +359,16 @@
       <Trigger Property="IsEnabled" Value="False">
        <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+        <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Inline"/>
+       </MultiDataTrigger.Conditions>
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Highlight" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="BottomCaustic" Property="Visibility" Value="Collapsed"/>
+      </MultiDataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -465,8 +495,8 @@
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
-  <Setter Property="FontSize" Value="12.5"/>
-  <Setter Property="Padding" Value="12,9"/>
+  <Setter Property="FontSize" Value="12"/>
+  <Setter Property="Padding" Value="11,9"/>
   <Setter Property="HorizontalContentAlignment" Value="Left"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Template">
@@ -480,12 +510,16 @@
         <ContentPresenter x:Name="ContentHost" HorizontalAlignment="Left" VerticalAlignment="Center"/>
        </Grid>
       </Border>
+      <Border x:Name="FocusRing" CornerRadius="12" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <local:FoldEdge Radius="11"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="TabFace" Property="Background" Value="#10FFFFFF"/>
+       <Setter TargetName="TabFace" Property="Background" Value="#12FFFFFF"/>
        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -494,7 +528,7 @@
  </Style>
 
  <Style x:Key="ActiveSettingsTabButton" TargetType="Button" BasedOn="{StaticResource SettingsTabButton}">
-  <Setter Property="Background" Value="#1AFFFFFF"/>
+  <Setter Property="Background" Value="#1EFFFFFF"/>
   <Setter Property="BorderBrush" Value="#34FFFFFF"/>
   <Setter Property="Foreground" Value="#FFFFFF"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
@@ -507,11 +541,17 @@
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
        <Grid>
         <Border Width="2.5" Height="15" CornerRadius="1.25" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-        <ContentPresenter Margin="11,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+        <ContentPresenter Margin="9,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
        </Grid>
       </Border>
+      <Border x:Name="FocusRing" CornerRadius="12" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <local:FoldEdge Radius="11"/>
      </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
   </Setter>
@@ -1130,7 +1170,7 @@
         </Button>
        </Grid>
       </Border>
-      <local:FoldEdge Radius="11"/>
+      <local:FoldEdge x:Name="BoxFold" Radius="11"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="Text" Value="">
@@ -1155,6 +1195,11 @@
       <Trigger Property="Text" Value="">
        <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Collapsed"/>
       </Trigger>
+      <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Recessed">
+       <Setter TargetName="BoxBorder" Property="Background" Value="#38060A14"/>
+       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#24FFFFFF"/>
+       <Setter TargetName="BoxFold" Property="Opacity" Value="0.25"/>
+      </DataTrigger>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#66FFFFFF"/>
       </Trigger>
@@ -1225,7 +1270,7 @@
    <Setter.Value>
     <ControlTemplate TargetType="ComboBox">
      <Grid>
-       <local:FoldEdge Radius="11" Strength="0.72" Panel.ZIndex="1"/>
+       <local:FoldEdge x:Name="ComboFold" Radius="11" Strength="0.72" Panel.ZIndex="1"/>
       <ToggleButton x:Name="DropDownToggle" Style="{x:Null}" OverridesDefaultStyle="True" Focusable="False"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
@@ -1243,6 +1288,10 @@
           </ContentControl>
          </Border>
          <ControlTemplate.Triggers>
+          <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="Recessed">
+           <Setter TargetName="ComboBorder" Property="Background" Value="#38060A14"/>
+           <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#24FFFFFF"/>
+          </DataTrigger>
           <Trigger Property="IsMouseOver" Value="True">
            <Setter TargetName="ComboBorder" Property="Background" Value="#D612141A"/>
            <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#72FFFFFF"/>
@@ -1288,6 +1337,9 @@
       </Popup>
      </Grid>
      <ControlTemplate.Triggers>
+      <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Recessed">
+       <Setter TargetName="ComboFold" Property="Opacity" Value="0.25"/>
+      </DataTrigger>
       <Trigger Property="SelectedIndex" Value="-1">
        <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
       </Trigger>

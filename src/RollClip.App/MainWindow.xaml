@@ -304,6 +304,7 @@
 
        <ComboBox x:Name="CaptureTarget" Grid.Column="1" Tag="{DynamicResource Str_SelectGameWindow}"
                  DisplayMemberPath="Title" Margin="8,0"
+                 local:MotionCraft.StageChrome="Recessed"
                  AutomationProperties.Name="{DynamicResource Str_CaptureWindowAria}"
                  ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
 
@@ -611,56 +612,63 @@
      <!-- Secondary Live Actions Strip: Full-Session Record · Live Marker · Instant PNG -->
      <WrapPanel HorizontalAlignment="Center" Margin="0,10,0,0">
       <Button x:Name="SessionRecordButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_FullSessionRec}"
+              local:MotionCraft.StageChrome="Pill"
               Click="SessionRecord_Click" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,4"
               ToolTip="{DynamicResource Str_FullSessionRecTip}" AutomationProperties.Name="{DynamicResource Str_FullSessionRec}"/>
       <Button x:Name="DropMarkerButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DropMarker}"
+              local:MotionCraft.StageChrome="Pill"
               Click="DropMarker_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,8,4"
               ToolTip="{DynamicResource Str_DropMarkerTip}" AutomationProperties.Name="{DynamicResource Str_DropMarker}"/>
       <Button x:Name="InstantScreenshotButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_InstantScreenshot}"
+              local:MotionCraft.StageChrome="Pill"
               Click="InstantScreenshot_Click" IsEnabled="False" MinHeight="30" Padding="13,4" FontSize="11.5" Margin="0,0,0,4"
               ToolTip="{DynamicResource Str_InstantScreenshotTip}" AutomationProperties.Name="{DynamicResource Str_InstantScreenshot}"/>
      </WrapPanel>
     </StackPanel>
    </Grid>
 
-   <!-- SETTINGS PANEL: Left Glass Tab Menu + Hairline-Divided Monochrome Sheet -->
-   <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,28,0" MaxWidth="1020" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+   <!-- SETTINGS PANEL: Floating Regular Glass Sidebar + Frosted Obsidian Content Sheet -->
+   <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,28,0" MaxWidth="1040" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-    <local:ChromeGlass Variant="Surface" Radius="24" BlurRadius="10" BackdropTarget="{Binding ElementName=BackdropStage}">
-     <Grid>
-      <Grid.ColumnDefinitions>
-       <ColumnDefinition Width="222"/>
-       <ColumnDefinition Width="*"/>
-      </Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="244"/>
+     <ColumnDefinition Width="12"/>
+     <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
 
-      <!-- Left Tab Menu + Solid White Primary Save Pill -->
-      <Border BorderBrush="#26FFFFFF" BorderThickness="0,0,1,0" Background="#1C090D16" CornerRadius="23,0,0,23" Padding="20,22">
-       <DockPanel>
-        <Button DockPanel.Dock="Bottom" local:UiSounds.Cue="SaveSettings1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
-                Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_SaveSettings}"
-                Click="SaveSettings_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
+    <!-- Left Floating Glass Navigation Rail + Solid White Primary Save Pill -->
+    <local:ChromeGlass x:Name="SettingsSidebarGlass" Grid.Column="0" Variant="Elevated" Radius="22" BlurRadius="10"
+                       BackdropTarget="{Binding ElementName=BackdropStage}">
+     <Border Padding="16,20">
+      <DockPanel>
+       <Button DockPanel.Dock="Bottom" local:UiSounds.Cue="SaveSettings1" ToolTip="{Binding Content, RelativeSource={RelativeSource Self}}"
+               Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_SaveSettings}"
+               Click="SaveSettings_Click" HorizontalAlignment="Stretch" Margin="0,12,0,0"/>
 
-        <StackPanel>
-         <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold"
-                    FontSize="24" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" Margin="0,0,0,4"/>
-         <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,18"/>
+       <StackPanel>
+        <TextBlock x:Name="SettingsHeading" Text="{DynamicResource Str_Settings}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold"
+                   FontSize="24" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" Margin="4,0,0,4"/>
+        <TextBlock Text="{DynamicResource Str_SettingsSubtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="4,2,4,18"/>
 
-         <Button x:Name="SettingsTabCapture" Style="{StaticResource ActiveSettingsTabButton}" Content="{DynamicResource Str_SectionCapture}"
-                 Tag="Capture" Click="SettingsTab_Click" Margin="0,0,0,4"/>
-         <Button x:Name="SettingsTabSharing" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionSharing}"
-                 Tag="Sharing" Click="SettingsTab_Click" Margin="0,0,0,4"/>
-         <Button x:Name="SettingsTabAppearance" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionAppearance}"
-                 Tag="Appearance" Click="SettingsTab_Click" Margin="0,0,0,4"/>
-         <Button x:Name="SettingsTabAudio" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionAudio}"
-                 Tag="Audio" Click="SettingsTab_Click" Margin="0,0,0,4"/>
-         <Button x:Name="SettingsTabArchive" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SettingsTabArchive}"
-                 Tag="Archive" Click="SettingsTab_Click"/>
-        </StackPanel>
-       </DockPanel>
-      </Border>
+        <Button x:Name="SettingsTabCapture" Style="{StaticResource ActiveSettingsTabButton}" Content="{DynamicResource Str_SectionCapture}"
+                Tag="Capture" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+        <Button x:Name="SettingsTabSharing" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionSharing}"
+                Tag="Sharing" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+        <Button x:Name="SettingsTabAppearance" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionAppearance}"
+                Tag="Appearance" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+        <Button x:Name="SettingsTabAudio" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SectionAudio}"
+                Tag="Audio" Click="SettingsTab_Click" Margin="0,0,0,4"/>
+        <Button x:Name="SettingsTabArchive" Style="{StaticResource SettingsTabButton}" Content="{DynamicResource Str_SettingsTabArchive}"
+                Tag="Archive" Click="SettingsTab_Click"/>
+       </StackPanel>
+      </DockPanel>
+     </Border>
+    </local:ChromeGlass>
 
-      <!-- Right Continuous Sheet Separated Cleanly by 1px Hairlines -->
-      <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="26,20,22,20">
+    <!-- Right Frosted Content Sheet Separated Cleanly by 1px Hairlines -->
+    <local:ChromeGlass x:Name="SettingsContentGlass" Grid.Column="2" Variant="Surface" Radius="22" BlurRadius="10"
+                       BackdropTarget="{Binding ElementName=BackdropStage}">
+     <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" Padding="24,20,20,20">
        <StackPanel>
         <!-- Capture Section -->
         <StackPanel x:Name="SettingsCaptureSection">
@@ -712,7 +720,7 @@
           </StackPanel>
          </Grid>
          <Border x:Name="DxgiDisplayPanel" Visibility="Collapsed" CornerRadius="15" BorderThickness="1"
-                 BorderBrush="{StaticResource GlassRim}" Background="#08FFFFFF" Padding="14,10" Margin="0,12,0,0">
+                 BorderBrush="#22FFFFFF" Background="#0CFFFFFF" Padding="14,10" Margin="0,12,0,0">
           <Grid>
            <local:FoldEdge Radius="15" Margin="-14,-10"/>
           <StackPanel>
@@ -726,7 +734,7 @@
           </Grid>
          </Border>
          <Border x:Name="CustomQualityPanel" Visibility="Collapsed" CornerRadius="15" BorderThickness="1"
-                 BorderBrush="{StaticResource GlassRim}" Background="#08FFFFFF" Padding="14,10" Margin="0,12,0,0">
+                 BorderBrush="#22FFFFFF" Background="#0CFFFFFF" Padding="14,10" Margin="0,12,0,0">
           <Grid>
            <local:FoldEdge Radius="15" Margin="-14,-10"/>
           <StackPanel>
@@ -780,8 +788,8 @@
           </StackPanel>
           </Grid>
          </Border>
-         <Border x:Name="ReplayBufferPanel" CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
-                 Background="#08FFFFFF" Padding="14,10" Margin="0,12,0,0">
+         <Border x:Name="ReplayBufferPanel" CornerRadius="15" BorderThickness="1" BorderBrush="#22FFFFFF"
+                 Background="#0CFFFFFF" Padding="14,10" Margin="0,12,0,0">
           <Grid>
            <local:FoldEdge Radius="15" Margin="-14,-10"/>
           <StackPanel>
@@ -822,8 +830,8 @@
           </StackPanel>
           </Grid>
          </Border>
-         <Border x:Name="LiveToolsPanel" CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
-                 Background="#08FFFFFF" Padding="14,10" Margin="0,12,0,0">
+         <Border x:Name="LiveToolsPanel" CornerRadius="15" BorderThickness="1" BorderBrush="#22FFFFFF"
+                 Background="#0CFFFFFF" Padding="14,10" Margin="0,12,0,0">
           <Grid>
            <local:FoldEdge Radius="15" Margin="-14,-10"/>
           <StackPanel>
@@ -877,8 +885,8 @@
           </StackPanel>
           </Grid>
          </Border>
-         <Border CornerRadius="15" BorderThickness="1" BorderBrush="{StaticResource GlassRim}"
-                 Background="#08FFFFFF" Padding="14,10" Margin="0,14,0,0">
+         <Border CornerRadius="15" BorderThickness="1" BorderBrush="#22FFFFFF"
+                 Background="#0CFFFFFF" Padding="14,10" Margin="0,14,0,0">
           <Grid>
            <local:FoldEdge Radius="15" Margin="-14,-10"/>
           <StackPanel>
@@ -1178,8 +1186,7 @@
          </StackPanel>
         </Expander>
        </StackPanel>
-      </ScrollViewer>
-     </Grid>
+     </ScrollViewer>
     </local:ChromeGlass>
    </Grid>
 
@@ -1207,11 +1214,14 @@
         <StackPanel Orientation="Horizontal">
          <StackPanel x:Name="GooeyActionsTray" Orientation="Horizontal" MaxWidth="0" Opacity="0" ClipToBounds="True">
           <Button local:UiSounds.Cue="Import2" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ImportMp4}"
+                  local:MotionCraft.StageChrome="Inline"
                   Click="Import_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="2,0,6,0"/>
           <Button local:UiSounds.Cue="Folder1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClipFolder}"
+                  local:MotionCraft.StageChrome="Inline"
                   Click="Folder_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="0,0,6,0"/>
          </StackPanel>
          <Button x:Name="GooeyPlusButton" Style="{StaticResource RoundButton}" Width="30" Height="30" MinHeight="30"
+                 local:MotionCraft.StageChrome="Inline"
                  Click="GooeyPlus_Click" ToolTip="{DynamicResource Str_ImportMp4}" AutomationProperties.Name="{DynamicResource Str_ImportMp4}">
           <TextBlock x:Name="GooeyPlusGlyph" Text="+" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"
                      HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" RenderTransformOrigin="0.5,0.5">
@@ -1225,8 +1235,10 @@
       </local:ChromeGlass>
 
       <Button x:Name="MergeClipsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_MergeClips}"
+              local:MotionCraft.StageChrome="Pill"
               Click="MergeClips_Click" IsEnabled="False" Margin="0,0,8,0" ToolTip="{DynamicResource Str_MergeClipsHint}"/>
       <Button x:Name="RecoverClipsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_RecoverClips}"
+              local:MotionCraft.StageChrome="Pill"
               Click="RecoverClips_Click"/>
      </StackPanel>
 
@@ -1243,7 +1255,7 @@
     </DockPanel>
 
     <!-- Single Floating Filter Pill Bar -->
-    <local:ChromeGlass Grid.Row="1" Variant="Elevated" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,0,10">
+    <local:ChromeGlass x:Name="LibraryFilterGlass" Grid.Row="1" Variant="Elevated" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,0,10">
      <Grid Margin="10,7">
       <Grid.ColumnDefinitions>
        <ColumnDefinition Width="1.2*"/>
@@ -1255,16 +1267,21 @@
       </Grid.ColumnDefinitions>
 
       <TextBox x:Name="GallerySearch" MinWidth="136" Margin="0,0,8,0" VerticalAlignment="Center"
+               local:MotionCraft.StageChrome="Recessed"
                Tag="{DynamicResource Str_SearchPlaceholder}"
                ToolTip="{DynamicResource Str_SearchAria}" AutomationProperties.Name="{DynamicResource Str_SearchAria}"
                TextChanged="GalleryFilter_Changed"/>
       <ComboBox x:Name="GalleryGame" Grid.Column="1" Width="128" Margin="0,0,8,0"
+                local:MotionCraft.StageChrome="Recessed"
                 AutomationProperties.Name="{DynamicResource Str_GameFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
       <ComboBox x:Name="GalleryDate" Grid.Column="2" Width="128" Margin="0,0,8,0"
+                local:MotionCraft.StageChrome="Recessed"
                 AutomationProperties.Name="{DynamicResource Str_DateFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
       <ComboBox x:Name="GalleryUpload" Grid.Column="3" Width="138" Margin="0,0,8,0"
+                local:MotionCraft.StageChrome="Recessed"
                 AutomationProperties.Name="{DynamicResource Str_UploadFilterAria}" SelectionChanged="GalleryFilter_Changed"/>
       <ComboBox x:Name="GallerySort" Grid.Column="4" Width="104" Margin="0,0,10,0"
+                local:MotionCraft.StageChrome="Recessed"
                 AutomationProperties.Name="{DynamicResource Str_SortAria}" SelectionChanged="GalleryFilter_Changed"/>
       <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
        <CheckBox x:Name="GalleryFavorites" Style="{StaticResource IconToggle}" ToolTip="{DynamicResource Str_FavoritesOnly}"
@@ -1301,7 +1318,7 @@
             </Grid.RowDefinitions>
 
             <!-- First Border child wraps Grid containing MediaElement & Image (contract required) -->
-            <Border Background="#07080C" Height="236" ClipToBounds="True">
+            <Border Background="#07080C" Height="236" ClipToBounds="True" local:MotionCraft.CornerClipTopRadius="15">
              <Grid>
               <!-- #12 Skeleton Loader + #15 Organic Shimmer while thumbnail decodes -->
               <Grid x:Name="ThumbSkeleton" Background="#0A0C12" IsHitTestVisible="False">
@@ -1415,7 +1432,7 @@
 
     <!-- Single-Row Floating Monochrome Action Capsule + Selection Line -->
     <StackPanel Grid.Row="3" Margin="0,10,0,0">
-     <local:ChromeGlass Variant="Elevated" Radius="27" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Center">
+     <local:ChromeGlass x:Name="LibraryActionDockGlass" Variant="Elevated" Radius="27" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}" HorizontalAlignment="Center">
       <StackPanel Orientation="Horizontal" Margin="8,6">
        <Button x:Name="OpenButton" Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_TrimAndShare}"
                Click="Open_Click" MinHeight="38" Height="38" Padding="20,0"/>

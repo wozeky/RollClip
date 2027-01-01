@@ -502,4 +502,108 @@ public sealed class LiquidGlassAndMotionTests
         Assert.Equal(264.0, springs.FreeRelease.Stiffness, 6);
         Assert.Equal(0.30, springs.PullReleaseDampingX, 6);
     }
+
+    [Fact]
+    public void AppleLiquidGlassSpec_SuperellipseParams_MatchContinuousCornerAndCapsuleLimits()
+    {
+        var rounded = AppleLiquidGlassSpec.ComputeSuperellipseParams(240, 80, 18);
+        Assert.Equal(1.528 * 18.0, rounded.Extent, 4);
+        Assert.Equal(3.26, rounded.Exponent, 4);
+
+        var capsule = AppleLiquidGlassSpec.ComputeSuperellipseParams(240, 48, 24);
+        Assert.Equal(24.0, capsule.Extent, 4);
+        Assert.Equal(2.0, capsule.Exponent, 4);
+
+        var oversized = AppleLiquidGlassSpec.ComputeSuperellipseParams(100, 40, 100);
+        Assert.Equal(20.0, oversized.Extent, 4);
+        Assert.Equal(2.0, oversized.Exponent, 4);
+
+        var zero = AppleLiquidGlassSpec.ComputeSuperellipseParams(0, 0, 12);
+        Assert.Equal(0.0, zero.Extent, 6);
+        Assert.True(double.IsFinite(zero.Exponent));
+
+        var nan = AppleLiquidGlassSpec.ComputeSuperellipseParams(double.NaN, -5, double.NaN);
+        Assert.Equal(0.0, nan.Extent, 6);
+        Assert.True(double.IsFinite(nan.Exponent));
+    }
+
+    [Fact]
+    public void AppleLiquidGlassSpec_EvaluateSuperellipseSdf_IsSymmetricWithUnitNormals()
+    {
+        var center = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(0, 0, 200, 80, 18);
+        Assert.True(center.Distance < -30.0);
+        Assert.Equal(1.0, Math.Sqrt(center.Nx * center.Nx + center.Ny * center.Ny), 5);
+
+        var rightEdge = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(100, 0, 200, 80, 18);
+        Assert.Equal(0.0, rightEdge.Distance, 4);
+        Assert.Equal(1.0, rightEdge.Nx, 4);
+        Assert.Equal(0.0, rightEdge.Ny, 4);
+
+        var topEdge = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(0, -40, 200, 80, 18);
+        Assert.Equal(0.0, topEdge.Distance, 4);
+        Assert.Equal(0.0, topEdge.Nx, 4);
+        Assert.Equal(-1.0, topEdge.Ny, 4);
+
+        var q1 = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(88, 30, 200, 80, 18);
+        var q2 = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(-88, 30, 200, 80, 18);
+        var q3 = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(-88, -30, 200, 80, 18);
+        var q4 = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(88, -30, 200, 80, 18);
+        Assert.Equal(q1.Distance, q2.Distance, 6);
+        Assert.Equal(q1.Distance, q3.Distance, 6);
+        Assert.Equal(q1.Distance, q4.Distance, 6);
+        Assert.Equal(1.0, Math.Sqrt(q1.Nx * q1.Nx + q1.Ny * q1.Ny), 5);
+        Assert.Equal(q1.Nx, -q2.Nx, 5);
+        Assert.Equal(q1.Ny, -q4.Ny, 5);
+
+        var outside = AppleLiquidGlassSpec.EvaluateSuperellipseSdf(120, 60, 200, 80, 18);
+        Assert.True(outside.Distance > 0.0);
+        Assert.Equal(1.0, Math.Sqrt(outside.Nx * outside.Nx + outside.Ny * outside.Ny), 5);
+    }
+
+    [Fact]
+    public void AppleLiquidGlassSpec_ShouldEnableStageGlass_CoversAllThreeViewsAndSafetyGates()
+    {
+        Assert.Equal(0u, (uint)StageGlassMaterial.Clear);
+        Assert.Equal(1u, (uint)StageGlassMaterial.Regular);
+        Assert.Equal(2u, (uint)StageGlassMaterial.FrostedSheet);
+        Assert.Equal(3u, (uint)StageGlassMaterial.Accent);
+
+        // Enabled on Home, Library, and Settings when AppleLiquidGlass is active and idle.
+        Assert.True(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, false, false, false, false, true, false, false));
+        Assert.True(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, false, false, false, false, false, true, false));
+        Assert.True(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, false, false, false, false, false, false, true));
+
+        // Disabled when no primary panel is visible.
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, false, false, false, false, false, false, false));
+
+        // Disabled for non-Apple style, reduce transparency, high contrast, minimized, hidden, or inactive.
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.Default, false, false, true, true, true, false, false, false, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, true, false, true, true, true, false, false, false, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, true, true, true, true, false, false, false, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, false, true, true, false, false, false, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, false, true, false, false, false, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, false, false, false, false, false, false, true, false, false));
+
+        // Disabled during armed, session recording, capture busy, capture active, or cleanup.
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, true, false, false, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, true, false, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, false, true, false, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, false, false, true, false, true, false, false));
+        Assert.False(AppleLiquidGlassSpec.ShouldEnableStageGlass(
+            GlassStyleProfile.AppleLiquidGlass, false, false, true, true, true, false, false, false, false, true, true, false, false));
+    }
 }

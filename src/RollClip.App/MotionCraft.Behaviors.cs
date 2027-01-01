@@ -657,4 +657,70 @@ public static partial class MotionCraft
         if (text.Foreground is LinearGradientBrush { RelativeTransform: TranslateTransform transform })
             transform.BeginAnimation(TranslateTransform.XProperty, null);
     }
+
+    // Opt-in marker for controls rendered by the native D3D11 stage glass pass ("Pill", "Inline", "Recessed").
+    public static readonly DependencyProperty StageChromeProperty =
+        DependencyProperty.RegisterAttached("StageChrome", typeof(string), typeof(MotionCraft),
+            new PropertyMetadata(null));
+
+    public static string? GetStageChrome(DependencyObject element) => (string?)element.GetValue(StageChromeProperty);
+    public static void SetStageChrome(DependencyObject element, string? value) => element.SetValue(StageChromeProperty, value);
+
+    // Lightweight hardware vector clip rounding only the top corners (keeps card media flush with bottom metadata row).
+    public static readonly DependencyProperty CornerClipTopRadiusProperty =
+        DependencyProperty.RegisterAttached("CornerClipTopRadius", typeof(double), typeof(MotionCraft),
+            new PropertyMetadata(0.0, OnCornerClipTopRadiusChanged));
+
+    public static double GetCornerClipTopRadius(DependencyObject element) => (double)element.GetValue(CornerClipTopRadiusProperty);
+    public static void SetCornerClipTopRadius(DependencyObject element, double value) => element.SetValue(CornerClipTopRadiusProperty, value);
+
+    private static void OnCornerClipTopRadiusChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement element)
+            return;
+        element.SizeChanged -= OnCornerClipSizeChanged;
+        element.Loaded -= OnCornerClipLoaded;
+        if (e.NewValue is double r && r > 0.0)
+        {
+            element.SizeChanged += OnCornerClipSizeChanged;
+            element.Loaded += OnCornerClipLoaded;
+            UpdateTopRoundedClip(element, r);
+        }
+        else
+        {
+            element.Clip = null;
+        }
+    }
+
+    private static void OnCornerClipLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement element)
+            UpdateTopRoundedClip(element, GetCornerClipTopRadius(element));
+    }
+
+    private static void OnCornerClipSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is FrameworkElement element)
+            UpdateTopRoundedClip(element, GetCornerClipTopRadius(element));
+    }
+
+    private static void UpdateTopRoundedClip(FrameworkElement element, double radius)
+    {
+        var w = element.ActualWidth;
+        var h = element.ActualHeight;
+        if (w <= 1.0 || h <= 1.0 || !double.IsFinite(radius) || radius <= 0.0)
+            return;
+
+        var r = Math.Min(radius, Math.Min(w * 0.5, h));
+        var geometry = new PathGeometry();
+        var figure = new PathFigure { StartPoint = new Point(0, r), IsClosed = true, IsFilled = true };
+        figure.Segments.Add(new ArcSegment(new Point(r, 0), new Size(r, r), 0, false, SweepDirection.Clockwise, true));
+        figure.Segments.Add(new LineSegment(new Point(w - r, 0), true));
+        figure.Segments.Add(new ArcSegment(new Point(w, r), new Size(r, r), 0, false, SweepDirection.Clockwise, true));
+        figure.Segments.Add(new LineSegment(new Point(w, h), true));
+        figure.Segments.Add(new LineSegment(new Point(0, h), true));
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        element.Clip = geometry;
+    }
 }

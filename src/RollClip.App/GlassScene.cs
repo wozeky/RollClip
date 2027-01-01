@@ -56,7 +56,8 @@ internal sealed class HomeRenderer : IDisposable
 {
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Frame(uint Width,uint Height,uint Count,uint Groups,
-        float Time,float Reset,float Scale,float Corner,Vector4 Flow,Vector4 Lens);
+        float Time,float Reset,float Scale,float Corner,Vector4 Flow,
+        Vector4 NavLens,Vector4 ControlLens,Vector4 LensParams);
 
     private static readonly Lazy<Dictionary<string,byte[]>> Bytecode = new(() =>
     {
@@ -128,7 +129,7 @@ internal sealed class HomeRenderer : IDisposable
             _adapt=Shader("Adapt"); _composite=Shader("Composite");
             _vs=Own(_device.CreateVertexShader(bytes["VS"]));
             _ps=Own(_device.CreatePixelShader(bytes["PS"]));
-            _frame=Own(_device.CreateBuffer(new BufferDescription { ByteWidth=64,BindFlags=BindFlags.ConstantBuffer }));
+            _frame=Own(_device.CreateBuffer(new BufferDescription { ByteWidth=(uint)Marshal.SizeOf<Frame>(),BindFlags=BindFlags.ConstantBuffer }));
             ID3D11Buffer Structured<T>() where T:unmanaged
             {
                 uint stride=(uint)Marshal.SizeOf<T>();
@@ -165,9 +166,11 @@ internal sealed class HomeRenderer : IDisposable
         for(int i=0;i<inputs.Length;i++) _ctx.CSSetShaderResource((uint)i,null);
     }
 
-    internal void Draw(GlassScene scene,float time,float scale,float corner,Vector4 flow=default,Vector4 lens=default)
+    internal void Draw(GlassScene scene,float time,float scale,float corner,Vector4 flow=default,
+        Vector4 navLens=default,Vector4 controlLens=default,Vector4 lensParams=default)
     {
-        var frame=new Frame(Width,Height,scene.Count,scene.Groups,time,float.IsNaN(_lastTime)?1:0,scale,corner,flow,lens);
+        var frame=new Frame(Width,Height,scene.Count,scene.Groups,time,float.IsNaN(_lastTime)?1:0,
+            scale,corner,flow,navLens,controlLens,lensParams);
         _ctx.UpdateSubresource(frame,_frame);
         _ctx.UpdateSubresource<GlassShape>(scene.Shapes,_shapes);
         _ctx.UpdateSubresource<Vector4>(scene.Bounds,_bounds);
