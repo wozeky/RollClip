@@ -8,6 +8,15 @@ using RollClip.Core;
 
 namespace RollClip.App;
 
+public sealed class GalleryCoverHeightConverter : System.Windows.Data.IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        => value is double width && width > 0 ? Math.Clamp(width * 9 / 16, 152, 360) : 236d;
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        => System.Windows.Data.Binding.DoNothing;
+}
+
 public partial class MainWindow
 {
     private readonly Dictionary<Image, CancellationTokenSource> _thumbnailRequests = [];
@@ -21,8 +30,17 @@ public partial class MainWindow
 
     private readonly System.Windows.Threading.DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(160) };
 
+    private int GalleryColumns(double width) =>
+        GalleryGrid.IsChecked == true ? Math.Clamp((int)(width / 380), 2, 5) : 1;
+
     private void InitializeGallery()
     {
+        Library.SizeChanged += (_, args) =>
+        {
+            if (args.WidthChanged && !_refreshingLibrary && Library.IsVisible &&
+                GalleryColumns(args.NewSize.Width) != GalleryColumns(args.PreviousSize.Width))
+                RefreshLibrary(_gallerySelection);
+        };
         _searchDelay.Tick += (_, _) => { _searchDelay.Stop(); RefreshLibrary(); };
         Closed += (_, _) => _searchDelay.Stop();
         Deactivated += (_, _) => StopGalleryPreview();
@@ -106,7 +124,8 @@ public partial class MainWindow
         };
         var rows = sorted.Select(clip => new ClipRow(clip, _settings.English)).ToArray();
         var selectedId = select ?? _gallerySelection;
-        var columns = GalleryGrid.IsChecked == true ? 2 : 1;
+        var columns = GalleryColumns(Library.ActualWidth);
+        Library.Tag = columns;
         _refreshingLibrary = true;
         try
         {

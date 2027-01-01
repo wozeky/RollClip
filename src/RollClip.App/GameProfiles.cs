@@ -142,6 +142,12 @@ public partial class MainWindow
             retention = Math.Max(retention, AceTracker.RoundSeconds);
         var audioTracks = (DesktopAudio?.IsChecked == true || GameOnlyAudio?.IsChecked == true ? 1 : 0) +
             (Microphone?.IsChecked == true ? 1 : 0);
+        // Estimate just this clip, independent of shortcut retention and RAM headroom.
+        if (ClipSizeEstimate is not null)
+        {
+            var mb = seconds * (format.Mbps + audioTracks * ReplayBufferPlanner.AudioTrackBitsPerSecond / 1_000_000d) / 8;
+            ClipSizeEstimate.Text = mb >= 1000 ? $"≈{mb / 1000:0.##} GB" : $"≈{mb:0} MB";
+        }
         var bufferSettings = ReadReplayBufferSettings();
         var memory = SystemMemory.Query();
         var plan = ReplayBufferPlanner.Plan(bufferSettings, retention, format.Mbps, audioTracks, memory);

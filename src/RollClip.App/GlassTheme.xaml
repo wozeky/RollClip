@@ -10,8 +10,8 @@
 
  <!-- Pure Monochrome Obsidian + Solid White Contrast + Surgical Red Signal Tokens -->
  <SolidColorBrush x:Key="TextBrush" Color="#F5F5F7" po:Freeze="True"/>
- <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A1A1AA" po:Freeze="True"/>
- <SolidColorBrush x:Key="MutedBrush" Color="#8A8A94" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SecondaryTextBrush" Color="#C4C6CF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="MutedBrush" Color="#B1B4C0" po:Freeze="True"/>
  <SolidColorBrush x:Key="InverseTextBrush" Color="#07080B" po:Freeze="True"/>
  <SolidColorBrush x:Key="AccentBrush" Color="#FFFFFF" po:Freeze="True"/>
  <SolidColorBrush x:Key="NeonBrush" Color="#FFFFFF" po:Freeze="True"/>
@@ -29,10 +29,10 @@
  <DropShadowEffect x:Key="GlassTextShadow" Color="#000000" Direction="270" ShadowDepth="1.5" BlurRadius="8" Opacity="0.52" RenderingBias="Performance" po:Freeze="True"/>
 
  <!-- Switch Brushes (SolidColorBrush keys preserved for UI verification) -->
- <SolidColorBrush x:Key="SwitchOffBrush" Color="#28101420" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchOffBrush" Color="#64101420" po:Freeze="True"/>
  <SolidColorBrush x:Key="SwitchOnBrush" Color="#FFFFFF" po:Freeze="True"/>
  <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#F04444" po:Freeze="True"/>
- <SolidColorBrush x:Key="SwitchRimBrush" Color="#68FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchRimBrush" Color="#86FFFFFF" po:Freeze="True"/>
 
  <!-- Multi-Stop Diagonal Specular Hairline Glass Rims (bright TL & BR, quiet mids) -->
  <LinearGradientBrush x:Key="GlassRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
@@ -97,9 +97,9 @@
  </Style>
 
  <Style x:Key="SectionLabel" TargetType="TextBlock">
-  <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+  <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
-  <Setter Property="FontSize" Value="11.5"/>
+  <Setter Property="FontSize" Value="12.5"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Margin" Value="0,6,0,8"/>
  </Style>
@@ -494,8 +494,8 @@
   <Setter Property="BorderBrush" Value="Transparent"/>
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
-  <Setter Property="FontSize" Value="12"/>
+  <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
+  <Setter Property="FontSize" Value="12.5"/>
   <Setter Property="Padding" Value="11,9"/>
   <Setter Property="HorizontalContentAlignment" Value="Left"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -959,7 +959,7 @@
       <ContentPresenter Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
       <Border x:Name="Track" Grid.Column="1" Width="40" Height="22" CornerRadius="11" Margin="10,0,0,0"
               BorderThickness="1" BorderBrush="{StaticResource SwitchRimBrush}" Background="{StaticResource SwitchOffBrush}" VerticalAlignment="Center">
-       <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3" Fill="#BAABBACD" Stroke="{StaticResource GlassRim}" StrokeThickness="1"/>
+       <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3" Fill="#E2B9C4D3" Stroke="{StaticResource GlassRim}" StrokeThickness="1"/>
       </Border>
       <local:FoldEdge Radius="11" Strength="0.62" Grid.Column="1" Width="40" Height="22" Margin="10,0,0,0" VerticalAlignment="Center"/>
      </Grid>

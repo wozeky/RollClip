@@ -247,7 +247,7 @@
  <sys:String x:Key="Str_MicroCapture">RECORD</sys:String>
  <sys:String x:Key="Str_MicroShare">SHARE</sys:String>
  <sys:String x:Key="Str_SettingsTabArchive">BACKUP &amp; SYSTEM</sys:String>
- <sys:String x:Key="Str_TargetSpec">19 MB TARGET</sys:String>
+ <sys:String x:Key="Str_TargetSpec">Estimated clip size at the selected duration and bitrate. Actual size may vary.</sys:String>
  <sys:String x:Key="Str_TrimRange">TRIM</sys:String>
  <sys:String x:Key="Str_EditorOnly">Editor only</sys:String>
  <sys:String x:Key="Str_EditorOnlyHint">Blocks window discovery, recording and live desktop glass. Imports skip automatic upload. Open an MP4 after play and use Find kills.</sys:String>
