@@ -114,6 +114,8 @@ float3 gargantua(float2 pixel, float2 res) {
 [numthreads(8,8,1)]
 void Backdrop(uint3 id : SV_DispatchThreadID) {
     if (any(id.xy >= resolution)) return;
+    // Glass Lab reference plate, isolated from the production backdrop.
+    if (seconds < 0) { dst[id.xy] = float4(0,0,0,1); return; }
     float2 res = float2(resolution);
     float2 pixel = float2(id.xy) + .5;
     // Resolve a 2x2 subpixel grid at the photon ring in linear light.
@@ -401,6 +403,13 @@ float glyph(float2 uv) {
                 lerp(navMask[k+792] >> 24, navMask[k+793] >> 24, f.x), f.y) / 255.0;
 }
 
+float coverage(float2 uv) {
+    if (scale >= 2) return glyph(uv);
+    float delta = .255 / scale;
+    return .25 * (glyph(uv+delta)+glyph(uv-delta)+
+        glyph(uv+float2(delta,-delta))+glyph(uv+float2(-delta,delta)));
+}
+
 float3 tabContent(float2 pos, float2 n, float depth, float lift) {
     float cut = exp(-20.0/6.0);
     float v = saturate((exp(-depth/6) - cut) / (1 - cut));
@@ -408,7 +417,7 @@ float3 tabContent(float2 pos, float2 n, float depth, float lift) {
     float2 bendPx = n * (-.4 * 20 * v * wx);
     float blur = 2.5 * v * wx;
     float2 sp = pos + bendPx;
-    if (blur < .012) return glyph(sp).xxx;
+    if (blur < .012) return coverage(sp).xxx;
     float3 total = 0;
     float wsum = 0;
     [loop] for(int j=0;j<7;j++) {
@@ -424,6 +433,14 @@ float3 tabContent(float2 pos, float2 n, float depth, float lift) {
     return total/wsum;
 }
 
+// Sample the bar before compositing the lifted lens. The long edges
+// pull the underlying bar inward, leaving a dark lip over its ends.
+float3 barSample(float2 delta, float2 halfBar, float3 glass, float3 page, float aa) {
+    float2 q = float2(max(0,abs(delta.x)-halfBar.x+halfBar.y),delta.y);
+    float edge = length(q)-halfBar.y-4;
+    return lerp(page,glass+.085*exp(-2.4*abs(edge+.52)),1-smoothstep(-aa,aa,edge));
+}
+
 float3 paintTabs(float3 baseColor, float2 p) {
     float2 local = (p - navTrack.xy) / scale;
     float2 halfBar = navTrack.zw / (2*scale);
@@ -432,7 +449,7 @@ float3 paintTabs(float3 baseColor, float2 p) {
     float lift = saturate(lensParams.x);
     float2 origin = (navLens.xy-navTrack.xy)/scale;
     float2 v = local-origin;
-    float2 h = navLens.zw/scale + float2(4,0) + float2(4.95,11.3)*lift;
+    float2 h = navLens.zw/scale + float2(2,0) + float2(8.95,11.3)*lift;
     float2 radial = float2(sign(v.x)*max(0,abs(v.x)-h.x+h.y),v.y);
     float2 n = radial/max(length(radial),.0001);
     float d = length(radial)-h.y;
@@ -445,21 +462,35 @@ float3 paintTabs(float3 baseColor, float2 p) {
 
     float3 backdrop = encode(upsampleGlass(coarse,uint2(p),8));
     float3 glass = .069 + backdrop*.31 + .043*lift;
-    glass += .085*exp(-2.4*abs(bd+.52));
-    float3 c = lerp(baseColor,glass,1-smoothstep(-aa,aa,bd));
+    float3 c = barSample(delta,halfBar,glass,baseColor,aa);
     float3 pill = .877*glass+.139;
-    float3 lensBg = lerp(c,glass,.22) + .047;
-    float spec = pow(abs(dot(n,float2(-.64,-.768))),5);
-    lensBg += (.15+.27*spec)*exp(-2.3*abs(d+.56));
+    float3 lensBg = c;
+    [branch] if(mask > 0 && lift > .001) {
+        // tabLensDark displacement and outward tail from liquid_glass.frag.
+        float depth = max(0,-d);
+        float cut = exp(-8.25/1000);
+        float profile = saturate((exp(-depth/1000)-cut)/(1-cut));
+        float bendPx = (.4*8.25*profile+12*exp(-depth/8)) *
+                       (1-smoothstep(0,.7,abs(n.x))) * lift;
+        float2 sp = delta + n*bendPx;
+        float2 split = n*bendPx*.3;
+        float3 page = encode(readAt(p-.5+n*bendPx*scale))*.5;
+        lensBg = barSample(sp,halfBar,glass,page,aa);
+        lensBg.r = barSample(sp+split,halfBar,glass,page,aa).r;
+        lensBg.b = barSample(sp-split,halfBar,glass,page,aa).b;
+        float3 rimHue = float3(.27,.28,.29) + n.x*float3(-.014,-.067,-.11);
+        lensBg += .066 + rimHue*exp(-2.3*abs(d+.56));
+    }
     c = lerp(c,lerp(pill,lensBg,lift),mask);
 
     float lb = dot(glass,float3(.3,.59,.11));
     float3 plain = saturate(.96-.03*(lb-.075)+.37*(glass-lb));
     float3 selected = saturate(float3(.025,.68,1)+.15*(lb-.075));
     float2 uv = local * float2(264,52)/(2*halfBar);
-    float3 normal = lerp(c,plain,glyph(uv));
+    float3 normal = lerp(c,plain,coverage(uv));
     [branch] if(mask > 0) {
-        float2 zoomed = uv - v*(1-1/(1+float2(.21,.19)*lift));
+        float2 cellCenter = float2((floor(uv.x/88)+.5)*88,26);
+        float2 zoomed = uv - (uv-cellCenter)*(1-1/(1+float2(.21,.19)*lift));
         float3 alpha = tabContent(zoomed,n,max(0,-d),lift);
         return lerp(normal,lerp(c,selected,alpha),mask);
     }
