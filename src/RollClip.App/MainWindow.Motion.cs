@@ -35,7 +35,7 @@ public partial class MainWindow
     private double _navSwellScale = 1.0;
 
     private void SyncMotionCraft()
-        => MotionCraft.SmoothTransitionsEnabled = _settings.SmoothTransitions && (_smokeMarker is null || _motionDemo);
+        => MotionCraft.SmoothTransitionsEnabled = _settings.SmoothTransitions && (_smokeMarker is null || _motionDemo || _glassBench);
 
     private Button ActiveNavButtonControl =>
         SettingsPanel.Visibility == Visibility.Visible ? SettingsNav
