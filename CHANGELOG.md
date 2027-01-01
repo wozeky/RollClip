@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+- Refined the Gargantua backdrop with four samples per pixel around the photon ring and bilinear upscaling of all three glass blur levels.
+- Improved text contrast, Settings navigation and switch visibility. Library covers resize with the window and grid view fits two to five columns.
+- Replaced the fixed 19 MB label with an estimate based on clip length, video bitrate and audio tracks. Actual file sizes depend on the encoder and content.
+- Includes RAM replay, full-session recording, recovery, multi-cut editing and the unified Liquid Glass renderer from the 2.3 previews.
+
 ## 2.3.0-beta.2
 
 - Unified the native D3D11/HLSL Liquid Glass optical engine (`Home.hlsl`, `GlassScene.cs`) across Home, Library, and Settings with zero idle redraws (`dispatches=0, presents=0`).

@@ -107,6 +107,8 @@ public partial class MainWindow
         await Task.Delay(1200);
         await Dispatcher.Yield(DispatcherPriority.Render);
         await Idle("tiled-library");
+        Report($"Library after entry: pending thumbnails={_thumbnailRequests.Count}, preview={_galleryPreview is not null}");
+        await Idle("tiled-library-settled");
 
         ShowPanel("settings");
         SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
@@ -166,6 +168,7 @@ public partial class MainWindow
         var settingsNav = NavTarget(SettingsNav);
         SetNavThumbManual(homeNav.X, homeNav.Width, 1.0);
         var homeTimes = new List<double>();
+        var estimates = new Dictionary<int, string>();
         using (var file = File.Create(Path.Combine(folder, "home.bgra")))
         {
             for (int i = 0; i < 210; i++)
@@ -175,6 +178,8 @@ public partial class MainWindow
                 _press = (i >= 52 && i <= 68) ? (float)Math.Sin((i - 52) / 16.0 * Math.PI) : 0f;
                 double phase = Math.Clamp((t - .65) / 2.6, 0, 1);
                 MoveLens(ReplayLength.ActualWidth * (.5 - .43 * Math.Cos(phase * 2 * Math.PI)));
+                if (ReplayLength.SelectedItem is int secondsSelected)
+                    estimates[secondsSelected] = ClipSizeEstimate.Text;
                 RootSurface.UpdateLayout();
                 var point = ReplayLength.TranslatePoint(new Point(_drag ?? 0, ReplayLength.ActualHeight * .5), RootSurface);
                 _flowGain = 1;
@@ -195,6 +200,10 @@ public partial class MainWindow
                 if (i % 8 == 0) await System.Windows.Threading.Dispatcher.Yield();
             }
         }
+        if (estimates.Count < 2 || estimates.Values.Any(string.IsNullOrWhiteSpace) ||
+            estimates.Values.Distinct().Count() != estimates.Count)
+            throw new InvalidOperationException("Clip size estimate did not follow duration changes.");
+        Report("Clip estimates " + string.Join(", ", estimates.Select(item => $"{item.Key}s={item.Value}")));
         homeTimes.Sort();
         Report($"WARP home {_homeRenderer.Width}x{_homeRenderer.Height} 210 frames: median={Percentile(homeTimes, 0.50):F2} ms p95={Percentile(homeTimes, 0.95):F2} ms p99={Percentile(homeTimes, 0.99):F2} ms");
 

@@ -43,6 +43,7 @@
 
  <Grid x:Name="RootSurface" Background="Transparent" SizeChanged="RootSurface_SizeChanged">
   <Grid.Resources>
+   <local:GalleryCoverHeightConverter x:Key="GalleryCoverHeight"/>
    <Style x:Key="HomeGlassCaption" TargetType="TextBlock">
     <Style.Triggers>
      <DataTrigger Binding="{Binding HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
@@ -338,7 +339,7 @@
      <!-- Editorial Display Headline (#14 Shimmer Text + #13 Text Reveal) -->
      <StackPanel HorizontalAlignment="Center" Margin="0,24,0,18">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource BodyFont}" FontSize="10" Foreground="#8A8E99"
+       <TextBlock Text="{DynamicResource Str_BrandMark}" FontFamily="{StaticResource BodyFont}" FontSize="10" Foreground="#D8D9DE"
                   local:MotionCraft.ShimmerText="True"/>
        <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#5A5E6A"/>
        <TextBlock Text="{Binding Content, ElementName=SaveReplayButton}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#D4D4D8"/>
@@ -478,7 +479,7 @@
             </ScrollViewer>
            </ControlTemplate>
           </ListBox.Template>
-          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}"/></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.ItemContainerStyle>
            <Style TargetType="ListBoxItem">
             <Setter Property="Cursor" Value="Hand"/>
@@ -593,12 +594,13 @@
        </Grid.ColumnDefinitions>
 
        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <local:TickBar x:Name="BufferTickBar" Width="88" Height="12" Count="20" Progress="0.6" VerticalAlignment="Center"/>
+        <local:TickBar x:Name="BufferTickBar" Width="70" Height="12" Count="20" Progress="0.6" VerticalAlignment="Center"/>
         <TextBlock x:Name="QualitySpecReadout" Text="High · 1080p60" FontFamily="{StaticResource MonoFont}"
-                   FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+                   FontSize="11.5" MaxWidth="184" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
         <TextBlock Text=" · " FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#525660" VerticalAlignment="Center"/>
-        <TextBlock Text="{DynamicResource Str_TargetSpec}" FontFamily="{StaticResource MonoFont}" FontSize="10"
-                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+        <TextBlock x:Name="ClipSizeEstimate" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                   Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
+                   ToolTip="{DynamicResource Str_TargetSpec}"/>
        </StackPanel>
 
        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -1297,7 +1299,7 @@
     </local:ChromeGlass>
 
     <!-- Edge-to-Edge 16:9 Cinema Cover Cards (#1 3D Tilt + #9 Card Stack Hover + #12 Skeleton Loader & Reveal + #15 Organic Shimmer) -->
-    <ListBox x:Name="Library" Grid.Row="2" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+    <ListBox x:Name="Library" Tag="2" Grid.Row="2" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
      SelectionChanged="Library_SelectionChanged" AutomationProperties.Name="{DynamicResource Str_ClipLibrary}">
@@ -1310,7 +1312,7 @@
           <Button local:UiSounds.Cue="{Binding Clip.Id, StringFormat=GalleryCard/{0}}" Style="{StaticResource GalleryCardButton}"
                   local:MotionCraft.EnableTilt="True"
                   Margin="6" Click="GalleryCard_Click" MouseDoubleClick="GalleryCard_Open"
-                  MouseEnter="GalleryPreview_Enter" MouseLeave="GalleryPreview_Leave">
+                  MouseEnter="GalleryPreview_Enter" MouseMove="GalleryPreview_Move" MouseLeave="GalleryPreview_Leave">
            <Grid>
             <Grid.RowDefinitions>
              <RowDefinition Height="Auto"/>
@@ -1318,7 +1320,7 @@
             </Grid.RowDefinitions>
 
             <!-- First Border child wraps Grid containing MediaElement & Image (contract required) -->
-            <Border Background="#07080C" Height="236" ClipToBounds="True" local:MotionCraft.CornerClipTopRadius="15">
+            <Border Background="#07080C" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource GalleryCoverHeight}}" ClipToBounds="True" local:MotionCraft.CornerClipTopRadius="15">
              <Grid>
               <!-- #12 Skeleton Loader + #15 Organic Shimmer while thumbnail decodes -->
               <Grid x:Name="ThumbSkeleton" Background="#0A0C12" IsHitTestVisible="False">

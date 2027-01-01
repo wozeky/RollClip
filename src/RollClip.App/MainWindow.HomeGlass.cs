@@ -107,7 +107,7 @@ public partial class MainWindow
     private static readonly SolidColorBrush UnselectedTickBrush = CreateUnselectedTickBrush();
     private static SolidColorBrush CreateUnselectedTickBrush()
     {
-        var brush = new SolidColorBrush(Color.FromRgb(0x94, 0xA6, 0xBC));
+        var brush = new SolidColorBrush(Color.FromRgb(0xC0, 0xCC, 0xDB));
         brush.Freeze();
         return brush;
     }

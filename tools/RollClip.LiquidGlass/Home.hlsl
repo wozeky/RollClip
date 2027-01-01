@@ -55,12 +55,9 @@ float bhFbm(float2 p) {
     return v;
 }
 
-[numthreads(8,8,1)]
-void Backdrop(uint3 id : SV_DispatchThreadID) {
-    if (any(id.xy >= resolution)) return;
-    float2 res = max(float2(resolution), 1.0);
+float3 gargantua(float2 pixel, float2 res) {
     float aspect = res.x / res.y;
-    float2 uv = ((id.xy + .5) / res - float2(.50, .50)) * 2.0;
+    float2 uv = (pixel / res - float2(.50, .50)) * 2.0;
     uv.x *= aspect;
 
     // Gentle Gargantua tilt (~14 deg, lower-left to upper-right)
@@ -110,7 +107,26 @@ void Backdrop(uint3 id : SV_DispatchThreadID) {
     c += float3(0.0020, 0.0020, 0.0024) + halo * float3(1.15, 0.88, 0.70);
 
     // Controlled HDR roll-off so white UI text stays sharp and legible across all panels.
-    dst[id.xy] = float4(c * 0.58 / (1.0 + 1.35 * luma(c)), 1);
+    return c * 0.58 / (1.0 + 1.35 * luma(c));
+}
+
+[numthreads(8,8,1)]
+void Backdrop(uint3 id : SV_DispatchThreadID) {
+    if (any(id.xy >= resolution)) return;
+    float2 res = float2(resolution);
+    float2 pixel = float2(id.xy) + .5;
+    // Resolve a 2x2 subpixel grid at the photon ring in linear light.
+    // The renderer caches this pass. No extra full-size render targets.
+    float radius = length(pixel - .5 * res) * (2.0 / res.y);
+    [branch] if (abs(radius - .347) < .035) {
+        float3 sum = gargantua(pixel + float2(-.25, -.25), res);
+        sum += gargantua(pixel + float2(.25, -.25), res);
+        sum += gargantua(pixel + float2(-.25, .25), res);
+        sum += gargantua(pixel + float2(.25, .25), res);
+        dst[id.xy] = float4(sum * .25, 1);
+    } else {
+        dst[id.xy] = float4(gargantua(pixel, res), 1);
+    }
 }
 
 // Weighted four-corner reduction, with a central box sample.
@@ -181,6 +197,16 @@ float3 distanceGradient(float2 p, GlassShape f) {
     if (q.x > q.y)
         return float3(q.x - e, s.x, 0.0);
     return float3(q.y - e, 0.0, s.y);
+}
+
+// Invert Reduce's texel-centre mapping, including odd-sized windows.
+float3 upsampleGlass(Texture2D<float4> level, uint2 pixel, uint factor) {
+    int2 last = int2(resolution / factor) - 1;
+    float2 pos = clamp((float2(pixel) + .5) / float(factor) - .5, 0.0, float2(last));
+    int2 lo = int2(pos), hi = min(lo + 1, last);
+    float2 w = frac(pos);
+    return lerp(lerp(level[lo].rgb, level[int2(hi.x, lo.y)].rgb, w.x),
+                lerp(level[int2(lo.x, hi.y)].rgb, level[hi].rgb, w.x), w.y);
 }
 
 float3 readAt(float2 p) {
@@ -261,12 +287,13 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
         float2 offset = g * (b * bend(slope) * refractScale) + (p - warped) * (.55 * refractScale);
         float3 refr = isSheet > .5 ? readAt(p - .5 + offset) : disperse(p - .5, offset);
 
-        float3 softPx = soft[min(id.xy / 2, resolution / 2 - 1)].rgb;
-        float3 widePx = wide[min(id.xy / 4, resolution / 4 - 1)].rgb;
-        float3 coarsePx = coarse[min(id.xy / 8, resolution / 8 - 1)].rgb;
-        float3 fill = isSheet > .5
-            ? lerp(widePx, coarsePx, .72)
-            : (isRegular > .5 ? lerp(widePx, coarsePx, .42) : lerp(softPx, widePx, .68));
+        float3 widePx = upsampleGlass(wide, id.xy, 4);
+        float3 coarsePx = upsampleGlass(coarse, id.xy, 8);
+        float3 fill;
+        [branch] if (isSheet > .5 || isRegular > .5)
+            fill = lerp(widePx, coarsePx, isSheet > .5 ? .72 : .42);
+        else
+            fill = lerp(upsampleGlass(soft, id.xy, 2), widePx, .68);
 
         float brightness = history[int2(shape.groupId, 0)].r;
         float refrMix = isSheet > .5 ? (.12 + .18 * slope) : (isRegular > .5 ? (.34 + .28 * slope) : (.76 + .22 * slope));
@@ -280,7 +307,7 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
             glass = lerp(glass, float3(.011, .011, .013), .46) + coarsePx * .070;
         } else if (isSheet > .5) {
             // Frosted obsidian content sheet for scrollable settings forms.
-            glass = lerp(glass, float3(.009, .009, .011), .76) + coarsePx * .042;
+            glass = lerp(glass, float3(.009, .009, .011), .80) + coarsePx * .032;
         } else {
             glass += float3(.002, .002, .003) + coarsePx * .090;
         }

@@ -247,7 +247,7 @@
  <sys:String x:Key="Str_MicroCapture">KAYIT</sys:String>
  <sys:String x:Key="Str_MicroShare">PAYLAŞ</sys:String>
  <sys:String x:Key="Str_SettingsTabArchive">ARŞİV VE SİSTEM</sys:String>
- <sys:String x:Key="Str_TargetSpec">19 MB HEDEF</sys:String>
+ <sys:String x:Key="Str_TargetSpec">Seçilen süre ve bit hızına göre tahmini klip boyutu. Gerçek boyut değişebilir.</sys:String>
  <sys:String x:Key="Str_TrimRange">KIRPMA</sys:String>
  <sys:String x:Key="Str_EditorOnly">Yalnızca editör</sys:String>
  <sys:String x:Key="Str_EditorOnlyHint">Pencere taramasını, kaydı ve canlı cam efektini kapatır. İçe aktarılan videolar otomatik yüklenmez. Maçtan sonra MP4’ü açıp Kill bul’u kullan.</sys:String>

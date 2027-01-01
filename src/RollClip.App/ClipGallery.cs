@@ -8,6 +8,15 @@ using RollClip.Core;
 
 namespace RollClip.App;
 
+public sealed class GalleryCoverHeightConverter : System.Windows.Data.IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        => value is double width && width > 0 ? Math.Clamp(width * 9 / 16, 152, 360) : 236d;
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        => System.Windows.Data.Binding.DoNothing;
+}
+
 public partial class MainWindow
 {
     private readonly Dictionary<Image, CancellationTokenSource> _thumbnailRequests = [];
@@ -21,8 +30,17 @@ public partial class MainWindow
 
     private readonly System.Windows.Threading.DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(160) };
 
+    private int GalleryColumns(double width) =>
+        GalleryGrid.IsChecked == true ? Math.Clamp((int)(width / 380), 2, 5) : 1;
+
     private void InitializeGallery()
     {
+        Library.SizeChanged += (_, args) =>
+        {
+            if (args.WidthChanged && !_refreshingLibrary && Library.IsVisible &&
+                GalleryColumns(args.NewSize.Width) != GalleryColumns(args.PreviousSize.Width))
+                RefreshLibrary(_gallerySelection);
+        };
         _searchDelay.Tick += (_, _) => { _searchDelay.Stop(); RefreshLibrary(); };
         Closed += (_, _) => _searchDelay.Stop();
         Deactivated += (_, _) => StopGalleryPreview();
@@ -106,7 +124,8 @@ public partial class MainWindow
         };
         var rows = sorted.Select(clip => new ClipRow(clip, _settings.English)).ToArray();
         var selectedId = select ?? _gallerySelection;
-        var columns = GalleryGrid.IsChecked == true ? 2 : 1;
+        var columns = GalleryColumns(Library.ActualWidth);
+        Library.Tag = columns;
         _refreshingLibrary = true;
         try
         {
@@ -198,8 +217,23 @@ public partial class MainWindow
         }
     }
 
-    private async void GalleryPreview_Enter(object sender, MouseEventArgs args)
+    private System.Drawing.Point? _galleryEntryPosition;
+
+    private void GalleryPreview_Enter(object sender, MouseEventArgs args)
     {
+        StopGalleryPreview();
+        _galleryEntryPosition = System.Windows.Forms.Cursor.Position;
+    }
+
+    private async void GalleryPreview_Move(object sender, MouseEventArgs args)
+    {
+        // WPF synthesizes MouseMove when layout changes under a stationary pointer.
+        // Use screen coordinates so the panel slide and card tilt cannot start a decoder.
+        if (_galleryEntryPosition is not { } entry) return;
+        var cursor = System.Windows.Forms.Cursor.Position;
+        if (Math.Abs(cursor.X - entry.X) < 2 && Math.Abs(cursor.Y - entry.Y) < 2) return;
+        if (_galleryPreview is not null && ReferenceEquals(_galleryPreview.DataContext, (sender as Button)?.DataContext))
+            return;
         StopGalleryPreview();
         if (!IsActive || _armed || _captureBusy || QuickPreviewBar.IsVisible || _editing || _galleryMutating || _shutdown.IsCancellationRequested ||
             sender is not Button { DataContext: ClipRow row, Content: Grid card } button ||
@@ -209,6 +243,7 @@ public partial class MainWindow
             return;
 
         using var delay = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        _galleryEntryPosition = null; // Play once per hover, even if layout keeps changing.
         _galleryPreviewDelay = delay;
         _galleryPreview = preview;
         try
@@ -262,10 +297,7 @@ public partial class MainWindow
     private void GalleryPreview_Ended(object sender, RoutedEventArgs args)
     {
         if (sender is MediaElement preview && _galleryPreview == preview)
-        {
-            preview.Position = TimeSpan.Zero;
-            preview.Play();
-        }
+            StopGalleryPreview();
     }
 
     private void GalleryPreview_Failed(object sender, ExceptionRoutedEventArgs args)
