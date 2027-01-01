@@ -188,6 +188,150 @@ public partial class MainWindow
 
             ReduceTransparency.IsChecked = false;
             ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
+
+            // 3b. Apple Liquid Glass (shayann07/liquidglass SkSL) live showcase in the recorded video
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.AppleLiquidGlass;
+            await Task.Delay(700);
+            RecordDiag("settings-apple-liquid-glass");
+
+            SettingsTab_Click(SettingsTabAudio, new RoutedEventArgs());
+            await Task.Delay(320);
+            await DemoGainSweepAsync();
+
+            CloseOpenToolTips();
+            if (_appleNavController is not null)
+                await _appleNavController.DemoDragToAsync(1);
+            ShowPanel("library");
+            await Task.Delay(520);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs());
+            await Task.Delay(580);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs());
+            await Task.Delay(460);
+
+            ShowPanel("home");
+            await Task.Delay(420);
+            _homeMergeHost?.PulseButtonForDemo(0, true);
+            await Task.Delay(260);
+            _homeMergeHost?.PulseButtonForDemo(0, false);
+            await Task.Delay(360);
+            _homeMergeHost?.PulseButtonForDemo(2, true);
+            await Task.Delay(240);
+            _homeMergeHost?.PulseButtonForDemo(2, false);
+            await Task.Delay(420);
+
+            // Calibration only: stationary control without pointer input, with
+            // known stripes crossing the edge to make displacement visible.
+            if (AppleLiquidGlassSession.TryGet(BackdropStage, out var calibration) && calibration is not null)
+            {
+                var stripes = new System.Windows.Media.LinearGradientBrush
+                {
+                    MappingMode = System.Windows.Media.BrushMappingMode.Absolute,
+                    StartPoint = new System.Windows.Point(0, 0), EndPoint = new System.Windows.Point(26, 14),
+                    SpreadMethod = System.Windows.Media.GradientSpreadMethod.Repeat
+                };
+                var dark = System.Windows.Media.Color.FromRgb(16, 29, 63);
+                var blue = System.Windows.Media.Color.FromRgb(54, 159, 194);
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(dark, 0));
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(dark, 0.68));
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(blue, 0.70));
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(blue, 0.98));
+                var band = new System.Windows.Controls.Border
+                {
+                    Background = stripes, Opacity = 0.76, IsHitTestVisible = false
+                };
+                BackdropStage.Children.Add(band);
+                try
+                {
+                    UpdateLayout();
+                    calibration.InvalidateBackdrop(recapturingNow: true);
+                    await Task.Delay(600);
+                    if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
+                        throw new InvalidOperationException("Idle lens missed the new calibration backdrop.");
+                    RecordDiag("apple-fold-idle");
+                    var capturesBefore = calibration.BackdropCaptureCount;
+                    RecordDiag("apple-stage-motion-start");
+                    for (var frame = 1; frame <= 36; frame++)
+                    {
+                        TrackGlassTransition(0.5 - 0.5 * Math.Cos(Math.PI * frame / 18));
+                        await Task.Delay(33);
+                    }
+                    TrackGlassTransition(0);
+                    RecordDiag("apple-stage-motion-end");
+                    // No layout, stage transform or Skia invalidation here.
+                    // Only the background brush moves under the stationary faces.
+                    var sweep = new System.Windows.Media.TranslateTransform();
+                    calibration.SetBackdropMotion(true);
+                    if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
+                        throw new InvalidOperationException("Moving backdrop sampler was not bound.");
+                    stripes.Transform = sweep;
+                    for (var step = 1; step <= 48; step++)
+                    {
+                        sweep.X = 32 * (1 - Math.Cos(Math.PI * step / 24));
+                        await Task.Delay(33);
+                    }
+                    stripes.Transform = System.Windows.Media.Transform.Identity;
+                    calibration.SetBackdropMotion(false);
+                    if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
+                        throw new InvalidOperationException("Static backdrop sampler did not resume.");
+                    RecordDiag("apple-live-sweep-end");
+                    reportLines.Add($"Stage motion backdrop captures: {calibration.BackdropCaptureCount - capturesBefore}");
+                    async Task CheckFaces(Window window, string page)
+                    {
+                        window.UpdateLayout();
+                        await Task.Delay(950);
+                        var count = FoldEdge.CountActive(window);
+                        reportLines.Add($"Resting glass faces on {page}: {count}");
+                        if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && count < 2)
+                            throw new InvalidOperationException($"Missing template glass on {page}");
+                    }
+                    await CheckFaces(this, "Home");
+                    ShowPanel("library");
+                    await CheckFaces(this, "Library");
+                    ShowPanel("settings");
+                    SettingsTab_Click(SettingsTabAudio, new RoutedEventArgs());
+                    await CheckFaces(this, "Settings");
+
+                    async Task CheckDialog(Window dialog, string stageName, string page)
+                    {
+                        dialog.Owner = this;
+                        if (dialog.FindName(stageName) is not Grid stage)
+                            throw new InvalidOperationException("No backdrop on " + page);
+                        // Install the optical target before the first snapshot. Wait for
+                        // the actual content render, not just the Loaded notification.
+                        var painted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        dialog.ContentRendered += (_, _) => painted.TrySetResult(true);
+                        stage.Children.Add(new Border { Background = stripes, Opacity = 0.76, IsHitTestVisible = false });
+                        dialog.Show();
+                        try
+                        {
+                            await painted.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                            await CheckFaces(dialog, page);
+                            await Task.Delay(1200);
+                        }
+                        finally { dialog.Close(); }
+                    }
+                    if (File.Exists(firstReplay))
+                    {
+                        var sample = new Clip(Guid.NewGuid(), firstReplay, "Glass check", DateTimeOffset.UtcNow,
+                            new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay));
+                        await CheckDialog(new ClipEditor(sample, fixtureFolder, markerDirectory, true, _ => { }),
+                            "EditorBackdrop", "Editor");
+                    }
+                    await CheckDialog(new DiscordShareDialog(true, markerDirectory), "DiscordBackdrop", "Sharing");
+                    ShowPanel("home");
+                }
+                finally
+                {
+                    BackdropStage.Children.Remove(band);
+                    UpdateLayout();
+                    calibration.InvalidateBackdrop(recapturingNow: true);
+                }
+            }
+
+            // Restore Default so existing CI assertions stay unchanged.
+            ShowPanel("settings");
+            SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
+            await Task.Delay(260);
             GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Default;
             await Task.Delay(750);
             RecordDiag("settings-default-restored");

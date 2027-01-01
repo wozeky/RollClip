@@ -21,7 +21,18 @@ public partial class DiscordShareDialog : Window
         InitializeComponent();
         _path = Path.Combine(dataRoot, "discord-channels.json");
         SourceInitialized += (_, _) => WindowBackdrop.Apply(this, enableSystemBackdrop: false);
-        Loaded += (_, _) => MotionCraft.AnimateTextReveal(Heading);
+        Loaded += (_, _) =>
+        {
+            if (ChromeGlass.ActiveStyleProfile == GlassStyleProfile.AppleLiquidGlass &&
+                !ChromeGlass.ReduceTransparency && !MotionCraft.CaptureActive)
+            {
+                var session = AppleLiquidGlassSession.GetOrCreate(DiscordBackdrop);
+                session.SetRenderMode(AppleGlassRenderMode.Interactive);
+                session.EnsureBackdrop();
+            }
+            MotionCraft.AnimateTextReveal(Heading);
+        };
+        Closed += (_, _) => AppleLiquidGlassSession.DisposeFor(DiscordBackdrop);
         _english = english;
         EnglishUi.ApplyLanguage(_english);
 

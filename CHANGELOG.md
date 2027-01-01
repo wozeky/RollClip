@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0-beta.2
+
+- Unified the native D3D11/HLSL Liquid Glass optical engine (`Home.hlsl`, `GlassScene.cs`) across Home, Library, and Settings with zero idle redraws (`dispatches=0, presents=0`).
+- Added continuous-corner superellipse SDF geometry, `Clear` / `Regular` / `FrostedSheet` / `Accent` material profiles, magnifying `NavLens` tab transitions, Settings audio slider crystal lens, and clipped Gooey+ SDF expansion on Library.
+- Replaced the blue-purple wave backdrop with a procedural Gargantua black-hole accretion-disk shader and neutral obsidian glass backing.
+- Fixed Settings `APPEARANCE & STARTUP` truncation, added keyboard focus rings on Settings navigation tabs, verified Turkish localization (`settings-tr.png`), and kept capture/replay lifecycle guards intact.
+
 ## 2.3.0-beta.1
 
 - Keep recent gameplay in RAM or on disk. Auto mode chooses storage based on available memory. Replay capture can continue while buffered segments move to disk.

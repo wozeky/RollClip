@@ -181,6 +181,7 @@
       <Border x:Name="Hover" CornerRadius="17" Background="#2EFFFFFF" BorderBrush="{StaticResource AccentRim}" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="18" Margin="-1" BorderThickness="1.5" BorderBrush="{StaticResource AccentBrush}" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="17" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="17"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -206,6 +207,26 @@
       <Trigger Property="IsEnabled" Value="False">
        <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+        <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Pill"/>
+       </MultiDataTrigger.Conditions>
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Bevel" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="BottomCaustic" Property="Visibility" Value="Collapsed"/>
+      </MultiDataTrigger>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+        <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Inline"/>
+       </MultiDataTrigger.Conditions>
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Bevel" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="BottomCaustic" Property="Visibility" Value="Collapsed"/>
+      </MultiDataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -253,6 +274,7 @@
       <Border x:Name="Hover" CornerRadius="19" Background="#12000000" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="21" Margin="-2" BorderThickness="1.5" BorderBrush="#99FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="19" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="19" Strength="0.56"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -319,6 +341,7 @@
       <Border x:Name="Hover" CornerRadius="20" Background="#24FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="21" Margin="-1" BorderThickness="1.5" BorderBrush="{StaticResource AccentBrush}" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="20" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="20"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -336,6 +359,16 @@
       <Trigger Property="IsEnabled" Value="False">
        <Setter Property="Opacity" Value="0.55"/>
       </Trigger>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+        <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Inline"/>
+       </MultiDataTrigger.Conditions>
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Highlight" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="BottomCaustic" Property="Visibility" Value="Collapsed"/>
+      </MultiDataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -371,6 +404,7 @@
       <Border x:Name="Hover" CornerRadius="19" Background="#30FFFFFF" BorderBrush="{StaticResource AccentRim}" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="20" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="19" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="19"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -430,6 +464,7 @@
       </Border>
       <Border x:Name="Hover" CornerRadius="15" Background="#16FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="16" Margin="-1" BorderThickness="1.3" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="15" Strength="0.46"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -460,24 +495,31 @@
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
-  <Setter Property="FontSize" Value="12.5"/>
-  <Setter Property="Padding" Value="12,9"/>
+  <Setter Property="FontSize" Value="12"/>
+  <Setter Property="Padding" Value="11,9"/>
   <Setter Property="HorizontalContentAlignment" Value="Left"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="TabFace" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
-      <Grid>
-       <Border x:Name="Indicator" Width="2" Height="14" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
-       <ContentPresenter x:Name="ContentHost" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-      </Grid>
-     </Border>
+     <Grid>
+      <Border x:Name="TabFace" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+       <Grid>
+        <Border x:Name="Indicator" Width="2" Height="14" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+        <ContentPresenter x:Name="ContentHost" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+       </Grid>
+      </Border>
+      <Border x:Name="FocusRing" CornerRadius="12" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="11"/>
+     </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="TabFace" Property="Background" Value="#10FFFFFF"/>
+       <Setter TargetName="TabFace" Property="Background" Value="#12FFFFFF"/>
        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -486,7 +528,7 @@
  </Style>
 
  <Style x:Key="ActiveSettingsTabButton" TargetType="Button" BasedOn="{StaticResource SettingsTabButton}">
-  <Setter Property="Background" Value="#1AFFFFFF"/>
+  <Setter Property="Background" Value="#1EFFFFFF"/>
   <Setter Property="BorderBrush" Value="#34FFFFFF"/>
   <Setter Property="Foreground" Value="#FFFFFF"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
@@ -494,13 +536,22 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
-      <Grid>
-       <Border Width="2.5" Height="15" CornerRadius="1.25" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-       <ContentPresenter Margin="11,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-      </Grid>
-     </Border>
+     <Grid>
+      <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+       <Grid>
+        <Border Width="2.5" Height="15" CornerRadius="1.25" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+        <ContentPresenter Margin="9,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+       </Grid>
+      </Border>
+      <Border x:Name="FocusRing" CornerRadius="12" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="11"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
   </Setter>
@@ -532,7 +583,7 @@
            </Style>
           </StackPanel.Resources>
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          <TextBlock Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource BodyStrongFont}" FontSize="9"
+          <TextBlock x:Name="ActionLabel" Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource BodyStrongFont}" FontSize="9"
                      FontWeight="SemiBold" Foreground="#4A4E58" HorizontalAlignment="Center" Margin="0,1,0,0"/>
          </StackPanel>
         </Grid>
@@ -540,6 +591,7 @@
       </Border>
       <Border x:Name="FocusRing" CornerRadius="44" Margin="-2" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="42" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="41" Strength="0.43" Margin="1.5"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -554,6 +606,12 @@
        <Setter TargetName="OuterHalo" Property="BorderBrush" Value="#24FFFFFF"/>
        <Setter Property="Foreground" Value="#262930"/>
       </Trigger>
+      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+       <Setter TargetName="OuterHalo" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Keycap" Property="Background" Value="Transparent"/>
+       <Setter TargetName="ActionLabel" Property="Foreground" Value="#CCFFFFFF"/>
+       <Setter Property="Foreground" Value="#EEFFFFFF"/>
+      </DataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -577,8 +635,8 @@
       <Border x:Name="OuterFace" CornerRadius="32" Background="{StaticResource ButtonFace}"
               BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
        <Grid>
-        <Border CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-        <Border CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
+        <Border x:Name="ArmTopLip" CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
+        <Border x:Name="ArmBottomLip" CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
         <Border x:Name="Hover" CornerRadius="32" Background="#1AFFFFFF" Opacity="0" IsHitTestVisible="False"/>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
          <Border Width="22" Height="22" CornerRadius="11" BorderBrush="#72FFFFFF" BorderThickness="1.3" Background="#10FFFFFF">
@@ -593,6 +651,7 @@
       </Border>
       <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="32"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="Tag" Value="Armed">
@@ -614,6 +673,12 @@
       <Trigger Property="IsEnabled" Value="False">
        <Setter Property="Opacity" Value="0.45"/>
       </Trigger>
+      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+       <Setter TargetName="OuterFace" Property="Background" Value="Transparent"/>
+       <Setter TargetName="OuterFace" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="ArmTopLip" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="ArmBottomLip" Property="Visibility" Value="Collapsed"/>
+      </DataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -640,11 +705,12 @@
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="32">
        <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
-      <Border CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-      <Border CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="UpperLip" CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="LowerLip" CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="32" Background="#22FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="32"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -658,6 +724,12 @@
        <Setter TargetName="IconHost" Property="Opacity" Value="0.45"/>
        <Setter TargetName="Face" Property="BorderBrush" Value="#2EFFFFFF"/>
       </Trigger>
+      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="UpperLip" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="LowerLip" Property="Visibility" Value="Collapsed"/>
+      </DataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -687,6 +759,7 @@
       </Border>
       <Border x:Name="Hover" CornerRadius="24" Background="#16000000" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="24" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="24"/>
      </Grid>
      <ControlTemplate.Triggers>
       <DataTrigger Binding="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Value="Duraklat">
@@ -758,6 +831,7 @@
       <Border CornerRadius="15" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
       <Border CornerRadius="15" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="HoverOverlay" CornerRadius="16" Background="#12FFFFFF" BorderBrush="#99FFFFFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
+      <local:FoldEdge Radius="16" Strength="0.53"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -823,9 +897,12 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Face" CornerRadius="8" Background="{TemplateBinding Background}">
-      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-     </Border>
+     <Grid>
+      <Border x:Name="Face" CornerRadius="8" Background="{TemplateBinding Background}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <local:FoldEdge Radius="8"/>
+     </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter TargetName="Face" Property="Background" Value="#20FFFFFF"/>
@@ -844,9 +921,12 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Face" CornerRadius="8" Background="{TemplateBinding Background}">
-      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-     </Border>
+     <Grid>
+      <Border x:Name="Face" CornerRadius="8" Background="{TemplateBinding Background}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <local:FoldEdge Radius="8"/>
+     </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter TargetName="Face" Property="Background" Value="#CCF04444"/>
@@ -881,6 +961,7 @@
               BorderThickness="1" BorderBrush="{StaticResource SwitchRimBrush}" Background="{StaticResource SwitchOffBrush}" VerticalAlignment="Center">
        <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3" Fill="#BAABBACD" Stroke="{StaticResource GlassRim}" StrokeThickness="1"/>
       </Border>
+      <local:FoldEdge Radius="11" Strength="0.62" Grid.Column="1" Width="40" Height="22" Margin="10,0,0,0" VerticalAlignment="Center"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
@@ -933,6 +1014,7 @@
        </Canvas>
       </Border>
       <ContentPresenter Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+      <local:FoldEdge Radius="6" Strength="0.6" Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
@@ -998,17 +1080,20 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="AvatarRing" Width="30" Height="30" CornerRadius="15"
-             Background="{TemplateBinding Background}" BorderBrush="#66FFFFFF" BorderThickness="1.2"
-             RenderTransformOrigin="0.5,0.5">
-      <Border.RenderTransform>
-       <TransformGroup>
-        <ScaleTransform x:Name="AvatarScale" ScaleX="1" ScaleY="1"/>
-        <TranslateTransform x:Name="AvatarLift" Y="0"/>
-       </TransformGroup>
-      </Border.RenderTransform>
-      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-     </Border>
+     <Grid>
+      <Border x:Name="AvatarRing" Width="30" Height="30" CornerRadius="15"
+              Background="{TemplateBinding Background}" BorderBrush="#66FFFFFF" BorderThickness="1.2"
+              RenderTransformOrigin="0.5,0.5">
+       <Border.RenderTransform>
+        <TransformGroup>
+         <ScaleTransform x:Name="AvatarScale" ScaleX="1" ScaleY="1"/>
+         <TranslateTransform x:Name="AvatarLift" Y="0"/>
+        </TransformGroup>
+       </Border.RenderTransform>
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <local:FoldEdge Radius="15" Width="30" Height="30"/>
+     </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter Property="Panel.ZIndex" Value="10"/>
@@ -1054,36 +1139,39 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="TextBox">
-     <Border x:Name="BoxBorder" CornerRadius="11" Background="{TemplateBinding Background}"
-             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-      <Grid>
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="Auto"/>
-       </Grid.ColumnDefinitions>
-       <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-       <TextBlock x:Name="Watermark" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                  Foreground="{StaticResource MutedBrush}" Margin="{TemplateBinding Padding}"
-                  VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
-       <Button x:Name="PART_ClearButton" Grid.Column="1" Width="20" Height="20" Margin="0,0,7,0"
-               Focusable="False" Cursor="Hand" Visibility="Collapsed"
-               local:MotionCraft.ClearTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-               ToolTip="Clear" AutomationProperties.Name="Clear text">
-        <Button.Template>
-         <ControlTemplate TargetType="Button">
-          <Border x:Name="ClearBg" CornerRadius="10" Background="#22FFFFFF">
-           <TextBlock Text="&#xD7;" FontSize="12" Foreground="#D4D4D8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
-          </Border>
-          <ControlTemplate.Triggers>
-           <Trigger Property="IsMouseOver" Value="True">
-            <Setter TargetName="ClearBg" Property="Background" Value="#44FFFFFF"/>
-           </Trigger>
-          </ControlTemplate.Triggers>
-         </ControlTemplate>
-        </Button.Template>
-       </Button>
-      </Grid>
-     </Border>
+     <Grid>
+      <Border x:Name="BoxBorder" CornerRadius="11" Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+       <Grid>
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*"/>
+         <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Watermark" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                   Foreground="{StaticResource MutedBrush}" Margin="{TemplateBinding Padding}"
+                   VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
+        <Button x:Name="PART_ClearButton" Grid.Column="1" Width="20" Height="20" Margin="0,0,7,0"
+                Focusable="False" Cursor="Hand" Visibility="Collapsed"
+                local:MotionCraft.ClearTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                ToolTip="Clear" AutomationProperties.Name="Clear text">
+         <Button.Template>
+          <ControlTemplate TargetType="Button">
+           <Border x:Name="ClearBg" CornerRadius="10" Background="#22FFFFFF">
+            <TextBlock Text="&#xD7;" FontSize="12" Foreground="#D4D4D8" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+           </Border>
+           <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+             <Setter TargetName="ClearBg" Property="Background" Value="#44FFFFFF"/>
+            </Trigger>
+           </ControlTemplate.Triggers>
+          </ControlTemplate>
+         </Button.Template>
+        </Button>
+       </Grid>
+      </Border>
+      <local:FoldEdge x:Name="BoxFold" Radius="11"/>
+     </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="Text" Value="">
        <Setter TargetName="Watermark" Property="Visibility" Value="Visible"/>
@@ -1107,6 +1195,11 @@
       <Trigger Property="Text" Value="">
        <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Collapsed"/>
       </Trigger>
+      <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Recessed">
+       <Setter TargetName="BoxBorder" Property="Background" Value="#38060A14"/>
+       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#24FFFFFF"/>
+       <Setter TargetName="BoxFold" Property="Opacity" Value="0.25"/>
+      </DataTrigger>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#66FFFFFF"/>
       </Trigger>
@@ -1138,10 +1231,13 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="PasswordBox">
-     <Border x:Name="BoxBorder" CornerRadius="11" Background="{TemplateBinding Background}"
-             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-      <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-     </Border>
+     <Grid>
+      <Border x:Name="BoxBorder" CornerRadius="11" Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+       <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+      </Border>
+      <local:FoldEdge Radius="11"/>
+     </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#66FFFFFF"/>
@@ -1174,6 +1270,7 @@
    <Setter.Value>
     <ControlTemplate TargetType="ComboBox">
      <Grid>
+       <local:FoldEdge x:Name="ComboFold" Radius="11" Strength="0.72" Panel.ZIndex="1"/>
       <ToggleButton x:Name="DropDownToggle" Style="{x:Null}" OverridesDefaultStyle="True" Focusable="False"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
@@ -1191,6 +1288,10 @@
           </ContentControl>
          </Border>
          <ControlTemplate.Triggers>
+          <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="Recessed">
+           <Setter TargetName="ComboBorder" Property="Background" Value="#38060A14"/>
+           <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#24FFFFFF"/>
+          </DataTrigger>
           <Trigger Property="IsMouseOver" Value="True">
            <Setter TargetName="ComboBorder" Property="Background" Value="#D612141A"/>
            <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#72FFFFFF"/>
@@ -1236,6 +1337,9 @@
       </Popup>
      </Grid>
      <ControlTemplate.Triggers>
+      <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Recessed">
+       <Setter TargetName="ComboFold" Property="Opacity" Value="0.25"/>
+      </DataTrigger>
       <Trigger Property="SelectedIndex" Value="-1">
        <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
       </Trigger>
@@ -1305,6 +1409,7 @@
   <Setter Property="VerticalAlignment" Value="Center"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="MinHeight" Value="26"/>
+  <Setter Property="local:LiquidGlassSliderDecorator.EnableLiquidLens" Value="True"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Slider">
@@ -1351,6 +1456,7 @@
              </Border.Background>
              <Border CornerRadius="6" Margin="1" BorderThickness="0,1,0,0" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"/>
             </Border>
+            <local:FoldEdge Radius="7"/>
            </Grid>
            <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -1605,6 +1711,7 @@
       <Border x:Name="Hover" CornerRadius="17" Background="#18FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="18" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <local:FoldEdge Radius="17"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">

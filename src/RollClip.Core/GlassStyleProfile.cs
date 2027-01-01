@@ -5,7 +5,8 @@ public enum GlassStyleProfile
     Default = 0,
     Frosted = 1,
     Crystal = 2,
-    Lite = 3
+    Lite = 3,
+    AppleLiquidGlass = 4
 }
 
 /// <summary>
@@ -67,6 +68,15 @@ public readonly record struct GlassProfileMetrics(
                 RimMultiplier: 0.85,
                 BodyDimMultiplier: 1.32,
                 EnableOpticalPipeline: false,
+                SolidSurface: false),
+            GlassStyleProfile.AppleLiquidGlass => new GlassProfileMetrics(
+                BlurMultiplier: 0.35,
+                RefractionMultiplier: 1.55,
+                DispersionMultiplier: 1.25,
+                DepthEffect: 0.60,
+                RimMultiplier: 1.30,
+                BodyDimMultiplier: 0.46,
+                EnableOpticalPipeline: true,
                 SolidSurface: false),
             _ => new GlassProfileMetrics(
                 BlurMultiplier: 0.48,
@@ -192,6 +202,24 @@ public readonly record struct DesktopGlassProfile(
                 PatternOpacity: 0.0,
                 PerimeterRimOpacity: 0.88,
                 FallbackLayerOpacity: 0.34),
+
+            GlassStyleProfile.AppleLiquidGlass => new DesktopGlassProfile(
+                EnableLiveDesktopGlass: false,
+                ReducedTransparency: false,
+                RefractionStrength: 0.0,
+                LensDisplacement: 0.0,
+                RefractionWidth: 0.0,
+                BlurRadius: 0.0,
+                ChromaticAberration: 0.0,
+                Brightness: 0.98,
+                EdgeHighlight: 0.38,
+                Saturation: 1.18,
+                TintRgb: 0xEEF6FF,
+                TintStrength: 0.0,
+                VeilOpacity: 0.14,
+                PatternOpacity: 0.0,
+                PerimeterRimOpacity: 0.98,
+                FallbackLayerOpacity: 1.0),
 
             _ => new DesktopGlassProfile(
                 EnableLiveDesktopGlass: true,

@@ -78,7 +78,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        if (_captureSmoke)
+        InitializeHomeGlass();
+        if (_captureSmoke || (_homeBench && Environment.GetEnvironmentVariable("ROLLCLIP_OPAQUE")=="1"))
         {
             AllowsTransparency = false;
             Background = new SolidColorBrush(Color.FromRgb(5, 5, 7));
@@ -96,7 +97,7 @@ public partial class MainWindow : Window
             UpdateInterfaceMotion();
         };
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
-        if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo", var marker])
+        if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo" or "--glass-bench", var marker])
         {
             _smokeMarker = marker;
             _root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(marker))!, "rollclip-smoke-" + Guid.NewGuid().ToString("N"));
@@ -104,6 +105,7 @@ public partial class MainWindow : Window
             ContentRendered += _captureSmoke ? OnSmokeCaptureRendered
                 : _materialSmoke ? OnMaterialSmokeRendered
                 : _motionDemo ? OnMotionDemoRendered
+                : _glassBench ? OnGlassBenchRendered
                 : OnSmokeRendered;
         }
         _bufferTimer.Tick += (_, _) => { TickKills(); RefreshCaptureStatus(); };
@@ -117,13 +119,14 @@ public partial class MainWindow : Window
 
     private readonly bool _captureSmoke = Environment.GetCommandLineArgs().Contains("--capture-smoke");
     private readonly bool _motionDemo = Environment.GetCommandLineArgs().Contains("--motion-demo");
+    private readonly bool _glassBench = Environment.GetCommandLineArgs().Contains("--glass-bench");
     private string _materialView = "home";
     private TimeSpan _materialPosition;
     private bool _movieReady;
     private bool _movieFailed;
     private bool _moviePlaying;
-    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke || _motionDemo) && !_captureBusy && !_armed
-        && (_materialSmoke || _motionDemo || (IsVisible && IsActive && WindowState != WindowState.Minimized
+    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke || _motionDemo || _glassBench) && !_captureBusy && !_armed
+        && (_materialSmoke || _motionDemo || _glassBench || (IsVisible && IsActive && WindowState != WindowState.Minimized
         && SystemParameters.ClientAreaAnimation && RenderCapability.Tier != 0));
 
     private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs args) =>
@@ -163,7 +166,7 @@ public partial class MainWindow : Window
             _moviePlaying = true;
         }
 
-        if (!HomeGlow.HasAnimatedProperties)
+        if (!_homeActive && !HomeGlow.HasAnimatedProperties)
         {
             var pulse = new DoubleAnimation(.55, .85, TimeSpan.FromSeconds(2.4))
                 { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
@@ -185,6 +188,7 @@ public partial class MainWindow : Window
         if (_moviePlaying) { ChromeMovie.Pause(); _moviePlaying = false; }
         HomeGlow.BeginAnimation(OpacityProperty, null);
         ClearPanelAnimations();
+        if (BackdropStage.RenderTransform == _glassZoom) TrackGlassTransition(0);
     }
 
     private void Chrome_Opened(object sender, RoutedEventArgs args)
@@ -276,10 +280,12 @@ public partial class MainWindow : Window
         SettingsPanel.Visibility = target == SettingsPanel ? Visibility.Visible : Visibility.Collapsed;
         LibraryPanel.Visibility = target == LibraryPanel ? Visibility.Visible : Visibility.Collapsed;
         TitleBarLogo.Visibility = Visibility.Visible;
+        if (_homeActive || _settings.GlassStyle==GlassStyleProfile.AppleLiquidGlass) SyncDesktopGlass();
         HomeNav.Style = (Style)FindResource(target == HomePanel ? "ActiveNavButton" : "NavButton");
         LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "ActiveNavButton" : "NavButton");
         SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "ActiveNavButton" : "NavButton");
         SyncActiveNavThumb(animate: true);
+        _appleNavController?.NotifyTabSelected(target == SettingsPanel ? 2 : target == LibraryPanel ? 1 : 0, animate: CanAnimateInterface && _settings.SmoothTransitions);
         if (target == HomePanel)
             CenterReplayLength();
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
@@ -291,11 +297,35 @@ public partial class MainWindow : Window
         MotionCraft.Springs.AnimateOpacity(target, "PanelFade", target.Opacity, 1.0, GlassMotion.SettleOpacity,
             value => target.Opacity = value);
         MotionCraft.Springs.Animate(target, "PanelSlide", slide.Y, 0.0, GlassMotion.Unfold,
-            value => slide.Y = value);
+            value =>
+            {
+                slide.Y = value;
+                QueueHome();
+                TrackGlassTransition(Math.Abs(value) / 8);
+            });
 
         // #13 Text reveal for active view heading
         var heading = target == SettingsPanel ? SettingsHeading : target == LibraryPanel ? LibraryHeading : HomeHeroTitle;
         MotionCraft.AnimateTextReveal(heading);
+    }
+
+    private readonly ScaleTransform _glassZoom = new();
+
+    private void TrackGlassTransition(double amount)
+    {
+        if (!AppleLiquidGlassSession.TryGet(BackdropStage, out var session) || session is null ||
+            session.RenderMode != AppleGlassRenderMode.Interactive || MotionCraft.CaptureActive ||
+            ChromeGlass.ActiveStyleProfile != GlassStyleProfile.AppleLiquidGlass) return;
+        // Move the actual backdrop and sample its inverse transform in the
+        // same tick. No per-frame CPU rasterization of the window.
+        _glassZoom.CenterX = BackdropStage.ActualWidth * 0.5;
+        _glassZoom.CenterY = BackdropStage.ActualHeight * 0.5;
+        _glassZoom.ScaleX = _glassZoom.ScaleY = 1 + 0.045 * Math.Clamp(amount, 0, 1);
+        BackdropStage.RenderTransform = amount > 0 ? _glassZoom : Transform.Identity;
+        if (session.BackdropMoving != (amount > 0))
+            session.SetBackdropMotion(amount > 0);
+        else
+            ChromeGlass.TrackStage(session);
     }
 
     private string MaterialPath => Path.Combine(AppContext.BaseDirectory, "Assets",
@@ -476,7 +506,9 @@ public partial class MainWindow : Window
     }
 
     private GlassStyleProfile SelectedGlassStyle =>
-        GlassStyleChoice.SelectedIndex is >= 0 and <= 3 ? (GlassStyleProfile)GlassStyleChoice.SelectedIndex : GlassStyleProfile.Default;
+        GlassStyleChoice.SelectedIndex is >= 0 and <= 4 && Enum.IsDefined((GlassStyleProfile)GlassStyleChoice.SelectedIndex)
+            ? (GlassStyleProfile)GlassStyleChoice.SelectedIndex
+            : GlassStyleProfile.Default;
 
     private void SyncGlassStyle()
         => SyncDesktopGlass();
@@ -1576,6 +1608,7 @@ public partial class MainWindow : Window
         ShortcutStatus.Text = "";
         if (_tray?.ContextMenuStrip is { Items.Count: > 0 } menu)
             menu.Items[0].Text = T("Çıkış", "Exit");
+        RefreshStageGlassAfterResourceChange();
         Dispatcher.InvokeAsync(() => SyncActiveNavThumb(animate: false), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 

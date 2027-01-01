@@ -5,6 +5,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
+using LiquidGlass.Skia;
+using LiquidGlass.Wpf;
 using RollClip.Core;
 
 namespace RollClip.App;
@@ -87,7 +89,25 @@ public sealed class ChromeGlass : ContentControl
             else
                 LiveInstances.RemoveAt(i);
         }
+
+        LiquidGlassMergeHost.SyncAll();
+        FoldEdge.RefreshAll();
     }
+
+    internal static void ForceAppleGlassRedrawAll()
+    {
+        for (var i = LiveInstances.Count - 1; i >= 0; i--)
+        {
+            if (LiveInstances[i].TryGetTarget(out var instance))
+                instance.ForceAppleGlassRedraw();
+            else
+                LiveInstances.RemoveAt(i);
+        }
+
+        LiquidGlassMergeHost.ForceRedrawAll();
+    }
+
+    private const double ApplePadDip = 6.0;
 
     private Grid? _material;
     private VisualBrush? _backdropBrush;
@@ -101,6 +121,41 @@ public sealed class ChromeGlass : ContentControl
     private bool _isHovered;
     private bool _isPressed;
     private double _glowOpacity;
+
+    // LiquidGlass.Wpf (SkiaSharp SkSL) state — null/inactive in legacy styles.
+    private bool _externalMaterialSuppressed;
+    private bool _applePipelineActive;
+    private AppleLiquidGlassSession? _appleSession;
+    private GlassBitmap? _appleBitmap;
+    private bool _restingBitmapValid;
+    private Image? _appleImage;
+    private int _appleBitmapW;
+    private int _appleBitmapH;
+    private CalmInteraction? _calmInteraction;
+    private readonly Stopwatch _appleClock = Stopwatch.StartNew();
+    private bool _appleRenderingSubscribed;
+    private TimeSpan _appleLastRenderTime = TimeSpan.MinValue;
+    private float _appleLightX = AppleLiquidGlassSpec.RestLightX;
+    private float _appleLightY = AppleLiquidGlassSpec.RestLightY;
+    private Point _applePressStart;
+    // The session holds weak references to delegates, not to their targets.
+    // Keep callbacks alive as long as this control is using the session.
+    private Action? _backdropChanged;
+    private Action<AppleGlassRenderMode>? _modeChanged;
+
+    internal void SetExternalMaterialSuppressed(bool suppressed)
+    {
+        if (_externalMaterialSuppressed == suppressed)
+            return;
+        _externalMaterialSuppressed = suppressed;
+        UpdateMaterial();
+    }
+
+    internal void ForceAppleGlassRedraw()
+    {
+        if (_applePipelineActive && !_externalMaterialSuppressed)
+            RenderAppleGlass(force: true);
+    }
 
     public ChromeGlass()
     {
@@ -122,6 +177,11 @@ public sealed class ChromeGlass : ContentControl
             }
             UpdateBackdropViewbox(force: true);
             UpdateLensOptics();
+            if (_applePipelineActive)
+            {
+                RebuildCalmInteractionGeometry();
+                RenderAppleGlass(force: true);
+            }
         };
         Unloaded += (_, _) =>
         {
@@ -131,7 +191,9 @@ public sealed class ChromeGlass : ContentControl
                 _layoutSubscribed = false;
             }
             _backdropSettleTimer?.Stop();
+            StopAppleRenderingLoop();
             _isHovered = false;
+            ReleaseFold();
             _isPressed = false;
             MotionCraft.Springs.Cancel(this, "PressGlow");
             ApplyPressGlowOpacity(0.0);
@@ -141,6 +203,11 @@ public sealed class ChromeGlass : ContentControl
             UpdateClip();
             UpdateBackdropViewbox(force: true);
             UpdateLensOptics();
+            if (_applePipelineActive)
+            {
+                RebuildCalmInteractionGeometry();
+                RenderAppleGlass(force: true);
+            }
         };
         IsVisibleChanged += (_, _) =>
         {
@@ -148,11 +215,18 @@ public sealed class ChromeGlass : ContentControl
             {
                 UpdateBackdropViewbox(force: true);
                 UpdateLensOptics();
+                if (_applePipelineActive)
+                {
+                    RebuildCalmInteractionGeometry();
+                    RenderAppleGlass(force: true);
+                }
             }
             else
             {
                 _backdropSettleTimer?.Stop();
+                StopAppleRenderingLoop();
                 _isHovered = false;
+                ReleaseFold();
                 _isPressed = false;
                 MotionCraft.Springs.Cancel(this, "PressGlow");
                 ApplyPressGlowOpacity(0.0);
@@ -169,6 +243,14 @@ public sealed class ChromeGlass : ContentControl
 
     private void OnLayoutUpdated(object? sender, EventArgs args)
     {
+        if (_applePipelineActive && IsVisible && IsArrangeValid &&
+            _appleSession?.RenderMode == AppleGlassRenderMode.Interactive &&
+            _appleImage?.Effect is LiquidGlassEffect { Raw: not null } &&
+            FindCommonVisualAncestor(_appleSession.Backdrop) is not null)
+        {
+            BindRestingFold(new Rect(RenderSize));
+            return;
+        }
         if (_backdropBrush is null || !IsVisible)
             return;
 
@@ -206,25 +288,121 @@ public sealed class ChromeGlass : ContentControl
         return timer;
     }
 
+    internal bool HasRestingFold =>
+        _appleImage?.Effect is LiquidGlassEffect { DepthEffect: 1.0 } shell &&
+        _appleSession is not null && shell.MatchesStage(_appleSession);
+
+    private void ReleaseFold()
+    {
+        if (_appleImage?.Effect is LiquidGlassEffect shell)
+        {
+            shell.DepthEffect = 0;
+            shell.Raw = null;
+        }
+    }
+
+    // The fully formed fold is the material's resting state. Pointer events
+    // still animate highlights and deformation, never the refraction strength.
+    internal static void TrackStage(AppleLiquidGlassSession session)
+    {
+        foreach (var weak in LiveInstances)
+        {
+            if (!weak.TryGetTarget(out var face) || face._appleSession != session ||
+                !face.IsVisible || !face.IsArrangeValid ||
+                face._appleImage?.Effect is not LiquidGlassEffect { Raw: not null } shell ||
+                face.FindCommonVisualAncestor(session.Backdrop) is null) continue;
+            var local = new Rect(face.RenderSize);
+            local.Inflate(ApplePadDip, ApplePadDip);
+            shell.MapStage(face.TransformToVisual(session.Backdrop).TransformBounds(local),
+                session);
+        }
+        FoldEdge.RefreshSession(session);
+    }
+
+    private void BindRestingFold(Rect box)
+    {
+        if (_appleImage?.Effect is not LiquidGlassEffect shell)
+            return;
+        if (_appleSession?.RenderMode != AppleGlassRenderMode.Interactive ||
+            MotionCraft.CaptureActive)
+        {
+            ReleaseFold();
+            return;
+        }
+
+        var local = new Rect(box.Size);
+        local.Inflate(ApplePadDip, ApplePadDip);
+        var stage = _appleSession.Backdrop;
+        shell.MapStage(TransformToVisual(stage).TransformBounds(local), _appleSession);
+        shell.DepthEffect = 1.0;
+    }
+
     private void OnPointerEnter(object sender, MouseEventArgs e)
     {
         _isHovered = true;
-        UpdatePressGlowPosition(e.GetPosition(this));
+        var pos = e.GetPosition(this);
+        UpdatePressGlowPosition(pos);
         AnimatePressGlow(target: _isPressed ? 0.92 : 0.46, entering: true);
+        if (_applePipelineActive && _appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
+        {
+            UpdateAppleLightFromPointer(pos, influence: 0.72);
+            if (_appleImage?.Effect is LiquidGlassEffect shell)
+                shell.OpticsParams = new Point(_appleLightX, _appleLightY);
+            else
+                RenderAppleGlass(force: true);
+        }
     }
 
     private void OnPointerMove(object sender, MouseEventArgs e)
     {
         if (MotionCraft.CaptureActive || (!_isHovered && !_isPressed))
             return;
-        UpdatePressGlowPosition(e.GetPosition(this));
+        var pos = e.GetPosition(this);
+        UpdatePressGlowPosition(pos);
+
+        if (_applePipelineActive && _appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
+        {
+            var prevLx = _appleLightX;
+            var prevLy = _appleLightY;
+            UpdateAppleLightFromPointer(pos, influence: _isPressed ? 1.0 : 0.72);
+            if (_isPressed && _calmInteraction is not null && e.LeftButton == MouseButtonState.Pressed)
+            {
+                _calmInteraction.Press(_appleClock.Elapsed.TotalSeconds, pos.X - _applePressStart.X, pos.Y - _applePressStart.Y);
+                EnsureAppleRenderingLoop();
+            }
+            else if (_appleImage?.Effect is LiquidGlassEffect shell)
+            {
+                // Pointer motion changes a shader constant, not the Skia bitmap.
+                shell.OpticsParams = new Point(_appleLightX, _appleLightY);
+            }
+            else if (Math.Abs(_appleLightX - prevLx) >= 0.04f || Math.Abs(_appleLightY - prevLy) >= 0.04f)
+            {
+                RenderAppleGlass(force: true);
+            }
+        }
     }
 
     private void OnPointerDown(object sender, MouseButtonEventArgs e)
     {
         _isPressed = true;
-        UpdatePressGlowPosition(e.GetPosition(this));
+        var pos = e.GetPosition(this);
+        _applePressStart = pos;
+        UpdatePressGlowPosition(pos);
         AnimatePressGlow(target: 0.92, entering: true);
+
+        if (_applePipelineActive && _appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
+        {
+            UpdateAppleLightFromPointer(pos, influence: 1.0);
+            if (_calmInteraction is not null)
+            {
+                _calmInteraction.Press(_appleClock.Elapsed.TotalSeconds, 0, 0);
+                EnsureAppleRenderingLoop();
+            }
+            else
+            {
+                RenderAppleGlass(force: true);
+            }
+        }
     }
 
     private void OnPointerUp(object sender, MouseButtonEventArgs e)
@@ -233,6 +411,12 @@ public sealed class ChromeGlass : ContentControl
             return;
         _isPressed = false;
         AnimatePressGlow(target: _isHovered ? 0.46 : 0.0, entering: false);
+
+        if (_applePipelineActive && _calmInteraction is not null && _appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
+        {
+            _calmInteraction.Release(_appleClock.Elapsed.TotalSeconds);
+            EnsureAppleRenderingLoop();
+        }
     }
 
     private void OnPointerCancel(object sender, MouseEventArgs e)
@@ -241,6 +425,13 @@ public sealed class ChromeGlass : ContentControl
             return;
         _isPressed = false;
         AnimatePressGlow(target: _isHovered ? 0.46 : 0.0, entering: false);
+
+        if (_applePipelineActive && _calmInteraction is not null)
+        {
+            _calmInteraction.Release(_appleClock.Elapsed.TotalSeconds);
+            if (_appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
+                EnsureAppleRenderingLoop();
+        }
     }
 
     private void OnPointerLeave(object sender, MouseEventArgs e)
@@ -248,6 +439,21 @@ public sealed class ChromeGlass : ContentControl
         _isHovered = false;
         _isPressed = false;
         AnimatePressGlow(target: 0.0, entering: false);
+
+        if (_applePipelineActive)
+        {
+            _appleLightX = AppleLiquidGlassSpec.RestLightX;
+            _appleLightY = AppleLiquidGlassSpec.RestLightY;
+            if (_calmInteraction is not null && _appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
+            {
+                _calmInteraction.Release(_appleClock.Elapsed.TotalSeconds);
+                EnsureAppleRenderingLoop();
+            }
+            else
+            {
+                RenderAppleGlass(force: true);
+            }
+        }
     }
 
     private void UpdatePressGlowPosition(Point position)
@@ -320,6 +526,11 @@ public sealed class ChromeGlass : ContentControl
     {
         if (_material is null)
             return;
+        if (_applePipelineActive)
+        {
+            _material.Clip = null;
+            return;
+        }
         var width = RenderSize.Width;
         var height = RenderSize.Height;
         if (width <= 0 || height <= 0)
@@ -406,11 +617,138 @@ public sealed class ChromeGlass : ContentControl
         _pressGlowBrush = null;
         _lastBackdropRect = Rect.Empty;
         _backdropSettleTimer?.Stop();
+        StopAppleRenderingLoop();
+        _applePipelineActive = false;
+        ReleaseFold();
+        _appleImage = null;
+        _appleBitmap = null;
+        _appleBitmapW = 0;
+        _appleBitmapH = 0;
         UpdateClip();
 
         var metrics = ActiveMetrics;
         var corner = new CornerRadius(Radius);
         var innerCorner = new CornerRadius(Math.Max(0, Radius - 1.5));
+
+        if (_externalMaterialSuppressed)
+            return;
+
+        // Apple Liquid Glass path (shayann07/liquidglass — LiquidGlass.Wpf SkiaSharp SkSL).
+        // Renders iOS 26/27 measured refraction, dispersion, Oklab specular bevel, and adaptive tint
+        // via a shared window backdrop snapshot. Active only when not in ReduceTransparency.
+        if (ActiveStyleProfile == GlassStyleProfile.AppleLiquidGlass &&
+            !ReduceTransparency &&
+            BackdropTarget is FrameworkElement appleBackdrop)
+        {
+            var session = AppleLiquidGlassSession.GetOrCreate(appleBackdrop);
+            if (_appleSession != session)
+            {
+                _appleSession = session;
+                _backdropChanged = () =>
+                {
+                    _restingBitmapValid = false;
+                    if (_applePipelineActive && !_externalMaterialSuppressed)
+                        RenderAppleGlass(force: true);
+                };
+                _modeChanged = mode =>
+                {
+                    if (mode != AppleGlassRenderMode.Interactive)
+                    {
+                        StopAppleRenderingLoop();
+                        ReleaseFold();
+                    }
+                    if (mode == AppleGlassRenderMode.Stopped)
+                    {
+                        _appleBitmap = null;
+                        _appleBitmapW = 0;
+                        _appleBitmapH = 0;
+                        if (_appleImage is not null)
+                            _appleImage.Source = null;
+                    }
+                    else if (_applePipelineActive && !_externalMaterialSuppressed)
+                    {
+                        RenderAppleGlass(force: true);
+                    }
+                };
+                session.RegisterInvalidationListener(_backdropChanged);
+                session.RegisterModeListener(_modeChanged);
+            }
+
+            _applePipelineActive = true;
+            _material.Clip = null; // Allow small outer contour / press swell pad around bounds.
+
+            _appleImage = new Image
+            {
+                Stretch = Stretch.Fill,
+                IsHitTestVisible = false,
+                SnapsToDevicePixels = false
+            };
+            if (!ReduceTransparency && !SystemParameters.HighContrast)
+                _appleImage.Effect = LiquidGlassEffect.TryCreateShell();
+            RenderOptions.SetBitmapScalingMode(_appleImage, BitmapScalingMode.HighQuality);
+            _material.Children.Add(new ZeroSizeOverlayHost(ApplePadDip, ApplePadDip, _appleImage));
+
+            // Subtle pointer-tracking radial press illumination (lingers softly on release).
+            _pressGlowBrush = new RadialGradientBrush
+            {
+                MappingMode = BrushMappingMode.RelativeToBoundingBox,
+                Center = new Point(0.5, 0.5),
+                GradientOrigin = new Point(0.5, 0.5),
+                RadiusX = 0.58,
+                RadiusY = 0.78,
+                GradientStops =
+                {
+                    new GradientStop(Color.FromArgb(0x3A, 255, 255, 255), 0.0),
+                    new GradientStop(Color.FromArgb(0x16, 226, 242, 255), 0.48),
+                    new GradientStop(Color.FromArgb(0x00, 255, 255, 255), 1.0)
+                }
+            };
+            _pressGlowBorder = new Border
+            {
+                CornerRadius = corner,
+                Background = _pressGlowBrush,
+                Opacity = _glowOpacity,
+                Visibility = _glowOpacity > 0.001 ? Visibility.Visible : Visibility.Collapsed,
+                IsHitTestVisible = false
+            };
+            _material.Children.Add(_pressGlowBorder);
+
+            // The measured material already supplies tint and bevel. Avoid
+            // painting a diagonal reflection across long horizontal surfaces.
+            // Delicate outer hairline rim to sharpen SkSL Oklab bevel definition on dark themes.
+            var hairlineRim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+            hairlineRim.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0x68 : (byte)0x42, 255, 255, 255), 0));
+            hairlineRim.GradientStops.Add(new GradientStop(Color.FromArgb(0x14, 255, 255, 255), 0.5));
+            hairlineRim.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0x48 : (byte)0x2C, 226, 242, 255), 1));
+            hairlineRim.Freeze();
+            _material.Children.Add(new Border
+            {
+                CornerRadius = corner,
+                BorderBrush = hairlineRim,
+                BorderThickness = new Thickness(0.65),
+                Margin = new Thickness(0.35),
+                IsHitTestVisible = false
+            });
+
+            // Delicate top specular hairline to complement SkSL Oklab bevel lighting.
+            var subtleLip = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            subtleLip.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0));
+            subtleLip.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0xA8 : (byte)0x6E, 255, 255, 255), 0.5));
+            subtleLip.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
+            subtleLip.Freeze();
+            _material.Children.Add(new Border
+            {
+                CornerRadius = innerCorner,
+                BorderBrush = subtleLip,
+                BorderThickness = new Thickness(0, 0.9, 0, 0),
+                Margin = new Thickness(1.25),
+                IsHitTestVisible = false
+            });
+
+            RebuildCalmInteractionGeometry();
+            RenderAppleGlass(force: true);
+            return;
+        }
 
         // 0. Local optical refraction: clipped backdrop blur + lens shader.
         // Skipped when live window-level desktop glass is active (so panels float translucently over
@@ -673,5 +1011,151 @@ public sealed class ChromeGlass : ContentControl
 
         rim.Freeze();
         return rim;
+    }
+
+    private void UpdateAppleLightFromPointer(Point position, double influence)
+    {
+        if (ActualWidth <= 1 || ActualHeight <= 1)
+            return;
+        var nx = Math.Clamp((position.X / ActualWidth) * 2.0 - 1.0, -1.0, 1.0);
+        var ny = Math.Clamp((position.Y / ActualHeight) * 2.0 - 1.0, -1.0, 1.0);
+        var (lx, ly) = AppleLiquidGlassSpec.ComputeDynamicLightVector(nx, ny, influence);
+        _appleLightX = lx;
+        _appleLightY = ly;
+    }
+
+    private void RebuildCalmInteractionGeometry()
+    {
+        if (ActualWidth < 8 || ActualHeight < 8)
+            return;
+        var geometry = new CalmGeometry(ActualWidth, ActualHeight, Math.Min(Radius, Math.Min(ActualWidth, ActualHeight) * 0.5));
+        var reduced = !MotionCraft.CanAnimate;
+        if (_calmInteraction is null)
+            _calmInteraction = new CalmInteraction(geometry, new CalmOptions(PressScale: 1.028, PressGrowth: 2.0, ReducedMotion: reduced));
+        else
+            _calmInteraction.Resize(geometry, _appleClock.Elapsed.TotalSeconds);
+    }
+
+    private void EnsureAppleRenderingLoop()
+    {
+        if (_appleRenderingSubscribed || !_applePipelineActive || _appleSession?.RenderMode != AppleGlassRenderMode.Interactive)
+            return;
+        _appleLastRenderTime = TimeSpan.MinValue;
+        CompositionTarget.Rendering += OnAppleRendering;
+        _appleRenderingSubscribed = true;
+    }
+
+    private void StopAppleRenderingLoop()
+    {
+        if (!_appleRenderingSubscribed)
+            return;
+        CompositionTarget.Rendering -= OnAppleRendering;
+        _appleRenderingSubscribed = false;
+        _appleLastRenderTime = TimeSpan.MinValue;
+    }
+
+    private void OnAppleRendering(object? sender, EventArgs e)
+    {
+        if (!_applePipelineActive || _appleSession?.RenderMode != AppleGlassRenderMode.Interactive || _calmInteraction is null)
+        {
+            StopAppleRenderingLoop();
+            return;
+        }
+        if (e is RenderingEventArgs ra)
+        {
+            if (ra.RenderingTime == _appleLastRenderTime)
+                return;
+            _appleLastRenderTime = ra.RenderingTime;
+        }
+
+        var feedback = _calmInteraction.Sample(_appleClock.Elapsed.TotalSeconds);
+        RenderAppleGlass(force: true, feedbackOverride: feedback);
+        // A settled hold needs no frames. Move/up restart the interaction.
+        if (!feedback.Active)
+            StopAppleRenderingLoop();
+    }
+
+    private void RenderAppleGlass(bool force, GlassFeedback? feedbackOverride = null)
+    {
+        if (!_applePipelineActive || _externalMaterialSuppressed || _appleSession is null || _appleImage is null)
+            return;
+        if (_appleSession.RenderMode == AppleGlassRenderMode.Stopped)
+            return;
+        if (!IsVisible || ActualWidth < 4 || ActualHeight < 4)
+            return;
+        if (BackdropTarget is not FrameworkElement target ||
+            PresentationSource.FromVisual(this) is null ||
+            PresentationSource.FromVisual(target) is null ||
+            FindCommonVisualAncestor(target) is null)
+            return;
+
+        Point origin;
+        try
+        {
+            origin = TransformToVisual(target).Transform(new Point(0, 0));
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        var scale = AppleLiquidGlassSession.ResolveDpiScale(this);
+        var bmpW = Math.Max(4, (int)Math.Ceiling((ActualWidth + ApplePadDip * 2) * scale));
+        var bmpH = Math.Max(4, (int)Math.Ceiling((ActualHeight + ApplePadDip * 2) * scale));
+        if (_appleBitmap is null || _appleBitmapW != bmpW || _appleBitmapH != bmpH)
+        {
+            _restingBitmapValid = false;
+            _appleBitmap = new GlassBitmap(bmpW, bmpH, scale);
+            _appleImage.Source = _appleBitmap.Bitmap;
+            _appleBitmapW = bmpW;
+            _appleBitmapH = bmpH;
+        }
+
+        var bounds = new Rect(origin.X, origin.Y, ActualWidth, ActualHeight);
+        if (!force && !_lastBackdropRect.IsEmpty &&
+            Math.Abs(bounds.X - _lastBackdropRect.X) < 0.5 &&
+            Math.Abs(bounds.Y - _lastBackdropRect.Y) < 0.5 &&
+            Math.Abs(bounds.Width - _lastBackdropRect.Width) < 0.5 &&
+            Math.Abs(bounds.Height - _lastBackdropRect.Height) < 0.5)
+            return;
+
+        var sameBounds = _lastBackdropRect == bounds;
+        _lastBackdropRect = bounds;
+
+        var mat = AppleLiquidGlassSpec.ResolveSurfaceParams((int)Variant, ReduceTransparency, SystemParameters.HighContrast);
+        var options = new GlassSurfaceOptions(
+            Dark: mat.Dark,
+            TintAmount: mat.TintAmount,
+            Density: (float)scale,
+            Materialize: 1f,
+            ReducedTransparency: mat.ReducedTransparency,
+            IncreasedContrast: mat.IncreasedContrast,
+            LightX: _appleLightX,
+            LightY: _appleLightY);
+
+        var feedback = feedbackOverride ?? (_calmInteraction?.Sample(_appleClock.Elapsed.TotalSeconds));
+        var safeRadius = Math.Min(Radius, Math.Min(ActualWidth, ActualHeight) * 0.5);
+        if (_appleImage.Effect is LiquidGlassEffect shell)
+        {
+            shell.SetShellBounds(ActualWidth, ActualHeight, ApplePadDip, safeRadius);
+            shell.OpticsParams = new Point(_appleLightX, _appleLightY);
+        }
+        // Loaded, visibility and size callbacks can request the same expensive
+        // Skia body in one tick. Rebind the live layer without repainting it.
+        var resting = feedbackOverride is null && !_isPressed && !_isHovered &&
+            feedback?.Active != true && _appleImage.Effect is LiquidGlassEffect;
+        if (resting && sameBounds && _restingBitmapValid && _appleSession.HasBackdrop)
+        {
+            BindRestingFold(bounds);
+            return;
+        }
+        _restingBitmapValid = false;
+        if (_appleSession.RenderSurfaceIntoBitmap(_appleBitmap, bounds, ApplePadDip, safeRadius, options, feedback))
+        {
+            _restingBitmapValid = resting;
+            BindRestingFold(bounds);
+        }
+        else
+            ReleaseFold();
     }
 }

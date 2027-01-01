@@ -35,7 +35,7 @@ public partial class MainWindow
     private double _navSwellScale = 1.0;
 
     private void SyncMotionCraft()
-        => MotionCraft.SmoothTransitionsEnabled = _settings.SmoothTransitions && (_smokeMarker is null || _motionDemo);
+        => MotionCraft.SmoothTransitionsEnabled = _settings.SmoothTransitions && (_smokeMarker is null || _motionDemo || _glassBench);
 
     private Button ActiveNavButtonControl =>
         SettingsPanel.Visibility == Visibility.Visible ? SettingsNav
@@ -55,6 +55,7 @@ public partial class MainWindow
         NavInnerShade.Opacity = Math.Clamp((swellScale - 1) * 9 + stretch * 3, 0, 1);
         ActiveNavThumbScale.ScaleX = Math.Clamp(swellScale + stretch, 0.96, 1.12);
         ActiveNavThumbScale.ScaleY = Math.Clamp(1.0 + (swellScale - 1.0) * 0.72 - stretch * 0.85, 0.92, 1.08);
+        QueueHome();
     }
 
     private void SyncActiveNavThumb(bool animate)
@@ -86,6 +87,7 @@ public partial class MainWindow
             ActiveNavThumbTranslate.X = targetX;
             ActiveNavThumb.Width = targetWidth;
             ApplyNavThumbScale(1.0);
+            QueueHome();
             return;
         }
 
@@ -108,6 +110,7 @@ public partial class MainWindow
             {
                 _navThumbCurrentWidth = v;
                 ActiveNavThumb.Width = v;
+                QueueHome();
             }, minClamp: 36, maxClamp: trackWidth);
 
         MotionCraft.Springs.Animate(ActiveNavThumb, "NavThumbX", _navThumbCurrentX, x, spec,
@@ -116,6 +119,7 @@ public partial class MainWindow
                 _navThumbCurrentX = v;
                 ActiveNavThumbTranslate.X = v;
                 ApplyNavThumbScale(_navSwellScale);
+                QueueHome();
             },
             onSettled: () =>
             {
@@ -137,13 +141,15 @@ public partial class MainWindow
 
     private void TopNavTrack_MouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (_appleNavController?.IsActive == true)
+            return;
         if (TopNavTrack.ActualWidth > 4 && ActiveNavThumb.ActualWidth > 4)
             BeginNavPress(e.GetPosition(TopNavTrack));
     }
 
     private void TopNavTrack_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!_navPointerDown || _motionDemo)
+        if (_appleNavController?.IsActive == true || !_navPointerDown || _motionDemo)
             return;
         if (e.LeftButton != MouseButtonState.Pressed)
         {
@@ -224,6 +230,13 @@ public partial class MainWindow
 
     internal async Task DemoNavDragAsync()
     {
+        if (_appleNavController?.IsActive == true)
+        {
+            await _appleNavController.DemoDragToAsync(1);
+            if (LibraryPanel.Visibility != Visibility.Visible)
+                ShowPanel("library");
+            return;
+        }
         var start = _navThumbCurrentX + _navThumbCurrentWidth * 0.5;
         var end = LibraryNav.TranslatePoint(new Point(LibraryNav.ActualWidth * 0.5, 0), TopNavTrack).X;
         BeginNavPress(new Point(start, 0));
@@ -447,6 +460,7 @@ public partial class MainWindow
             GooeyActionsTray.MaxWidth = targetWidth;
             GooeyActionsTray.Opacity = targetOpacity;
             GooeyPlusRotate.Angle = targetAngle;
+            QueueHome();
             return;
         }
 
@@ -458,11 +472,16 @@ public partial class MainWindow
             : GooeyActionsTray.ActualWidth;
 
         MotionCraft.Springs.Animate(GooeyActionsTray, "GooeyWidth", currentWidth, targetWidth, widthSpec,
-            v => GooeyActionsTray.MaxWidth = v, minClamp: 0.0, maxClamp: 260.0);
+            v =>
+            {
+                GooeyActionsTray.MaxWidth = v;
+                QueueHome();
+            }, minClamp: 0.0, maxClamp: 260.0);
         MotionCraft.Springs.AnimateOpacity(GooeyActionsTray, "GooeyOpacity", GooeyActionsTray.Opacity, targetOpacity, opacitySpec,
             v => GooeyActionsTray.Opacity = v);
         MotionCraft.Springs.Animate(GooeyPlusRotate, "GooeyAngle", GooeyPlusRotate.Angle, targetAngle, angleSpec,
             v => GooeyPlusRotate.Angle = v);
+        _gooeyMergeHost?.NotifyGooeyTrayAnimating();
     }
 
     // #8 Avatar group hover: overlapping circular game badges that fan out on hover and filter on click.

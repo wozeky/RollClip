@@ -143,7 +143,7 @@ This is experimental. A Windows OCR language is required for text recognition. A
 
 ## Install
 
-**RollClip 2.2.0** is the stable download. [Try 2.3.0-beta.1](https://github.com/wozeky/RollClip/releases/tag/v2.3.0-beta.1) for RAM replay, session recovery and multi-cut editing.
+**RollClip 2.2.0** is the stable download. [Try 2.3.0-beta.2](https://github.com/wozeky/RollClip/releases/tag/v2.3.0-beta.2) for unified Liquid Glass UI, RAM replay, session recovery and multi-cut editing.
 
 Requires **Windows 11 x64 (build 22000 or newer)**. Both downloads are self-contained and bundle the .NET 10 runtime and pinned FFmpeg binary.
 

@@ -179,6 +179,157 @@ public sealed class LiquidGlassEffect : ShaderEffect
         }
         """;
 
+    // Apple-only pass over the padded Skia image. Keep the original alpha
+    // silhouette (including its shadow) and never sample text or icons.
+    // Adapted from the measured fold in shayann07/liquidglass
+    // ports/skia/shaders/material.sksl @ 4a713948 (Shayan, Apache-2.0).
+    // Skia already provides the resting lens. Sample s1 for the moving fold
+    // so the resting lens, ink and highlights are never refracted again.
+    public static readonly DependencyProperty RawProperty =
+        RegisterPixelShaderSamplerProperty(nameof(Raw), typeof(LiquidGlassEffect), 1);
+    public Brush? Raw
+    {
+        get => (Brush?)GetValue(RawProperty);
+        set => SetValue(RawProperty, value);
+    }
+
+    // Each brush only references the glass-free sibling, never the window
+    // or the control itself. WPF rasterizes the requested region into s1.
+    internal bool MatchesStage(AppleLiquidGlassSession session) =>
+        session.BackdropMoving
+            ? Raw is VisualBrush live && live.Visual == session.Backdrop
+            : Raw is ImageBrush cached && cached.ImageSource == session.RawFrame();
+
+    internal void MapStage(Rect box, AppleLiquidGlassSession session)
+    {
+        var stage = session.Backdrop;
+        if (!session.BackdropMoving)
+        {
+            var frame = session.RawFrame();
+            if (frame is null) { Raw = null; return; }
+            if (Raw is ImageBrush still && still.ImageSource == frame && still.Viewbox == box) return;
+            var snapshot = new ImageBrush(frame)
+            {
+                ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box, Stretch = Stretch.Fill
+            };
+            snapshot.Freeze();
+            Raw = snapshot;
+            return;
+        }
+
+        // VisualBrush already includes the source root's RenderTransform.
+        // Undo its inverse in TransformToVisual or parallax is applied twice.
+        box = stage.RenderTransform.TransformBounds(box);
+        if (Raw is VisualBrush sampler && sampler.Visual == stage)
+        {
+            if (sampler.Viewbox != box) sampler.Viewbox = box;
+            return;
+        }
+        Raw = new VisualBrush
+        {
+            AutoLayoutContent = false, Visual = stage,
+            ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box,
+            Stretch = Stretch.Fill
+        };
+    }
+
+    private const string ShellSource = """
+        sampler2D src : register(s0);
+        sampler2D rawFrame : register(s1);
+        float formation : register(c6);
+        float2 sizePx : register(c0);
+        float2 invSize : register(c1);
+        float2 core : register(c2);
+        float2 radiusInvWidth : register(c3);
+        float2 light : register(c4);
+        float strength : register(c5);
+
+        float4 main(float2 uv : TEXCOORD) : COLOR
+        {
+            float4 original = tex2D(src, uv);
+            float2 p = (uv - 0.5) * sizePx;
+            float2 q = abs(p) - core;
+            float2 a = max(q, 0);
+            float d = length(a) + min(max(q.x, q.y), 0) - radiusInvWidth.x;
+            float2 axis = q.x > q.y ? float2(1,0) : float2(0,1);
+            float2 n = sign(p) * (dot(a,a) > 0.0001 ? a * rsqrt(max(dot(a,a),0.0001)) : axis);
+            float depth = max(-d, 0);
+            float W = max(0.6 * radiusInvWidth.x, 0.001);
+            float u = saturate(depth / W);
+            float sourceDepth = u < 0.28 ? 0.71 + (0.28 - u) * 1.2857 :
+                (u < 0.52 ? 0.70 : (u < 0.90 ? 0.71 + (u - 0.52) * 0.5 : u));
+            float2 inward = -n * invSize * W;
+            float2 center = uv + inward * max(0, sourceDepth - u);
+            float2 split = inward * (0.035 * (1 - smoothstep(0.24, 0.32, u)));
+            float3 folded = float3(tex2D(rawFrame, saturate(center + split)).r,
+                                   tex2D(rawFrame, saturate(center)).g,
+                                   tex2D(rawFrame, saturate(center - split)).b);
+            // RollClip uses light ink. Retain detail on dark folds and
+            // compress highlights locally without relighting the whole face.
+            float luma = dot(folded, float3(0.2126,0.7152,0.0722));
+            float adapt = smoothstep(0.12, 0.85, luma);
+            float3 tone = saturate(lerp(luma.xxx, folded, 1.12 - 0.12 * adapt)
+                * (1 - 0.45 * adapt) + lerp(0.135, 0.025, adapt));
+            float zone = formation * (1 - smoothstep(0.82, 0.90, u)) * smoothstep(0, 1.5, depth);
+            // Template faces only need the outer band. Leave their text,
+            // icons and state colours untouched in the centre.
+            if (strength < 0)
+            {
+                float edgeMask = saturate(0.5 - d) * (1 - smoothstep(0.68, 0.90, u));
+                float glimmer = pow(saturate(abs(dot(n, light))), 5) * exp2(-depth * 0.72);
+                float alpha = edgeMask * formation * (-strength);
+                float3 glass = saturate(tone + glimmer * 0.36);
+                return float4(glass * alpha, alpha);
+            }
+            float3 resting = original.rgb / max(original.a, 0.001);
+            // Carry low-amplitude live colour through the body while
+            // preserving Skia's wide blur, bevel, shadows and press response.
+            float3 body = lerp(resting, tone, 0.18 * formation * smoothstep(0, 2, depth));
+            float3 rgb = lerp(body, tone, zone * 0.78);
+            float facing = dot(n, light);
+            float glint = pow(saturate(abs(facing)), 5) * (facing > 0 ? 1 : 0.64);
+            // Smooth, directional return along the SDF normal, no second outline.
+            float falloff = exp2(-depth * 0.72);
+            rgb += float3(0.84,0.94,1) * glint * strength * falloff * saturate(0.5 - d);
+            return float4(saturate(rgb) * original.a, original.a);
+        }
+        """;
+
+    private static PixelShader? _shellShader;
+    private static bool _shellAttempted;
+    internal static string ShellStatus { get; private set; } = "not requested";
+
+    internal static LiquidGlassEffect? TryCreateShell()
+    {
+        if (!RenderCapability.IsPixelShaderVersionSupported(3, 0))
+        {
+            ShellStatus = "Skia fallback (ps_3_0 unavailable)";
+            return null;
+        }
+        lock (ShaderLock)
+        {
+            if (!_shellAttempted)
+            {
+                _shellAttempted = true;
+                ShellStatus = TryCompileProfile(ShellSource, "ps_3_0", out _shellShader, out var error)
+                    ? "ps_3_0 compiled" : "Skia fallback: " + error;
+            }
+            if (_shellShader is null) return null;
+            var shell = new LiquidGlassEffect(_shellShader) { DepthEffect = 0 };
+            shell.UpdateShaderValue(RawProperty);
+            return shell;
+        }
+    }
+
+    internal void SetShellBounds(double w, double h, double pad, double radius)
+    {
+        PanelSize = new Point(w + 2 * pad, h + 2 * pad);
+        InvPanelSize = new Point(1 / PanelSize.X, 1 / PanelSize.Y);
+        InnerHalf = new Point(w * 0.5 - radius, h * 0.5 - radius);
+        BevelParams = new Point(radius, 1 / Math.Clamp(Math.Min(w,h) * 0.28, 2, 14));
+        RimIntensity = 0.37;
+    }
+
     private LiquidGlassEffect(PixelShader shader)
     {
         PixelShader = shader;

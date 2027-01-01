@@ -4,6 +4,8 @@
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- WPF owns startup. Declare PMv2 before the first HWND, including the tray helper. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -11,14 +13,20 @@
     <AssemblyName>RollClip</AssemblyName>
     <ApplicationIcon>Assets\RollClip.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.3.0-beta.1</Version>
+    <Version>2.3.0-beta.2</Version>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D9" Version="3.9.0" />
+    <EmbeddedResource Include="../../tools/RollClip.LiquidGlass/Home.hlsl" LogicalName="Home.hlsl" />
     <PackageReference Include="QRCoder" Version="1.10.0" />
     <None Include="../../docs/licenses/AutoKills.txt" Link="licenses/AutoKills.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../docs/licenses/QRCoder.txt" Link="licenses/QRCoder.txt" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="XamlTemplates.FX.Wpf" Version="1.0.0-preview.5" />
+    <PackageReference Include="LiquidGlass.Wpf" Version="1.0.0" />
+    <None Include="../../docs/licenses/liquidGL.txt" Link="licenses/liquidGL.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../docs/licenses/LiquidGlass.txt" Link="licenses/LiquidGlass.txt" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Assets/RollClip.ico" />
     <Resource Include="Assets/ChromePoster*.png" />
     <Resource Include="Assets/Fonts/**/*.ttf" />

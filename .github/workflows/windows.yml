@@ -300,6 +300,34 @@ jobs:
             ${{ runner.temp }}/rollclip-motion-demo.txt
           if-no-files-found: error
           retention-days: 30
+      - name: Benchmark legacy vs Apple Liquid Glass engines
+        if: ${{ !cancelled() && steps.wpf_smoke.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $benchDir = Join-Path $env:RUNNER_TEMP "rollclip-glass-bench"
+          Remove-Item -LiteralPath $benchDir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $benchDir | Out-Null
+          $app = Start-Process -FilePath "./artifacts/win-x64/RollClip.exe" -ArgumentList "--glass-bench", "`"$benchDir`"" -PassThru
+          if (-not $app.WaitForExit(180000)) {
+            Stop-Process -Id $app.Id -Force
+            throw "Glass benchmark timed out."
+          }
+          if (Test-Path -LiteralPath (Join-Path $benchDir "glass-benchmark-error.txt")) {
+            Get-Content -LiteralPath (Join-Path $benchDir "glass-benchmark-error.txt")
+          }
+          if ($app.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $benchDir "glass-benchmark.json"))) {
+            throw "Glass benchmark failed with exit code $($app.ExitCode)."
+          }
+          Get-Content -LiteralPath (Join-Path $benchDir "glass-benchmark.md")
+      - name: Upload glass benchmark report and comparison renders
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: RollClip-Glass-Benchmark
+          path: |
+            ${{ runner.temp }}/rollclip-glass-bench/*
+          if-no-files-found: warn
+          retention-days: 30
       - name: Probe native window recording on the hosted desktop
         shell: pwsh
         run: |
@@ -345,6 +373,7 @@ jobs:
             'licenses/WKI-Clipper.txt',
             'licenses/AutoKills.txt',
             'licenses/NAudio.txt',
+            'licenses/LiquidGlass.txt',
             'licenses/Outfit.txt',
             'licenses/DM-Sans.txt',
             'licenses/IBM-Plex-Mono.txt',
