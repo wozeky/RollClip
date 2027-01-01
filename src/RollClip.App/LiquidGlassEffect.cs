@@ -195,8 +195,31 @@ public sealed class LiquidGlassEffect : ShaderEffect
 
     // Each brush only references the glass-free sibling, never the window
     // or the control itself. WPF rasterizes the requested region into s1.
-    internal void MapStage(Rect box, FrameworkElement stage)
+    internal bool MatchesStage(AppleLiquidGlassSession session) =>
+        session.BackdropMoving
+            ? Raw is VisualBrush live && live.Visual == session.Backdrop
+            : Raw is ImageBrush cached && cached.ImageSource == session.RawFrame();
+
+    internal void MapStage(Rect box, AppleLiquidGlassSession session)
     {
+        var stage = session.Backdrop;
+        if (!session.BackdropMoving)
+        {
+            var frame = session.RawFrame();
+            if (frame is null) { Raw = null; return; }
+            if (Raw is ImageBrush still && still.ImageSource == frame && still.Viewbox == box) return;
+            var snapshot = new ImageBrush(frame)
+            {
+                ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box, Stretch = Stretch.Fill
+            };
+            snapshot.Freeze();
+            Raw = snapshot;
+            return;
+        }
+
+        // VisualBrush already includes the source root's RenderTransform.
+        // Undo its inverse in TransformToVisual or parallax is applied twice.
+        box = stage.RenderTransform.TransformBounds(box);
         if (Raw is VisualBrush sampler && sampler.Visual == stage)
         {
             if (sampler.Viewbox != box) sampler.Viewbox = box;

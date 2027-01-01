@@ -159,10 +159,11 @@ public sealed class FoldEdge : FrameworkElement
         if (!box.IntersectsWith(new Rect(stage.RenderSize))) { ClearEdge(); return; }
 
         var shader = Effect as LiquidGlassEffect;
-        if (box == _box && _size == RenderSize && shader?.Raw is VisualBrush current && current.Visual == stage) return;
+        if (box == _box && _size == RenderSize && shader?.MatchesStage(session) == true) return;
         shader ??= LiquidGlassEffect.TryCreateShell();
         if (shader is null) return;
-        shader.MapStage(box, stage);
+        shader.MapStage(box, session);
+        if (shader.Raw is null) { ClearEdge(); return; }
         if (!_active || _size != RenderSize)
         {
             _size = RenderSize;

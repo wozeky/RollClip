@@ -260,6 +260,9 @@ public partial class MainWindow
                     // No layout, stage transform or Skia invalidation here.
                     // Only the background brush moves under the stationary faces.
                     var sweep = new System.Windows.Media.TranslateTransform();
+                    calibration.SetBackdropMotion(true);
+                    if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
+                        throw new InvalidOperationException("Moving backdrop sampler was not bound.");
                     stripes.Transform = sweep;
                     for (var step = 1; step <= 48; step++)
                     {
@@ -267,6 +270,9 @@ public partial class MainWindow
                         await Task.Delay(33);
                     }
                     stripes.Transform = System.Windows.Media.Transform.Identity;
+                    calibration.SetBackdropMotion(false);
+                    if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
+                        throw new InvalidOperationException("Static backdrop sampler did not resume.");
                     RecordDiag("apple-live-sweep-end");
                     reportLines.Add($"Stage motion backdrop captures: {calibration.BackdropCaptureCount - capturesBefore}");
                     async Task CheckFaces(Window window, string page)

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using LiquidGlass.Skia;
 using LiquidGlass.Wpf;
 using RollClip.Core;
@@ -67,6 +68,16 @@ internal sealed class AppleLiquidGlassSession : IDisposable
     public bool IsInitialized => _painter is not null && !_initFailed;
     public bool IsFaulted => _initFailed;
     public string? LastError => _lastError;
+    // Static artwork is shared as one immutable texture. Switch only the
+    // optical samplers during motion; never run a screen-capture timer.
+    internal bool BackdropMoving { get; private set; }
+    internal void SetBackdropMotion(bool active)
+    {
+        if (_disposed || _mode != AppleGlassRenderMode.Interactive || BackdropMoving == active) return;
+        BackdropMoving = active;
+        ChromeGlass.TrackStage(this);
+    }
+
     public bool HasBackdrop => _backdropImage is not null;
 
     private AppleLiquidGlassSession(FrameworkElement backdrop)
@@ -105,6 +116,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
             return;
 
         _mode = nextMode;
+        if (nextMode != AppleGlassRenderMode.Interactive) BackdropMoving = false;
         if (nextMode == AppleGlassRenderMode.Stopped)
             TrimMemory();
 
@@ -119,6 +131,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
 
         _backdropImage?.Dispose();
         _backdropImage = null;
+        _rawFrame = null;
         _backdropPixelWidth = 0;
         _backdropPixelHeight = 0;
 
@@ -141,6 +154,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
         var hadMemory = _backdropImage is not null || _painter is not null;
         _backdropImage?.Dispose();
         _backdropImage = null;
+        _rawFrame = null;
         _backdropPixelWidth = 0;
         _backdropPixelHeight = 0;
 
@@ -216,6 +230,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
 
             var prev = _backdropImage;
             _backdropImage = next;
+            _rawFrame = null;
             prev?.Dispose();
 
             _dpiScale = scale;
@@ -237,6 +252,24 @@ internal sealed class AppleLiquidGlassSession : IDisposable
             Trace.WriteLine($"AppleLiquidGlass VisualBackdrop capture failed: {_lastError}");
             return false;
         }
+    }
+
+    // VisualBackdrop.Capture returns an opaque raster BGRA snapshot. Copy it
+    // once on demand so the GPU can sample the same unglazed frame as Skia.
+    private BitmapSource? _rawFrame;
+    internal BitmapSource? RawFrame()
+    {
+        if (_rawFrame is not null || _backdropImage is null || _mode != AppleGlassRenderMode.Interactive)
+            return _rawFrame;
+        using var pix = _backdropImage.PeekPixels();
+        if (pix is null || pix.Info.ColorType != SKColorType.Bgra8888 || pix.GetPixels() == IntPtr.Zero)
+            return null;
+        var stride = checked((int)pix.RowBytes);
+        var frame = BitmapSource.Create(_backdropImage.Width, _backdropImage.Height,
+            96 * _dpiScale, 96 * _dpiScale, PixelFormats.Pbgra32, null, pix.GetPixels(),
+            checked(stride * _backdropImage.Height), stride);
+        frame.Freeze();
+        return _rawFrame = frame;
     }
 
     public bool RenderSurfaceIntoBitmap(
@@ -534,6 +567,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
         _backdrop.SizeChanged -= OnBackdropSizeChanged;
         _backdropImage?.Dispose();
         _backdropImage = null;
+        _rawFrame = null;
         _painter?.Dispose();
         _painter = null;
         _invalidationListeners.Clear();

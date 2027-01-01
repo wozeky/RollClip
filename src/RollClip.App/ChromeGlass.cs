@@ -245,7 +245,7 @@ public sealed class ChromeGlass : ContentControl
     {
         if (_applePipelineActive && IsVisible && IsArrangeValid &&
             _appleSession?.RenderMode == AppleGlassRenderMode.Interactive &&
-            _appleImage?.Effect is LiquidGlassEffect { Raw: VisualBrush } &&
+            _appleImage?.Effect is LiquidGlassEffect { Raw: not null } &&
             FindCommonVisualAncestor(_appleSession.Backdrop) is not null)
         {
             BindRestingFold(new Rect(RenderSize));
@@ -289,8 +289,8 @@ public sealed class ChromeGlass : ContentControl
     }
 
     internal bool HasRestingFold =>
-        _appleImage?.Effect is LiquidGlassEffect { Raw: VisualBrush brush, DepthEffect: 1.0 } &&
-        brush.Visual is not null && ReferenceEquals(brush.Visual, _appleSession?.Backdrop);
+        _appleImage?.Effect is LiquidGlassEffect { DepthEffect: 1.0 } shell &&
+        _appleSession is not null && shell.MatchesStage(_appleSession);
 
     private void ReleaseFold()
     {
@@ -309,12 +309,12 @@ public sealed class ChromeGlass : ContentControl
         {
             if (!weak.TryGetTarget(out var face) || face._appleSession != session ||
                 !face.IsVisible || !face.IsArrangeValid ||
-                face._appleImage?.Effect is not LiquidGlassEffect { Raw: VisualBrush } shell ||
+                face._appleImage?.Effect is not LiquidGlassEffect { Raw: not null } shell ||
                 face.FindCommonVisualAncestor(session.Backdrop) is null) continue;
             var local = new Rect(face.RenderSize);
             local.Inflate(ApplePadDip, ApplePadDip);
             shell.MapStage(face.TransformToVisual(session.Backdrop).TransformBounds(local),
-                session.Backdrop);
+                session);
         }
         FoldEdge.RefreshSession(session);
     }
@@ -333,7 +333,7 @@ public sealed class ChromeGlass : ContentControl
         var local = new Rect(box.Size);
         local.Inflate(ApplePadDip, ApplePadDip);
         var stage = _appleSession.Backdrop;
-        shell.MapStage(TransformToVisual(stage).TransformBounds(local), stage);
+        shell.MapStage(TransformToVisual(stage).TransformBounds(local), _appleSession);
         shell.DepthEffect = 1.0;
     }
 

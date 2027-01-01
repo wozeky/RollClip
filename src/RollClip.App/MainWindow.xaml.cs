@@ -319,7 +319,10 @@ public partial class MainWindow : Window
         _glassZoom.CenterY = BackdropStage.ActualHeight * 0.5;
         _glassZoom.ScaleX = _glassZoom.ScaleY = 1 + 0.045 * Math.Clamp(amount, 0, 1);
         BackdropStage.RenderTransform = amount > 0 ? _glassZoom : Transform.Identity;
-        ChromeGlass.TrackStage(session);
+        if (session.BackdropMoving != (amount > 0))
+            session.SetBackdropMotion(amount > 0);
+        else
+            ChromeGlass.TrackStage(session);
     }
 
     private string MaterialPath => Path.Combine(AppContext.BaseDirectory, "Assets",

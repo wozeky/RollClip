@@ -311,12 +311,12 @@ internal sealed class LiquidGlassMergeHost : IDisposable
         }
 
         RenderOnce();
-        var anyHeld = _buttonDown.Any(static b => b);
+        // Move and release rearm the clock. A stationary hold needs no raster loop.
         var trayMoving = _gooeyTray is not null && Math.Abs(_gooeyTray.ActualWidth - _lastTrayWidth) > 0.25;
         if (_gooeyTray is not null)
             _lastTrayWidth = _gooeyTray.ActualWidth;
 
-        if (!anyHeld && !trayMoving && _clock.Elapsed.TotalSeconds > _lastAnimationEndSec)
+        if (!trayMoving && _clock.Elapsed.TotalSeconds > _lastAnimationEndSec)
             StopRenderingLoop();
     }
 
