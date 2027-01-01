@@ -13,7 +13,7 @@
     <AssemblyName>RollClip</AssemblyName>
     <ApplicationIcon>Assets\RollClip.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.3.0-beta.1</Version>
+    <Version>2.3.0-beta.2</Version>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
