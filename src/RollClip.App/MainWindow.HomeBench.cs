@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using RollClip.Core;
 
 namespace RollClip.App;
@@ -66,6 +67,9 @@ public partial class MainWindow
         Report($"AllowsTransparency={AllowsTransparency} processors={Environment.ProcessorCount}");
         _profilingLegacy = true;
         _settings = _settings with { GlassStyle = GlassStyleProfile.AppleLiquidGlass, ReduceTransparency = false, Motion = true };
+        _initializingAppearance = true;
+        GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.AppleLiquidGlass;
+        _initializingAppearance = false;
         UpdateInterfaceMotion();
         await Idle("old");
         HomeGlow.BeginAnimation(OpacityProperty, null);
@@ -100,7 +104,8 @@ public partial class MainWindow
 
         ShowPanel("library");
         RootSurface.UpdateLayout();
-        await Task.Delay(600);
+        await Task.Delay(1200);
+        await Dispatcher.Yield(DispatcherPriority.Render);
         await Idle("tiled-library");
 
         ShowPanel("settings");
@@ -337,19 +342,35 @@ public partial class MainWindow
         Report($"WARP settings {_homeRenderer.Width}x{_homeRenderer.Height} 120 frames: median={Percentile(setTimes, 0.50):F2} ms p95={Percentile(setTimes, 0.95):F2} ms p99={Percentile(setTimes, 0.99):F2} ms");
 
         // 4. Turkish localization check on Settings Appearance tab
-        SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
-        SetNavThumbManual(settingsNav.X, settingsNav.Width, 1.0);
+        _initializingLanguage = true;
+        LanguageChoice.SelectedIndex = 1;
+        _initializingLanguage = false;
         _settings = _settings with { English = false };
         EnglishUi.ApplyLanguage(false);
         ApplyDynamicLanguageRefresh();
+        SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
+        await Dispatcher.Yield(DispatcherPriority.Loaded);
+        await Dispatcher.Yield(DispatcherPriority.Render);
+        await Task.Delay(120);
+        var trSettingsNav = NavTarget(SettingsNav);
+        SetNavThumbManual(trSettingsNav.X, trSettingsNav.Width, 1.0);
         RootSurface.UpdateLayout();
+        HomeGlassLayer.InvalidateVisual();
         DrawHome(12.0f);
-        target.Clear();
-        target.Render(RootSurface);
-        SavePng(target, Path.Combine(folder, "settings-tr.png"));
-        Report("Captured settings-tr.png for Turkish long-label verification");
+        var trTarget = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
+        trTarget.Render(RootSurface);
+        var trPixels = new byte[1000 * 750 * 4];
+        trTarget.CopyPixels(trPixels, 4000, 0);
+        var trAlpha = trPixels[(375 * 1000 + 500) * 4 + 3];
+        SavePng(trTarget, Path.Combine(folder, "settings-tr.png"));
+        Report($"Captured settings-tr.png (alpha={trAlpha}, visible={HomeGlassLayer.Visibility}, src={HomeGlassLayer.Source is not null}, active={_homeActive})");
+        if (trAlpha < 240)
+            throw new InvalidOperationException($"Transparent backdrop in settings-tr.png: alpha={trAlpha}, visible={HomeGlassLayer.Visibility}, src={HomeGlassLayer.Source is not null}, active={_homeActive}");
 
         // Restore English cleanly.
+        _initializingLanguage = true;
+        LanguageChoice.SelectedIndex = 0;
+        _initializingLanguage = false;
         _settings = _settings with { English = true };
         EnglishUi.ApplyLanguage(true);
         ApplyDynamicLanguageRefresh();

@@ -320,6 +320,8 @@ public partial class MainWindow
             session?.SetRenderMode(AppleGlassRenderMode.Stopped);
         _appleNavController?.SyncState(false);
         ChromeGlass.ApplyGlobalStyle(GlassStyleProfile.Lite, true);
+        _homeMergeHost?.SyncStyle();
+        _gooeyMergeHost?.SyncStyle();
         foreach (var face in StageGlassHosts)
             face.SetExternalMaterialSuppressed(true);
         ActiveNavThumb.Opacity = 0;
@@ -466,15 +468,26 @@ public partial class MainWindow
             // Gooey+ SDF smooth-min liquid union: single circle at rest, continuous fused neck when expanding.
             if (TryBox(GooeyTrayGlass, out var trayGlassBox))
             {
-                if (GooeyActionsTray.ActualWidth >= 6 && TryBox(GooeyActionsTray, out var trayBox) && TryBox(GooeyPlusButton, out var plusBox))
+                double maxTrayDip = double.IsFinite(GooeyActionsTray.MaxWidth)
+                    ? Math.Min(GooeyActionsTray.ActualWidth, GooeyActionsTray.MaxWidth)
+                    : GooeyActionsTray.ActualWidth;
+                if (maxTrayDip >= 6 && TryBox(GooeyActionsTray, out var trayBox) && TryBox(GooeyPlusButton, out var plusBox))
                 {
-                    var group = scene.Groups;
-                    float pad = 3 * dpi;
-                    var capsule = new Vector4(trayBox.X - pad, trayGlassBox.Y, trayBox.Z + pad * 1.5f, trayGlassBox.W);
-                    var circle = new Vector4(plusBox.X - pad, plusBox.Y - pad, plusBox.Z + pad * 2, plusBox.W + pad * 2);
-                    float fuse = Math.Clamp((float)(GooeyActionsTray.ActualWidth / 60.0), 0.35f, 1f) * 20 * dpi;
-                    scene.Add(new(capsule, fullClip, new(0, 0, 1, fuse), capsule.W * .5f, 0, group, 0, (uint)StageGlassMaterial.Clear));
-                    scene.Add(new(circle, fullClip, new(0, 0, 1, fuse), circle.W * .5f, 1, group, 0, (uint)StageGlassMaterial.Clear));
+                    float visibleW = Math.Min(trayBox.Z, Math.Max(0f, plusBox.X - trayBox.X));
+                    if (visibleW >= 6 * dpi)
+                    {
+                        var group = scene.Groups;
+                        float pad = 3 * dpi;
+                        var capsule = new Vector4(trayBox.X - pad, trayGlassBox.Y, visibleW + pad * 1.5f, trayGlassBox.W);
+                        var circle = new Vector4(plusBox.X - pad, plusBox.Y - pad, plusBox.Z + pad * 2, plusBox.W + pad * 2);
+                        float fuse = Math.Clamp(visibleW / (60f * dpi), 0.35f, 1f) * 20 * dpi;
+                        scene.Add(new(capsule, fullClip, new(0, 0, 1, fuse), capsule.W * .5f, 0, group, 0, (uint)StageGlassMaterial.Clear));
+                        scene.Add(new(circle, fullClip, new(0, 0, 1, fuse), circle.W * .5f, 1, group, 0, (uint)StageGlassMaterial.Clear));
+                    }
+                    else
+                    {
+                        Add(GooeyTrayGlass, 18, StageGlassMaterial.Clear);
+                    }
                 }
                 else
                 {
