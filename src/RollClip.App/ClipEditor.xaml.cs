@@ -156,7 +156,10 @@ public partial class ClipEditor : Window
         {
             if (ChromeGlass.ActiveStyleProfile == GlassStyleProfile.AppleLiquidGlass && !ChromeGlass.ReduceTransparency)
             {
-                AppleLiquidGlassSession.GetOrCreate(EditorBackdrop).SetRenderMode(AppleGlassRenderMode.Interactive);
+                var session = AppleLiquidGlassSession.GetOrCreate(EditorBackdrop);
+                session.SetRenderMode(MotionCraft.CaptureActive ? AppleGlassRenderMode.Stopped : AppleGlassRenderMode.Interactive);
+                if (session.RenderMode == AppleGlassRenderMode.Interactive)
+                    session.EnsureBackdrop();
                 _editorMergeHost ??= new LiquidGlassMergeHost(
                     EditorMetaballCanvas,
                     EditorBackdrop,

@@ -91,6 +91,7 @@ public sealed class ChromeGlass : ContentControl
         }
 
         LiquidGlassMergeHost.SyncAll();
+        FoldEdge.RefreshAll();
     }
 
     internal static void ForceAppleGlassRedrawAll()

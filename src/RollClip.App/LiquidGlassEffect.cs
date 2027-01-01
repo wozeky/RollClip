@@ -225,6 +225,16 @@ public sealed class LiquidGlassEffect : ShaderEffect
                                    tex2D(rawFrame, saturate(center)).g,
                                    tex2D(rawFrame, saturate(center - split)).b);
             float zone = formation * (1 - smoothstep(0.82, 0.90, u)) * smoothstep(0, 1.5, depth);
+            // Template faces only need the outer band. Leave their text,
+            // icons and state colours untouched in the centre.
+            if (strength < 0)
+            {
+                float edgeMask = saturate(0.5 - d) * (1 - smoothstep(0.68, 0.90, u));
+                float glimmer = pow(saturate(abs(dot(n, light))), 5) * exp2(-depth * 0.72);
+                float alpha = edgeMask * formation * (-strength);
+                float3 glass = saturate(folded + 0.137 + glimmer * 0.36);
+                return float4(glass * alpha, alpha);
+            }
             float3 resting = original.rgb / max(original.a, 0.001);
             float3 rgb = lerp(resting, folded + 0.137, zone * 0.78);
             float facing = dot(n, light);

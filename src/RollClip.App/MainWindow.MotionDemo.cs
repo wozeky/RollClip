@@ -237,9 +237,7 @@ public partial class MainWindow
                 stripes.GradientStops.Add(new System.Windows.Media.GradientStop(blue, 0.98));
                 var band = new System.Windows.Controls.Border
                 {
-                    Background = stripes, Height = 88, VerticalAlignment = System.Windows.VerticalAlignment.Top,
-                    Margin = new System.Windows.Thickness(0, Math.Max(0,
-                        DurationPillHost.TranslatePoint(new System.Windows.Point(0, 0), BackdropStage).Y - 19), 0, 0)
+                    Background = stripes, Opacity = 0.76, IsHitTestVisible = false
                 };
                 BackdropStage.Children.Add(band);
                 try
@@ -250,7 +248,47 @@ public partial class MainWindow
                     if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
                         throw new InvalidOperationException("Idle lens missed the new calibration backdrop.");
                     RecordDiag("apple-fold-idle");
-                    await Task.Delay(2200);
+                    async Task CheckFaces(Window window, string page)
+                    {
+                        window.UpdateLayout();
+                        await Task.Delay(950);
+                        var count = FoldEdge.CountActive(window);
+                        reportLines.Add($"Resting glass faces on {page}: {count}");
+                        if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && count < 2)
+                            throw new InvalidOperationException($"Missing template glass on {page}");
+                    }
+                    await CheckFaces(this, "Home");
+                    ShowPanel("library");
+                    await CheckFaces(this, "Library");
+                    ShowPanel("settings");
+                    SettingsTab_Click(SettingsTabAudio, new RoutedEventArgs());
+                    await CheckFaces(this, "Settings");
+
+                    async Task CheckDialog(Window dialog, string stageName, string page)
+                    {
+                        dialog.Owner = this;
+                        dialog.Show();
+                        try
+                        {
+                            if (dialog.FindName(stageName) is not Grid stage)
+                                throw new InvalidOperationException("No backdrop on " + page);
+                            stage.Children.Add(new Border { Background = stripes, Opacity = 0.76, IsHitTestVisible = false });
+                            dialog.UpdateLayout();
+                            if (AppleLiquidGlassSession.TryGet(stage, out var dialogSession))
+                                dialogSession?.InvalidateBackdrop(recapturingNow: true);
+                            await CheckFaces(dialog, page);
+                        }
+                        finally { dialog.Close(); }
+                    }
+                    if (File.Exists(firstReplay))
+                    {
+                        var sample = new Clip(Guid.NewGuid(), firstReplay, "Glass check", DateTimeOffset.UtcNow,
+                            new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay));
+                        await CheckDialog(new ClipEditor(sample, fixtureFolder, markerDirectory, true, _ => { }),
+                            "EditorBackdrop", "Editor");
+                    }
+                    await CheckDialog(new DiscordShareDialog(true, markerDirectory), "DiscordBackdrop", "Sharing");
+                    ShowPanel("home");
                 }
                 finally
                 {

@@ -110,6 +110,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
             TrimMemory();
 
         NotifyModeListeners(nextMode);
+        FoldEdge.RefreshSession(this);
     }
 
     public void InvalidateBackdrop(bool recapturingNow = false)
@@ -127,6 +128,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
             EnsureBackdrop(force: true);
 
         NotifyInvalidationListeners();
+        FoldEdge.RefreshSession(this);
     }
 
     /// <summary>
@@ -223,6 +225,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
             _dpiScale = scale;
             _backdropPixelWidth = next.Width;
             _backdropPixelHeight = next.Height;
+            FoldEdge.RefreshSession(this);
 
             sw.Stop();
             BackdropCaptureCount++;
