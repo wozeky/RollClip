@@ -6,6 +6,7 @@ cbuffer Frame : register(b0) {
     float4 navLens;     // top nav lens centre xy and half size zw, zero when absent
     float4 controlLens; // slider/duration lens centre xy and half size zw, zero when absent
     float4 lensParams;  // x=navLift, y=controlLift, z=navUvScale, w=controlUvScale
+    float4 navTrack;
 }
 struct GlassShape {
     float4 rect;   // top left and size in physical pixels
@@ -387,14 +388,89 @@ float3 ApplyLens(float3 c, float2 p, float4 l, float lift, float uvScale, float 
     return c;
 }
 
-// Use the existing format conversion pass to refract both the top navigation pill
-// and the active slider/duration crystal lens. WPF labels remain sharp above this layer.
+// Adaptive Liquid Glass, Ayman Omara (MIT). See docs/licenses/AdaptiveLiquidGlass.txt.
+// tab_lens_content.frag and tab_vibrancy.frag, specialized to a dark
+// three-slot bar and a single alpha mask. All distances below are in DIPs.
+StructuredBuffer<uint> navMask : register(t7);
+float glyph(float2 uv) {
+    float2 q = clamp(uv * 3 - .5, 0, float2(790.999,154.999));
+    int2 cell = int2(q);
+    int k = cell.y * 792 + cell.x;
+    float2 f = frac(q);
+    return lerp(lerp(navMask[k] >> 24, navMask[k+1] >> 24, f.x),
+                lerp(navMask[k+792] >> 24, navMask[k+793] >> 24, f.x), f.y) / 255.0;
+}
+
+float3 tabContent(float2 pos, float2 n, float depth, float lift) {
+    float cut = exp(-20.0/6.0);
+    float v = saturate((exp(-depth/6) - cut) / (1 - cut));
+    float wx = smoothstep(0,.7,abs(n.x)) * lift;
+    float2 bendPx = n * (-.4 * 20 * v * wx);
+    float blur = 2.5 * v * wx;
+    float2 sp = pos + bendPx;
+    if (blur < .012) return glyph(sp).xxx;
+    float3 total = 0;
+    float wsum = 0;
+    [loop] for(int j=0;j<7;j++) {
+        float a = (j-1) * 1.0471976;
+        float2 tap = sp + (j == 0 ? 0 : blur) * (n*cos(a) + float2(-n.y,n.x)*sin(a));
+        float weight = j == 0 ? 1.0 : .75;
+        float m = glyph(tap);
+        float2 shift = bendPx * .15;
+        total += weight * lerp(m.xxx,float3(glyph(tap+shift),m,glyph(tap-shift)),v);
+        wsum += weight;
+        if(blur < .25) break;
+    }
+    return total/wsum;
+}
+
+float3 paintTabs(float3 baseColor, float2 p) {
+    float2 local = (p - navTrack.xy) / scale;
+    float2 halfBar = navTrack.zw / (2*scale);
+    float2 delta = local - halfBar;
+    [branch] if (navTrack.z < 1 || any(abs(delta) > halfBar + 19)) return baseColor;
+    float lift = saturate(lensParams.x);
+    float2 origin = (navLens.xy-navTrack.xy)/scale;
+    float2 v = local-origin;
+    float2 h = navLens.zw/scale + float2(4,0) + float2(4.95,11.3)*lift;
+    float2 radial = float2(sign(v.x)*max(0,abs(v.x)-h.x+h.y),v.y);
+    float2 n = radial/max(length(radial),.0001);
+    float d = length(radial)-h.y;
+    float aa = .55/scale;
+    float mask = 1-smoothstep(-aa,aa,d);
+    float2 rim = float2(max(0,abs(delta.x)-halfBar.x+halfBar.y),delta.y);
+    float bd = length(rim)-halfBar.y-4;
+    baseColor *= 1-.10*lift*exp(-.02*pow(max(0,d-6*n.y),2));
+    if (bd > aa && mask == 0) return baseColor;
+
+    float3 backdrop = encode(upsampleGlass(coarse,uint2(p),8));
+    float3 glass = .069 + backdrop*.31 + .043*lift;
+    glass += .085*exp(-2.4*abs(bd+.52));
+    float3 c = lerp(baseColor,glass,1-smoothstep(-aa,aa,bd));
+    float3 pill = .877*glass+.139;
+    float3 lensBg = lerp(c,glass,.22) + .047;
+    float spec = pow(abs(dot(n,float2(-.64,-.768))),5);
+    lensBg += (.15+.27*spec)*exp(-2.3*abs(d+.56));
+    c = lerp(c,lerp(pill,lensBg,lift),mask);
+
+    float lb = dot(glass,float3(.3,.59,.11));
+    float3 plain = saturate(.96-.03*(lb-.075)+.37*(glass-lb));
+    float3 selected = saturate(float3(.025,.68,1)+.15*(lb-.075));
+    float2 uv = local * float2(264,52)/(2*halfBar);
+    float3 normal = lerp(c,plain,glyph(uv));
+    [branch] if(mask > 0) {
+        float2 zoomed = uv - v*(1-1/(1+float2(.21,.19)*lift));
+        float3 alpha = tabContent(zoomed,n,max(0,-d),lift);
+        return lerp(normal,lerp(c,selected,alpha),mask);
+    }
+    return normal;
+}
+
 float4 PS(float4 pos : SV_Position) : SV_Target {
     float2 p = pos.xy;
     float3 c = source[int2(p)].rgb;
-    c = ApplyLens(c, p, navLens, saturate(lensParams.x), max(.5, lensParams.z), 1.0);
     c = ApplyLens(c, p, controlLens, saturate(lensParams.y), max(.5, lensParams.w), 0.0);
     float alpha = saturate(.5 - rounded(p, float4(0, 0, resolution), corner));
-    return float4(encode(c) * alpha, alpha);
+    return float4(paintTabs(encode(c),p) * alpha, alpha);
 }
 

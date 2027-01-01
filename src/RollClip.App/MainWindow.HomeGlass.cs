@@ -320,6 +320,29 @@ public partial class MainWindow
         }, DispatcherPriority.Render);
     }
 
+    private readonly NavGlyphs _navGlyphs = new();
+
+    private void SetNavSurface(bool enabled)
+    {
+        NavFold.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var button in new[] { HomeNav, LibraryNav, SettingsNav })
+        {
+            if (enabled)
+            {
+                button.Width = NavGlyphs.Slot;
+                button.Height = NavGlyphs.Height;
+                button.Template = (ControlTemplate)FindResource("OpticalNavHit");
+            }
+            else
+            {
+                button.ClearValue(WidthProperty);
+                button.ClearValue(HeightProperty);
+                button.ClearValue(TemplateProperty);
+            }
+        }
+        LibraryNav.Margin = enabled ? default : new Thickness(4,0,4,0);
+    }
+
     private void StartHomeGlass()
     {
         if (_homeActive) return;
@@ -335,6 +358,7 @@ public partial class MainWindow
         foreach (var face in StageGlassHosts)
             face.SetExternalMaterialSuppressed(true);
         ActiveNavThumb.Opacity = 0;
+        SetNavSurface(true);
         HomeMetaballShadow.Visibility = HomeMetaballBody.Visibility = HomeMetaballGloss.Visibility = Visibility.Collapsed;
         DurationFillPill.Opacity = 0;
         HomeGlassLayer.Visibility = Visibility.Visible;
@@ -364,6 +388,7 @@ public partial class MainWindow
         _homeRenderer?.Dispose();
         _homeRenderer = null;
         ActiveNavThumb.Opacity = 1;
+        SetNavSurface(false);
         DurationFillPill.Opacity = 1;
         HomeMetaballShadow.Visibility = HomeMetaballBody.Visibility = HomeMetaballGloss.Visibility = Visibility.Visible;
         foreach (var face in StageGlassHosts)
@@ -415,18 +440,17 @@ public partial class MainWindow
         }
 
         // Top floating navigation bar across all views.
-        Add(TopNavGlass, 20, StageGlassMaterial.Clear);
+        // Composited with the tab content in the final pass.
 
         // Compute top nav crystal lens following ActiveNavThumb's live spring transform.
         Vector4 navLens = default;
         float navLift = 0f;
-        if (TryBox(TopNavTrack, out var navTrackBox) && _navThumbCurrentWidth > 4)
+        if (TryBox(TopNavTrack, out var navTrackBox) )
         {
             float sx = (float)Math.Clamp(ActiveNavThumbScale.ScaleX, 0.9, 1.15);
-            float sy = (float)Math.Clamp(ActiveNavThumbScale.ScaleY, 0.9, 1.15);
-            float halfW = (float)(_navThumbCurrentWidth * 0.5) * dpi * sx;
-            float halfH = Math.Max(8f * dpi, navTrackBox.W * 0.5f * sy);
-            float cx = navTrackBox.X + (float)(_navThumbCurrentX + _navThumbCurrentWidth * 0.5) * dpi;
+            float halfW = navTrackBox.Z / 6;
+            float halfH = navTrackBox.W * .5f;
+            float cx = navTrackBox.X + (float)_navThumbCurrentX * dpi + halfW;
             float cy = navTrackBox.Y + navTrackBox.W * 0.5f;
             navLens = new Vector4(cx, cy, halfW, halfH);
             navLift = Math.Clamp((float)((_navSwellScale - 1.0) * 14.0 + Math.Abs(sx - 1.0) * 5.0), 0f, 1f);
@@ -542,7 +566,9 @@ public partial class MainWindow
         var navUvScale = Math.Clamp(0.90f - 0.16f * navLift, 0.72f, 0.92f);
         var lensParams = new Vector4(navLift, controlLift, navUvScale, controlUvScale);
         _homeRenderer.Draw(scene, time, dpi, WindowState == WindowState.Maximized ? 0 : 18 * dpi,
-            flow, navLens, controlLens, lensParams);
+            flow, navLens, controlLens, lensParams, navTrackBox,
+            _navGlyphs.Get(HomeNav.Content?.ToString() ?? "", LibraryNav.Content?.ToString() ?? "",
+                SettingsNav.Content?.ToString() ?? ""));
     }
 }
 

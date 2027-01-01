@@ -15,6 +15,15 @@
  fx:Glass.CornerRadius="18"
  fx:Glass.AllowRemoteDesktopFallback="True"
  fx:Glass.AllowUnsupportedGpuFallback="True">
+ <Window.Resources>
+  <ControlTemplate x:Key="OpticalNavHit" TargetType="Button">
+   <Border x:Name="Ring" Background="Transparent" BorderThickness="1" CornerRadius="26"/>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Background" Value="#09FFFFFF"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="#AA73C7FF"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate>
+ </Window.Resources>
  <WindowChrome.WindowChrome>
   <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
@@ -186,7 +195,17 @@
 
   <Image x:Name="HomeGlassLayer" Stretch="Fill" IsHitTestVisible="False" Visibility="Collapsed"/>
   <!-- Custom Title Bar + Floating Top Glass Capsule Navigation -->
-  <Grid Height="54" VerticalAlignment="Top" Panel.ZIndex="10">
+  <Grid VerticalAlignment="Top" Panel.ZIndex="10">
+   <Grid.Style>
+    <Style TargetType="Grid">
+     <Setter Property="Height" Value="54"/>
+     <Style.Triggers>
+      <DataTrigger Binding="{Binding HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+       <Setter Property="Height" Value="80"/>
+      </DataTrigger>
+     </Style.Triggers>
+    </Style>
+   </Grid.Style>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0" IsHitTestVisible="False">
     <Image x:Name="TitleBarLogo" Width="18" Height="18" VerticalAlignment="Center"
            Source="{Binding Icon, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
@@ -244,7 +263,7 @@
        <Border CornerRadius="14" Margin="1" BorderThickness="0,0,0,1" BorderBrush="#78DCEEFF" IsHitTestVisible="False"/>
       </Grid>
      </Border>
-     <local:FoldEdge Radius="16"/>
+     <local:FoldEdge x:Name="NavFold" Radius="16"/>
      <StackPanel x:Name="TopNavButtons" Orientation="Horizontal" VerticalAlignment="Center">
       <Button x:Name="HomeNav" local:UiSounds.Cue="Home2" Style="{StaticResource ActiveNavButton}" Click="Home_Click"
               Content="{DynamicResource Str_Home}" AutomationProperties.Name="{DynamicResource Str_Home}"/>
@@ -275,7 +294,17 @@
   </Grid>
 
   <!-- Main Workspace Stage (Clean Full-Width Centered Layout) -->
-  <Grid Margin="0,56,0,14">
+  <Grid>
+   <Grid.Style>
+    <Style TargetType="Grid">
+     <Setter Property="Margin" Value="0,56,0,14"/>
+     <Style.Triggers>
+      <DataTrigger Binding="{Binding HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+       <Setter Property="Margin" Value="0,78,0,14"/>
+      </DataTrigger>
+     </Style.Triggers>
+    </Style>
+   </Grid.Style>
    <!-- HOME PANEL: Cinematic Obsidian Studio Cockpit -->
    <Grid x:Name="HomePanel" Margin="36,0,36,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
     <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>

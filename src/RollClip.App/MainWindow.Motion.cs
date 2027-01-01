@@ -18,6 +18,10 @@ public partial class MainWindow
         Color.FromArgb(0xCC, 0x32, 0x22, 0x26)
     ];
 
+    // TabBarMetrics response in seconds -> unit mass stiffness.
+    private static SpringSpec TabSpring(double response, double damping)
+        => new(damping, Math.Pow(2 * Math.PI / response, 2));
+
     private const double NavPressSwell = 1.07;
     private const double NavDragThreshold = 5.0;
 
@@ -92,12 +96,13 @@ public partial class MainWindow
         }
 
         AnimateNavSwell(NavPressSwell);
-        MoveNavThumb(targetX, targetWidth, GlassMotion.ThumbSlide, settle: true);
+        MoveNavThumb(targetX, targetWidth, HomeOptics ? TabSpring(.355, .9) : GlassMotion.ThumbSlide, settle: true);
     }
 
     private void AnimateNavSwell(double target)
     {
         MotionCraft.Springs.Animate(ActiveNavThumb, "NavSwell", _navSwellScale, target,
+            HomeOptics ? (target > 1 ? TabSpring(.381, .752) : TabSpring(.27, .55)) :
             target > 1 ? GlassMotion.PressIn : GlassMotion.PressOut, ApplyNavThumbScale,
             minClamp: 0.96, maxClamp: 1.12);
     }
@@ -182,7 +187,7 @@ public partial class MainWindow
         var x = Math.Clamp(center - width * 0.5, 0, Math.Max(0, TopNavTrack.ActualWidth - width));
         if (MotionCraft.CanAnimate && CanAnimateInterface)
         {
-            MoveNavThumb(x, width, GlassMotion.ThumbSlide, settle: false);
+            MoveNavThumb(x, width, HomeOptics ? TabSpring(.25, 1) : GlassMotion.ThumbSlide, settle: false);
         }
         else
         {
