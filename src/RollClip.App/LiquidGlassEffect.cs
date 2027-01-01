@@ -179,6 +179,78 @@ public sealed class LiquidGlassEffect : ShaderEffect
         }
         """;
 
+    // Apple-only pass over the padded Skia image. Keep the original alpha
+    // silhouette (including its shadow) and never sample text or icons.
+    private const string ShellSource = """
+        sampler2D src : register(s0);
+        float2 sizePx : register(c0);
+        float2 invSize : register(c1);
+        float2 core : register(c2);
+        float2 radiusInvWidth : register(c3);
+        float2 light : register(c4);
+        float strength : register(c5);
+
+        float4 main(float2 uv : TEXCOORD) : COLOR
+        {
+            float4 original = tex2D(src, uv);
+            float2 p = (uv - 0.5) * sizePx;
+            float2 q = abs(p) - core;
+            float2 a = max(q, 0);
+            float d = length(a) + min(max(q.x, q.y), 0) - radiusInvWidth.x;
+            float2 axis = q.x > q.y ? float2(1,0) : float2(0,1);
+            float2 n = sign(p) * (dot(a,a) > 0.0001 ? a * rsqrt(max(dot(a,a),0.0001)) : axis);
+            float edge = saturate(1 + d * radiusInvWidth.y);
+            // Circular cross section, air to glass (index 1.5).
+            float cosI = sqrt(saturate(1 - edge * edge));
+            float sinT = edge / 1.5;
+            float bend = edge * sqrt(1 - sinT * sinT) - cosI * sinT;
+            float2 shift = n * invSize * (bend * 0.85 / radiusInvWidth.y);
+            float4 mid = tex2D(src, saturate(uv - shift));
+            float red = tex2D(src, saturate(uv - shift * 1.09)).r;
+            float blue = tex2D(src, saturate(uv - shift * 0.91)).b;
+            float3 rgb = float3(red, mid.g, blue) / max(mid.a, 0.01);
+            float facing = dot(n, light);
+            float glint = pow(saturate(abs(facing)), 5) * (facing > 0 ? 1 : 0.64);
+            float band = saturate(1 - abs(edge - 0.71) * 4);
+            float shine = edge * edge * (0.12 + 0.55 * glint) + band * band * 0.16;
+            rgb = rgb * (1 - 0.24 * edge) + float3(0.79,0.92,1) * shine * strength;
+            float mask = saturate(0.5 - d) * saturate(edge * 6) * saturate(mid.a * 12);
+            return float4(lerp(original.rgb, saturate(rgb) * original.a, mask), original.a);
+        }
+        """;
+
+    private static PixelShader? _shellShader;
+    private static bool _shellAttempted;
+    internal static string ShellStatus { get; private set; } = "not requested";
+
+    internal static LiquidGlassEffect? TryCreateShell()
+    {
+        if (!RenderCapability.IsPixelShaderVersionSupported(3, 0))
+        {
+            ShellStatus = "Skia fallback (ps_3_0 unavailable)";
+            return null;
+        }
+        lock (ShaderLock)
+        {
+            if (!_shellAttempted)
+            {
+                _shellAttempted = true;
+                ShellStatus = TryCompileProfile(ShellSource, "ps_3_0", out _shellShader, out var error)
+                    ? "ps_3_0 compiled" : "Skia fallback: " + error;
+            }
+            return _shellShader is null ? null : new LiquidGlassEffect(_shellShader);
+        }
+    }
+
+    internal void SetShellBounds(double w, double h, double pad, double radius)
+    {
+        PanelSize = new Point(w + 2 * pad, h + 2 * pad);
+        InvPanelSize = new Point(1 / PanelSize.X, 1 / PanelSize.Y);
+        InnerHalf = new Point(w * 0.5 - radius, h * 0.5 - radius);
+        BevelParams = new Point(radius, 1 / Math.Clamp(Math.Min(w,h) * 0.28, 2, 14));
+        RimIntensity = 0.95;
+    }
+
     private LiquidGlassEffect(PixelShader shader)
     {
         PixelShader = shader;

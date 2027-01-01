@@ -64,7 +64,8 @@ public static partial class MotionCraft
             target > 1 ? GlassMotion.PressIn : GlassMotion.PressOut, value =>
             {
                 scale.ScaleX = value;
-                scale.ScaleY = 1 + (value - 1) * 0.72;
+                scale.ScaleY = ChromeGlass.ActiveStyleProfile == RollClip.Core.GlassStyleProfile.AppleLiquidGlass
+                    ? 1.0 : 1 + (value - 1) * 0.72;
             }, minClamp: 0.95, maxClamp: 1.30);
     }
 

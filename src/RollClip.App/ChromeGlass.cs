@@ -303,6 +303,11 @@ public sealed class ChromeGlass : ContentControl
                 _calmInteraction.Press(_appleClock.Elapsed.TotalSeconds, pos.X - _applePressStart.X, pos.Y - _applePressStart.Y);
                 EnsureAppleRenderingLoop();
             }
+            else if (_appleImage?.Effect is LiquidGlassEffect shell)
+            {
+                // Pointer motion changes a shader constant, not the Skia bitmap.
+                shell.OpticsParams = new Point(_appleLightX, _appleLightY);
+            }
             else if (Math.Abs(_appleLightX - prevLx) >= 0.04f || Math.Abs(_appleLightY - prevLy) >= 0.04f)
             {
                 RenderAppleGlass(force: true);
@@ -604,6 +609,8 @@ public sealed class ChromeGlass : ContentControl
                 IsHitTestVisible = false,
                 SnapsToDevicePixels = false
             };
+            if (!ReduceTransparency && !SystemParameters.HighContrast)
+                _appleImage.Effect = LiquidGlassEffect.TryCreateShell();
             RenderOptions.SetBitmapScalingMode(_appleImage, BitmapScalingMode.HighQuality);
             _material.Children.Add(new ZeroSizeOverlayHost(ApplePadDip, ApplePadDip, _appleImage));
 
@@ -631,6 +638,23 @@ public sealed class ChromeGlass : ContentControl
                 IsHitTestVisible = false
             };
             _material.Children.Add(_pressGlowBorder);
+
+            // Broad reflected sky and a narrow lower return, also visible when
+            // WPF renders screenshots in software without shader model 3.
+            if (!SystemParameters.HighContrast && !ReduceTransparency)
+            {
+                var reflection = new LinearGradientBrush { StartPoint = new Point(0.45, 0), EndPoint = new Point(0.55, 1) };
+                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(67, 217, 239, 255), 0));
+                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(12, 172, 212, 255), 0.23));
+                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(0, 144, 190, 255), 0.46));
+                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(16, 6, 11, 21), 0.78));
+                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(45, 155, 209, 255), 1));
+                reflection.Freeze();
+                _material.Children.Add(new Border
+                {
+                    CornerRadius = corner, Background = reflection, IsHitTestVisible = false
+                });
+            }
 
             // Delicate outer hairline rim to sharpen SkSL Oklab bevel definition on dark themes.
             var hairlineRim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
@@ -1049,6 +1073,11 @@ public sealed class ChromeGlass : ContentControl
 
         var feedback = feedbackOverride ?? (_calmInteraction?.Sample(_appleClock.Elapsed.TotalSeconds));
         var safeRadius = Math.Min(Radius, Math.Min(ActualWidth, ActualHeight) * 0.5);
+        if (_appleImage.Effect is LiquidGlassEffect shell)
+        {
+            shell.SetShellBounds(ActualWidth, ActualHeight, ApplePadDip, safeRadius);
+            shell.OpticsParams = new Point(_appleLightX, _appleLightY);
+        }
         _appleSession.RenderSurfaceIntoBitmap(_appleBitmap, bounds, ApplePadDip, safeRadius, options, feedback);
     }
 }

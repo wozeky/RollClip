@@ -350,9 +350,19 @@ public partial class MainWindow
                     SystemGain.Value = 128;
                     UpdateLayout();
                     var sliderRestPx = CopyBgra(CaptureRoot());
+                    double RailY() => SystemGain.TranslatePoint(new Point(0, SystemGain.ActualHeight / 2), this).Y;
+                    var restY = RailY();
                     MotionCraft.SetDemoSliderDrag(SystemGain, true);
                     await Task.Delay(220);
                     LiquidGlassSliderDecorator.ForceRenderForCapture(SystemGain);
+                    foreach (var gain in new[] { 0, 100, 200, 128 })
+                    {
+                        SystemGain.Value = gain;
+                        UpdateLayout();
+                        var lensY = LiquidGlassSliderDecorator.LensCenterY(SystemGain, this);
+                        if (Math.Abs(RailY() - restY) > 1 || Math.Abs(lensY - RailY()) > 1)
+                            throw new InvalidOperationException($"Slider drift at {gain}: rest={restY}, rail={RailY()}, lens={lensY}");
+                    }
                     var sliderDragBmp = CaptureRoot();
                     SavePng(sliderDragBmp, Path.Combine(outDir, "08-apple-slider-lens-drag.png"));
                     var sliderDragDiff = ComparePixels(sliderRestPx, CopyBgra(sliderDragBmp)).MeanDiff;
@@ -428,6 +438,8 @@ public partial class MainWindow
             var md = new StringBuilder();
             md.AppendLine("# RollClip Glass Engine Benchmark (Measured)");
             md.AppendLine();
+            md.AppendLine($"- Optical shell: {LiquidGlassEffect.ShellStatus}");
+            md.AppendLine("- Slider center drift within 1 DIP at 0, 100, 200 and 128.");
             md.AppendLine($"- **OS:** `{Environment.OSVersion.VersionString}`");
             md.AppendLine($"- **Logical CPUs:** `{Environment.ProcessorCount}`");
             md.AppendLine($"- **WPF Render Tier:** `{wpfTier}`");

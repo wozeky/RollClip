@@ -47,7 +47,7 @@ public static class LiquidGlassSliderDecorator
         private double _overdragPx;
         private double _dragProgress;
         private Point _dragStartPoint;
-        private bool _subscribed;
+        
         private bool _disposed;
 
         public SliderLensState(Slider slider)
@@ -86,6 +86,7 @@ public static class LiquidGlassSliderDecorator
 
         private bool ShouldShowLens()
             => !_disposed
+               && !MotionCraft.CaptureActive
                && _slider.IsVisible
                && ChromeGlass.ActiveStyleProfile == GlassStyleProfile.AppleLiquidGlass
                && !ChromeGlass.ReduceTransparency
@@ -209,8 +210,16 @@ public static class LiquidGlassSliderDecorator
                     RenderingBias = RenderingBias.Performance
                 }
             };
-            Panel.SetZIndex(_lensBorder, 10);
-            hostGrid.Children.Add(_lensBorder);
+            // A zero-height canvas at the track midline never contributes lens
+            // dimensions to the template's desired size, even during overdrag.
+            var overlay = new Canvas
+            {
+                Height = 0, VerticalAlignment = VerticalAlignment.Center,
+                ClipToBounds = false, IsHitTestVisible = false
+            };
+            Panel.SetZIndex(overlay, 10);
+            overlay.Children.Add(_lensBorder);
+            hostGrid.Children.Add(overlay);
         }
 
         private void StartOrRefreshLens()
@@ -310,13 +319,15 @@ public static class LiquidGlassSliderDecorator
 
             var scale = (float)AppleLiquidGlassSession.ResolveDpiScale(_slider);
             var w = Math.Max(22.0, geom.Width);
-            var h = Math.Max(14.0, geom.Height);
+            // Keep the vertical silhouette steady. Only stretch along the rail.
+            const double h = 18.0;
             var left = Math.Clamp(geom.CenterX - w * 0.5, -AppleLiquidGlassSpec.KnobGiveLogicalPx, Math.Max(0, _slider.ActualWidth - w + AppleLiquidGlassSpec.KnobGiveLogicalPx));
 
             _lensBorder.Width = w;
             _lensBorder.Height = h;
             _lensBorder.CornerRadius = new CornerRadius(h * 0.5);
-            _lensBorder.Margin = new Thickness(left, 0, 0, 0);
+            Canvas.SetLeft(_lensBorder, left);
+            Canvas.SetTop(_lensBorder, -h * 0.5);
             _lensBorder.Visibility = Visibility.Visible;
 
             var bmpW = Math.Max(4, (int)Math.Ceiling(w * scale));
@@ -396,6 +407,13 @@ public static class LiquidGlassSliderDecorator
             return thumbHalf + ratio * usable;
         }
 
+        public double LensCenterY(Visual root)
+        {
+            if (_lensBorder is not { IsVisible: true } lens || lens.ActualHeight <= 0)
+                throw new InvalidOperationException("Slider lens is missing during drag.");
+            return lens.TransformToVisual(root).Transform(new Point(0, lens.ActualHeight / 2)).Y;
+        }
+
         private void HideAndReleaseResources()
         {
             if (_lensBorder is not null)
@@ -411,9 +429,6 @@ public static class LiquidGlassSliderDecorator
 
         private void StopLoop()
         {
-            if (!_subscribed)
-                return;
-            _subscribed = false;
             MotionCraft.Springs.Cancel(_slider, "SliderLensForm");
         }
 
@@ -445,6 +460,9 @@ public static class LiquidGlassSliderDecorator
             _slider.ValueChanged -= OnValueChanged;
         }
     }
+
+    internal static double LensCenterY(Slider slider, Visual root)
+        => ((SliderLensState)slider.GetValue(LensStateProperty)).LensCenterY(root);
 
     internal static void NotifyDemoDrag(Slider slider, bool dragging)
     {
