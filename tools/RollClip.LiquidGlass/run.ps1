@@ -9,7 +9,8 @@ foreach ($entry in 'Backdrop','Reduce','Adapt','Composite') {
 dotnet run -c Release
 foreach ($scene in 'grid','wave') {
     ffmpeg -loglevel error -y -f rawvideo -pixel_format bgra -video_size 960x540 -framerate 60 -i "$scene.bgra" -c:v h264_mf -b:v 16M -pix_fmt yuv420p -movflags +faststart "out/$scene.mp4"
-    $count = ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "out/$scene.mp4"
+    $progress = ffmpeg -v error -xerror -progress pipe:1 -i "out/$scene.mp4" -f null -
+    $count = ($progress | Where-Object { $_ -match '^frame=' } | Select-Object -Last 1) -replace '^frame=', ''
     if ($count -ne '240') { throw "Unexpected frame count: $count" }
     Remove-Item "$scene.bgra"
 }
