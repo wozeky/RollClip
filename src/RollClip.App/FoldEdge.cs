@@ -158,20 +158,11 @@ public sealed class FoldEdge : FrameworkElement
         var box = TransformToVisual(stage).TransformBounds(new Rect(RenderSize));
         if (!box.IntersectsWith(new Rect(stage.RenderSize))) { ClearEdge(); return; }
 
-        // Reuse one snapshot per window. Never initiate a capture from layout.
-        var frame = session.RawFrame();
-        if (frame is null) { ClearEdge(); return; }
         var shader = Effect as LiquidGlassEffect;
-        if (box == _box && shader?.Raw is ImageBrush current && current.ImageSource == frame) return;
+        if (box == _box && _size == RenderSize && shader?.Raw is VisualBrush current && current.Visual == stage) return;
         shader ??= LiquidGlassEffect.TryCreateShell();
         if (shader is null) return;
-        if (shader.Raw is not ImageBrush prior || prior.ImageSource != frame)
-        {
-            var sampler = new ImageBrush(frame);
-            sampler.Freeze();
-            shader.Raw = sampler;
-        }
-        shader.MapStage(box, stage.RenderSize);
+        shader.MapStage(box, stage);
         if (!_active || _size != RenderSize)
         {
             _size = RenderSize;

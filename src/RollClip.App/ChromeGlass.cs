@@ -127,6 +127,7 @@ public sealed class ChromeGlass : ContentControl
     private bool _applePipelineActive;
     private AppleLiquidGlassSession? _appleSession;
     private GlassBitmap? _appleBitmap;
+    private bool _restingBitmapValid;
     private Image? _appleImage;
     private int _appleBitmapW;
     private int _appleBitmapH;
@@ -242,6 +243,14 @@ public sealed class ChromeGlass : ContentControl
 
     private void OnLayoutUpdated(object? sender, EventArgs args)
     {
+        if (_applePipelineActive && IsVisible && IsArrangeValid &&
+            _appleSession?.RenderMode == AppleGlassRenderMode.Interactive &&
+            _appleImage?.Effect is LiquidGlassEffect { Raw: VisualBrush } &&
+            FindCommonVisualAncestor(_appleSession.Backdrop) is not null)
+        {
+            BindRestingFold(new Rect(RenderSize));
+            return;
+        }
         if (_backdropBrush is null || !IsVisible)
             return;
 
@@ -280,8 +289,8 @@ public sealed class ChromeGlass : ContentControl
     }
 
     internal bool HasRestingFold =>
-        _appleImage?.Effect is LiquidGlassEffect { Raw: ImageBrush brush, DepthEffect: 1.0 } &&
-        brush.ImageSource is not null && ReferenceEquals(brush.ImageSource, _appleSession?.RawFrame());
+        _appleImage?.Effect is LiquidGlassEffect { Raw: VisualBrush brush, DepthEffect: 1.0 } &&
+        brush.Visual is not null && ReferenceEquals(brush.Visual, _appleSession?.Backdrop);
 
     private void ReleaseFold()
     {
@@ -300,12 +309,12 @@ public sealed class ChromeGlass : ContentControl
         {
             if (!weak.TryGetTarget(out var face) || face._appleSession != session ||
                 !face.IsVisible || !face.IsArrangeValid ||
-                face._appleImage?.Effect is not LiquidGlassEffect { Raw: ImageBrush } shell ||
+                face._appleImage?.Effect is not LiquidGlassEffect { Raw: VisualBrush } shell ||
                 face.FindCommonVisualAncestor(session.Backdrop) is null) continue;
             var local = new Rect(face.RenderSize);
             local.Inflate(ApplePadDip, ApplePadDip);
             shell.MapStage(face.TransformToVisual(session.Backdrop).TransformBounds(local),
-                session.Backdrop.RenderSize);
+                session.Backdrop);
         }
         FoldEdge.RefreshSession(session);
     }
@@ -315,7 +324,7 @@ public sealed class ChromeGlass : ContentControl
         if (_appleImage?.Effect is not LiquidGlassEffect shell)
             return;
         if (_appleSession?.RenderMode != AppleGlassRenderMode.Interactive ||
-            MotionCraft.CaptureActive || _appleSession.RawFrame() is not { } frame)
+            MotionCraft.CaptureActive)
         {
             ReleaseFold();
             return;
@@ -324,13 +333,7 @@ public sealed class ChromeGlass : ContentControl
         var local = new Rect(box.Size);
         local.Inflate(ApplePadDip, ApplePadDip);
         var stage = _appleSession.Backdrop;
-        shell.MapStage(TransformToVisual(stage).TransformBounds(local), stage.RenderSize);
-        if (shell.Raw is not ImageBrush brush || brush.ImageSource != frame)
-        {
-            var sampler = new ImageBrush(frame);
-            sampler.Freeze();
-            shell.Raw = sampler;
-        }
+        shell.MapStage(TransformToVisual(stage).TransformBounds(local), stage);
         shell.DepthEffect = 1.0;
     }
 
@@ -616,6 +619,7 @@ public sealed class ChromeGlass : ContentControl
         _backdropSettleTimer?.Stop();
         StopAppleRenderingLoop();
         _applePipelineActive = false;
+        ReleaseFold();
         _appleImage = null;
         _appleBitmap = null;
         _appleBitmapW = 0;
@@ -642,6 +646,7 @@ public sealed class ChromeGlass : ContentControl
                 _appleSession = session;
                 _backdropChanged = () =>
                 {
+                    _restingBitmapValid = false;
                     if (_applePipelineActive && !_externalMaterialSuppressed)
                         RenderAppleGlass(force: true);
                 };
@@ -1099,6 +1104,7 @@ public sealed class ChromeGlass : ContentControl
         var bmpH = Math.Max(4, (int)Math.Ceiling((ActualHeight + ApplePadDip * 2) * scale));
         if (_appleBitmap is null || _appleBitmapW != bmpW || _appleBitmapH != bmpH)
         {
+            _restingBitmapValid = false;
             _appleBitmap = new GlassBitmap(bmpW, bmpH, scale);
             _appleImage.Source = _appleBitmap.Bitmap;
             _appleBitmapW = bmpW;
@@ -1113,6 +1119,7 @@ public sealed class ChromeGlass : ContentControl
             Math.Abs(bounds.Height - _lastBackdropRect.Height) < 0.5)
             return;
 
+        var sameBounds = _lastBackdropRect == bounds;
         _lastBackdropRect = bounds;
 
         var mat = AppleLiquidGlassSpec.ResolveSurfaceParams((int)Variant, ReduceTransparency, SystemParameters.HighContrast);
@@ -1133,9 +1140,21 @@ public sealed class ChromeGlass : ContentControl
             shell.SetShellBounds(ActualWidth, ActualHeight, ApplePadDip, safeRadius);
             shell.OpticsParams = new Point(_appleLightX, _appleLightY);
         }
-        // Rendering ensures the current session snapshot exists on the first frame.
-        if (_appleSession.RenderSurfaceIntoBitmap(_appleBitmap, bounds, ApplePadDip, safeRadius, options, feedback))
+        // Loaded, visibility and size callbacks can request the same expensive
+        // Skia body in one tick. Rebind the live layer without repainting it.
+        var resting = feedbackOverride is null && !_isPressed && !_isHovered &&
+            feedback?.Active != true && _appleImage.Effect is LiquidGlassEffect;
+        if (resting && sameBounds && _restingBitmapValid && _appleSession.HasBackdrop)
+        {
             BindRestingFold(bounds);
+            return;
+        }
+        _restingBitmapValid = false;
+        if (_appleSession.RenderSurfaceIntoBitmap(_appleBitmap, bounds, ApplePadDip, safeRadius, options, feedback))
+        {
+            _restingBitmapValid = resting;
+            BindRestingFold(bounds);
+        }
         else
             ReleaseFold();
     }

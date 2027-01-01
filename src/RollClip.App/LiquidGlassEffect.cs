@@ -193,20 +193,21 @@ public sealed class LiquidGlassEffect : ShaderEffect
         set => SetValue(RawProperty, value);
     }
 
-    // A shader sampler reads the whole bitmap. Express the face in stage UVs
-    // explicitly, including the inverse of the current compositor transform.
-    private static readonly DependencyProperty StageOriginProperty =
-        DependencyProperty.Register("StageOrigin", typeof(Point), typeof(LiquidGlassEffect),
-            new UIPropertyMetadata(new Point(), PixelShaderConstantCallback(7)));
-    private static readonly DependencyProperty StageSpanProperty =
-        DependencyProperty.Register("StageSpan", typeof(Point), typeof(LiquidGlassEffect),
-            new UIPropertyMetadata(new Point(1, 1), PixelShaderConstantCallback(8)));
-
-    internal void MapStage(Rect box, Size stage)
+    // Each brush only references the glass-free sibling, never the window
+    // or the control itself. WPF rasterizes the requested region into s1.
+    internal void MapStage(Rect box, FrameworkElement stage)
     {
-        if (stage.Width <= 0 || stage.Height <= 0) return;
-        SetValue(StageOriginProperty, new Point(box.X / stage.Width, box.Y / stage.Height));
-        SetValue(StageSpanProperty, new Point(box.Width / stage.Width, box.Height / stage.Height));
+        if (Raw is VisualBrush sampler && sampler.Visual == stage)
+        {
+            if (sampler.Viewbox != box) sampler.Viewbox = box;
+            return;
+        }
+        Raw = new VisualBrush
+        {
+            AutoLayoutContent = false, Visual = stage,
+            ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box,
+            Stretch = Stretch.Fill
+        };
     }
 
     private const string ShellSource = """
@@ -219,8 +220,6 @@ public sealed class LiquidGlassEffect : ShaderEffect
         float2 radiusInvWidth : register(c3);
         float2 light : register(c4);
         float strength : register(c5);
-        float2 stageOrigin : register(c7);
-        float2 stageSpan : register(c8);
 
         float4 main(float2 uv : TEXCOORD) : COLOR
         {
@@ -239,8 +238,6 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float2 inward = -n * invSize * W;
             float2 center = uv + inward * max(0, sourceDepth - u);
             float2 split = inward * (0.035 * (1 - smoothstep(0.24, 0.32, u)));
-            center = stageOrigin + center * stageSpan;
-            split *= stageSpan;
             float3 folded = float3(tex2D(rawFrame, saturate(center + split)).r,
                                    tex2D(rawFrame, saturate(center)).g,
                                    tex2D(rawFrame, saturate(center - split)).b);
@@ -262,7 +259,10 @@ public sealed class LiquidGlassEffect : ShaderEffect
                 return float4(glass * alpha, alpha);
             }
             float3 resting = original.rgb / max(original.a, 0.001);
-            float3 rgb = lerp(resting, tone, zone * 0.78);
+            // Carry low-amplitude live colour through the body while
+            // preserving Skia's wide blur, bevel, shadows and press response.
+            float3 body = lerp(resting, tone, 0.18 * formation * smoothstep(0, 2, depth));
+            float3 rgb = lerp(body, tone, zone * 0.78);
             float facing = dot(n, light);
             float glint = pow(saturate(abs(facing)), 5) * (facing > 0 ? 1 : 0.64);
             // Smooth, directional return along the SDF normal, no second outline.
@@ -294,8 +294,6 @@ public sealed class LiquidGlassEffect : ShaderEffect
             if (_shellShader is null) return null;
             var shell = new LiquidGlassEffect(_shellShader) { DepthEffect = 0 };
             shell.UpdateShaderValue(RawProperty);
-            shell.UpdateShaderValue(StageOriginProperty);
-            shell.UpdateShaderValue(StageSpanProperty);
             return shell;
         }
     }

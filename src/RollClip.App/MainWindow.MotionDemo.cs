@@ -257,6 +257,17 @@ public partial class MainWindow
                     }
                     TrackGlassTransition(0);
                     RecordDiag("apple-stage-motion-end");
+                    // No layout, stage transform or Skia invalidation here.
+                    // Only the background brush moves under the stationary faces.
+                    var sweep = new System.Windows.Media.TranslateTransform();
+                    stripes.Transform = sweep;
+                    for (var step = 1; step <= 48; step++)
+                    {
+                        sweep.X = 32 * (1 - Math.Cos(Math.PI * step / 24));
+                        await Task.Delay(33);
+                    }
+                    stripes.Transform = System.Windows.Media.Transform.Identity;
+                    RecordDiag("apple-live-sweep-end");
                     reportLines.Add($"Stage motion backdrop captures: {calibration.BackdropCaptureCount - capturesBefore}");
                     async Task CheckFaces(Window window, string page)
                     {
