@@ -477,7 +477,9 @@ public static partial class MotionCraft
         element.RenderTransform = transform;
         var sweep = new DoubleAnimation(-240, 520, TimeSpan.FromMilliseconds(1650))
         {
-            RepeatBehavior = RepeatBehavior.Forever,
+            // A missing thumbnail must not keep the compositor awake.
+            RepeatBehavior = new RepeatBehavior(1),
+            FillBehavior = FillBehavior.Stop,
             EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
         };
         transform.BeginAnimation(TranslateTransform.XProperty, sweep);

@@ -217,8 +217,11 @@ public partial class MainWindow
         }
     }
 
-    private async void GalleryPreview_Enter(object sender, MouseEventArgs args)
+    private async void GalleryPreview_Move(object sender, MouseEventArgs args)
     {
+        // Opening or reflowing the Library under a stationary pointer must not start a decoder.
+        if (_galleryPreview is not null && ReferenceEquals(_galleryPreview.DataContext, (sender as Button)?.DataContext))
+            return;
         StopGalleryPreview();
         if (!IsActive || _armed || _captureBusy || QuickPreviewBar.IsVisible || _editing || _galleryMutating || _shutdown.IsCancellationRequested ||
             sender is not Button { DataContext: ClipRow row, Content: Grid card } button ||
