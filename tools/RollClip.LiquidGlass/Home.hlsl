@@ -2,6 +2,8 @@ cbuffer Frame : register(b0) {
     uint2 resolution;
     uint shapeCount, groupCount;
     float seconds, resetHistory, scale, corner;
+    float4 flow; // pointer xy and local travel zw (physical px)
+    float4 lens; // centre xy and half size zw, zero when absent
 }
 struct GlassShape {
     float4 rect; // top left and size in physical pixels
@@ -92,13 +94,19 @@ float3 distanceGradient(float2 p, GlassShape f) {
 }
 float3 readAt(float2 p) {
     int2 a=clamp(int2(floor(p)),int2(0,0),int2(resolution)-2);
-    float2 f=frac(p);
+    float2 f=saturate(p-a);
     return lerp(lerp(source[a],source[a+int2(1,0)],f.x),
                 lerp(source[a+int2(0,1)],source[a+1],f.x),f.y).rgb;
 }
-float2 ray(float3 normal,float index,float thickness) {
-    float3 t=refract(float3(0,0,-1),normal,1/index);
-    return t.xy*thickness/max(.1,-t.z);
+// Adapted from liquidGL v3 (NaughtyDuk, MIT; see licenses/liquidGL.txt).
+// A narrow, high-power bevel rides on a much gentler shoulder.
+// Measure displacement in physical pixels so resizing cannot change lens power.
+float bend(float edge) {
+    float e2=edge*edge, e4=e2*e2;
+    return .31*edge+1.04*e4*e4*e2;
+}
+float3 disperse(float2 p,float2 offset) {
+    return float3(readAt(p+offset*.975).r,readAt(p+offset).g,readAt(p+offset*1.025).b);
 }
 
 groupshared uint hit[256];
@@ -122,13 +130,15 @@ void Composite(uint3 id:SV_DispatchThreadID,uint3 tile:SV_GroupID,uint lane:SV_G
     if(any(id.xy>=resolution)) return;
     float2 p=id.xy+.5;
     float3 c=source[id.xy].rgb;
+    float reach=1-smoothstep(0,64*scale,length(p-flow.xy));
+    float2 warped=p-flow.zw*reach;
     [loop] for(uint i=0;i<count;) {
         GlassShape shape=shapes[indices[i++]];
-        float3 field=distanceGradient(p,shape);
+        float3 field=distanceGradient(warped,shape);
         [loop] while(i<count) {
             GlassShape other=shapes[indices[i]];
             if(other.groupId!=shape.groupId) break;
-            float3 next=distanceGradient(p,other);
+            float3 next=distanceGradient(warped,other);
             float k=max(.001,other.motion.w);
             float h=saturate(.5+.5*(next.x-field.x)/k);
             field=lerp(next,field,h);
@@ -143,22 +153,19 @@ void Composite(uint3 id:SV_DispatchThreadID,uint3 tile:SV_GroupID,uint lane:SV_G
         if(d>=1) { c=under; continue; }
         float confidence=smoothstep(.18,.91,length(g));
         g*=rsqrt(max(.00001,dot(g,g)));
-        float b=max(1,min(shape.radius,.44*min(shape.rect.z,shape.rect.w))*.55);
+        float b=max(1,min(shape.radius*.84,14*scale));
         float t=saturate(-d/b);
-        float slope=(1-t)*lerp(1,confidence,smoothstep(0,3,-d));
+        float slope=(1-smoothstep(0,1,t))*lerp(1,confidence,smoothstep(0,3,-d));
         float3 n=float3(g*slope,sqrt(max(.0001,1-slope*slope)));
-        float thickness=b*(1.23+.26*n.z);
-        float2 q=p+g*(.15*b*smoothstep(.76,1,slope));
-        float3 refr=float3(readAt(q+ray(n,1.45,thickness)).r,
-                           readAt(q+ray(n,1.49,thickness)).g,
-                           readAt(q+ray(n,1.53,thickness)).b);
+        float2 offset=g*(b*bend(slope))+(p-warped)*.55;
+        float3 refr=disperse(p-.5,offset);
         float3 fill=lerp(soft[min(id.xy/2,resolution/2-1)].rgb,wide[min(id.xy/4,resolution/4-1)].rgb,.68);
         float brightness=history[int2(shape.groupId,0)].r;
-        float3 glass=lerp(fill,refr,.35+.58*slope);
+        float3 glass=lerp(fill,refr,.76+.22*slope);
         glass=max(0,lerp(luma(glass).xxx,glass,1.31))*lerp(.91,.34,smoothstep(.03,.35,brightness));
         float3 ambient=coarse[min(id.xy/8,resolution/8-1)].rgb;
-        glass+=float3(.006,.009,.016)+ambient*.06;
-        float2 lightDir=normalize(float2(-1+.32*shape.motion.x,-1));
+        glass+=float3(.002,.003,.005)+ambient*.095;
+        float2 lightDir=normalize(float2(-1+.32*shape.motion.x,-1)+.08*reach*flow.zw/scale);
         float facing=dot(g,lightDir);
         float key=pow(saturate(facing),7);
         float bounce=pow(saturate(-facing),9);
@@ -175,21 +182,46 @@ void Composite(uint3 id:SV_DispatchThreadID,uint3 tile:SV_GroupID,uint lane:SV_G
         float3 specDir=normalize(float3(lightDir,.76));
         glass+=lightColor*pow(saturate(dot(n,specDir)),28)*.17*confidence;
 
-        if(shape.profile==1) {
-            float2 mid=shape.rect.xy+shape.rect.zw*.5;
-            float2 v=p-mid;
-            float2 uv=v/(shape.rect.zw*.5);
-            float2 spot=uv+float2(.32,.62);
-            glass=lerp(glass,readAt(mid+v*(.55+.2*dot(uv,uv)-.055*shape.motion.y)),.57);
-            glass+=.058+.46*exp2(-dot(spot,spot)*37);
-        }
+        // Dual glints follow interaction, with no clock-driven idle redraw.
+        float2 uv=(p-shape.rect.xy)/shape.rect.zw;
+        float2 shift=reach*flow.zw/(scale*42);
+        float keyGlow=1-smoothstep(0,.42,length(uv-float2(.24,.04)-shift));
+        float returnGlow=1-smoothstep(0,.38,length(uv-float2(.78,.98)+shift));
+        glass+=(.012+.016*reach*saturate(length(flow.zw)/scale))*(keyGlow+.65*returnGlow);
         c=lerp(under,glass,mask*saturate(.5-d));
     }
-    float alpha=saturate(.5-rounded(p,float4(0,0,resolution),corner));
-    dst[id.xy]=float4(encode(c)*alpha,alpha);
+    dst[id.xy]=float4(c,1);
 }
 // Render-target conversion to B8G8R8A8_UNORM without requiring BGRA UAV support.
 float4 VS(uint vid:SV_VertexID):SV_Position {
     return float4(vid==1?3:-1,vid==2?-3:1,0,1);
 }
-float4 PS(float4 pos:SV_Position):SV_Target { return source[int2(pos.xy)]; }
+// Use the existing format conversion pass to refract the finished lower
+// glass layer. WPF labels stay sharp, outside the GPU backdrop.
+float4 PS(float4 pos:SV_Position):SV_Target {
+    float2 p=pos.xy;
+    float3 c=source[int2(p)].rgb;
+    float2 v=p-lens.xy;
+    [branch] if(lens.w>0 && all(abs(v)<lens.zw+8*scale)) {
+        float2 q=abs(v)-float2(lens.z-lens.w,0);
+        float2 radial=max(q,0)*sign(v);
+        float len=length(radial);
+        float d=len-lens.w;
+        float2 g=radial/max(len,.0001);
+        c*=1-.46*exp2(-pow(max(0,d-2*scale*g.y)/scale,2)*.17);
+        if(d<.5) {
+            float e=1-smoothstep(0,8*scale,-d);
+            float2 offset=g*(8*scale*bend(e));
+            float3 clear=disperse(lens.xy-.5+v*.74,offset);
+            float facing=dot(g,normalize(float2(-.62,-1)));
+            float stripe=exp2(-abs(d/scale+.92)*2.45);
+            float shine=pow(saturate(facing),6)+.55*pow(saturate(-facing),8);
+            float2 spot=v/lens.zw+float2(.48,.69);
+            clear=clear*1.21+float3(.005,.009,.014);
+            clear+=(.062+.86*shine)*stripe+.38*exp2(-dot(spot,spot)*47);
+            c=lerp(c,clear,saturate(.5-d));
+        }
+    }
+    float alpha=saturate(.5-rounded(p,float4(0,0,resolution),corner));
+    return float4(encode(c)*alpha,alpha);
+}

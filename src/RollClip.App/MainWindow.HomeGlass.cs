@@ -21,6 +21,36 @@ public partial class MainWindow
     private bool _homeBench => _glassBench && Environment.GetEnvironmentVariable("ROLLCLIP_HOME_LAB")=="1";
     private float _hover, _stretch;
     private double? _drag;
+    private Vector4 _homeFlow;
+    private long _lastFlowInput;
+    private Point _lastFlowPoint;
+    private float _flowGain;
+
+    // liquidGL-inspired local displacement, in DIPs. Reuse the finite spring
+    // scheduler instead of keeping an animation loop alive over a static page.
+    private void TrackGlass(Point point)
+    {
+        if(!_homeActive || _homeManual || !MotionCraft.CanAnimate) return;
+        var now=Stopwatch.GetTimestamp();
+        double ms=Stopwatch.GetElapsedTime(_lastFlowInput,now).TotalMilliseconds;
+        var delta=point-_lastFlowPoint;
+        _lastFlowInput=now;
+        _lastFlowPoint=point;
+        if(ms>100 || delta.LengthSquared<.001) return;
+        if(!TopNavGlass.IsMouseOver && !CaptureGlassHost.IsMouseOver &&
+           !HomeMetaballCanvas.IsMouseOver && !QualityGlassHost.IsMouseOver &&
+           !DurationPillHost.IsMouseOver && !DurationPillHost.IsMouseCaptured) return;
+        if(DurationPillHost.IsMouseOver || DurationPillHost.IsMouseCaptured) delta.Y=0;
+        double length=delta.Length;
+        if(length<.01) return;
+        double strength=Math.Min(4,length*15/Math.Max(1,ms))/length;
+        _homeFlow=new((float)point.X,(float)point.Y,(float)(delta.X*strength),(float)(delta.Y*strength));
+        _flowGain=1;
+        QueueHome();
+        MotionCraft.Springs.Cancel(this,"HomeFlow");
+        MotionCraft.Springs.Animate(this,"HomeFlow",1,0,GlassMotion.Unfold,
+            value=>{ _flowGain=(float)Math.Clamp(value,0,1); QueueHome(); });
+    }
     private bool ShouldUseHomeGlass => !_homeFailed && !_profilingLegacy && IsLoaded && IsVisible &&
         (_smokeMarker is null || _homeBench) && (_homeBench || IsActive) && HomePanel.IsVisible &&
         WindowState!=WindowState.Minimized && !_captureBusy && !_armed && !_sessionRecording &&
@@ -31,6 +61,7 @@ public partial class MainWindow
     {
         Activated+=(_,_)=>{ if(_homeFailed) _homeFailed=false; };
         DpiChanged+=(_,_)=>ResetHomeDevice();
+        RootSurface.PreviewMouseMove+=(_,e)=>TrackGlass(e.GetPosition(RootSurface));
         RootSurface.SizeChanged+=(_,_)=>QueueHome();
         foreach(var item in new FrameworkElement[]{TopNavGlass,DurationPillHost,CaptureGlassHost,QualityGlassHost,ReplayLength})
             item.SizeChanged+=(_,_)=>QueueHome();
@@ -141,6 +172,9 @@ public partial class MainWindow
         _homeActive=false;
         SetValue(HomeOpticsProperty,false);
         MotionCraft.Springs.Cancel(this,"HomeHover");
+        MotionCraft.Springs.Cancel(this,"HomeFlow");
+        _lastFlowInput=0;
+        _flowGain=0;
         _hover=_stretch=0;
         _drag=null;
         if(DurationPillHost.IsMouseCaptured) DurationPillHost.ReleaseMouseCapture();
@@ -194,10 +228,11 @@ public partial class MainWindow
         var track=Box(ReplayLength);
         var pill=Box(DurationPillHost);
         float x=_drag is double drag?track.X+(float)drag*dpi:Box(DurationNeedle).X+dpi;
-        x=Math.Clamp(x,pill.X+24*dpi,pill.X+pill.Z-24*dpi);
-        float rx=(19+4*_stretch)*dpi, ry=(19-_stretch)*dpi;
-        scene.Add(new(new(x-rx,pill.Y+pill.W*.5f-ry,rx*2,ry*2),clip,new(0,_stretch,1,0),
-            ry,1,scene.Groups,1,1));
-        _homeRenderer.Draw(scene,time,dpi,WindowState==WindowState.Maximized?0:18*dpi);
+        float rx=(24+6*_stretch)*dpi, ry=(16-1.25f*_stretch)*dpi;
+        float inset=Math.Min(rx+3*dpi,pill.Z*.5f);
+        x=Math.Clamp(x,pill.X+inset,pill.X+pill.Z-inset);
+        Vector4 lens=new(x,pill.Y+pill.W*.5f,rx,ry);
+        var flow=_homeFlow*new Vector4(1,1,_flowGain,_flowGain)*dpi;
+        _homeRenderer.Draw(scene,time,dpi,WindowState==WindowState.Maximized?0:18*dpi,flow,lens);
     }
 }

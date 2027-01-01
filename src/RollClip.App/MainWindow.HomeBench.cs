@@ -76,6 +76,12 @@ public partial class MainWindow
             double phase=Math.Clamp((t-.65)/2.6,0,1);
             MoveLens(ReplayLength.ActualWidth*(.5-.43*Math.Cos(phase*2*Math.PI)));
             RootSurface.UpdateLayout();
+            // Simulate a lateral sweep across the merged buttons, then the track.
+            var point=ReplayLength.TranslatePoint(new Point(_drag??0,ReplayLength.ActualHeight*.5),RootSurface);
+            _flowGain=1;
+            _homeFlow=t<.65
+                ? new((float)(386+340*t),366,3.8f,1.2f)
+                : new((float)point.X,(float)point.Y,(float)(4*Math.Sin(phase*2*Math.PI)),0);
             var clock=Stopwatch.StartNew();
             DrawHome((float)t);
             times.Add(clock.Elapsed.TotalMilliseconds);
