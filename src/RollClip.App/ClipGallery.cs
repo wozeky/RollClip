@@ -217,9 +217,21 @@ public partial class MainWindow
         }
     }
 
+    private System.Drawing.Point? _galleryEntryPosition;
+
+    private void GalleryPreview_Enter(object sender, MouseEventArgs args)
+    {
+        StopGalleryPreview();
+        _galleryEntryPosition = System.Windows.Forms.Cursor.Position;
+    }
+
     private async void GalleryPreview_Move(object sender, MouseEventArgs args)
     {
-        // Opening or reflowing the Library under a stationary pointer must not start a decoder.
+        // WPF synthesizes MouseMove when layout changes under a stationary pointer.
+        // Use screen coordinates so the panel slide and card tilt cannot start a decoder.
+        if (_galleryEntryPosition is not { } entry) return;
+        var cursor = System.Windows.Forms.Cursor.Position;
+        if (Math.Abs(cursor.X - entry.X) < 2 && Math.Abs(cursor.Y - entry.Y) < 2) return;
         if (_galleryPreview is not null && ReferenceEquals(_galleryPreview.DataContext, (sender as Button)?.DataContext))
             return;
         StopGalleryPreview();
@@ -231,6 +243,7 @@ public partial class MainWindow
             return;
 
         using var delay = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        _galleryEntryPosition = null; // Play once per hover, even if layout keeps changing.
         _galleryPreviewDelay = delay;
         _galleryPreview = preview;
         try
@@ -284,10 +297,7 @@ public partial class MainWindow
     private void GalleryPreview_Ended(object sender, RoutedEventArgs args)
     {
         if (sender is MediaElement preview && _galleryPreview == preview)
-        {
-            preview.Position = TimeSpan.Zero;
-            preview.Play();
-        }
+            StopGalleryPreview();
     }
 
     private void GalleryPreview_Failed(object sender, ExceptionRoutedEventArgs args)

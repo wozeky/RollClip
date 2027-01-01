@@ -1312,7 +1312,7 @@
           <Button local:UiSounds.Cue="{Binding Clip.Id, StringFormat=GalleryCard/{0}}" Style="{StaticResource GalleryCardButton}"
                   local:MotionCraft.EnableTilt="True"
                   Margin="6" Click="GalleryCard_Click" MouseDoubleClick="GalleryCard_Open"
-                  MouseMove="GalleryPreview_Move" MouseLeave="GalleryPreview_Leave">
+                  MouseEnter="GalleryPreview_Enter" MouseMove="GalleryPreview_Move" MouseLeave="GalleryPreview_Leave">
            <Grid>
             <Grid.RowDefinitions>
              <RowDefinition Height="Auto"/>
