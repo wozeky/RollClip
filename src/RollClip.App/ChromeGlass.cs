@@ -295,13 +295,15 @@ public sealed class ChromeGlass : ContentControl
 
         if (_applePipelineActive && _appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
         {
+            var prevLx = _appleLightX;
+            var prevLy = _appleLightY;
             UpdateAppleLightFromPointer(pos, influence: _isPressed ? 1.0 : 0.72);
             if (_isPressed && _calmInteraction is not null && e.LeftButton == MouseButtonState.Pressed)
             {
                 _calmInteraction.Press(_appleClock.Elapsed.TotalSeconds, pos.X - _applePressStart.X, pos.Y - _applePressStart.Y);
                 EnsureAppleRenderingLoop();
             }
-            else
+            else if (Math.Abs(_appleLightX - prevLx) >= 0.04f || Math.Abs(_appleLightY - prevLy) >= 0.04f)
             {
                 RenderAppleGlass(force: true);
             }
@@ -599,12 +601,11 @@ public sealed class ChromeGlass : ContentControl
             _appleImage = new Image
             {
                 Stretch = Stretch.Fill,
-                Margin = new Thickness(-ApplePadDip),
                 IsHitTestVisible = false,
                 SnapsToDevicePixels = false
             };
             RenderOptions.SetBitmapScalingMode(_appleImage, BitmapScalingMode.HighQuality);
-            _material.Children.Add(_appleImage);
+            _material.Children.Add(new ZeroSizeOverlayHost(ApplePadDip, ApplePadDip, _appleImage));
 
             // Subtle pointer-tracking radial press illumination (lingers softly on release).
             _pressGlowBrush = new RadialGradientBrush
@@ -631,17 +632,32 @@ public sealed class ChromeGlass : ContentControl
             };
             _material.Children.Add(_pressGlowBorder);
 
+            // Delicate outer hairline rim to sharpen SkSL Oklab bevel definition on dark themes.
+            var hairlineRim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+            hairlineRim.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0x68 : (byte)0x42, 255, 255, 255), 0));
+            hairlineRim.GradientStops.Add(new GradientStop(Color.FromArgb(0x14, 255, 255, 255), 0.5));
+            hairlineRim.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0x48 : (byte)0x2C, 226, 242, 255), 1));
+            hairlineRim.Freeze();
+            _material.Children.Add(new Border
+            {
+                CornerRadius = corner,
+                BorderBrush = hairlineRim,
+                BorderThickness = new Thickness(0.65),
+                Margin = new Thickness(0.35),
+                IsHitTestVisible = false
+            });
+
             // Delicate top specular hairline to complement SkSL Oklab bevel lighting.
             var subtleLip = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
             subtleLip.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0));
-            subtleLip.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0x78 : (byte)0x48, 255, 255, 255), 0.5));
+            subtleLip.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0xA8 : (byte)0x6E, 255, 255, 255), 0.5));
             subtleLip.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
             subtleLip.Freeze();
             _material.Children.Add(new Border
             {
                 CornerRadius = innerCorner,
                 BorderBrush = subtleLip,
-                BorderThickness = new Thickness(0, 0.85, 0, 0),
+                BorderThickness = new Thickness(0, 0.9, 0, 0),
                 Margin = new Thickness(1.25),
                 IsHitTestVisible = false
             });

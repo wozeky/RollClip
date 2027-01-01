@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using LiquidGlass.Skia;
 using LiquidGlass.Wpf;
@@ -528,3 +529,37 @@ internal sealed class AppleLiquidGlassSession : IDisposable
         _modeListeners.Clear();
     }
 }
+
+/// <summary>
+/// Decorator that reports (0, 0) during WPF MeasureOverride so an overlaid high-DPI
+/// WriteableBitmap Image with outer refraction padding never inflates or triggers a
+/// layout feedback loop on auto-sized parent panels (TopNavGlass, GooeyTrayGlass, action bars).
+/// Arranges its child at (-padX, -padY, finalW + 2*padX, finalH + 2*padY).
+/// </summary>
+internal sealed class ZeroSizeOverlayHost : Decorator
+{
+    private readonly double _padX;
+    private readonly double _padY;
+
+    public ZeroSizeOverlayHost(double padX, double padY, UIElement child)
+    {
+        _padX = padX;
+        _padY = padY;
+        IsHitTestVisible = false;
+        ClipToBounds = false;
+        Child = child;
+    }
+
+    protected override Size MeasureOverride(Size constraint) => default;
+
+    protected override Size ArrangeOverride(Size arrangeSize)
+    {
+        Child?.Arrange(new Rect(
+            -_padX,
+            -_padY,
+            Math.Max(0.0, arrangeSize.Width + _padX * 2.0),
+            Math.Max(0.0, arrangeSize.Height + _padY * 2.0)));
+        return arrangeSize;
+    }
+}
+

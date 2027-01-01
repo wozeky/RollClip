@@ -58,6 +58,7 @@ internal sealed class LiquidGlassMergeHost : IDisposable
     private readonly bool[] _buttonDown;
     private readonly Point[] _buttonDownStart;
     private readonly Image _overlayImage;
+    private readonly UIElement _overlayElement;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly double _padDip;
 
@@ -112,8 +113,6 @@ internal sealed class LiquidGlassMergeHost : IDisposable
         {
             Stretch = Stretch.Fill,
             IsHitTestVisible = false,
-            Visibility = Visibility.Collapsed,
-            Margin = new Thickness(-_padDip),
             SnapsToDevicePixels = false
         };
         RenderOptions.SetBitmapScalingMode(_overlayImage, BitmapScalingMode.HighQuality);
@@ -122,10 +121,18 @@ internal sealed class LiquidGlassMergeHost : IDisposable
         {
             Canvas.SetLeft(_overlayImage, -_padDip);
             Canvas.SetTop(_overlayImage, -_padDip);
-            _overlayImage.Margin = new Thickness(0);
+            _overlayImage.Visibility = Visibility.Collapsed;
+            _overlayElement = _overlayImage;
         }
-        Panel.SetZIndex(_overlayImage, -1);
-        hostContainer.Children.Insert(0, _overlayImage);
+        else
+        {
+            _overlayElement = new ZeroSizeOverlayHost(_padDip, _padDip, _overlayImage)
+            {
+                Visibility = Visibility.Collapsed
+            };
+        }
+        Panel.SetZIndex(_overlayElement, -1);
+        hostContainer.Children.Insert(0, _overlayElement);
 
         _hostContainer.SizeChanged += OnSizeChanged;
         _hostContainer.IsVisibleChanged += OnVisibleChanged;
@@ -181,7 +188,7 @@ internal sealed class LiquidGlassMergeHost : IDisposable
             {
                 _active = false;
                 StopRenderingLoop();
-                _overlayImage.Visibility = Visibility.Collapsed;
+                _overlayElement.Visibility = Visibility.Collapsed;
                 foreach (var legacy in _legacyPathsToHide)
                     legacy.Visibility = Visibility.Visible;
             }
@@ -191,7 +198,7 @@ internal sealed class LiquidGlassMergeHost : IDisposable
         _active = true;
         foreach (var legacy in _legacyPathsToHide)
             legacy.Visibility = Visibility.Collapsed;
-        _overlayImage.Visibility = Visibility.Visible;
+        _overlayElement.Visibility = Visibility.Visible;
         RenderOnce();
     }
 
@@ -490,6 +497,6 @@ internal sealed class LiquidGlassMergeHost : IDisposable
         _hostContainer.IsVisibleChanged -= OnVisibleChanged;
         _bitmap = null;
         _overlayImage.Source = null;
-        (_hostContainer as Panel)?.Children.Remove(_overlayImage);
+        (_hostContainer as Panel)?.Children.Remove(_overlayElement);
     }
 }

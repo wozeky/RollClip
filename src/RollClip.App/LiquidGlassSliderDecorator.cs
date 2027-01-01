@@ -339,6 +339,45 @@ public static class LiquidGlassSliderDecorator
                     canvas.Save();
                     canvas.Translate(-originX, -originY);
                     _painter.DrawLens(canvas, lensRect, mag);
+
+                    // Luminous clear-glass dome sheen & top specular lip on top of real DrawLens refraction
+                    // so the magnifying droplet reads clearly over dark obsidian slider tracks.
+                    var cr = lensRect.Height * 0.5f;
+                    using var domePaint = new SKPaint
+                    {
+                        IsAntialias = true,
+                        Shader = SKShader.CreateLinearGradient(
+                            new SKPoint(lensRect.MidX, lensRect.Top),
+                            new SKPoint(lensRect.MidX, lensRect.Bottom),
+                            [
+                                new SKColor(255, 255, 255, 84),
+                                new SKColor(230, 244, 255, 26),
+                                new SKColor(18, 24, 38, 12),
+                                new SKColor(200, 232, 255, 42)
+                            ],
+                            [0f, 0.34f, 0.68f, 1f],
+                            SKShaderTileMode.Clamp)
+                    };
+                    canvas.DrawRoundRect(lensRect, cr, cr, domePaint);
+
+                    var innerRect = SKRect.Inflate(lensRect, -1.0f * scale, -1.0f * scale);
+                    using var innerRimPaint = new SKPaint
+                    {
+                        IsAntialias = true,
+                        Style = SKPaintStyle.Stroke,
+                        StrokeWidth = Math.Max(1.0f, 1.1f * scale),
+                        Shader = SKShader.CreateLinearGradient(
+                            new SKPoint(innerRect.MidX, innerRect.Top),
+                            new SKPoint(innerRect.MidX, innerRect.Bottom),
+                            [
+                                new SKColor(255, 255, 255, 196),
+                                new SKColor(255, 255, 255, 20),
+                                new SKColor(214, 240, 255, 118)
+                            ],
+                            [0f, 0.52f, 1f],
+                            SKShaderTileMode.Clamp)
+                    };
+                    canvas.DrawRoundRect(innerRect, Math.Max(1f, cr - scale), Math.Max(1f, cr - scale), innerRimPaint);
                     canvas.Restore();
                 });
             }

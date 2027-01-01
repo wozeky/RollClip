@@ -30,6 +30,7 @@ internal sealed class AppleLiquidNavController : IDisposable
     private readonly Action<int> _onSelectIndex;
     private readonly Func<bool> _isMotionAllowed;
     private readonly Image _overlayImage;
+    private readonly ZeroSizeOverlayHost _overlayHost;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     private AppleLiquidGlassSession? _session;
@@ -75,13 +76,15 @@ internal sealed class AppleLiquidNavController : IDisposable
         {
             Stretch = Stretch.Fill,
             IsHitTestVisible = false,
-            Visibility = Visibility.Collapsed,
-            Margin = new Thickness(-PadX, -PadY, -PadX, -PadY),
             SnapsToDevicePixels = false
         };
         RenderOptions.SetBitmapScalingMode(_overlayImage, BitmapScalingMode.HighQuality);
-        Panel.SetZIndex(_overlayImage, -1);
-        _track.Children.Insert(0, _overlayImage);
+        _overlayHost = new ZeroSizeOverlayHost(PadX, PadY, _overlayImage)
+        {
+            Visibility = Visibility.Collapsed
+        };
+        Panel.SetZIndex(_overlayHost, -1);
+        _track.Children.Insert(0, _overlayHost);
 
         _track.SizeChanged += OnTrackSizeChanged;
         _track.PreviewMouseLeftButtonDown += OnPreviewMouseDown;
@@ -105,7 +108,7 @@ internal sealed class AppleLiquidNavController : IDisposable
             {
                 _active = false;
                 StopRenderingLoop();
-                _overlayImage.Visibility = Visibility.Collapsed;
+                _overlayHost.Visibility = Visibility.Collapsed;
                 _legacyThumb.Visibility = Visibility.Visible;
                 _navGlass.SetExternalMaterialSuppressed(false);
                 ReleaseCachedThrough();
@@ -116,7 +119,7 @@ internal sealed class AppleLiquidNavController : IDisposable
         _active = true;
         _legacyThumb.Visibility = Visibility.Collapsed;
         _navGlass.SetExternalMaterialSuppressed(true);
-        _overlayImage.Visibility = Visibility.Visible;
+        _overlayHost.Visibility = Visibility.Visible;
 
         RebuildBarIfNeeded(forceIndex: _getActiveIndex());
         _navigation?.SetMotion(_isMotionAllowed());
@@ -485,6 +488,6 @@ internal sealed class AppleLiquidNavController : IDisposable
         ReleaseCachedThrough();
         _bitmap = null;
         _overlayImage.Source = null;
-        _track.Children.Remove(_overlayImage);
+        _track.Children.Remove(_overlayHost);
     }
 }

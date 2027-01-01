@@ -271,10 +271,23 @@ public partial class MainWindow
 
             foreach (var (name, profile) in styles)
             {
-                SetStyle(profile);
-                await Task.Delay(320);
-                ShowPanel("home");
-                UpdateLayout();
+                if (profile == GlassStyleProfile.AppleLiquidGlass)
+                {
+                    phases.Add(await RunPhaseAsync(name, "cold_switch", async () =>
+                    {
+                        SetStyle(profile);
+                        await Task.Delay(320);
+                        ShowPanel("home");
+                        UpdateLayout();
+                    }));
+                }
+                else
+                {
+                    SetStyle(profile);
+                    await Task.Delay(320);
+                    ShowPanel("home");
+                    UpdateLayout();
+                }
 
                 phases.Add(await RunPhaseAsync(name, "idle_2s", () => Task.Delay(2000)));
                 phases.Add(await RunPhaseAsync(name, "interactive", RunInteractiveSequenceAsync));
@@ -302,10 +315,17 @@ public partial class MainWindow
                     appleHomeBmp = CaptureRoot();
                     SavePng(appleHomeBmp, Path.Combine(outDir, "02-apple-liquid-glass-home.png"));
 
-                    // Capture Library (rest) + Gooey+ merge neck mid-open
+                    // Capture Library (rest)
                     ShowPanel("library");
                     await Task.Delay(220);
                     SavePng(CaptureRoot(), Path.Combine(outDir, "04-apple-liquid-glass-library.png"));
+
+                    // Capture Library Gooey+ open merge neck
+                    GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs());
+                    await Task.Delay(280);
+                    SavePng(CaptureRoot(), Path.Combine(outDir, "09b-apple-gooey-merge.png"));
+                    GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs());
+                    await Task.Delay(220);
 
                     // Capture Settings Appearance
                     ShowPanel("settings");
@@ -338,7 +358,7 @@ public partial class MainWindow
                     var sliderDragDiff = ComparePixels(sliderRestPx, CopyBgra(sliderDragBmp)).MeanDiff;
                     MotionCraft.SetDemoSliderDrag(SystemGain, false);
 
-                    // Capture Metaball Merge (Home 3-button pulled + Library Gooey+ open)
+                    // Capture Metaball Merge (Home 3-button pulled)
                     ShowPanel("home");
                     await Task.Delay(180);
                     var mergeRestPx = CopyBgra(CaptureRoot());
