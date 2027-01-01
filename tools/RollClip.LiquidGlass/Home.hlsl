@@ -447,8 +447,8 @@ float3 paintTabs(float3 baseColor, float2 p) {
     c = lerp(c,lerp(pill,lensBg,lift),mask);
 
     float lb = dot(glass,float3(.3,.59,.11));
-    float3 plain = saturate(.96-.03*(lb-.075)+.37*(glass-lb));
-    float3 selected = saturate(float3(.025,.68,1)+.15*(lb-.075));
+    float3 plain = saturate(.96-.03*(lb-.075)).xxx;
+    float3 selected = float3(1,1,1);
     float2 uv = local * float2(264,52)/(2*halfBar);
     float3 normal = lerp(c,plain,coverage(uv));
     [branch] if(mask > 0) {

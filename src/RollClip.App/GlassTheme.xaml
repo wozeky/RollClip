@@ -9,7 +9,7 @@
  </ResourceDictionary.MergedDictionaries>
 
  <!-- Pure Monochrome Obsidian + Solid White Contrast + Surgical Red Signal Tokens -->
- <SolidColorBrush x:Key="AdaptiveTint" Color="#42BCFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="AdaptiveTint" Color="#FFFFFF" po:Freeze="True"/>
  <LinearGradientBrush x:Key="AdaptivePanel" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
   <GradientStop Color="#D327282C" Offset="0"/>
   <GradientStop Color="#DF17181B" Offset=".56"/>
@@ -241,7 +241,7 @@
 
  <!-- High-Contrast Solid Pure White Primary Action Pill -->
  <Style x:Key="PrimaryPillButton" TargetType="Button">
-  <Setter Property="Foreground" Value="#49C2FF"/>
+  <Setter Property="Foreground" Value="{StaticResource AdaptiveTint}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
@@ -536,7 +536,7 @@
  <Style x:Key="ActiveSettingsTabButton" TargetType="Button" BasedOn="{StaticResource SettingsTabButton}">
   <Setter Property="Background" Value="#DB36373A"/>
   <Setter Property="BorderBrush" Value="#20FFFFFF"/>
-  <Setter Property="Foreground" Value="#42BCFF"/>
+  <Setter Property="Foreground" Value="{StaticResource AdaptiveTint}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Template">
@@ -616,7 +616,7 @@
        <Setter TargetName="OuterHalo" Property="BorderBrush" Value="Transparent"/>
        <Setter TargetName="Keycap" Property="Background" Value="Transparent"/>
        <Setter TargetName="ActionLabel" Property="Foreground" Value="#CCFFFFFF"/>
-       <Setter Property="Foreground" Value="#48BEFF"/>
+       <Setter Property="Foreground" Value="{StaticResource AdaptiveTint}"/>
       </DataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -748,7 +748,7 @@
   <Setter Property="Height" Value="48"/>
   <Setter Property="MinHeight" Value="48"/>
   <Setter Property="Background" Value="#DE35363A"/>
-  <Setter Property="Foreground" Value="#43BEFF"/>
+  <Setter Property="Foreground" Value="{StaticResource AdaptiveTint}"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
   <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
@@ -1726,7 +1726,7 @@
       <Trigger Property="IsChecked" Value="True">
        <Setter TargetName="Face" Property="Background" Value="#DB393A3D"/>
        <Setter TargetName="Face" Property="BorderBrush" Value="#29FFFFFF"/>
-       <Setter Property="Foreground" Value="#45BFFF"/>
+       <Setter Property="Foreground" Value="{StaticResource AdaptiveTint}"/>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
