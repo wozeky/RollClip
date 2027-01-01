@@ -8,6 +8,8 @@ foreach ($entry in 'Backdrop','Reduce','Adapt','Composite') {
 }
 dotnet run -c Release
 foreach ($scene in 'grid','wave') {
-    ffmpeg -loglevel error -y -f rawvideo -pixel_format bgra -video_size 960x540 -framerate 60 -i "$scene.bgra" -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart "out/$scene.mp4"
+    ffmpeg -loglevel error -y -f rawvideo -pixel_format bgra -video_size 960x540 -framerate 60 -i "$scene.bgra" -c:v h264_mf -b:v 16M -pix_fmt yuv420p -movflags +faststart "out/$scene.mp4"
+    $count = ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "out/$scene.mp4"
+    if ($count -ne '240') { throw "Unexpected frame count: $count" }
     Remove-Item "$scene.bgra"
 }

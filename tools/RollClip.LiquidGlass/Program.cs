@@ -105,7 +105,7 @@ foreach (string name in new[]{"grid","wave"})
             Label("F8",large,480,208);
             Label("SHARE",font,scene.Right.X,210);
             Label("Clip length",font,247,386);
-            Label("30 SEC",font,708,386);
+            Label($"{MathF.Round(30+(scene.Params.W-480)/7)} SEC",font,708,386);
         }
         if(frame==0 || frame==60) bitmap.Save($"out/{name}-{frame}.png",ImageFormat.Png);
         bits=bitmap.LockBits(rect,ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
