@@ -42,7 +42,7 @@ public sealed class FoldEdge : FrameworkElement
     internal static void RefreshSession(AppleLiquidGlassSession session)
     {
         foreach (var edge in LoadedEdges)
-            if (edge._session == session) edge.UpdateEdge();
+            if (edge._session == session) edge.UpdateTracking();
     }
 
     internal static int CountActive(Window window) =>
@@ -66,12 +66,20 @@ public sealed class FoldEdge : FrameworkElement
         }) as FrameworkElement;
         if (backdrop is null) { Stop(); return; }
         _session = AppleLiquidGlassSession.GetOrCreate(backdrop);
-        if (!_tracking)
+        UpdateTracking();
+    }
+
+    private void UpdateTracking()
+    {
+        var active = _session?.RenderMode == AppleGlassRenderMode.Interactive;
+        if (active != _tracking)
         {
-            _tracking = true;
-            LayoutUpdated += OnLayout;
+            _tracking = active;
+            if (active) LayoutUpdated += OnLayout;
+            else LayoutUpdated -= OnLayout;
         }
-        UpdateEdge();
+        if (active) UpdateEdge();
+        else ClearEdge();
     }
 
     private void OnLayout(object? sender, EventArgs e) => UpdateEdge();

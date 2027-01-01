@@ -267,16 +267,19 @@ public partial class MainWindow
                     async Task CheckDialog(Window dialog, string stageName, string page)
                     {
                         dialog.Owner = this;
+                        if (dialog.FindName(stageName) is not Grid stage)
+                            throw new InvalidOperationException("No backdrop on " + page);
+                        // Install the optical target before the first snapshot. Wait for
+                        // the actual content render, not just the Loaded notification.
+                        var painted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        dialog.ContentRendered += (_, _) => painted.TrySetResult(true);
+                        stage.Children.Add(new Border { Background = stripes, Opacity = 0.76, IsHitTestVisible = false });
                         dialog.Show();
                         try
                         {
-                            if (dialog.FindName(stageName) is not Grid stage)
-                                throw new InvalidOperationException("No backdrop on " + page);
-                            stage.Children.Add(new Border { Background = stripes, Opacity = 0.76, IsHitTestVisible = false });
-                            dialog.UpdateLayout();
-                            if (AppleLiquidGlassSession.TryGet(stage, out var dialogSession))
-                                dialogSession?.InvalidateBackdrop(recapturingNow: true);
+                            await painted.Task.WaitAsync(TimeSpan.FromSeconds(30));
                             await CheckFaces(dialog, page);
+                            await Task.Delay(1200);
                         }
                         finally { dialog.Close(); }
                     }

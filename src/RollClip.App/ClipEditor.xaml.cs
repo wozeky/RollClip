@@ -156,6 +156,23 @@ public partial class ClipEditor : Window
         {
             if (ChromeGlass.ActiveStyleProfile == GlassStyleProfile.AppleLiquidGlass && !ChromeGlass.ReduceTransparency)
             {
+                // Supply a subtle changing tone underneath the opaque edit bar.
+                // Only the material reads this layer. Never sample preview frames.
+                if (!SystemParameters.HighContrast)
+                {
+                    var ribbon = new LinearGradientBrush
+                    {
+                        StartPoint = new Point(0, 0.9), EndPoint = new Point(1, 0.64)
+                    };
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(7, 9, 14), 0));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(54, 76, 103), 0.17));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(11, 13, 19), 0.29));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(16, 18, 26), 0.64));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(50, 53, 83), 0.76));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(5, 5, 7), 1));
+                    ribbon.Freeze();
+                    EditorBackdrop.Background = ribbon;
+                }
                 var session = AppleLiquidGlassSession.GetOrCreate(EditorBackdrop);
                 session.SetRenderMode(MotionCraft.CaptureActive ? AppleGlassRenderMode.Stopped : AppleGlassRenderMode.Interactive);
                 if (session.RenderMode == AppleGlassRenderMode.Interactive)
