@@ -306,7 +306,7 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
         float3 diffuse = encode(backdrop * exposure);
         float3 glass = .069 + diffuse * (isSheet>.5 ? .19 : (isRegular>.5 ? .265 : .31));
         float3 bent = encode(disperse(p-.5,offset));
-        glass = lerp(glass,.072+.5*bent, (.15+.56*band)*slope*(1-.6*isSheet));
+        glass = lerp(glass,.072+.5*bent, (.22+.58*band)*slope*(1-.6*isSheet));
         // Dark selected pill, matching the tab vibrancy transfer.
         float proximity = reach * saturate(length(flow.zw)/scale);
         float raised = saturate(.34*hover+.65*press+.22*proximity);
@@ -316,7 +316,7 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
         float spec = pow(abs(dot(g,axis)),5);
         float3 edgeTint = float3(.92,.96,1)+g.x*float3(.075,.01,-.09);
         float lip = exp(-2.4*abs(d/scale+.55));
-        glass += edgeTint*(.085+.12*spec+.078*raised)*lip;
+        glass += edgeTint*(.11+.16*spec+.09*raised)*lip;
         glass += .026*spec*band;
         glass = toLinear(glass);
         c = lerp(under, glass, mask * saturate(.5 - d));
@@ -347,7 +347,7 @@ float3 controlSurface(float3 baseColor, float2 p) {
     float2 offset = n * (4+5*lift)*scale*band;
     float3 bent = encode(disperse(controlLens.xy-.5+v*scale*max(.5,lensParams.w),offset));
     float3 lens = lerp(.877*baseColor+.139,.058+bent,.64*lift);
-    lens += float3(.01,.065,.11)*(1-.5*lift);
+    lens += float3(.035,.038,.042)*(1-.5*lift);
     float spec = pow(abs(dot(n,float2(-.64,-.768))),5);
     lens += (.1+.17*spec+.1*lift)*exp(-2.3*abs(d+.56));
     return lerp(baseColor,lens,1-smoothstep(-aa,aa,d));

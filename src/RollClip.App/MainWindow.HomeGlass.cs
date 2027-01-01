@@ -508,7 +508,7 @@ public partial class MainWindow
                 float inset = Math.Min(rx + 3 * dpi, pill.Z * .5f);
                 x = Math.Clamp(x, pill.X + inset, pill.X + pill.Z - inset);
                 controlLens = new(x, pill.Y + pill.W * .5f, rx, ry);
-                controlLift = _drag.HasValue ? 1f : 0f;
+                controlLift = _drag.HasValue ? 1f : 0.25f;
             }
         }
         else if (LibraryPanel.IsVisible)
