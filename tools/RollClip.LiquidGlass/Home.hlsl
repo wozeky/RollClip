@@ -31,25 +31,86 @@ float3 encode(float3 c) {
     return lerp(12.92 * c, 1.055 * pow(max(c, .000001), 1 / 2.4) - .055, step(.0031308, c));
 }
 
+float bhHash(float2 p) {
+    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453123);
+}
+float bhNoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = bhHash(i);
+    float b = bhHash(i + float2(1.0, 0.0));
+    float c = bhHash(i + float2(0.0, 1.0));
+    float d = bhHash(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+float bhFbm(float2 p) {
+    float v = 0.0;
+    float a = 0.55;
+    [unroll] for (int k = 0; k < 3; k++) {
+        v += a * bhNoise(p);
+        p = p * float2(2.03, 2.07) + float2(11.7, 5.3);
+        a *= 0.48;
+    }
+    return v;
+}
+
 [numthreads(8,8,1)]
 void Backdrop(uint3 id : SV_DispatchThreadID) {
     if (any(id.xy >= resolution)) return;
-    float2 p = (id.xy + .5) * float2(960, 540) / resolution;
-    float x = p.x - 110 * seconds;
-    float d = p.y - 265 - 110 * sin(x * .006) - 38 * sin(x * .011 + 1);
-    float3 c = float3(.003, .005, .012) + float3(.04, .12, .23) * exp2(-abs(d) * .025);
-    c += float3(.29, .58, .84) * exp2(-abs(d) * .17);
-    c += float3(.16, .075, .32) * exp2(-abs(d - 15) * .09);
-    c += float3(.12, .3, .58) * exp2(-abs(p.y - 380 - 50 * cos(x * .009)) * .105);
-    // Gentle upper/lower sapphire ambient whispers so top nav and bottom dock catch realistic rim chroma.
-    float2 topOrb = (p - float2(480, 18)) / float2(290, 95);
-    float2 botOrb = (p - float2(480, 520)) / float2(340, 110);
-    float2 sideOrb = (p - float2(110, 270)) / float2(220, 320);
-    c += float3(.045, .095, .17) * exp2(-dot(topOrb, topOrb) * 1.45);
-    c += float3(.032, .062, .125) * exp2(-dot(botOrb, botOrb) * 1.55);
-    c += float3(.028, .052, .105) * exp2(-dot(sideOrb, sideOrb) * 1.35);
-    // Keep the wave visible without washing out white captions.
-    dst[id.xy] = float4(c * .46 / (1 + 1.9 * luma(c)), 1);
+    float2 res = max(float2(resolution), 1.0);
+    float aspect = res.x / res.y;
+    float2 uv = ((id.xy + .5) / res - float2(.50, .50)) * 2.0;
+    uv.x *= aspect;
+
+    // Gentle Gargantua tilt (~14 deg, lower-left to upper-right)
+    const float cosT = 0.971338;
+    const float sinT = 0.237703;
+    float2 rp = float2(uv.x * cosT - uv.y * sinT, uv.x * sinT + uv.y * cosT);
+    float r = length(rp);
+    float ang = atan2(rp.y, rp.x);
+
+    const float R = 0.34;
+    float horizon = smoothstep(R - 0.008, R + 0.015, r);
+    float beam = clamp(0.80 - 0.40 * (rp.x / (r + 0.35)), 0.32, 1.25);
+
+    // Gravitationally lensed upper dome & ember lower under-arc
+    float dr = max(0.0, r - R);
+    float upperM = smoothstep(-0.25, 0.30, -rp.y / (r + 0.04));
+    float lowerM = smoothstep(-0.12, 0.38,  rp.y / (r + 0.04));
+    float archF = 0.65 + 0.55 * bhFbm(float2(dr * 18.0 - seconds * 0.08, ang * 1.4 + dr * 3.5));
+    float upperArch = (exp(-dr * 7.2) * 0.85 + exp(-dr * 2.6) * 0.24) * upperM * archF;
+    float lowerArch = (exp(-dr * 10.5) * 0.52 + exp(-dr * 4.0) * 0.10) * lowerM * archF;
+    float photon = exp(-abs(r - (R + 0.007)) * 95.0) * (0.95 * upperM + 0.50 * lowerM);
+    float arch = (upperArch + lowerArch + photon) * horizon * beam;
+
+    // Foreground tilted accretion disk sweeping smoothly across the front
+    float dy = rp.y - 0.075 + 0.055 * (1.0 - exp(-rp.x * rp.x * 1.4));
+    float thick = 0.032 + 0.068 * smoothstep(0.18, 1.30, abs(rp.x));
+    float diskF = 0.58 + 0.62 * bhFbm(float2(rp.x * 2.2 - seconds * 0.15, dy * 19.0 + abs(rp.x) * 1.6));
+    float diskEnv = exp(-(dy * dy) / (thick * thick));
+    float diskLen = exp(-max(0.0, abs(rp.x) - 0.25) * 0.88);
+    float sideDiff = abs(rp.x) - (R + 0.09);
+    float sideFlare = exp(-(sideDiff * sideDiff) / 0.025) * exp(-(dy * dy) / 0.006) * 0.55;
+    float disk = (diskEnv * diskLen * 0.92 + sideFlare) * diskF * beam;
+
+    float total = arch + disk;
+
+    // Deep obsidian -> burnt copper/ember -> champagne gold -> crisp ivory core
+    float ember = lowerM * 0.65 * (1.0 - smoothstep(0.0, 0.22, abs(dy) / (thick + 0.02)));
+    float tMid = smoothstep(0.04, 0.50, total);
+    float tHot = smoothstep(0.45, 1.45, total);
+    float3 lowCol = float3(0.78, 0.25 - 0.07 * ember, 0.07);
+    float3 midCol = float3(0.98, 0.68 - 0.14 * ember, 0.36 - 0.10 * ember);
+    float3 hotCol = float3(1.00, 0.95, 0.87);
+    float3 c = lerp(lerp(lowCol, midCol, tMid), hotCol, tHot) * total;
+
+    // Subtle warm obsidian ambient halo so top nav & bottom dock catch crisp bevel light
+    float halo = exp(-r * r * 0.75) * 0.026 * horizon;
+    c += float3(0.0020, 0.0020, 0.0024) + halo * float3(1.15, 0.88, 0.70);
+
+    // Controlled HDR roll-off so white UI text stays sharp and legible across all panels.
+    dst[id.xy] = float4(c * 0.58 / (1.0 + 1.35 * luma(c)), 1);
 }
 
 // Weighted four-corner reduction, with a central box sample.
@@ -216,12 +277,12 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
 
         if (isRegular > .5) {
             // Calm Regular Liquid Glass backing so sidebar/toolbar text stays crisp.
-            glass = lerp(glass, float3(.009, .012, .020), .44) + coarsePx * .075;
+            glass = lerp(glass, float3(.011, .011, .013), .46) + coarsePx * .070;
         } else if (isSheet > .5) {
             // Frosted obsidian content sheet for scrollable settings forms.
-            glass = lerp(glass, float3(.008, .010, .016), .74) + coarsePx * .045;
+            glass = lerp(glass, float3(.009, .009, .011), .76) + coarsePx * .042;
         } else {
-            glass += float3(.002, .003, .005) + coarsePx * .095;
+            glass += float3(.002, .002, .003) + coarsePx * .090;
         }
 
         if (isAccent > .5) {
@@ -290,7 +351,7 @@ float3 ApplyLens(float3 c, float2 p, float4 l, float lift, float uvScale, float 
             float shine = pow(saturate(facing), 6) + .55 * pow(saturate(-facing), 8);
             float2 spot = v / max(l.zw, 1.0) + float2(.48, .69);
             float gain = isNav > .5 ? lerp(1.16, 1.28, lift) : 1.21;
-            clear = clear * gain + (isNav > .5 ? float3(.026, .036, .056) : float3(.005, .009, .014));
+            clear = clear * gain + (isNav > .5 ? float3(.028, .028, .031) : float3(.007, .007, .009));
             clear += ((isNav > .5 ? .07 : .062) + lerp(.66, .92, lift) * shine) * stripe;
             clear += lerp(.18, .38, lift) * exp2(-dot(spot, spot) * 47);
             c = lerp(c, clear, saturate(.5 - d));
