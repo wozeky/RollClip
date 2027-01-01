@@ -37,7 +37,8 @@ void Backdrop(uint3 id:SV_DispatchThreadID) {
     c+=float3(.29,.58,.84)*exp2(-abs(d)*.17);
     c+=float3(.16,.075,.32)*exp2(-abs(d-15)*.09);
     c+=float3(.12,.3,.58)*exp2(-abs(p.y-380-50*cos(x*.009))*.105);
-    dst[id.xy]=float4(c*.58,1);
+    // Keep the wave visible without washing out white captions.
+    dst[id.xy]=float4(c*.46/(1+1.9*luma(c)),1);
 }
 
 // Weighted four-corner reduction, with a central box sample.
@@ -72,18 +73,23 @@ float rounded(float2 p,float4 box,float radius) {
     float2 q=abs(p-box.xy-box.zw*.5)-box.zw*.5+radius;
     return length(max(q,0))+min(max(q.x,q.y),0)-radius;
 }
-float sd(float2 p, GlassShape f) {
+// Return signed distance and its analytical gradient together. The derivative
+// of a polynomial smooth minimum is the same interpolation of both gradients.
+float3 distanceGradient(float2 p, GlassShape f) {
+    float2 halfSize=max(f.rect.zw*.5,.001);
+    float2 delta=p-f.rect.xy-halfSize;
     if(f.kind==1) {
-        float2 radius=f.rect.zw*.5;
-        return (length((p-f.rect.xy-radius)/radius)-1)*min(radius.x,radius.y);
+        float2 uv=delta/halfSize;
+        float r=length(uv), b=min(halfSize.x,halfSize.y);
+        return float3((r-1)*b,uv*b/(max(.0001,r)*halfSize));
     }
-    return rounded(p,f.rect,min(f.radius,min(f.rect.z,f.rect.w)*.5));
+    float radius=min(f.radius,min(halfSize.x,halfSize.y));
+    float2 q=abs(delta)-halfSize+radius;
+    float2 outside=max(q,0);
+    float len=length(outside);
+    float2 axis=q.x>q.y ? float2(1,0) : float2(0,1);
+    return float3(len+min(max(q.x,q.y),0)-radius,sign(delta)*(len>.0001?outside/max(.0001,len):axis));
 }
-float fuse(float a,float b,float k) {
-    float h=saturate(.5+.5*(b-a)/k);
-    return lerp(b,a,h)-k*h*(1-h);
-}
-
 float3 readAt(float2 p) {
     int2 a=clamp(int2(floor(p)),int2(0,0),int2(resolution)-2);
     float2 f=frac(p);
@@ -98,20 +104,12 @@ float2 ray(float3 normal,float index,float thickness) {
 groupshared uint hit[256];
 groupshared uint indices[256];
 groupshared uint count;
-float field(float2 p,uint start,uint endIndex) {
-    float d=sd(p,shapes[indices[start]]);
-    [loop] for(uint j=start+1;j<endIndex;j++) {
-        GlassShape f=shapes[indices[j]];
-        d=fuse(d,sd(p,f),max(.001,f.motion.w));
-    }
-    return d;
-}
 [numthreads(16,16,1)]
 void Composite(uint3 id:SV_DispatchThreadID,uint3 tile:SV_GroupID,uint lane:SV_GroupIndex) {
     if(lane<shapeCount) {
         GlassShape item=shapes[lane];
         float2 origin=tile.xy*16;
-        float pad=48*scale+item.motion.w;
+        float pad=44*scale+item.motion.w*.25;
         hit[lane]=all(item.rect.xy-pad<origin+16)&&all(item.rect.xy+item.rect.zw+pad>origin);
     }
     GroupMemoryBarrierWithGroupSync();
@@ -125,22 +123,27 @@ void Composite(uint3 id:SV_DispatchThreadID,uint3 tile:SV_GroupID,uint lane:SV_G
     float2 p=id.xy+.5;
     float3 c=source[id.xy].rgb;
     [loop] for(uint i=0;i<count;) {
-        uint start=i++;
-        GlassShape shape=shapes[indices[start]];
+        GlassShape shape=shapes[indices[i++]];
+        float3 field=distanceGradient(p,shape);
         [loop] while(i<count) {
-            if(shapes[indices[i]].groupId!=shape.groupId) break;
+            GlassShape other=shapes[indices[i]];
+            if(other.groupId!=shape.groupId) break;
+            float3 next=distanceGradient(p,other);
+            float k=max(.001,other.motion.w);
+            float h=saturate(.5+.5*(next.x-field.x)/k);
+            field=lerp(next,field,h);
+            field.x-=k*h*(1-h);
             i++;
         }
-        float d=field(p,start,i);
+        float d=field.x;
+        float2 g=field.yz;
         float mask=all(p>=shape.clipRect.xy)&&all(p<shape.clipRect.zw);
-        float shadow=max(0,field(p-float2(0,7*scale),start,i));
+        float shadow=max(0,d-7*scale*g.y);
         float3 under=c*(1-mask*.39*exp2(-shadow*shadow/(165*scale*scale)));
         if(d>=1) { c=under; continue; }
-        float2 e=float2(.75,0);
-        float2 g=float2(field(p+e,start,i)-field(p-e,start,i),field(p+e.yx,start,i)-field(p-e.yx,start,i));
-        float confidence=smoothstep(.18,.91,length(g)/1.5);
+        float confidence=smoothstep(.18,.91,length(g));
         g*=rsqrt(max(.00001,dot(g,g)));
-        float b=min(shape.radius,.44*min(shape.rect.z,shape.rect.w))*.55;
+        float b=max(1,min(shape.radius,.44*min(shape.rect.z,shape.rect.w))*.55);
         float t=saturate(-d/b);
         float slope=(1-t)*lerp(1,confidence,smoothstep(0,3,-d));
         float3 n=float3(g*slope,sqrt(max(.0001,1-slope*slope)));
@@ -165,6 +168,7 @@ void Composite(uint3 id:SV_DispatchThreadID,uint3 tile:SV_GroupID,uint lane:SV_G
         float3 lightColor=lerp(float3(1,1,1),chroma,.63*smoothstep(.012,.18,peak));
         float rim=.04+.96*pow(1-n.z,5);
         float wall=exp2(min(0,d)*1.28);
+        glass+=lightColor*.105*key*exp2(-abs(d+.72)*3.1);
         glass*=1-.33*wall;
         glass+=lightColor*(.02+1.12*key+.69*bounce)*(rim*slope+.81*wall);
         glass+=edge*.28*slope;

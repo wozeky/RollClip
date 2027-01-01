@@ -29,8 +29,11 @@ public partial class MainWindow
 
     private void InitializeHomeGlass()
     {
+        Activated+=(_,_)=>{ if(_homeFailed) _homeFailed=false; };
         DpiChanged+=(_,_)=>ResetHomeDevice();
         RootSurface.SizeChanged+=(_,_)=>QueueHome();
+        foreach(var item in new FrameworkElement[]{TopNavGlass,DurationPillHost,CaptureGlassHost,QualityGlassHost,ReplayLength})
+            item.SizeChanged+=(_,_)=>QueueHome();
         DurationFillPill.SizeChanged+=(_,_)=>QueueHome();
         HomePanel.IsVisibleChanged+=(_,_)=>Dispatcher.InvokeAsync(()=>
         {
@@ -104,7 +107,7 @@ public partial class MainWindow
             if(!_homeActive || _homeManual) return;
             if(!ShouldUseHomeGlass) { SyncDesktopGlass(); return; }
             try { DrawHome(0); }
-            catch(Exception ex)
+            catch(Exception ex) when(ex is not OutOfMemoryException)
             {
                 Trace.WriteLine("Home renderer unavailable: "+ex);
                 _homeFailed=true;
@@ -183,8 +186,9 @@ public partial class MainWindow
         {
             var box=Box(button);
             float grow=(button==SaveReplayButton?4:2)*dpi*_hover;
+            if(button!=SaveReplayButton) box.X+=(button==ArmButton?-1:1)*4*dpi*(1-_hover);
             box+=new Vector4(-grow,-grow,2*grow,2*grow);
-            scene.Add(new(box,clip,new(_hover,0,button.IsEnabled?1:0,(42+18*_hover)*dpi),
+            scene.Add(new(box,clip,new(_hover,0,button.IsEnabled?1:0,(20+32*_hover)*dpi),
                 box.W*.5f,1,group,0,0));
         }
         var track=Box(ReplayLength);

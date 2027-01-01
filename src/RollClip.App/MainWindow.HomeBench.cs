@@ -43,6 +43,26 @@ public partial class MainWindow
         await Idle("tiled");
         if(!_homeActive || _homeRenderer==null) throw new InvalidOperationException("No WARP Home presenter");
         if(!AllowsTransparency) return;
+        // Exercise the same tile lists with many independent groups, an odd
+        // resolution, 125% DPI and a final clip across a shape. Offscreen only.
+        using(var probe=new HomeRenderer(1001,751,true,0,()=>{}))
+        {
+            var stress=new GlassScene();
+            for(int index=0;index<50;index++)
+            {
+                var rect=new System.Numerics.Vector4(8+index%10*100,20+index/10*145,82,58);
+                stress.Add(new(rect,new(0,0,951,751),default,22,0,(uint)index,0,0));
+            }
+            var elapsed=new List<double>();
+            for(int i=0;i<13;i++)
+            {
+                var timer=Stopwatch.StartNew();
+                probe.Draw(stress,0,1.25f,20);
+                if(i>0) elapsed.Add(timer.Elapsed.TotalMilliseconds);
+            }
+            elapsed.Sort();
+            Report($"WARP 50 groups 1001x751 static backdrop 12 redraws median={(elapsed[5]+elapsed[6])/2:F2} ms");
+        }
 
         _homeManual=true;
         var times=new List<double>();

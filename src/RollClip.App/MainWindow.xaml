@@ -42,6 +42,16 @@
  </fx:Glass.Effect>
 
  <Grid x:Name="RootSurface" Background="Transparent" SizeChanged="RootSurface_SizeChanged">
+  <Grid.Resources>
+   <Style x:Key="HomeGlassCaption" TargetType="TextBlock">
+    <Style.Triggers>
+     <DataTrigger Binding="{Binding HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+      <Setter Property="Foreground" Value="#E5F3FAFF"/>
+      <Setter Property="Effect" Value="{StaticResource GlassTextShadow}"/>
+     </DataTrigger>
+    </Style.Triggers>
+   </Style>
+  </Grid.Resources>
   <Grid x:Name="BackdropStage" IsHitTestVisible="False">
    <!-- Legacy chrome movie substrate (collapsed in normal mode; enabled exclusively by MaterialSmoke) -->
    <Grid x:Name="ChromeScene" Visibility="Collapsed" IsHitTestVisible="False">
@@ -389,18 +399,36 @@
       </Canvas>
 
       <!-- Aligned Micro Labels -->
-      <Grid Width="256" Margin="0,4,0,0" IsHitTestVisible="False">
+      <Grid x:Name="HomeMicroLabels" Width="256" Margin="0,4,0,0" IsHitTestVisible="False">
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="88"/>
         <ColumnDefinition Width="80"/>
         <ColumnDefinition Width="88"/>
        </Grid.ColumnDefinitions>
        <TextBlock Text="{DynamicResource Str_MicroCapture}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
+                  HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
        <TextBlock Grid.Column="1" Text="{DynamicResource Str_ReplaySpecLabel}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
+                  HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
        <TextBlock Grid.Column="2" Text="{DynamicResource Str_MicroShare}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
+                  HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
       </Grid>
      </StackPanel>
 
@@ -495,14 +523,56 @@
         <ColumnDefinition Width="Auto"/>
        </Grid.ColumnDefinitions>
        <TextBlock Text="{DynamicResource Str_ClipLength}" FontSize="12.5" Margin="20,0,14,0" Opacity="0"/>
-       <UniformGrid Grid.Column="1" Rows="1">
-        <TextBlock Text="15" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="30" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="60" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#9A9EA8" HorizontalAlignment="Center"/>
-        <TextBlock Text="120" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="180" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="300" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
-        <TextBlock Text="600" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#686C78" HorizontalAlignment="Center"/>
+       <UniformGrid x:Name="HomeScaleLabels" Grid.Column="1" Rows="1">
+        <TextBlock Text="15" FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="#686C78"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="30" FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="#686C78"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="60" FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="#9A9EA8"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="120" FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="#686C78"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="180" FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="#686C78"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="300" FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="#686C78"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="600" FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
+           <Setter Property="Foreground" Value="#686C78"/>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
        </UniformGrid>
        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="14,0,20,0" Opacity="0">
         <TextBlock Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
