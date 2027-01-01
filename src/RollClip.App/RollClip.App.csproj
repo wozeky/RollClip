@@ -15,6 +15,9 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D9" Version="3.9.0" />
+    <EmbeddedResource Include="../../tools/RollClip.LiquidGlass/Home.hlsl" LogicalName="Home.hlsl" />
     <PackageReference Include="QRCoder" Version="1.10.0" />
     <None Include="../../docs/licenses/AutoKills.txt" Link="licenses/AutoKills.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../docs/licenses/QRCoder.txt" Link="licenses/QRCoder.txt" CopyToPublishDirectory="PreserveNewest" />
