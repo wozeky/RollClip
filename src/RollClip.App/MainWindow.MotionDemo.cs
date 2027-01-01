@@ -219,7 +219,7 @@ public partial class MainWindow
             _homeMergeHost?.PulseButtonForDemo(2, false);
             await Task.Delay(420);
 
-            // Calibration only: same real control and motion path, with
+            // Calibration only: stationary control without pointer input, with
             // known stripes crossing the edge to make displacement visible.
             if (AppleLiquidGlassSession.TryGet(BackdropStage, out var calibration) && calibration is not null)
             {
@@ -247,19 +247,11 @@ public partial class MainWindow
                     UpdateLayout();
                     calibration.InvalidateBackdrop(recapturingNow: true);
                     await Task.Delay(600);
-                    for (int i = 0; i <= 24; i++)
-                    {
-                        DurationPillHost.SetTrackedPull(i * 6.5);
-                        await Task.Delay(32);
-                    }
-                    RecordDiag("apple-fold-calibration");
-                    await Task.Delay(700);
-                    DurationPillHost.SetTrackedPull(0);
-                    await Task.Delay(600);
+                    RecordDiag("apple-fold-idle");
+                    await Task.Delay(2200);
                 }
                 finally
                 {
-                    DurationPillHost.SetTrackedPull(0);
                     BackdropStage.Children.Remove(band);
                     UpdateLayout();
                     calibration.InvalidateBackdrop(recapturingNow: true);

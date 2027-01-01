@@ -188,7 +188,7 @@ public sealed class ChromeGlass : ContentControl
             _backdropSettleTimer?.Stop();
             StopAppleRenderingLoop();
             _isHovered = false;
-            SetTrackedPull(0);
+            ReleaseFold();
             _isPressed = false;
             MotionCraft.Springs.Cancel(this, "PressGlow");
             ApplyPressGlowOpacity(0.0);
@@ -221,7 +221,7 @@ public sealed class ChromeGlass : ContentControl
                 _backdropSettleTimer?.Stop();
                 StopAppleRenderingLoop();
                 _isHovered = false;
-                SetTrackedPull(0);
+                ReleaseFold();
                 _isPressed = false;
                 MotionCraft.Springs.Cancel(this, "PressGlow");
                 ApplyPressGlowOpacity(0.0);
@@ -275,39 +275,42 @@ public sealed class ChromeGlass : ContentControl
         return timer;
     }
 
-    // Pull is measured in local DIPs. Smooth the measured ~117 point
-    // transition and cap it for narrow desktop controls.
-    internal bool SetTrackedPull(double distance)
+    internal bool HasRestingFold =>
+        _appleImage?.Effect is LiquidGlassEffect { Raw: ImageBrush, DepthEffect: 1.0 };
+
+    private void ReleaseFold()
     {
-        if (_appleImage?.Effect is not LiquidGlassEffect shell)
-            return false;
-        if (distance <= 0 || _appleSession?.RenderMode != AppleGlassRenderMode.Interactive ||
-            _lastBackdropRect.IsEmpty || MotionCraft.CaptureActive)
+        if (_appleImage?.Effect is LiquidGlassEffect shell)
         {
             shell.DepthEffect = 0;
             shell.Raw = null;
-            return false;
         }
-        var threshold = Math.Clamp(ActualWidth * 0.42, 12, 117);
-        var t = Math.Clamp((distance / threshold - 0.78) / 0.44, 0, 1);
-        if (t > 0 && _appleSession.RawFrame() is { } frame)
+    }
+
+    // The fully formed fold is the material's resting state. Pointer events
+    // still animate highlights and deformation, never the refraction strength.
+    private void BindRestingFold(Rect box)
+    {
+        if (_appleImage?.Effect is not LiquidGlassEffect shell)
+            return;
+        if (_appleSession?.RenderMode != AppleGlassRenderMode.Interactive ||
+            MotionCraft.CaptureActive || _appleSession.RawFrame() is not { } frame)
         {
-            var box = _lastBackdropRect;
-            box.Inflate(ApplePadDip, ApplePadDip);
-            if (shell.Raw is not ImageBrush brush || brush.ImageSource != frame || brush.Viewbox != box)
-            {
-                var sampler = new ImageBrush(frame)
-                {
-                    ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box, Stretch = Stretch.Fill
-                };
-                sampler.Freeze();
-                shell.Raw = sampler;
-            }
-            shell.DepthEffect = t * t * (3 - 2 * t);
-            return true;
+            ReleaseFold();
+            return;
         }
-        shell.DepthEffect = 0;
-        return false;
+
+        box.Inflate(ApplePadDip, ApplePadDip);
+        if (shell.Raw is not ImageBrush brush || brush.ImageSource != frame || brush.Viewbox != box)
+        {
+            var sampler = new ImageBrush(frame)
+            {
+                ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box, Stretch = Stretch.Fill
+            };
+            sampler.Freeze();
+            shell.Raw = sampler;
+        }
+        shell.DepthEffect = 1.0;
     }
 
     private void OnPointerEnter(object sender, MouseEventArgs e)
@@ -340,7 +343,6 @@ public sealed class ChromeGlass : ContentControl
             UpdateAppleLightFromPointer(pos, influence: _isPressed ? 1.0 : 0.72);
             if (_isPressed && _calmInteraction is not null && e.LeftButton == MouseButtonState.Pressed)
             {
-                SetTrackedPull((pos - _applePressStart).Length);
                 _calmInteraction.Press(_appleClock.Elapsed.TotalSeconds, pos.X - _applePressStart.X, pos.Y - _applePressStart.Y);
                 EnsureAppleRenderingLoop();
             }
@@ -383,7 +385,6 @@ public sealed class ChromeGlass : ContentControl
     {
         if (!_isPressed)
             return;
-        SetTrackedPull(0);
         _isPressed = false;
         AnimatePressGlow(target: _isHovered ? 0.46 : 0.0, entering: false);
 
@@ -398,7 +399,6 @@ public sealed class ChromeGlass : ContentControl
     {
         if (!_isPressed)
             return;
-        SetTrackedPull(0);
         _isPressed = false;
         AnimatePressGlow(target: _isHovered ? 0.46 : 0.0, entering: false);
 
@@ -413,7 +413,6 @@ public sealed class ChromeGlass : ContentControl
     private void OnPointerLeave(object sender, MouseEventArgs e)
     {
         _isHovered = false;
-        SetTrackedPull(0);
         _isPressed = false;
         AnimatePressGlow(target: 0.0, entering: false);
 
@@ -630,7 +629,7 @@ public sealed class ChromeGlass : ContentControl
                     if (mode != AppleGlassRenderMode.Interactive)
                     {
                         StopAppleRenderingLoop();
-                        SetTrackedPull(0);
+                        ReleaseFold();
                     }
                     if (mode == AppleGlassRenderMode.Stopped)
                     {
@@ -1110,6 +1109,10 @@ public sealed class ChromeGlass : ContentControl
             shell.SetShellBounds(ActualWidth, ActualHeight, ApplePadDip, safeRadius);
             shell.OpticsParams = new Point(_appleLightX, _appleLightY);
         }
-        _appleSession.RenderSurfaceIntoBitmap(_appleBitmap, bounds, ApplePadDip, safeRadius, options, feedback);
+        // Rendering ensures the current session snapshot exists on the first frame.
+        if (_appleSession.RenderSurfaceIntoBitmap(_appleBitmap, bounds, ApplePadDip, safeRadius, options, feedback))
+            BindRestingFold(bounds);
+        else
+            ReleaseFold();
     }
 }

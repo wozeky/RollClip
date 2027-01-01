@@ -316,12 +316,9 @@ public partial class MainWindow
                     appleHomeBmp = CaptureRoot();
                     SavePng(appleHomeBmp, Path.Combine(outDir, "02-apple-liquid-glass-home.png"));
 
-                    try
-                    {
-                        foldBound = DurationPillHost.SetTrackedPull(156);
-                        SavePng(CaptureRoot(), Path.Combine(outDir, "02b-apple-tracked-pull.png"));
-                    }
-                    finally { DurationPillHost.SetTrackedPull(0); }
+                    foldBound = DurationPillHost.HasRestingFold;
+                    if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !foldBound)
+                        throw new InvalidOperationException("Duration pill did not bind the full fold at rest.");
 
                     // Capture Library (rest)
                     ShowPanel("library");
@@ -446,7 +443,7 @@ public partial class MainWindow
             var md = new StringBuilder();
             md.AppendLine("# RollClip Glass Engine Benchmark (Measured)");
             md.AppendLine();
-            md.AppendLine($"- Duration pill raw backdrop bound at 156 DIP pull: {foldBound}");
+            md.AppendLine($"- Duration pill full refraction bound at rest without input: {foldBound}");
             md.AppendLine($"- Optical shell: {LiquidGlassEffect.ShellStatus}");
             md.AppendLine("- Slider center drift within 1 DIP at 0, 100, 200 and 128.");
             md.AppendLine($"- **OS:** `{Environment.OSVersion.VersionString}`");
