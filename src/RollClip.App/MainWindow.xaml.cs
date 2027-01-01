@@ -1608,6 +1608,7 @@ public partial class MainWindow : Window
         ShortcutStatus.Text = "";
         if (_tray?.ContextMenuStrip is { Items.Count: > 0 } menu)
             menu.Items[0].Text = T("Çıkış", "Exit");
+        RefreshStageGlassAfterResourceChange();
         Dispatcher.InvokeAsync(() => SyncActiveNavThumb(animate: false), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 

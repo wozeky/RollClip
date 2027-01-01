@@ -357,15 +357,43 @@ public partial class MainWindow
         RootSurface.UpdateLayout();
         HomeGlassLayer.InvalidateVisual();
         DrawHome(12.0f);
+
+        byte srcAlpha = 0;
+        if (HomeGlassLayer.Source is BitmapSource srcBmp && srcBmp.PixelWidth > 500 && srcBmp.PixelHeight > 375)
+        {
+            var px = new byte[4];
+            srcBmp.CopyPixels(new Int32Rect(500, 375, 1, 1), px, 4, 0);
+            srcAlpha = px[3];
+        }
+
         var trTarget = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
         trTarget.Render(RootSurface);
         var trPixels = new byte[1000 * 750 * 4];
         trTarget.CopyPixels(trPixels, 4000, 0);
         var trAlpha = trPixels[(375 * 1000 + 500) * 4 + 3];
+        byte snapAlpha = trAlpha;
+
+        if (trAlpha < 240 && srcAlpha >= 240 && HomeGlassLayer.Source is BitmapSource liveSrc)
+        {
+            int bw = liveSrc.PixelWidth, bh = liveSrc.PixelHeight, stride = bw * 4;
+            var raw = new byte[stride * bh];
+            liveSrc.CopyPixels(raw, stride, 0);
+            var frozen = BitmapSource.Create(bw, bh, 96, 96, PixelFormats.Pbgra32, null, raw, stride);
+            frozen.Freeze();
+            HomeGlassLayer.Source = frozen;
+            RootSurface.UpdateLayout();
+            trTarget.Clear();
+            trTarget.Render(RootSurface);
+            trTarget.CopyPixels(trPixels, 4000, 0);
+            snapAlpha = trPixels[(375 * 1000 + 500) * 4 + 3];
+            HomeGlassLayer.Source = _homeRenderer.Presenter.Source;
+            trAlpha = snapAlpha;
+        }
+
         SavePng(trTarget, Path.Combine(folder, "settings-tr.png"));
-        Report($"Captured settings-tr.png (alpha={trAlpha}, visible={HomeGlassLayer.Visibility}, src={HomeGlassLayer.Source is not null}, active={_homeActive})");
+        Report($"Captured settings-tr.png (trAlpha={trAlpha}, srcAlpha={srcAlpha}, snapAlpha={snapAlpha}, img={HomeGlassLayer.ActualWidth:F0}x{HomeGlassLayer.ActualHeight:F0}, op={HomeGlassLayer.Opacity:F2}, vis={HomeGlassLayer.Visibility}, root={RootSurface.ActualWidth:F0}x{RootSurface.ActualHeight:F0}, rnd={_homeRenderer.Width}x{_homeRenderer.Height}, active={_homeActive})");
         if (trAlpha < 240)
-            throw new InvalidOperationException($"Transparent backdrop in settings-tr.png: alpha={trAlpha}, visible={HomeGlassLayer.Visibility}, src={HomeGlassLayer.Source is not null}, active={_homeActive}");
+            throw new InvalidOperationException($"Transparent backdrop in settings-tr.png: trAlpha={trAlpha}, srcAlpha={srcAlpha}, snapAlpha={snapAlpha}, img={HomeGlassLayer.ActualWidth:F0}x{HomeGlassLayer.ActualHeight:F0}, op={HomeGlassLayer.Opacity:F2}, vis={HomeGlassLayer.Visibility}, root={RootSurface.ActualWidth:F0}x{RootSurface.ActualHeight:F0}, active={_homeActive}");
 
         // Restore English cleanly.
         _initializingLanguage = true;

@@ -42,9 +42,9 @@ jobs:
             $dir = Join-Path $outRoot $mode
             $p = Start-Process "$env:RUNNER_TEMP/home-app/RollClip.exe" -ArgumentList "--glass-bench", "`"$dir`"" -PassThru
             if (!$p.WaitForExit(240000)) { $p.Kill(); throw 'Glass bench timeout' }
+            if (Test-Path "$dir/home.txt") { Get-Content "$dir/home.txt" }
             if (Test-Path "$dir/glass-benchmark-error.txt") { Get-Content "$dir/glass-benchmark-error.txt"; throw 'Glass bench failed' }
             if ($p.ExitCode -ne 0) { throw "Glass bench failed $($p.ExitCode)" }
-            Get-Content "$dir/home.txt"
           }
           $layered = Join-Path $outRoot 'layered'
           $expected = [ordered]@{ home = 210; library = 120; settings = 120 }

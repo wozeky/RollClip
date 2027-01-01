@@ -291,6 +291,16 @@ public partial class MainWindow
         }
     }
 
+    private void RefreshStageGlassAfterResourceChange()
+    {
+        if (!_homeActive || _homeRenderer is null) return;
+        HomeGlassLayer.Source = null;
+        HomeGlassLayer.Source = _homeRenderer.Presenter.Source;
+        HomeGlassLayer.Visibility = Visibility.Visible;
+        HomeGlassLayer.InvalidateVisual();
+        QueueHome();
+    }
+
     private void QueueHome()
     {
         if (!_homeActive || _homeManual || _homeQueued) return;
