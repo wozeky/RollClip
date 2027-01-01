@@ -36,6 +36,9 @@ internal sealed class AppleLiquidNavController : IDisposable
     private AppleLiquidGlassSession? _session;
     private GlassBitmap? _bitmap;
     private SKImage? _throughImage;
+    private SKImage? _barTile;
+    private Rect _tileBounds = Rect.Empty;
+    private double _tileScale;
     private float _throughFormation = -1f;
     private float _throughTouch = -1f;
     private CalmNavigation? _navigation;
@@ -446,6 +449,12 @@ internal sealed class AppleLiquidNavController : IDisposable
         var pose = ctrl.Render();
         var bounds = new Rect(origin.X, origin.Y, _track.ActualWidth, _track.ActualHeight);
 
+        if (_tileBounds != bounds || _tileScale != scale)
+        {
+            ReleaseCachedThrough();
+            _tileBounds = bounds;
+            _tileScale = scale;
+        }
         if (_session.RenderCalmBarAndSelector(
                 _bitmap,
                 bounds,
@@ -458,6 +467,7 @@ internal sealed class AppleLiquidNavController : IDisposable
                 pose,
                 dark: true,
                 clearBar: false,
+                ref _barTile,
                 ref _throughImage,
                 ref _throughFormation,
                 ref _throughTouch))
@@ -468,6 +478,8 @@ internal sealed class AppleLiquidNavController : IDisposable
 
     private void ReleaseCachedThrough()
     {
+        _barTile?.Dispose();
+        _barTile = null;
         _throughImage?.Dispose();
         _throughImage = null;
         _throughFormation = -1f;

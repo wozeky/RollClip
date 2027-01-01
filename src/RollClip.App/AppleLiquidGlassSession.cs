@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using LiquidGlass.Skia;
 using LiquidGlass.Wpf;
 using RollClip.Core;
@@ -118,6 +119,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
 
         _backdropImage?.Dispose();
         _backdropImage = null;
+        _rawFrame = null;
         _backdropPixelWidth = 0;
         _backdropPixelHeight = 0;
 
@@ -139,6 +141,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
         var hadMemory = _backdropImage is not null || _painter is not null;
         _backdropImage?.Dispose();
         _backdropImage = null;
+        _rawFrame = null;
         _backdropPixelWidth = 0;
         _backdropPixelHeight = 0;
 
@@ -214,6 +217,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
 
             var prev = _backdropImage;
             _backdropImage = next;
+            _rawFrame = null;
             prev?.Dispose();
 
             _dpiScale = scale;
@@ -234,6 +238,24 @@ internal sealed class AppleLiquidGlassSession : IDisposable
             Trace.WriteLine($"AppleLiquidGlass VisualBackdrop capture failed: {_lastError}");
             return false;
         }
+    }
+
+    // VisualBackdrop.Capture returns an opaque raster BGRA snapshot. Copy it
+    // once on demand so the GPU can sample the same unglazed frame as Skia.
+    private BitmapSource? _rawFrame;
+    internal BitmapSource? RawFrame()
+    {
+        if (_rawFrame is not null || _backdropImage is null || _mode != AppleGlassRenderMode.Interactive)
+            return _rawFrame;
+        using var pix = _backdropImage.PeekPixels();
+        if (pix is null || pix.Info.ColorType != SKColorType.Bgra8888 || pix.GetPixels() == IntPtr.Zero)
+            return null;
+        var stride = checked((int)pix.RowBytes);
+        var frame = BitmapSource.Create(_backdropImage.Width, _backdropImage.Height,
+            96 * _dpiScale, 96 * _dpiScale, PixelFormats.Pbgra32, null, pix.GetPixels(),
+            checked(stride * _backdropImage.Height), stride);
+        frame.Freeze();
+        return _rawFrame = frame;
     }
 
     public bool RenderSurfaceIntoBitmap(
@@ -300,6 +322,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
         CalmSelectorPose? selectorPose,
         bool dark,
         bool clearBar,
+        ref SKImage? cachedBar,
         ref SKImage? cachedThroughImage,
         ref float cachedThroughFormation,
         ref float cachedThroughTouch)
@@ -331,40 +354,47 @@ internal sealed class AppleLiquidGlassSession : IDisposable
         var timer = Stopwatch.StartNew();
         try
         {
-            // Keep a full-size "through" image matching source dimensions so the lens refracts the bar's own glass.
-            var needsThrough = selectorPose.HasValue && (
-                cachedThroughImage is null ||
+            // ComposeThrough expects a full-frame opaque source, but the
+            // expensive bar material can be rasterized once on a small tile.
+            if (cachedBar is null || cachedThroughImage is null ||
                 cachedThroughImage.Width != backdropImage.Width ||
                 cachedThroughImage.Height != backdropImage.Height ||
+                cachedBar.Width != targetBitmap.Bitmap.PixelWidth ||
+                cachedBar.Height != targetBitmap.Bitmap.PixelHeight ||
                 Math.Abs(cachedThroughFormation - formation) > 0.02f ||
-                Math.Abs(cachedThroughTouch - touch) > 0.02f);
-
-            if (needsThrough)
+                Math.Abs(cachedThroughTouch - touch) > 0.02f)
             {
-                using var surface = SKSurface.Create(new SKImageInfo(backdropImage.Width, backdropImage.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
-                if (surface is not null)
-                {
-                    surface.Canvas.Clear(SKColors.Black);
-                    surface.Canvas.DrawImage(backdropImage, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
-                    painter!.DrawCalmBar(surface.Canvas, barRect, formation, options, touch, clear: clearBar);
-                    surface.Canvas.Flush();
-                    var prev = cachedThroughImage;
-                    cachedThroughImage = surface.Snapshot();
-                    prev?.Dispose();
-                    cachedThroughFormation = formation;
-                    cachedThroughTouch = touch;
-                }
+                using var tile = SKSurface.Create(new SKImageInfo(targetBitmap.Bitmap.PixelWidth,
+                    targetBitmap.Bitmap.PixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul));
+                using var surface = SKSurface.Create(new SKImageInfo(backdropImage.Width,
+                    backdropImage.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+                if (tile is null || surface is null)
+                    return false;
+                tile.Canvas.Clear(SKColors.Transparent);
+                tile.Canvas.Translate(-originX, -originY);
+                painter!.DrawCalmBar(tile.Canvas, barRect, formation, options, touch, clear: clearBar);
+                var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None);
+                surface.Canvas.DrawImage(backdropImage, 0, 0, sampling);
+
+                cachedBar?.Dispose();
+                cachedBar = tile.Snapshot();
+                surface.Canvas.DrawImage(cachedBar, originX, originY, sampling);
+                cachedThroughImage?.Dispose();
+                cachedThroughImage = surface.Snapshot();
+                cachedThroughFormation = formation;
+                cachedThroughTouch = touch;
             }
 
+            var barTile = cachedBar;
             var throughRef = cachedThroughImage;
             targetBitmap.Render(canvas =>
             {
+                canvas.DrawImage(barTile, 0, 0, new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None));
                 canvas.Save();
                 canvas.Translate(-originX, -originY);
-                painter!.DrawCalmBar(canvas, barRect, formation, options, touch, clear: clearBar);
                 if (selectorPose is { } pose)
                 {
-                    painter.DrawSelector(
+                    painter!.DrawSelector(
                         canvas,
                         barRect,
                         pose,
@@ -523,6 +553,7 @@ internal sealed class AppleLiquidGlassSession : IDisposable
         _backdrop.SizeChanged -= OnBackdropSizeChanged;
         _backdropImage?.Dispose();
         _backdropImage = null;
+        _rawFrame = null;
         _painter?.Dispose();
         _painter = null;
         _invalidationListeners.Clear();

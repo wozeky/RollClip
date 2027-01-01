@@ -219,6 +219,53 @@ public partial class MainWindow
             _homeMergeHost?.PulseButtonForDemo(2, false);
             await Task.Delay(420);
 
+            // Calibration only: same real control and motion path, with
+            // known stripes crossing the edge to make displacement visible.
+            if (AppleLiquidGlassSession.TryGet(BackdropStage, out var calibration) && calibration is not null)
+            {
+                var stripes = new System.Windows.Media.LinearGradientBrush
+                {
+                    MappingMode = System.Windows.Media.BrushMappingMode.Absolute,
+                    StartPoint = new System.Windows.Point(0, 0), EndPoint = new System.Windows.Point(26, 14),
+                    SpreadMethod = System.Windows.Media.GradientSpreadMethod.Repeat
+                };
+                var dark = System.Windows.Media.Color.FromRgb(16, 29, 63);
+                var blue = System.Windows.Media.Color.FromRgb(54, 159, 194);
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(dark, 0));
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(dark, 0.68));
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(blue, 0.70));
+                stripes.GradientStops.Add(new System.Windows.Media.GradientStop(blue, 0.98));
+                var band = new System.Windows.Controls.Border
+                {
+                    Background = stripes, Height = 88, VerticalAlignment = System.Windows.VerticalAlignment.Top,
+                    Margin = new System.Windows.Thickness(0, Math.Max(0,
+                        DurationPillHost.TranslatePoint(new System.Windows.Point(0, 0), BackdropStage).Y - 19), 0, 0)
+                };
+                BackdropStage.Children.Add(band);
+                try
+                {
+                    UpdateLayout();
+                    calibration.InvalidateBackdrop(recapturingNow: true);
+                    await Task.Delay(600);
+                    for (int i = 0; i <= 24; i++)
+                    {
+                        DurationPillHost.SetTrackedPull(i * 6.5);
+                        await Task.Delay(32);
+                    }
+                    RecordDiag("apple-fold-calibration");
+                    await Task.Delay(700);
+                    DurationPillHost.SetTrackedPull(0);
+                    await Task.Delay(600);
+                }
+                finally
+                {
+                    DurationPillHost.SetTrackedPull(0);
+                    BackdropStage.Children.Remove(band);
+                    UpdateLayout();
+                    calibration.InvalidateBackdrop(recapturingNow: true);
+                }
+            }
+
             // Restore Default so existing CI assertions stay unchanged.
             ShowPanel("settings");
             SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());

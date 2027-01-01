@@ -181,8 +181,22 @@ public sealed class LiquidGlassEffect : ShaderEffect
 
     // Apple-only pass over the padded Skia image. Keep the original alpha
     // silhouette (including its shadow) and never sample text or icons.
+    // Adapted from the measured fold in shayann07/liquidglass
+    // ports/skia/shaders/material.sksl @ 4a713948 (Shayan, Apache-2.0).
+    // Skia already provides the resting lens. Sample s1 for the moving fold
+    // so the resting lens, ink and highlights are never refracted again.
+    public static readonly DependencyProperty RawProperty =
+        RegisterPixelShaderSamplerProperty(nameof(Raw), typeof(LiquidGlassEffect), 1);
+    public Brush? Raw
+    {
+        get => (Brush?)GetValue(RawProperty);
+        set => SetValue(RawProperty, value);
+    }
+
     private const string ShellSource = """
         sampler2D src : register(s0);
+        sampler2D rawFrame : register(s1);
+        float formation : register(c6);
         float2 sizePx : register(c0);
         float2 invSize : register(c1);
         float2 core : register(c2);
@@ -199,23 +213,26 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float d = length(a) + min(max(q.x, q.y), 0) - radiusInvWidth.x;
             float2 axis = q.x > q.y ? float2(1,0) : float2(0,1);
             float2 n = sign(p) * (dot(a,a) > 0.0001 ? a * rsqrt(max(dot(a,a),0.0001)) : axis);
-            float edge = saturate(1 + d * radiusInvWidth.y);
-            // Circular cross section, air to glass (index 1.5).
-            float cosI = sqrt(saturate(1 - edge * edge));
-            float sinT = edge / 1.5;
-            float bend = edge * sqrt(1 - sinT * sinT) - cosI * sinT;
-            float2 shift = n * invSize * (bend * 0.85 / radiusInvWidth.y);
-            float4 mid = tex2D(src, saturate(uv - shift));
-            float red = tex2D(src, saturate(uv - shift * 1.09)).r;
-            float blue = tex2D(src, saturate(uv - shift * 0.91)).b;
-            float3 rgb = float3(red, mid.g, blue) / max(mid.a, 0.01);
+            float depth = max(-d, 0);
+            float W = max(0.6 * radiusInvWidth.x, 0.001);
+            float u = saturate(depth / W);
+            float sourceDepth = u < 0.28 ? 0.71 + (0.28 - u) * 1.2857 :
+                (u < 0.52 ? 0.70 : (u < 0.90 ? 0.71 + (u - 0.52) * 0.5 : u));
+            float2 inward = -n * invSize * W;
+            float2 center = uv + inward * max(0, sourceDepth - u);
+            float2 split = inward * (0.035 * (1 - smoothstep(0.24, 0.32, u)));
+            float3 folded = float3(tex2D(rawFrame, saturate(center + split)).r,
+                                   tex2D(rawFrame, saturate(center)).g,
+                                   tex2D(rawFrame, saturate(center - split)).b);
+            float zone = formation * (1 - smoothstep(0.82, 0.90, u)) * smoothstep(0, 1.5, depth);
+            float3 resting = original.rgb / max(original.a, 0.001);
+            float3 rgb = lerp(resting, folded + 0.137, zone * 0.78);
             float facing = dot(n, light);
             float glint = pow(saturate(abs(facing)), 5) * (facing > 0 ? 1 : 0.64);
-            float band = saturate(1 - abs(edge - 0.71) * 4);
-            float shine = edge * edge * (0.12 + 0.55 * glint) + band * band * 0.16;
-            rgb = rgb * (1 - 0.24 * edge) + float3(0.79,0.92,1) * shine * strength;
-            float mask = saturate(0.5 - d) * saturate(edge * 6) * saturate(mid.a * 12);
-            return float4(lerp(original.rgb, saturate(rgb) * original.a, mask), original.a);
+            // Smooth, directional return along the SDF normal, no second outline.
+            float falloff = exp2(-depth * 0.72);
+            rgb += float3(0.84,0.94,1) * glint * strength * falloff * saturate(0.5 - d);
+            return float4(saturate(rgb) * original.a, original.a);
         }
         """;
 
@@ -238,7 +255,10 @@ public sealed class LiquidGlassEffect : ShaderEffect
                 ShellStatus = TryCompileProfile(ShellSource, "ps_3_0", out _shellShader, out var error)
                     ? "ps_3_0 compiled" : "Skia fallback: " + error;
             }
-            return _shellShader is null ? null : new LiquidGlassEffect(_shellShader);
+            if (_shellShader is null) return null;
+            var shell = new LiquidGlassEffect(_shellShader) { DepthEffect = 0 };
+            shell.UpdateShaderValue(RawProperty);
+            return shell;
         }
     }
 
@@ -248,7 +268,7 @@ public sealed class LiquidGlassEffect : ShaderEffect
         InvPanelSize = new Point(1 / PanelSize.X, 1 / PanelSize.Y);
         InnerHalf = new Point(w * 0.5 - radius, h * 0.5 - radius);
         BevelParams = new Point(radius, 1 / Math.Clamp(Math.Min(w,h) * 0.28, 2, 14));
-        RimIntensity = 0.95;
+        RimIntensity = 0.37;
     }
 
     private LiquidGlassEffect(PixelShader shader)

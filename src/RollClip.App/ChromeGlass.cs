@@ -188,6 +188,7 @@ public sealed class ChromeGlass : ContentControl
             _backdropSettleTimer?.Stop();
             StopAppleRenderingLoop();
             _isHovered = false;
+            SetTrackedPull(0);
             _isPressed = false;
             MotionCraft.Springs.Cancel(this, "PressGlow");
             ApplyPressGlowOpacity(0.0);
@@ -220,6 +221,7 @@ public sealed class ChromeGlass : ContentControl
                 _backdropSettleTimer?.Stop();
                 StopAppleRenderingLoop();
                 _isHovered = false;
+                SetTrackedPull(0);
                 _isPressed = false;
                 MotionCraft.Springs.Cancel(this, "PressGlow");
                 ApplyPressGlowOpacity(0.0);
@@ -273,6 +275,41 @@ public sealed class ChromeGlass : ContentControl
         return timer;
     }
 
+    // Pull is measured in local DIPs. Smooth the measured ~117 point
+    // transition and cap it for narrow desktop controls.
+    internal bool SetTrackedPull(double distance)
+    {
+        if (_appleImage?.Effect is not LiquidGlassEffect shell)
+            return false;
+        if (distance <= 0 || _appleSession?.RenderMode != AppleGlassRenderMode.Interactive ||
+            _lastBackdropRect.IsEmpty || MotionCraft.CaptureActive)
+        {
+            shell.DepthEffect = 0;
+            shell.Raw = null;
+            return false;
+        }
+        var threshold = Math.Clamp(ActualWidth * 0.42, 12, 117);
+        var t = Math.Clamp((distance / threshold - 0.78) / 0.44, 0, 1);
+        if (t > 0 && _appleSession.RawFrame() is { } frame)
+        {
+            var box = _lastBackdropRect;
+            box.Inflate(ApplePadDip, ApplePadDip);
+            if (shell.Raw is not ImageBrush brush || brush.ImageSource != frame || brush.Viewbox != box)
+            {
+                var sampler = new ImageBrush(frame)
+                {
+                    ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box, Stretch = Stretch.Fill
+                };
+                sampler.Freeze();
+                shell.Raw = sampler;
+            }
+            shell.DepthEffect = t * t * (3 - 2 * t);
+            return true;
+        }
+        shell.DepthEffect = 0;
+        return false;
+    }
+
     private void OnPointerEnter(object sender, MouseEventArgs e)
     {
         _isHovered = true;
@@ -282,7 +319,10 @@ public sealed class ChromeGlass : ContentControl
         if (_applePipelineActive && _appleSession?.RenderMode == AppleGlassRenderMode.Interactive)
         {
             UpdateAppleLightFromPointer(pos, influence: 0.72);
-            RenderAppleGlass(force: true);
+            if (_appleImage?.Effect is LiquidGlassEffect shell)
+                shell.OpticsParams = new Point(_appleLightX, _appleLightY);
+            else
+                RenderAppleGlass(force: true);
         }
     }
 
@@ -300,6 +340,7 @@ public sealed class ChromeGlass : ContentControl
             UpdateAppleLightFromPointer(pos, influence: _isPressed ? 1.0 : 0.72);
             if (_isPressed && _calmInteraction is not null && e.LeftButton == MouseButtonState.Pressed)
             {
+                SetTrackedPull((pos - _applePressStart).Length);
                 _calmInteraction.Press(_appleClock.Elapsed.TotalSeconds, pos.X - _applePressStart.X, pos.Y - _applePressStart.Y);
                 EnsureAppleRenderingLoop();
             }
@@ -342,6 +383,7 @@ public sealed class ChromeGlass : ContentControl
     {
         if (!_isPressed)
             return;
+        SetTrackedPull(0);
         _isPressed = false;
         AnimatePressGlow(target: _isHovered ? 0.46 : 0.0, entering: false);
 
@@ -356,6 +398,7 @@ public sealed class ChromeGlass : ContentControl
     {
         if (!_isPressed)
             return;
+        SetTrackedPull(0);
         _isPressed = false;
         AnimatePressGlow(target: _isHovered ? 0.46 : 0.0, entering: false);
 
@@ -370,6 +413,7 @@ public sealed class ChromeGlass : ContentControl
     private void OnPointerLeave(object sender, MouseEventArgs e)
     {
         _isHovered = false;
+        SetTrackedPull(0);
         _isPressed = false;
         AnimatePressGlow(target: 0.0, entering: false);
 
@@ -584,7 +628,10 @@ public sealed class ChromeGlass : ContentControl
                 _appleSession.RegisterModeListener(mode =>
                 {
                     if (mode != AppleGlassRenderMode.Interactive)
+                    {
                         StopAppleRenderingLoop();
+                        SetTrackedPull(0);
+                    }
                     if (mode == AppleGlassRenderMode.Stopped)
                     {
                         _appleBitmap = null;
@@ -639,23 +686,8 @@ public sealed class ChromeGlass : ContentControl
             };
             _material.Children.Add(_pressGlowBorder);
 
-            // Broad reflected sky and a narrow lower return, also visible when
-            // WPF renders screenshots in software without shader model 3.
-            if (!SystemParameters.HighContrast && !ReduceTransparency)
-            {
-                var reflection = new LinearGradientBrush { StartPoint = new Point(0.45, 0), EndPoint = new Point(0.55, 1) };
-                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(67, 217, 239, 255), 0));
-                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(12, 172, 212, 255), 0.23));
-                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(0, 144, 190, 255), 0.46));
-                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(16, 6, 11, 21), 0.78));
-                reflection.GradientStops.Add(new GradientStop(Color.FromArgb(45, 155, 209, 255), 1));
-                reflection.Freeze();
-                _material.Children.Add(new Border
-                {
-                    CornerRadius = corner, Background = reflection, IsHitTestVisible = false
-                });
-            }
-
+            // The measured material already supplies tint and bevel. Avoid
+            // painting a diagonal reflection across long horizontal surfaces.
             // Delicate outer hairline rim to sharpen SkSL Oklab bevel definition on dark themes.
             var hairlineRim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
             hairlineRim.GradientStops.Add(new GradientStop(Color.FromArgb(Variant == GlassVariant.Elevated ? (byte)0x68 : (byte)0x42, 255, 255, 255), 0));

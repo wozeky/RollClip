@@ -49,6 +49,7 @@ public partial class MainWindow
         Directory.CreateDirectory(outDir);
 
         var phases = new List<GlassBenchPhaseResult>();
+        var foldBound = false;
         var notes = new List<string>();
         GlassVisualMetrics visual = new(0, 0, 0, 0, 0, 0, 0, 0, 0, null);
         var wpfTier = RenderCapability.Tier >> 16;
@@ -315,6 +316,13 @@ public partial class MainWindow
                     appleHomeBmp = CaptureRoot();
                     SavePng(appleHomeBmp, Path.Combine(outDir, "02-apple-liquid-glass-home.png"));
 
+                    try
+                    {
+                        foldBound = DurationPillHost.SetTrackedPull(156);
+                        SavePng(CaptureRoot(), Path.Combine(outDir, "02b-apple-tracked-pull.png"));
+                    }
+                    finally { DurationPillHost.SetTrackedPull(0); }
+
                     // Capture Library (rest)
                     ShowPanel("library");
                     await Task.Delay(220);
@@ -438,6 +446,7 @@ public partial class MainWindow
             var md = new StringBuilder();
             md.AppendLine("# RollClip Glass Engine Benchmark (Measured)");
             md.AppendLine();
+            md.AppendLine($"- Duration pill raw backdrop bound at 156 DIP pull: {foldBound}");
             md.AppendLine($"- Optical shell: {LiquidGlassEffect.ShellStatus}");
             md.AppendLine("- Slider center drift within 1 DIP at 0, 100, 200 and 128.");
             md.AppendLine($"- **OS:** `{Environment.OSVersion.VersionString}`");

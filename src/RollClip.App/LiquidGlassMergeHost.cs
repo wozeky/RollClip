@@ -434,8 +434,19 @@ internal sealed class LiquidGlassMergeHost : IDisposable
         var activeTouch = (float)Math.Max(Math.Max(leftTransform.Glow, centerTransform.Glow), rightTransform.Glow);
         var scaledBar = opts with { TintAmount = 32f };
 
-        painter.DrawCalmBar(canvas, centerRect, formation: (float)Math.Clamp(leftTransform.Glow * 0.85, 0, 1), scaledBar, touch: activeTouch, clear: false, fuse: leftFuse);
-        painter.DrawCalmBar(canvas, centerRect, formation: (float)Math.Clamp(rightTransform.Glow * 0.85, 0, 1), scaledBar, touch: activeTouch, clear: false, fuse: rightFuse);
+        // AccessoryFuse describes one neighbour per pass. Split at the
+        // neutral centre so the shared bar is never blended over itself.
+        var clip = canvas.LocalClipBounds;
+        var seam = centerRect.MidX;
+        var formation = Math.Clamp(activeTouch * 0.85f, 0f, 1f);
+        canvas.Save();
+        canvas.ClipRect(new SKRect(clip.Left, clip.Top, seam, clip.Bottom), SKClipOperation.Intersect, false);
+        painter.DrawCalmBar(canvas, centerRect, formation, scaledBar, touch: activeTouch, clear: false, fuse: leftFuse);
+        canvas.Restore();
+        canvas.Save();
+        canvas.ClipRect(new SKRect(seam, clip.Top, clip.Right, clip.Bottom), SKClipOperation.Intersect, false);
+        painter.DrawCalmBar(canvas, centerRect, formation, scaledBar, touch: activeTouch, clear: false, fuse: rightFuse);
+        canvas.Restore();
     }
 
     private void DrawGooeyTray(
