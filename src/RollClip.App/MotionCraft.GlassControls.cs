@@ -77,6 +77,7 @@ public static partial class MotionCraft
         if (thumb.Template.FindName("Droplet", thumb) is not FrameworkElement body)
             throw new InvalidOperationException("Missing demo droplet.");
         ScaleDroplet(body, dragging ? 1.24 : GetDropletScale(body));
+        LiquidGlassSliderDecorator.NotifyDemoDrag(slider, dragging);
         return body;
     }
 

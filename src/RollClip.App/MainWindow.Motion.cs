@@ -137,13 +137,15 @@ public partial class MainWindow
 
     private void TopNavTrack_MouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (_appleNavController?.IsActive == true)
+            return;
         if (TopNavTrack.ActualWidth > 4 && ActiveNavThumb.ActualWidth > 4)
             BeginNavPress(e.GetPosition(TopNavTrack));
     }
 
     private void TopNavTrack_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!_navPointerDown || _motionDemo)
+        if (_appleNavController?.IsActive == true || !_navPointerDown || _motionDemo)
             return;
         if (e.LeftButton != MouseButtonState.Pressed)
         {
@@ -224,6 +226,13 @@ public partial class MainWindow
 
     internal async Task DemoNavDragAsync()
     {
+        if (_appleNavController?.IsActive == true)
+        {
+            await _appleNavController.DemoDragToAsync(1);
+            if (LibraryPanel.Visibility != Visibility.Visible)
+                ShowPanel("library");
+            return;
+        }
         var start = _navThumbCurrentX + _navThumbCurrentWidth * 0.5;
         var end = LibraryNav.TranslatePoint(new Point(LibraryNav.ActualWidth * 0.5, 0), TopNavTrack).X;
         BeginNavPress(new Point(start, 0));
@@ -463,6 +472,7 @@ public partial class MainWindow
             v => GooeyActionsTray.Opacity = v);
         MotionCraft.Springs.Animate(GooeyPlusRotate, "GooeyAngle", GooeyPlusRotate.Angle, targetAngle, angleSpec,
             v => GooeyPlusRotate.Angle = v);
+        _gooeyMergeHost?.NotifyGooeyTrayAnimating();
     }
 
     // #8 Avatar group hover: overlapping circular game badges that fan out on hover and filter on click.

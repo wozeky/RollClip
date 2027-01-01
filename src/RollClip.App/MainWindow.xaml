@@ -338,11 +338,11 @@
 
      <!-- Sculptural 3-Button Liquid Metaball Control Cluster -->
      <StackPanel HorizontalAlignment="Center">
-      <Canvas Width="256" Height="108">
+      <Canvas x:Name="HomeMetaballCanvas" Width="256" Height="108">
        <!-- Soft ambient halo + smooth C1-tangent liquid metaball glass cradle -->
-       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
+       <Path x:Name="HomeMetaballShadow" Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
              Stroke="#55000000" StrokeThickness="3" IsHitTestVisible="False"/>
-       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
+       <Path x:Name="HomeMetaballBody" Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
              Stroke="{StaticResource AccentRim}" StrokeThickness="1.35">
         <Path.Fill>
          <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
@@ -352,7 +352,7 @@
          </LinearGradientBrush>
         </Path.Fill>
        </Path>
-       <Path Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
+       <Path x:Name="HomeMetaballGloss" Data="M 65.70,22.80 A 22,22 0 0 0 93.89,20.22 A 48,48 0 0 1 162.11,20.22 A 22,22 0 0 0 190.30,22.80 A 38,38 0 1 1 190.30,85.20 A 22,22 0 0 0 162.11,87.78 A 48,48 0 0 1 93.89,87.78 A 22,22 0 0 0 65.70,85.20 A 38,38 0 1 1 65.70,22.80 Z"
              Opacity="0.65" IsHitTestVisible="False">
         <Path.Fill>
          <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
@@ -909,6 +909,7 @@
             <ComboBoxItem Content="{DynamicResource Str_GlassStyleFrosted}"/>
             <ComboBoxItem Content="{DynamicResource Str_GlassStyleCrystal}"/>
             <ComboBoxItem Content="{DynamicResource Str_GlassStyleLite}"/>
+            <ComboBoxItem Content="{DynamicResource Str_GlassStyleAppleLiquidGlass}"/>
            </ComboBox>
           </StackPanel>
           <StackPanel Grid.Column="2">
@@ -1113,24 +1114,26 @@
                   MouseEnter="GameAvatarGroup_MouseEnter" MouseLeave="GameAvatarGroup_MouseLeave"/>
 
       <!-- #5 Gooey Plus Reveal: expands Import MP4 & Clip Folder cleanly -->
-      <local:ChromeGlass Variant="Elevated" Radius="18" BlurRadius="6" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,8,0">
-       <StackPanel Orientation="Horizontal" Margin="3">
-        <StackPanel x:Name="GooeyActionsTray" Orientation="Horizontal" MaxWidth="0" Opacity="0" ClipToBounds="True">
-         <Button local:UiSounds.Cue="Import2" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ImportMp4}"
-                 Click="Import_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="2,0,6,0"/>
-         <Button local:UiSounds.Cue="Folder1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClipFolder}"
-                 Click="Folder_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="0,0,6,0"/>
+      <local:ChromeGlass x:Name="GooeyTrayGlass" Variant="Elevated" Radius="18" BlurRadius="6" BackdropTarget="{Binding ElementName=BackdropStage}" Margin="0,0,8,0">
+       <Grid x:Name="GooeyMergeHostPanel" Margin="3">
+        <StackPanel Orientation="Horizontal">
+         <StackPanel x:Name="GooeyActionsTray" Orientation="Horizontal" MaxWidth="0" Opacity="0" ClipToBounds="True">
+          <Button local:UiSounds.Cue="Import2" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ImportMp4}"
+                  Click="Import_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="2,0,6,0"/>
+          <Button local:UiSounds.Cue="Folder1" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_ClipFolder}"
+                  Click="Folder_Click" MinHeight="28" Padding="12,4" FontSize="12" Margin="0,0,6,0"/>
+         </StackPanel>
+         <Button x:Name="GooeyPlusButton" Style="{StaticResource RoundButton}" Width="30" Height="30" MinHeight="30"
+                 Click="GooeyPlus_Click" ToolTip="{DynamicResource Str_ImportMp4}" AutomationProperties.Name="{DynamicResource Str_ImportMp4}">
+          <TextBlock x:Name="GooeyPlusGlyph" Text="+" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" RenderTransformOrigin="0.5,0.5">
+           <TextBlock.RenderTransform>
+            <RotateTransform x:Name="GooeyPlusRotate" Angle="0"/>
+           </TextBlock.RenderTransform>
+          </TextBlock>
+         </Button>
         </StackPanel>
-        <Button x:Name="GooeyPlusButton" Style="{StaticResource RoundButton}" Width="30" Height="30" MinHeight="30"
-                Click="GooeyPlus_Click" ToolTip="{DynamicResource Str_ImportMp4}" AutomationProperties.Name="{DynamicResource Str_ImportMp4}">
-         <TextBlock x:Name="GooeyPlusGlyph" Text="+" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"
-                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" RenderTransformOrigin="0.5,0.5">
-          <TextBlock.RenderTransform>
-           <RotateTransform x:Name="GooeyPlusRotate" Angle="0"/>
-          </TextBlock.RenderTransform>
-         </TextBlock>
-        </Button>
-       </StackPanel>
+       </Grid>
       </local:ChromeGlass>
 
       <Button x:Name="MergeClipsButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_MergeClips}"

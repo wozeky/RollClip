@@ -152,7 +152,30 @@ public partial class ClipEditor : Window
             _updating = false;
         };
         _timer.Start();
+        Loaded += (_, _) =>
+        {
+            if (ChromeGlass.ActiveStyleProfile == GlassStyleProfile.AppleLiquidGlass && !ChromeGlass.ReduceTransparency)
+            {
+                AppleLiquidGlassSession.GetOrCreate(EditorBackdrop).SetRenderMode(AppleGlassRenderMode.Interactive);
+                _editorMergeHost ??= new LiquidGlassMergeHost(
+                    EditorMetaballCanvas,
+                    EditorBackdrop,
+                    LiquidGlassMergeHost.MergeClusterKind.TriadMetaball,
+                    legacyPathsToHide: [EditorMetaballShadow, EditorMetaballBody, EditorMetaballGloss],
+                    interactiveButtons: [PreviewRangeButton, PlayButton, AddBookmarkButton],
+                    padDip: 12.0);
+                _editorMergeHost.SyncStyle();
+            }
+        };
+        Closed += (_, _) =>
+        {
+            _editorMergeHost?.Dispose();
+            _editorMergeHost = null;
+            AppleLiquidGlassSession.DisposeFor(EditorBackdrop);
+        };
     }
+
+    private LiquidGlassMergeHost? _editorMergeHost;
 
     private string TimeUnit => _english ? "s" : "sn";
     private string FormatPosition(double seconds) => $"{Seconds(seconds)} {TimeUnit}";

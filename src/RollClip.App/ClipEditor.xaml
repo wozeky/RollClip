@@ -40,6 +40,7 @@
     </Setter>
    </Style>
   </Grid.Resources>
+  <Grid x:Name="EditorBackdrop" IsHitTestVisible="False" Background="#F4050507"/>
 
   <!-- Minimal Monochrome Title Bar -->
   <Grid Height="40" VerticalAlignment="Top" Panel.ZIndex="10">
@@ -136,10 +137,10 @@
      <!-- Subrow 2: 3-Button Liquid Metaball Playback Cluster + Export Size & Primary Send Pill -->
      <WrapPanel>
       <!-- Left: Smooth C1 Metaball 3-Cluster -->
-      <Canvas Width="156" Height="56" Margin="0,0,12,0">
-       <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
+      <Canvas x:Name="EditorMetaballCanvas" Width="156" Height="56" Margin="0,0,12,0">
+       <Path x:Name="EditorMetaballShadow" Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
              Canvas.Top="-2" Stroke="#55000000" StrokeThickness="2.8" IsHitTestVisible="False"/>
-       <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
+       <Path x:Name="EditorMetaballBody" Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
              Canvas.Top="-2" Stroke="{StaticResource AccentRim}" StrokeThickness="1.3">
         <Path.Fill>
          <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
@@ -149,7 +150,7 @@
          </LinearGradientBrush>
         </Path.Fill>
        </Path>
-       <Path Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
+       <Path x:Name="EditorMetaballGloss" Data="M 41.96,11.72 A 12,12 0 0 0 57.88,10.53 A 28,28 0 0 1 98.12,10.53 A 12,12 0 0 0 114.04,11.72 A 23,23 0 1 1 114.04,48.28 A 12,12 0 0 0 98.12,49.47 A 28,28 0 0 1 57.88,49.47 A 12,12 0 0 0 41.96,48.28 A 23,23 0 1 1 41.96,11.72 Z"
              Canvas.Top="-2" Opacity="0.62" IsHitTestVisible="False">
         <Path.Fill>
          <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
@@ -165,7 +166,7 @@
                IsEnabled="False" Click="PreviewRange_Click"/>
        <Button x:Name="PlayButton" Canvas.Left="54" Canvas.Top="4" Style="{StaticResource EditorPlayCircleButton}"
                Content="{DynamicResource Str_Play}" IsEnabled="False" Click="Play_Click"/>
-       <Button local:UiSounds.Cue="AddBookmark1" Canvas.Left="109" Canvas.Top="9" Style="{StaticResource EditorSideCircleButton}"
+       <Button x:Name="AddBookmarkButton" local:UiSounds.Cue="AddBookmark1" Canvas.Left="109" Canvas.Top="9" Style="{StaticResource EditorSideCircleButton}"
                Content="{DynamicResource Str_AddBookmark}" Tag="{StaticResource FluentBookmark}" Click="AddBookmark_Click"/>
       </Canvas>
 

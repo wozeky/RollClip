@@ -22,6 +22,7 @@ public partial class DiscordShareDialog : Window
         _path = Path.Combine(dataRoot, "discord-channels.json");
         SourceInitialized += (_, _) => WindowBackdrop.Apply(this, enableSystemBackdrop: false);
         Loaded += (_, _) => MotionCraft.AnimateTextReveal(Heading);
+        Closed += (_, _) => AppleLiquidGlassSession.DisposeFor(DiscordBackdrop);
         _english = english;
         EnglishUi.ApplyLanguage(_english);
 

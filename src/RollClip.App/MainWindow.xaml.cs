@@ -96,7 +96,7 @@ public partial class MainWindow : Window
             UpdateInterfaceMotion();
         };
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
-        if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo", var marker])
+        if (Environment.GetCommandLineArgs() is [_, "--smoke-test" or "--capture-smoke" or "--material-smoke" or "--motion-demo" or "--glass-bench", var marker])
         {
             _smokeMarker = marker;
             _root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(marker))!, "rollclip-smoke-" + Guid.NewGuid().ToString("N"));
@@ -104,6 +104,7 @@ public partial class MainWindow : Window
             ContentRendered += _captureSmoke ? OnSmokeCaptureRendered
                 : _materialSmoke ? OnMaterialSmokeRendered
                 : _motionDemo ? OnMotionDemoRendered
+                : _glassBench ? OnGlassBenchRendered
                 : OnSmokeRendered;
         }
         _bufferTimer.Tick += (_, _) => { TickKills(); RefreshCaptureStatus(); };
@@ -117,13 +118,14 @@ public partial class MainWindow : Window
 
     private readonly bool _captureSmoke = Environment.GetCommandLineArgs().Contains("--capture-smoke");
     private readonly bool _motionDemo = Environment.GetCommandLineArgs().Contains("--motion-demo");
+    private readonly bool _glassBench = Environment.GetCommandLineArgs().Contains("--glass-bench");
     private string _materialView = "home";
     private TimeSpan _materialPosition;
     private bool _movieReady;
     private bool _movieFailed;
     private bool _moviePlaying;
-    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke || _motionDemo) && !_captureBusy && !_armed
-        && (_materialSmoke || _motionDemo || (IsVisible && IsActive && WindowState != WindowState.Minimized
+    private bool CanAnimateInterface => (_smokeMarker is null || _materialSmoke || _motionDemo || _glassBench) && !_captureBusy && !_armed
+        && (_materialSmoke || _motionDemo || _glassBench || (IsVisible && IsActive && WindowState != WindowState.Minimized
         && SystemParameters.ClientAreaAnimation && RenderCapability.Tier != 0));
 
     private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs args) =>
@@ -280,6 +282,7 @@ public partial class MainWindow : Window
         LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "ActiveNavButton" : "NavButton");
         SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "ActiveNavButton" : "NavButton");
         SyncActiveNavThumb(animate: true);
+        _appleNavController?.NotifyTabSelected(target == SettingsPanel ? 2 : target == LibraryPanel ? 1 : 0, animate: CanAnimateInterface && _settings.SmoothTransitions);
         if (target == HomePanel)
             CenterReplayLength();
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
@@ -476,7 +479,9 @@ public partial class MainWindow : Window
     }
 
     private GlassStyleProfile SelectedGlassStyle =>
-        GlassStyleChoice.SelectedIndex is >= 0 and <= 3 ? (GlassStyleProfile)GlassStyleChoice.SelectedIndex : GlassStyleProfile.Default;
+        GlassStyleChoice.SelectedIndex is >= 0 and <= 4 && Enum.IsDefined((GlassStyleProfile)GlassStyleChoice.SelectedIndex)
+            ? (GlassStyleProfile)GlassStyleChoice.SelectedIndex
+            : GlassStyleProfile.Default;
 
     private void SyncGlassStyle()
         => SyncDesktopGlass();

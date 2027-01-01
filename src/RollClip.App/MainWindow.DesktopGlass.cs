@@ -19,6 +19,54 @@ public partial class MainWindow
     private nint _motionBackdropHwnd;
     private DependencyPropertyDescriptor? _glassRuntimeStateDescriptor;
     private DependencyPropertyDescriptor? _glassDiagnosticsDescriptor;
+    private AppleLiquidNavController? _appleNavController;
+    private LiquidGlassMergeHost? _homeMergeHost;
+    private LiquidGlassMergeHost? _gooeyMergeHost;
+
+    private void InitializeAppleLiquidGlassHosts()
+    {
+        if (_captureSmoke || _appleNavController is not null)
+            return;
+
+        _appleNavController = new AppleLiquidNavController(
+            TopNavGlass,
+            TopNavTrack,
+            ActiveNavThumb,
+            BackdropStage,
+            getActiveIndex: () => SettingsPanel.Visibility == Visibility.Visible ? 2
+                : LibraryPanel.Visibility == Visibility.Visible ? 1
+                : 0,
+            onSelectIndex: idx =>
+            {
+                var panel = idx switch
+                {
+                    2 => "settings",
+                    1 => "library",
+                    _ => "home"
+                };
+                if (panel == "settings" && MicrophoneDevice.Items.Count == 0)
+                    _ = LoadAudioControlsAsync(_settings.Audio);
+                ShowPanel(panel);
+            },
+            isMotionAllowed: () => MotionCraft.CanAnimate && CanAnimateInterface);
+
+        _homeMergeHost = new LiquidGlassMergeHost(
+            HomeMetaballCanvas,
+            BackdropStage,
+            LiquidGlassMergeHost.MergeClusterKind.TriadMetaball,
+            legacyPathsToHide: [HomeMetaballShadow, HomeMetaballBody, HomeMetaballGloss],
+            interactiveButtons: [ArmButton, SaveReplayButton, QuickUploadButton],
+            padDip: 18.0);
+
+        _gooeyMergeHost = new LiquidGlassMergeHost(
+            GooeyMergeHostPanel,
+            BackdropStage,
+            LiquidGlassMergeHost.MergeClusterKind.GooeyTray,
+            legacyPathsToHide: [],
+            interactiveButtons: [GooeyPlusButton],
+            gooeyTray: GooeyActionsTray,
+            padDip: 12.0);
+    }
 
     private void InitializeDesktopGlass()
     {
@@ -218,7 +266,32 @@ public partial class MainWindow
         GlassPatternOverlay.Opacity = _materialSmoke ? 0.0 : profile.PatternOpacity;
         WindowGlassFrame.Opacity = _captureSmoke ? 0.0 : profile.PerimeterRimOpacity;
 
+        var isAppleStyle = _settings.GlassStyle == GlassStyleProfile.AppleLiquidGlass && !profile.ReducedTransparency;
+        if (isAppleStyle)
+            InitializeAppleLiquidGlassHosts();
+
+        var appleMode = AppleLiquidGlassSpec.ResolveMode(
+            _settings.GlassStyle,
+            _settings.ReduceTransparency,
+            IsVisible,
+            WindowState == WindowState.Minimized,
+            IsActive || _glassBench,
+            _armed,
+            _sessionRecording,
+            _captureBusy || _capture is not null,
+            _motionDemo);
+
+        if (BackdropStage is not null)
+        {
+            if (isAppleStyle || AppleLiquidGlassSession.TryGet(BackdropStage, out _))
+                AppleLiquidGlassSession.GetOrCreate(BackdropStage).SetRenderMode(appleMode);
+        }
+
         ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency, liveDesktopGlassActive: liveGlassActive);
+        GooeyTrayGlass?.SetExternalMaterialSuppressed(isAppleStyle);
+        _appleNavController?.SyncState(isAppleStyle && appleMode != AppleGlassRenderMode.Stopped);
+        _homeMergeHost?.SyncStyle();
+        _gooeyMergeHost?.SyncStyle();
     }
 
     private bool AttachMotionBackdropSource(nint backdropHwnd, out string attachResult)
@@ -322,6 +395,15 @@ public partial class MainWindow
             _glassObserversAttached = false;
         }
 
+        _appleNavController?.Dispose();
+        _appleNavController = null;
+        _homeMergeHost?.Dispose();
+        _homeMergeHost = null;
+        _gooeyMergeHost?.Dispose();
+        _gooeyMergeHost = null;
+        if (BackdropStage is not null)
+            AppleLiquidGlassSession.DisposeFor(BackdropStage);
+
         TryDisableDesktopGlassQuietly();
     }
 
@@ -343,8 +425,11 @@ public partial class MainWindow
     private string FormatDesktopGlassDiagnostics()
     {
         var wpfTier = RenderCapability.Tier >> 16;
+        var appleSummary = BackdropStage is not null && AppleLiquidGlassSession.TryGet(BackdropStage, out var appleSession) && appleSession is not null
+            ? " | " + appleSession.FormatDiagnostics()
+            : "";
         if (_captureSmoke || DesktopGlassFaulted)
-            return $"DesktopGlass: disabled/faulted (captureSmoke={_captureSmoke}, faulted={DesktopGlassFaulted}, wpfTier={wpfTier}, style={_settings.GlassStyle}, reduceTransparency={_settings.ReduceTransparency}, lastError={_desktopGlassFailure ?? "none"})";
+            return $"DesktopGlass: disabled/faulted (captureSmoke={_captureSmoke}, faulted={DesktopGlassFaulted}, wpfTier={wpfTier}, style={_settings.GlassStyle}, reduceTransparency={_settings.ReduceTransparency}, lastError={_desktopGlassFailure ?? "none"}){appleSummary}";
         try
         {
             var enabled = Fx.Glass.GetIsEnabled(this);
@@ -354,11 +439,11 @@ public partial class MainWindow
             var err = Fx.Glass.GetLastError(this);
             var errText = err is null ? "none" : $"{err.GetType().Name}: {err.Message}";
             return FormattableString.Invariant(
-                $"DesktopGlass: enabled={enabled}, source=0x{sourceHwnd:X}, state={state}, usingFallback={diag?.UsingFallback}, rdpFallback={diag?.UsingRemoteDesktopFallback}, batterySaver={diag?.UsingBatterySaverMode}, fps={diag?.CurrentFps}, frameMs={diag?.FrameTimeMs:F2}, captureMs={diag?.CaptureTimeMs:F2}, renderMs={diag?.RenderTimeMs:F2}, dropped={diag?.DroppedFrames}, monitors={diag?.ActiveMonitorCount}, wpfTier={wpfTier}, style={_settings.GlassStyle}, reduceTransparency={_settings.ReduceTransparency}, lastError={errText}");
+                $"DesktopGlass: enabled={enabled}, source=0x{sourceHwnd:X}, state={state}, usingFallback={diag?.UsingFallback}, rdpFallback={diag?.UsingRemoteDesktopFallback}, batterySaver={diag?.UsingBatterySaverMode}, fps={diag?.CurrentFps}, frameMs={diag?.FrameTimeMs:F2}, captureMs={diag?.CaptureTimeMs:F2}, renderMs={diag?.RenderTimeMs:F2}, dropped={diag?.DroppedFrames}, monitors={diag?.ActiveMonitorCount}, wpfTier={wpfTier}, style={_settings.GlassStyle}, reduceTransparency={_settings.ReduceTransparency}, lastError={errText}") + appleSummary;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            return $"DesktopGlass: unavailable ({error.GetType().Name}: {error.Message}, wpfTier={wpfTier})";
+            return $"DesktopGlass: unavailable ({error.GetType().Name}: {error.Message}, wpfTier={wpfTier}){appleSummary}";
         }
     }
 

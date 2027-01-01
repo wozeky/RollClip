@@ -1305,6 +1305,7 @@
   <Setter Property="VerticalAlignment" Value="Center"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="MinHeight" Value="26"/>
+  <Setter Property="local:LiquidGlassSliderDecorator.EnableLiquidLens" Value="True"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Slider">

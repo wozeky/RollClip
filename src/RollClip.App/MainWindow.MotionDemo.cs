@@ -188,6 +188,41 @@ public partial class MainWindow
 
             ReduceTransparency.IsChecked = false;
             ReduceTransparency_Click(ReduceTransparency, new RoutedEventArgs());
+
+            // 3b. Apple Liquid Glass (shayann07/liquidglass SkSL) live showcase in the recorded video
+            GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.AppleLiquidGlass;
+            await Task.Delay(700);
+            RecordDiag("settings-apple-liquid-glass");
+
+            SettingsTab_Click(SettingsTabAudio, new RoutedEventArgs());
+            await Task.Delay(320);
+            await DemoGainSweepAsync();
+
+            CloseOpenToolTips();
+            if (_appleNavController is not null)
+                await _appleNavController.DemoDragToAsync(1);
+            ShowPanel("library");
+            await Task.Delay(520);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs());
+            await Task.Delay(580);
+            GooeyPlus_Click(GooeyPlusButton, new RoutedEventArgs());
+            await Task.Delay(460);
+
+            ShowPanel("home");
+            await Task.Delay(420);
+            _homeMergeHost?.PulseButtonForDemo(0, true);
+            await Task.Delay(260);
+            _homeMergeHost?.PulseButtonForDemo(0, false);
+            await Task.Delay(360);
+            _homeMergeHost?.PulseButtonForDemo(2, true);
+            await Task.Delay(240);
+            _homeMergeHost?.PulseButtonForDemo(2, false);
+            await Task.Delay(420);
+
+            // Restore Default so existing CI assertions stay unchanged.
+            ShowPanel("settings");
+            SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
+            await Task.Delay(260);
             GlassStyleChoice.SelectedIndex = (int)GlassStyleProfile.Default;
             await Task.Delay(750);
             RecordDiag("settings-default-restored");
