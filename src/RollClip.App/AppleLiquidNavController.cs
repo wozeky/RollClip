@@ -26,6 +26,9 @@ internal sealed class AppleLiquidNavController : IDisposable
     private readonly Border _legacyThumb;
     private readonly ChromeGlass _navGlass;
     private readonly FrameworkElement _backdrop;
+    // Session listeners are weak. Keep callbacks alive with their owner.
+    private readonly Action _invalidate;
+    private readonly Action<AppleGlassRenderMode> _modeChanged;
     private readonly Func<int> _getActiveIndex;
     private readonly Action<int> _onSelectIndex;
     private readonly Func<bool> _isMotionAllowed;
@@ -96,8 +99,8 @@ internal sealed class AppleLiquidNavController : IDisposable
         _track.LostMouseCapture += OnLostMouseCapture;
 
         _session = AppleLiquidGlassSession.GetOrCreate(_backdrop);
-        _session.RegisterInvalidationListener(OnBackdropInvalidated);
-        _session.RegisterModeListener(OnRenderModeChanged);
+        _session.RegisterInvalidationListener(_invalidate = OnBackdropInvalidated);
+        _session.RegisterModeListener(_modeChanged = OnRenderModeChanged);
     }
 
     public void SyncState(bool enableAppleLiquidGlass)

@@ -283,6 +283,8 @@ public partial class MainWindow
 
         if (BackdropStage is not null)
         {
+            if (appleMode != AppleGlassRenderMode.Interactive && BackdropStage.RenderTransform == _glassZoom)
+                BackdropStage.RenderTransform = Transform.Identity;
             if (isAppleStyle || AppleLiquidGlassSession.TryGet(BackdropStage, out _))
                 AppleLiquidGlassSession.GetOrCreate(BackdropStage).SetRenderMode(appleMode);
         }

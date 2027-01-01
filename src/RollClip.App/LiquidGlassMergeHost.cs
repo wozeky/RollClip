@@ -51,6 +51,9 @@ internal sealed class LiquidGlassMergeHost : IDisposable
 
     private readonly FrameworkElement _hostContainer;
     private readonly FrameworkElement _backdrop;
+    // Session listeners are weak. Keep callbacks alive with their owner.
+    private readonly Action _invalidate;
+    private readonly Action<AppleGlassRenderMode> _modeChanged;
     private readonly MergeClusterKind _kind;
     private readonly UIElement[] _legacyPathsToHide;
     private readonly FrameworkElement[] _interactiveButtons;
@@ -138,8 +141,8 @@ internal sealed class LiquidGlassMergeHost : IDisposable
         _hostContainer.IsVisibleChanged += OnVisibleChanged;
 
         _session = AppleLiquidGlassSession.GetOrCreate(_backdrop);
-        _session.RegisterInvalidationListener(OnBackdropInvalidated);
-        _session.RegisterModeListener(OnModeChanged);
+        _session.RegisterInvalidationListener(_invalidate = OnBackdropInvalidated);
+        _session.RegisterModeListener(_modeChanged = OnModeChanged);
 
         Instances.Add(new WeakReference<LiquidGlassMergeHost>(this));
         SyncStyle();
@@ -427,8 +430,8 @@ internal sealed class LiquidGlassMergeHost : IDisposable
             rightBtn.ActualHeight * scale);
 
         var smoothing = Math.Max(14.0, hostH * 0.24) * scale;
-        var leftFuse = AccessoryFuse.Compute(centerRect.Width, centerRect.Height, leftLocal, leftTransform, smoothing);
-        var rightFuse = AccessoryFuse.Compute(centerRect.Width, centerRect.Height, rightLocal, rightTransform, smoothing);
+        var leftFuse = AccessoryFuse.Compute(centerRect.Width, centerRect.Height, leftLocal, leftTransform, smoothing * (1 + 0.36 * Math.Max(leftTransform.Glow, centerTransform.Glow)));
+        var rightFuse = AccessoryFuse.Compute(centerRect.Width, centerRect.Height, rightLocal, rightTransform, smoothing * (1 + 0.36 * Math.Max(rightTransform.Glow, centerTransform.Glow)));
 
         // Two-pass smooth-min SDF fusion: left+center neck and right+center neck, sharing one backdrop!
         var activeTouch = (float)Math.Max(Math.Max(leftTransform.Glow, centerTransform.Glow), rightTransform.Glow);
@@ -465,6 +468,8 @@ internal sealed class LiquidGlassMergeHost : IDisposable
 
         var trayW = _gooeyTray?.ActualWidth ?? 0.0;
         var expansion = Math.Clamp(trayW / 200.0, 0.0, 1.0);
+        // A smooth first derivative at both ends avoids a snap at detachment.
+        expansion = expansion * expansion * (3 - 2 * expansion);
         var barH = Math.Max(30.0, hostH);
         var barRect = SKRect.Create(
             (float)(hostOrigin.X * scale),

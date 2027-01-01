@@ -10,6 +10,7 @@ public sealed class FoldEdge : FrameworkElement
     private static readonly HashSet<FoldEdge> LoadedEdges = [];
     private static readonly Brush Seed = MakeSeed();
     private AppleLiquidGlassSession? _session;
+    private Size _size;
     private Rect _box = Rect.Empty;
     private bool _tracking;
     private bool _active;
@@ -92,9 +93,43 @@ public sealed class FoldEdge : FrameworkElement
         ClearEdge();
     }
 
+    private System.Windows.Controls.Primitives.ButtonBase? _button;
+    private readonly ScaleTransform _stretch = new();
+    private double _press;
+
+    private void ButtonStateChanged(object? sender, EventArgs e) => Flex();
+
+    private static readonly System.ComponentModel.DependencyPropertyDescriptor PressState =
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
+            System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty,
+            typeof(System.Windows.Controls.Primitives.ButtonBase));
+
+    private void Flex()
+    {
+        if (!_active || _button is null || !MotionCraft.CanAnimate || MotionCraft.CaptureActive) return;
+        MotionCraft.Springs.Animate(this, "EdgePress", _press, _button.IsPressed ? 1 : 0,
+            GlassMotion.Unfold, value =>
+            {
+                if (!_active || MotionCraft.CaptureActive) return;
+                _press = Math.Clamp(value, -0.12, 1.12);
+                _stretch.ScaleX = 1 + _press * Math.Min(0.035, 3 / Math.Max(1, ActualWidth));
+                _stretch.ScaleY = 1 - _press * 0.035;
+                UpdateEdge();
+            });
+    }
+
     private void ClearEdge()
     {
         if (!_active) return;
+        if (_button is not null)
+        {
+            PressState.RemoveValueChanged(_button, ButtonStateChanged);
+            _button = null;
+            MotionCraft.Springs.Cancel(this, "EdgePress");
+            _press = 0;
+            _stretch.ScaleX = _stretch.ScaleY = 1;
+            RenderTransform = Transform.Identity;
+        }
         _active = false;
         _box = Rect.Empty;
         Effect = null;
@@ -120,8 +155,7 @@ public sealed class FoldEdge : FrameworkElement
             return;
         }
 
-        var origin = TranslatePoint(default, stage);
-        var box = new Rect(origin, RenderSize);
+        var box = TransformToVisual(stage).TransformBounds(new Rect(RenderSize));
         if (!box.IntersectsWith(new Rect(stage.RenderSize))) { ClearEdge(); return; }
 
         // Reuse one snapshot per window. Never initiate a capture from layout.
@@ -131,22 +165,34 @@ public sealed class FoldEdge : FrameworkElement
         if (box == _box && shader?.Raw is ImageBrush current && current.ImageSource == frame) return;
         shader ??= LiquidGlassEffect.TryCreateShell();
         if (shader is null) return;
-        var sampler = new ImageBrush(frame)
+        if (shader.Raw is not ImageBrush prior || prior.ImageSource != frame)
         {
-            ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box, Stretch = Stretch.Fill
-        };
-        sampler.Freeze();
-        var radius = Math.Min(Radius, Math.Min(box.Width, box.Height) * 0.5);
-        shader.SetShellBounds(box.Width, box.Height, 0, radius);
-        shader.OpticsParams = new Point(-0.56, -0.83);
-        shader.RimIntensity = -Math.Clamp(Strength, 0, 1);
-        shader.Raw = sampler;
+            var sampler = new ImageBrush(frame);
+            sampler.Freeze();
+            shader.Raw = sampler;
+        }
+        shader.MapStage(box, stage.RenderSize);
+        if (!_active || _size != RenderSize)
+        {
+            _size = RenderSize;
+            var radius = Math.Min(Radius, Math.Min(ActualWidth, ActualHeight) * 0.5);
+            shader.SetShellBounds(ActualWidth, ActualHeight, 0, radius);
+            shader.OpticsParams = new Point(-0.56, -0.83);
+            shader.RimIntensity = -Math.Clamp(Strength, 0, 1);
+        }
         shader.DepthEffect = 1;
         _box = box;
         if (!_active)
         {
             Effect = shader;
             _active = true;
+            if (TemplatedParent is System.Windows.Controls.Primitives.ButtonBase button)
+            {
+                _button = button;
+                RenderTransformOrigin = new Point(0.5, 0.5);
+                RenderTransform = _stretch;
+                PressState.AddValueChanged(button, ButtonStateChanged);
+            }
             InvalidateVisual();
         }
     }

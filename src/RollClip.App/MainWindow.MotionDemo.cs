@@ -248,6 +248,16 @@ public partial class MainWindow
                     if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
                         throw new InvalidOperationException("Idle lens missed the new calibration backdrop.");
                     RecordDiag("apple-fold-idle");
+                    var capturesBefore = calibration.BackdropCaptureCount;
+                    RecordDiag("apple-stage-motion-start");
+                    for (var frame = 1; frame <= 36; frame++)
+                    {
+                        TrackGlassTransition(0.5 - 0.5 * Math.Cos(Math.PI * frame / 18));
+                        await Task.Delay(33);
+                    }
+                    TrackGlassTransition(0);
+                    RecordDiag("apple-stage-motion-end");
+                    reportLines.Add($"Stage motion backdrop captures: {calibration.BackdropCaptureCount - capturesBefore}");
                     async Task CheckFaces(Window window, string page)
                     {
                         window.UpdateLayout();

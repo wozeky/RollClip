@@ -193,6 +193,22 @@ public sealed class LiquidGlassEffect : ShaderEffect
         set => SetValue(RawProperty, value);
     }
 
+    // A shader sampler reads the whole bitmap. Express the face in stage UVs
+    // explicitly, including the inverse of the current compositor transform.
+    private static readonly DependencyProperty StageOriginProperty =
+        DependencyProperty.Register("StageOrigin", typeof(Point), typeof(LiquidGlassEffect),
+            new UIPropertyMetadata(new Point(), PixelShaderConstantCallback(7)));
+    private static readonly DependencyProperty StageSpanProperty =
+        DependencyProperty.Register("StageSpan", typeof(Point), typeof(LiquidGlassEffect),
+            new UIPropertyMetadata(new Point(1, 1), PixelShaderConstantCallback(8)));
+
+    internal void MapStage(Rect box, Size stage)
+    {
+        if (stage.Width <= 0 || stage.Height <= 0) return;
+        SetValue(StageOriginProperty, new Point(box.X / stage.Width, box.Y / stage.Height));
+        SetValue(StageSpanProperty, new Point(box.Width / stage.Width, box.Height / stage.Height));
+    }
+
     private const string ShellSource = """
         sampler2D src : register(s0);
         sampler2D rawFrame : register(s1);
@@ -203,6 +219,8 @@ public sealed class LiquidGlassEffect : ShaderEffect
         float2 radiusInvWidth : register(c3);
         float2 light : register(c4);
         float strength : register(c5);
+        float2 stageOrigin : register(c7);
+        float2 stageSpan : register(c8);
 
         float4 main(float2 uv : TEXCOORD) : COLOR
         {
@@ -221,9 +239,17 @@ public sealed class LiquidGlassEffect : ShaderEffect
             float2 inward = -n * invSize * W;
             float2 center = uv + inward * max(0, sourceDepth - u);
             float2 split = inward * (0.035 * (1 - smoothstep(0.24, 0.32, u)));
+            center = stageOrigin + center * stageSpan;
+            split *= stageSpan;
             float3 folded = float3(tex2D(rawFrame, saturate(center + split)).r,
                                    tex2D(rawFrame, saturate(center)).g,
                                    tex2D(rawFrame, saturate(center - split)).b);
+            // RollClip uses light ink. Retain detail on dark folds and
+            // compress highlights locally without relighting the whole face.
+            float luma = dot(folded, float3(0.2126,0.7152,0.0722));
+            float adapt = smoothstep(0.12, 0.85, luma);
+            float3 tone = saturate(lerp(luma.xxx, folded, 1.12 - 0.12 * adapt)
+                * (1 - 0.45 * adapt) + lerp(0.135, 0.025, adapt));
             float zone = formation * (1 - smoothstep(0.82, 0.90, u)) * smoothstep(0, 1.5, depth);
             // Template faces only need the outer band. Leave their text,
             // icons and state colours untouched in the centre.
@@ -232,11 +258,11 @@ public sealed class LiquidGlassEffect : ShaderEffect
                 float edgeMask = saturate(0.5 - d) * (1 - smoothstep(0.68, 0.90, u));
                 float glimmer = pow(saturate(abs(dot(n, light))), 5) * exp2(-depth * 0.72);
                 float alpha = edgeMask * formation * (-strength);
-                float3 glass = saturate(folded + 0.137 + glimmer * 0.36);
+                float3 glass = saturate(tone + glimmer * 0.36);
                 return float4(glass * alpha, alpha);
             }
             float3 resting = original.rgb / max(original.a, 0.001);
-            float3 rgb = lerp(resting, folded + 0.137, zone * 0.78);
+            float3 rgb = lerp(resting, tone, zone * 0.78);
             float facing = dot(n, light);
             float glint = pow(saturate(abs(facing)), 5) * (facing > 0 ? 1 : 0.64);
             // Smooth, directional return along the SDF normal, no second outline.
@@ -268,6 +294,8 @@ public sealed class LiquidGlassEffect : ShaderEffect
             if (_shellShader is null) return null;
             var shell = new LiquidGlassEffect(_shellShader) { DepthEffect = 0 };
             shell.UpdateShaderValue(RawProperty);
+            shell.UpdateShaderValue(StageOriginProperty);
+            shell.UpdateShaderValue(StageSpanProperty);
             return shell;
         }
     }

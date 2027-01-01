@@ -294,6 +294,22 @@ public sealed class ChromeGlass : ContentControl
 
     // The fully formed fold is the material's resting state. Pointer events
     // still animate highlights and deformation, never the refraction strength.
+    internal static void TrackStage(AppleLiquidGlassSession session)
+    {
+        foreach (var weak in LiveInstances)
+        {
+            if (!weak.TryGetTarget(out var face) || face._appleSession != session ||
+                !face.IsVisible || !face.IsArrangeValid ||
+                face._appleImage?.Effect is not LiquidGlassEffect { Raw: ImageBrush } shell ||
+                face.FindCommonVisualAncestor(session.Backdrop) is null) continue;
+            var local = new Rect(face.RenderSize);
+            local.Inflate(ApplePadDip, ApplePadDip);
+            shell.MapStage(face.TransformToVisual(session.Backdrop).TransformBounds(local),
+                session.Backdrop.RenderSize);
+        }
+        FoldEdge.RefreshSession(session);
+    }
+
     private void BindRestingFold(Rect box)
     {
         if (_appleImage?.Effect is not LiquidGlassEffect shell)
@@ -305,13 +321,13 @@ public sealed class ChromeGlass : ContentControl
             return;
         }
 
-        box.Inflate(ApplePadDip, ApplePadDip);
-        if (shell.Raw is not ImageBrush brush || brush.ImageSource != frame || brush.Viewbox != box)
+        var local = new Rect(box.Size);
+        local.Inflate(ApplePadDip, ApplePadDip);
+        var stage = _appleSession.Backdrop;
+        shell.MapStage(TransformToVisual(stage).TransformBounds(local), stage.RenderSize);
+        if (shell.Raw is not ImageBrush brush || brush.ImageSource != frame)
         {
-            var sampler = new ImageBrush(frame)
-            {
-                ViewboxUnits = BrushMappingMode.Absolute, Viewbox = box, Stretch = Stretch.Fill
-            };
+            var sampler = new ImageBrush(frame);
             sampler.Freeze();
             shell.Raw = sampler;
         }
@@ -1049,7 +1065,8 @@ public sealed class ChromeGlass : ContentControl
 
         var feedback = _calmInteraction.Sample(_appleClock.Elapsed.TotalSeconds);
         RenderAppleGlass(force: true, feedbackOverride: feedback);
-        if (!feedback.Active && !_isPressed)
+        // A settled hold needs no frames. Move/up restart the interaction.
+        if (!feedback.Active)
             StopAppleRenderingLoop();
     }
 

@@ -187,6 +187,7 @@ public partial class MainWindow : Window
         if (_moviePlaying) { ChromeMovie.Pause(); _moviePlaying = false; }
         HomeGlow.BeginAnimation(OpacityProperty, null);
         ClearPanelAnimations();
+        if (BackdropStage.RenderTransform == _glassZoom) TrackGlassTransition(0);
     }
 
     private void Chrome_Opened(object sender, RoutedEventArgs args)
@@ -294,11 +295,31 @@ public partial class MainWindow : Window
         MotionCraft.Springs.AnimateOpacity(target, "PanelFade", target.Opacity, 1.0, GlassMotion.SettleOpacity,
             value => target.Opacity = value);
         MotionCraft.Springs.Animate(target, "PanelSlide", slide.Y, 0.0, GlassMotion.Unfold,
-            value => slide.Y = value);
+            value =>
+            {
+                slide.Y = value;
+                TrackGlassTransition(Math.Abs(value) / 8);
+            });
 
         // #13 Text reveal for active view heading
         var heading = target == SettingsPanel ? SettingsHeading : target == LibraryPanel ? LibraryHeading : HomeHeroTitle;
         MotionCraft.AnimateTextReveal(heading);
+    }
+
+    private readonly ScaleTransform _glassZoom = new();
+
+    private void TrackGlassTransition(double amount)
+    {
+        if (!AppleLiquidGlassSession.TryGet(BackdropStage, out var session) || session is null ||
+            session.RenderMode != AppleGlassRenderMode.Interactive || MotionCraft.CaptureActive ||
+            ChromeGlass.ActiveStyleProfile != GlassStyleProfile.AppleLiquidGlass) return;
+        // Move the actual backdrop and sample its inverse transform in the
+        // same tick. No per-frame CPU rasterization of the window.
+        _glassZoom.CenterX = BackdropStage.ActualWidth * 0.5;
+        _glassZoom.CenterY = BackdropStage.ActualHeight * 0.5;
+        _glassZoom.ScaleX = _glassZoom.ScaleY = 1 + 0.045 * Math.Clamp(amount, 0, 1);
+        BackdropStage.RenderTransform = amount > 0 ? _glassZoom : Transform.Identity;
+        ChromeGlass.TrackStage(session);
     }
 
     private string MaterialPath => Path.Combine(AppContext.BaseDirectory, "Assets",
