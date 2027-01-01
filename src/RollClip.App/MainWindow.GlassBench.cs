@@ -68,6 +68,12 @@ public partial class MainWindow
             UpdateLayout();
             await Task.Delay(250);
 
+            if (_homeBench)
+            {
+                await MeasureHomeAsync(outDir);
+                Application.Current.Shutdown(0);
+                return;
+            }
             // Seed two deterministic library clips if fixtures exist next to marker.
             var fixtureFolder = Path.Combine(Path.GetDirectoryName(outDir) ?? outDir, "rollclip-replay");
             var firstReplay = Path.Combine(fixtureFolder, "replay-0.mp4");

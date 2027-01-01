@@ -1,7 +1,7 @@
 name: Glass Lab
 on:
   pull_request:
-    paths: ['tools/RollClip.LiquidGlass/**', '.github/workflows/glass-lab.yml']
+    paths: ['src/RollClip.App/**', 'tools/RollClip.LiquidGlass/**', '.github/workflows/glass-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,24 @@ jobs:
           & "$bin/ffmpeg.exe" -version
       - run: ./tools/RollClip.LiquidGlass/run.ps1
         shell: pwsh
+      - name: Render real WPF Home through WARP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet build src/RollClip.App/RollClip.App.csproj -c Release -o "$env:RUNNER_TEMP/home-app"
+          $env:ROLLCLIP_HOME_LAB='1'
+          foreach ($mode in 'opaque','layered') {
+            $env:ROLLCLIP_OPAQUE = if ($mode -eq 'opaque') {'1'} else {'0'}
+            $dir = Join-Path (Resolve-Path tools/RollClip.LiquidGlass/out) $mode
+            $p = Start-Process "$env:RUNNER_TEMP/home-app/RollClip.exe" -ArgumentList "--glass-bench", "`"$dir`"" -PassThru
+            if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'Home timeout' }
+            if (Test-Path "$dir/glass-benchmark-error.txt") { Get-Content "$dir/glass-benchmark-error.txt"; throw 'Home failed' }
+            if ($p.ExitCode -ne 0) { throw "Home failed $($p.ExitCode)" }
+            Get-Content "$dir/home.txt"
+          }
+          ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1000x750 -framerate 60 -i "$dir/home.bgra" -c:v h264_mf -b:v 14M -pix_fmt yuv420p -movflags +faststart "$dir/home.mp4"
+          Remove-Item "$dir/home.bgra"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: RollClip-Glass-Lab

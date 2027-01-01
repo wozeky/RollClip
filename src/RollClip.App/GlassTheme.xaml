@@ -543,7 +543,7 @@
            </Style>
           </StackPanel.Resources>
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          <TextBlock Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource BodyStrongFont}" FontSize="9"
+          <TextBlock x:Name="ActionLabel" Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource BodyStrongFont}" FontSize="9"
                      FontWeight="SemiBold" Foreground="#4A4E58" HorizontalAlignment="Center" Margin="0,1,0,0"/>
          </StackPanel>
         </Grid>
@@ -566,6 +566,12 @@
        <Setter TargetName="OuterHalo" Property="BorderBrush" Value="#24FFFFFF"/>
        <Setter Property="Foreground" Value="#262930"/>
       </Trigger>
+      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+       <Setter TargetName="OuterHalo" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="Keycap" Property="Background" Value="Transparent"/>
+       <Setter TargetName="ActionLabel" Property="Foreground" Value="#CCFFFFFF"/>
+       <Setter Property="Foreground" Value="#EEFFFFFF"/>
+      </DataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -653,8 +659,8 @@
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="32">
        <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
-      <Border CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-      <Border CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="UpperLip" CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
+      <Border x:Name="LowerLip" CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="32" Background="#22FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
@@ -672,6 +678,12 @@
        <Setter TargetName="IconHost" Property="Opacity" Value="0.45"/>
        <Setter TargetName="Face" Property="BorderBrush" Value="#2EFFFFFF"/>
       </Trigger>
+      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="UpperLip" Property="Visibility" Value="Collapsed"/>
+       <Setter TargetName="LowerLip" Property="Visibility" Value="Collapsed"/>
+      </DataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>

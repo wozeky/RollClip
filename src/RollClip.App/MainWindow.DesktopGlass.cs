@@ -136,7 +136,7 @@ public partial class MainWindow
         if (profile.EnableLiveDesktopGlass && _resumeGlassOnLiveProfile && _glassObserversAttached)
             _desktopGlassFailure = null;
         _resumeGlassOnLiveProfile = !profile.EnableLiveDesktopGlass;
-        var wantLiveGlass = ShouldRunLiveDesktopGlass(profile);
+        var wantLiveGlass = !ShouldUseHomeGlass && ShouldRunLiveDesktopGlass(profile);
 
         if (!_captureSmoke)
         {
@@ -267,6 +267,12 @@ public partial class MainWindow
         WindowGlassFrame.Opacity = _captureSmoke ? 0.0 : profile.PerimeterRimOpacity;
 
         var isAppleStyle = _settings.GlassStyle == GlassStyleProfile.AppleLiquidGlass && !profile.ReducedTransparency;
+        if (isAppleStyle && ShouldUseHomeGlass)
+        {
+            StartHomeGlass();
+            if (_homeActive) return;
+        }
+        StopHomeGlass();
         if (isAppleStyle)
             InitializeAppleLiquidGlassHosts();
 
@@ -390,6 +396,8 @@ public partial class MainWindow
 
     private void ShutdownDesktopGlass()
     {
+        _homeFailed = true;
+        StopHomeGlass();
         if (_glassObserversAttached)
         {
             _glassRuntimeStateDescriptor?.RemoveValueChanged(this, OnDesktopGlassRuntimeChanged);

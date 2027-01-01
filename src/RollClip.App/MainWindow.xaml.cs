@@ -78,7 +78,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        if (_captureSmoke)
+        InitializeHomeGlass();
+        if (_captureSmoke || (_homeBench && Environment.GetEnvironmentVariable("ROLLCLIP_OPAQUE")=="1"))
         {
             AllowsTransparency = false;
             Background = new SolidColorBrush(Color.FromRgb(5, 5, 7));
@@ -165,7 +166,7 @@ public partial class MainWindow : Window
             _moviePlaying = true;
         }
 
-        if (!HomeGlow.HasAnimatedProperties)
+        if (!_homeActive && !HomeGlow.HasAnimatedProperties)
         {
             var pulse = new DoubleAnimation(.55, .85, TimeSpan.FromSeconds(2.4))
                 { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
@@ -279,6 +280,7 @@ public partial class MainWindow : Window
         SettingsPanel.Visibility = target == SettingsPanel ? Visibility.Visible : Visibility.Collapsed;
         LibraryPanel.Visibility = target == LibraryPanel ? Visibility.Visible : Visibility.Collapsed;
         TitleBarLogo.Visibility = Visibility.Visible;
+        if (_homeActive || _settings.GlassStyle==GlassStyleProfile.AppleLiquidGlass) SyncDesktopGlass();
         HomeNav.Style = (Style)FindResource(target == HomePanel ? "ActiveNavButton" : "NavButton");
         LibraryNav.Style = (Style)FindResource(target == LibraryPanel ? "ActiveNavButton" : "NavButton");
         SettingsNav.Style = (Style)FindResource(target == SettingsPanel ? "ActiveNavButton" : "NavButton");
@@ -298,6 +300,7 @@ public partial class MainWindow : Window
             value =>
             {
                 slide.Y = value;
+                QueueHome();
                 TrackGlassTransition(Math.Abs(value) / 8);
             });
 

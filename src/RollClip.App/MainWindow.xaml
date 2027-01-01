@@ -173,6 +173,7 @@
    </Ellipse>
   </Grid>
 
+  <Image x:Name="HomeGlassLayer" Stretch="Fill" IsHitTestVisible="False" Visibility="Collapsed"/>
   <!-- Custom Title Bar + Floating Top Glass Capsule Navigation -->
   <Grid Height="54" VerticalAlignment="Top" Panel.ZIndex="10">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0" IsHitTestVisible="False">
@@ -276,7 +277,7 @@
 
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="664">
      <!-- Floating Glass Capture Source Selector Pill (#1 3D Tilt + LiquidPress) -->
-     <local:ChromeGlass Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+     <local:ChromeGlass x:Name="CaptureGlassHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
                         HorizontalAlignment="Stretch" local:MotionCraft.EnableTilt="True" local:MotionCraft.LiquidPress="True">
       <Grid Margin="8,7">
        <Grid.ColumnDefinitions>
@@ -512,7 +513,7 @@
      </StackPanel>
 
      <!-- Single-Line Technical Telemetry + Auto-Upload Capsule -->
-     <local:ChromeGlass Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
+     <local:ChromeGlass x:Name="QualityGlassHost" Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
                         HorizontalAlignment="Center" Width="560" Margin="0,14,0,0" local:MotionCraft.EnableTilt="True">
       <Grid Margin="16,8">
        <Grid.ColumnDefinitions>
