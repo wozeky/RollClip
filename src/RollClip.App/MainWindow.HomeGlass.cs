@@ -133,7 +133,16 @@ public partial class MainWindow
             InstantScreenshotButton, QuickPreviewBar, ToastHost
         ];
         foreach (var item in watched)
+        {
             item.SizeChanged += (_, _) => QueueHome();
+            if (item is not Button button) continue;
+            button.MouseEnter += (_, _) => QueueHome();
+            button.MouseLeave += (_, _) => QueueHome();
+            button.IsKeyboardFocusedChanged += (_, _) => QueueHome();
+            button.PreviewMouseLeftButtonDown += (_, _) => QueueHome();
+            button.PreviewMouseLeftButtonUp += (_, _) => QueueHome();
+            button.LostMouseCapture += (_, _) => QueueHome();
+        }
 
         foreach (var panel in new UIElement[] { HomePanel, LibraryPanel, SettingsPanel, ToastHost, QuickPreviewBar })
         {
@@ -436,6 +445,11 @@ public partial class MainWindow
             uint kind = 0, Vector4 motion = default)
         {
             if (!TryBox(el, out var box)) return;
+            if (el is Button button && button.IsEnabled)
+            {
+                motion.X = button.IsMouseOver || button.IsKeyboardFocused ? 1 : 0;
+                motion.Y = button.IsPressed ? 1 : 0;
+            }
             scene.Add(new(box, fullClip, motion, radius * dpi, kind, scene.Groups, 0, (uint)material));
         }
 
@@ -494,7 +508,7 @@ public partial class MainWindow
                 float inset = Math.Min(rx + 3 * dpi, pill.Z * .5f);
                 x = Math.Clamp(x, pill.X + inset, pill.X + pill.Z - inset);
                 controlLens = new(x, pill.Y + pill.W * .5f, rx, ry);
-                controlLift = _drag.HasValue ? 1f : 0.25f;
+                controlLift = _drag.HasValue ? 1f : 0f;
             }
         }
         else if (LibraryPanel.IsVisible)

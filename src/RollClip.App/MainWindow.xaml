@@ -477,7 +477,7 @@
            <GradientStop Color="#3CE8F4FF" Offset="1"/>
           </LinearGradientBrush>
          </Border.Background>
-         <Border x:Name="DurationNeedle" Width="2" Height="18" CornerRadius="1" Background="#FFFFFF"
+         <Border x:Name="DurationNeedle" Width="2" Height="18" CornerRadius="1" Background="{StaticResource AdaptiveTint}"
                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" RenderTransformOrigin="0.5,0.5">
           <Border.RenderTransform>
            <ScaleTransform x:Name="DurationNeedleScale" ScaleX="1" ScaleY="1"/>
@@ -539,7 +539,7 @@
          </ListBox>
 
          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,20,0" IsHitTestVisible="False">
-          <TextBlock x:Name="DurationReadout" Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
+          <TextBlock x:Name="DurationReadout" Foreground="{StaticResource AdaptiveTint}" Text="{Binding SelectedItem, ElementName=ReplayLength}" Style="{StaticResource MonoReadout}" FontSize="15.5"/>
           <TextBlock Text=" " FontSize="11"/>
           <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
                      Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
@@ -1254,7 +1254,7 @@
          <Button x:Name="GooeyPlusButton" Style="{StaticResource RoundButton}" Width="30" Height="30" MinHeight="30"
                  local:MotionCraft.StageChrome="Inline"
                  Click="GooeyPlus_Click" ToolTip="{DynamicResource Str_ImportMp4}" AutomationProperties.Name="{DynamicResource Str_ImportMp4}">
-          <TextBlock x:Name="GooeyPlusGlyph" Text="+" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"
+          <TextBlock x:Name="GooeyPlusGlyph" Text="+" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource AdaptiveTint}"
                      HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" RenderTransformOrigin="0.5,0.5">
            <TextBlock.RenderTransform>
             <RotateTransform x:Name="GooeyPlusRotate" Angle="0"/>
@@ -1278,7 +1278,7 @@
        <TextBlock x:Name="LibraryHeading" Text="{DynamicResource Str_ClipLibrary}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="28" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}"/>
        <Border x:Name="LibraryCountHost" Background="#20FFFFFF" BorderBrush="#2EFFFFFF" BorderThickness="1" CornerRadius="10"
                Padding="8,2" VerticalAlignment="Center" Margin="10,4,0,0" Visibility="Collapsed">
-        <TextBlock x:Name="LibraryCountBadge" Text="0" FontFamily="{StaticResource MonoStrongFont}" FontSize="11" FontWeight="SemiBold" Foreground="#E4E4E7"/>
+        <TextBlock x:Name="LibraryCountBadge" Text="0" FontFamily="{StaticResource MonoStrongFont}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AdaptiveTint}"/>
        </Border>
       </StackPanel>
       <TextBlock Text="{DynamicResource Str_LibrarySubtitle}" Style="{StaticResource Caption}" Margin="0,2,0,0"/>

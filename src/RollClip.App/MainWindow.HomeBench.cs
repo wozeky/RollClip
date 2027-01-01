@@ -427,6 +427,27 @@ public partial class MainWindow
         _settings = _settings with { English = true };
         EnglishUi.ApplyLanguage(true);
         ApplyDynamicLanguageRefresh();
+
+        // Inspect the editor using only the synthetic test clip.
+        if (File.Exists(firstReplay))
+        {
+            var clip = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
+                new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant");
+            ChromeGlass.ApplyGlobalStyle(GlassStyleProfile.AppleLiquidGlass, false);
+            var editor = new ClipEditor(clip, fixtureFolder, _root, true, _ => { })
+                { Width = 1000, Height = 750, ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                editor.Show();
+                await Task.Delay(500);
+                await Dispatcher.Yield(DispatcherPriority.Render);
+                editor.UpdateLayout();
+                var view = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
+                view.Render(editor.EditorRoot);
+                SavePng(view, Path.Combine(folder, "editor.png"));
+            }
+            finally { editor.Close(); }
+        }
     }
 }
 

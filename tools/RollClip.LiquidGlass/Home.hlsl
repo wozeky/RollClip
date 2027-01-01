@@ -27,6 +27,12 @@ Texture2D<float4> history : register(t4);
 RWTexture2D<float4> dst : register(u0);
 
 float luma(float3 c) { return dot(c, float3(.2126, .7152, .0722)); }
+// Match the tab surface in display space before composing back into the
+// linear pyramid. Keep the shared blur and shape union across all panels.
+float3 toLinear(float3 color) {
+    color = saturate(color);
+    return lerp(color / 12.92, pow((color + .055)/1.055,2.4), step(.04045,color));
+}
 float3 encode(float3 c) {
     c = saturate(c);
     return lerp(12.92 * c, 1.055 * pow(max(c, .000001), 1 / 2.4) - .055, step(.0031308, c));
@@ -275,7 +281,7 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
 
         float mask = all(p >= shape.clipRect.xy) && all(p < shape.clipRect.zw);
         float shadow = max(0, d - (7 + 2 * isSheet) * scale * g.y);
-        float shadowStrength = lerp(.39, .26, isSheet);
+        float shadowStrength = lerp(.22, .16, isSheet);
         float3 under = c * (1 - mask * shadowStrength * exp2(-shadow * shadow / (lerp(165, 220, isSheet) * scale * scale)));
         if (d >= 1) { c = under; continue; }
 
@@ -284,72 +290,35 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
         float b = max(1, min(shape.radius * .84, lerp(14, 10, isSheet) * scale));
         float t = saturate(-d / b);
         float slope = (1 - smoothstep(0, 1, t)) * lerp(1, confidence, smoothstep(0, 3, -d));
-        float3 n = float3(g * slope, sqrt(max(.0001, 1 - slope * slope)));
-
-        float refractScale = isSheet > .5 ? .26 : (isRegular > .5 ? .62 : 1.0);
-        float2 offset = g * (b * bend(slope) * refractScale) + (p - warped) * (.55 * refractScale);
-        float3 refr = isSheet > .5 ? readAt(p - .5 + offset) : disperse(p - .5, offset);
-
-        float3 widePx = upsampleGlass(wide, id.xy, 4);
-        float3 coarsePx = upsampleGlass(coarse, id.xy, 8);
-        float3 fill;
-        [branch] if (isSheet > .5 || isRegular > .5)
-            fill = lerp(widePx, coarsePx, isSheet > .5 ? .72 : .42);
-        else
-            fill = lerp(upsampleGlass(soft, id.xy, 2), widePx, .68);
-
-        float brightness = history[int2(shape.groupId, 0)].r;
-        float refrMix = isSheet > .5 ? (.12 + .18 * slope) : (isRegular > .5 ? (.34 + .28 * slope) : (.76 + .22 * slope));
-        float3 glass = lerp(fill, refr, refrMix);
-        float sat = isSheet > .5 ? 1.04 : (isRegular > .5 ? 1.14 : 1.31);
-        float dim = lerp(.91, .34, smoothstep(.03, .35, brightness));
-        glass = max(0, lerp(luma(glass).xxx, glass, sat)) * dim;
-
-        if (isRegular > .5) {
-            // Calm Regular Liquid Glass backing so sidebar/toolbar text stays crisp.
-            glass = lerp(glass, float3(.011, .011, .013), .46) + coarsePx * .070;
-        } else if (isSheet > .5) {
-            // Frosted obsidian content sheet for scrollable settings forms.
-            glass = lerp(glass, float3(.009, .009, .011), .80) + coarsePx * .032;
-        } else {
-            glass += float3(.002, .002, .003) + coarsePx * .090;
-        }
-
-        if (isAccent > .5) {
-            // Stained-glass ruby tint for armed capture toggle while preserving live refraction.
-            float3 ruby = float3(.52, .048, .052);
-            glass = lerp(glass, ruby + glass * float3(1.18, .55, .55), .48);
-        }
-
+        // Adaptive Liquid Glass dark profile. Distances are logical pixels.
+        float depth = max(0,-d) / scale;
+        float cut = exp(-8.25/1000);
+        float band = saturate((exp(-depth/1000)-cut)/(1-cut));
         float press = saturate(shape.motion.y);
-        float2 lightDir = normalize(float2(-1 + .32 * shape.motion.x, -1) + .08 * reach * flow.zw / scale);
-        float facing = dot(g, lightDir);
-        float key = pow(saturate(facing), 7);
-        float bounce = pow(saturate(-facing), 9);
-        float3 edge = lerp(coarsePx, readAt(p + g * 4), .52);
-        float peak = max(max(edge.r, edge.g), edge.b);
-        float3 chroma = saturate(lerp(luma(edge).xxx, edge, 1.4) / max(.001, peak));
-        float3 baseLight = isAccent > .5 ? float3(1.0, .74, .74) : float3(1, 1, 1);
-        float3 lightColor = lerp(baseLight, chroma, lerp(.63, .32, isSheet) * smoothstep(.012, .18, peak));
-        float rim = .04 + .96 * pow(1 - n.z, 5);
-        float wall = exp2(min(0, d) * 1.28);
-        float rimGain = isSheet > .5 ? .34 : (isRegular > .5 ? .62 : (1.0 + .16 * press));
-        glass += lightColor * (.105 * rimGain) * key * exp2(-abs(d + .72) * 3.1);
-        glass *= 1 - lerp(.33, .16, isSheet) * wall;
-        glass += lightColor * ((.02 + 1.12 * key + .69 * bounce) * rimGain) * (rim * slope + .81 * wall);
-        glass += edge * (.28 * rimGain) * slope;
-        float3 specDir = normalize(float3(lightDir, .76));
-        glass += lightColor * pow(saturate(dot(n, specDir)), 28) * (.17 * rimGain) * confidence;
-
-        // Subtle dual glints follow interaction, with no clock-driven idle redraw.
-        if (isSheet < .5) {
-            float2 uv = (p - shape.rect.xy) / max(shape.rect.zw, 1.0);
-            float2 shift = reach * flow.zw / (scale * 42);
-            float keyGlow = 1 - smoothstep(0, .42, length(uv - float2(.24, .04) - shift));
-            float returnGlow = 1 - smoothstep(0, .38, length(uv - float2(.78, .98) + shift));
-            float glowBase = isRegular > .5 ? .007 : .012;
-            glass += (glowBase + .018 * (reach * saturate(length(flow.zw) / scale) + press * .75)) * (keyGlow + .65 * returnGlow);
-        }
+        float hover = saturate(shape.motion.x);
+        float refraction = (.4*8.25*band+12*exp(-depth/8)) * scale * confidence;
+        float2 offset = g * refraction * lerp(.68,.28,isSheet) + (p-warped)*.46;
+        float3 blurred = upsampleGlass(coarse,id.xy,8);
+        float3 detail = upsampleGlass(wide,id.xy,4);
+        float3 backdrop = lerp(detail,blurred,lerp(.52,.95,isSheet));
+        float brightness = history[int2(shape.groupId,0)].r;
+        float exposure = 1-.43*smoothstep(.04,.42,brightness);
+        float3 diffuse = encode(backdrop * exposure);
+        float3 glass = .069 + diffuse * (isSheet>.5 ? .19 : (isRegular>.5 ? .265 : .31));
+        float3 bent = encode(disperse(p-.5,offset));
+        glass = lerp(glass,.072+.5*bent, (.15+.56*band)*slope*(1-.6*isSheet));
+        // Dark selected pill, matching the tab vibrancy transfer.
+        float proximity = reach * saturate(length(flow.zw)/scale);
+        float raised = saturate(.34*hover+.65*press+.22*proximity);
+        glass = lerp(glass,.877*glass+.139,raised);
+        if(isAccent>.5) glass = lerp(glass,float3(.85,.12,.16),.66);
+        float2 axis = normalize(float2(-.65+.24*hover,-.77)+.018*reach*clamp(flow.zw/scale,-8,8));
+        float spec = pow(abs(dot(g,axis)),5);
+        float3 edgeTint = float3(.92,.96,1)+g.x*float3(.075,.01,-.09);
+        float lip = exp(-2.4*abs(d/scale+.55));
+        glass += edgeTint*(.085+.12*spec+.078*raised)*lip;
+        glass += .026*spec*band;
+        glass = toLinear(glass);
         c = lerp(under, glass, mask * saturate(.5 - d));
     }
     dst[id.xy] = float4(c, 1);
@@ -360,34 +329,28 @@ float4 VS(uint vid : SV_VertexID) : SV_Position {
     return float4(vid == 1 ? 3 : -1, vid == 2 ? -3 : 1, 0, 1);
 }
 
-float3 ApplyLens(float3 c, float2 p, float4 l, float lift, float uvScale, float isNav) {
-    float2 v = p - l.xy;
-    [branch] if (l.w > .5 && all(abs(v) < l.zw + 10 * scale)) {
-        float halfInner = max(0.0, l.z - l.w);
-        float2 q = abs(v) - float2(halfInner, 0);
-        float2 radial = max(q, 0) * sign(v);
-        float len = length(radial);
-        float d = len - l.w;
-        float2 g = radial / max(len, .0001);
-        float shadowAmt = lerp(isNav > .5 ? .24 : .46, .52, lift);
-        c *= 1 - shadowAmt * exp2(-pow(max(0, d - (2 + 1.5 * lift) * scale * g.y) / scale, 2) * .17);
-        if (d < .5) {
-            float bevel = (isNav > .5 ? 6.5 : 8.0) * scale;
-            float e = 1 - smoothstep(0, bevel, -d);
-            float2 offset = g * (bevel * bend(e) * (isNav > .5 ? lerp(.55, .95, lift) : 1.0));
-            float3 clear = disperse(l.xy - .5 + v * uvScale, offset);
-            float facing = dot(g, normalize(float2(-.62, -1)));
-            float stripe = exp2(-abs(d / scale + .92) * 2.45);
-            float shine = pow(saturate(facing), 6) + .55 * pow(saturate(-facing), 8);
-            float2 spot = v / max(l.zw, 1.0) + float2(.48, .69);
-            float gain = isNav > .5 ? lerp(1.16, 1.28, lift) : 1.21;
-            clear = clear * gain + (isNav > .5 ? float3(.028, .028, .031) : float3(.007, .007, .009));
-            clear += ((isNav > .5 ? .07 : .062) + lerp(.66, .92, lift) * shine) * stripe;
-            clear += lerp(.18, .38, lift) * exp2(-dot(spot, spot) * 47);
-            c = lerp(c, clear, saturate(.5 - d));
-        }
-    }
-    return c;
+// The duration and volume controls use the same lift and capsule optics
+// as the selected tab. Sample the composited panel, never a video frame.
+float3 controlSurface(float3 baseColor, float2 p) {
+    float2 v = (p-controlLens.xy)/scale;
+    float2 h = controlLens.zw/scale;
+    if (h.y<.5 || any(abs(v)>h+10)) return baseColor;
+    float lift = saturate(lensParams.y);
+    float2 radial = float2(sign(v.x)*max(0,abs(v.x)-h.x+h.y),v.y);
+    float2 n = radial/max(.0001,length(radial));
+    float d = length(radial)-h.y;
+    float aa = .55/scale;
+    baseColor *= 1-.1*lift*exp(-.02*pow(max(0,d-4*n.y),2));
+    if(d>=aa) return baseColor;
+    float depth = max(0,-d);
+    float band = saturate((exp(-depth/6)-exp(-20.0/6))/(1-exp(-20.0/6)));
+    float2 offset = n * (4+5*lift)*scale*band;
+    float3 bent = encode(disperse(controlLens.xy-.5+v*scale*max(.5,lensParams.w),offset));
+    float3 lens = lerp(.877*baseColor+.139,.058+bent,.64*lift);
+    lens += float3(.01,.065,.11)*(1-.5*lift);
+    float spec = pow(abs(dot(n,float2(-.64,-.768))),5);
+    lens += (.1+.17*spec+.1*lift)*exp(-2.3*abs(d+.56));
+    return lerp(baseColor,lens,1-smoothstep(-aa,aa,d));
 }
 
 // Adaptive Liquid Glass, Ayman Omara (MIT). See docs/licenses/AdaptiveLiquidGlass.txt.
@@ -500,8 +463,8 @@ float3 paintTabs(float3 baseColor, float2 p) {
 float4 PS(float4 pos : SV_Position) : SV_Target {
     float2 p = pos.xy;
     float3 c = source[int2(p)].rgb;
-    c = ApplyLens(c, p, controlLens, saturate(lensParams.y), max(.5, lensParams.w), 0.0);
+    c = controlSurface(encode(c),p);
     float alpha = saturate(.5 - rounded(p, float4(0, 0, resolution), corner));
-    return float4(paintTabs(encode(c),p) * alpha, alpha);
+    return float4(paintTabs(c,p) * alpha, alpha);
 }
 

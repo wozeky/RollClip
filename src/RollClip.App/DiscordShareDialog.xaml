@@ -13,7 +13,7 @@
   <WindowChrome CaptionHeight="40" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
 
- <Grid Background="#F4050507">
+ <Grid Background="{StaticResource AdaptivePanel}">
   <!-- Cached Monochrome Glass Background & Subtle Optical Refraction Ribbon -->
   <Grid x:Name="DiscordBackdrop" IsHitTestVisible="False">
    <Grid.CacheMode>
@@ -57,7 +57,7 @@
   </Grid>
 
   <!-- Single Airy Monochrome Liquid Glass Surface -->
-  <local:ChromeGlass Variant="Elevated" Radius="24" BlurRadius="9" BackdropTarget="{Binding ElementName=DiscordBackdrop}" Margin="18,44,18,18">
+  <local:ChromeGlass Variant="Elevated" Radius="26" BlurRadius="12" BackdropTarget="{Binding ElementName=DiscordBackdrop}" Margin="18,44,18,18">
    <StackPanel Margin="26,22,26,22">
     <TextBlock x:Name="Heading" Text="{DynamicResource Str_DiscordTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="26"
                Foreground="#FFFFFF" Margin="0,0,0,4"/>

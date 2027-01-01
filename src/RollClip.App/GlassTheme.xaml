@@ -9,6 +9,12 @@
  </ResourceDictionary.MergedDictionaries>
 
  <!-- Pure Monochrome Obsidian + Solid White Contrast + Surgical Red Signal Tokens -->
+ <SolidColorBrush x:Key="AdaptiveTint" Color="#42BCFF" po:Freeze="True"/>
+ <LinearGradientBrush x:Key="AdaptivePanel" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
+  <GradientStop Color="#D327282C" Offset="0"/>
+  <GradientStop Color="#DF17181B" Offset=".56"/>
+  <GradientStop Color="#D3212226" Offset="1"/>
+ </LinearGradientBrush>
  <SolidColorBrush x:Key="TextBrush" Color="#F5F5F7" po:Freeze="True"/>
  <SolidColorBrush x:Key="SecondaryTextBrush" Color="#C4C6CF" po:Freeze="True"/>
  <SolidColorBrush x:Key="MutedBrush" Color="#B1B4C0" po:Freeze="True"/>
@@ -30,17 +36,17 @@
 
  <!-- Switch Brushes (SolidColorBrush keys preserved for UI verification) -->
  <SolidColorBrush x:Key="SwitchOffBrush" Color="#64101420" po:Freeze="True"/>
- <SolidColorBrush x:Key="SwitchOnBrush" Color="#FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchOnBrush" Color="#0089E8" po:Freeze="True"/>
  <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#F04444" po:Freeze="True"/>
- <SolidColorBrush x:Key="SwitchRimBrush" Color="#86FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchRimBrush" Color="#44FFFFFF" po:Freeze="True"/>
 
  <!-- Multi-Stop Diagonal Specular Hairline Glass Rims (bright TL & BR, quiet mids) -->
  <LinearGradientBrush x:Key="GlassRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#E8FFFFFF" Offset="0"/>
-  <GradientStop Color="#26FFFFFF" Offset="0.24"/>
-  <GradientStop Color="#0DFFFFFF" Offset="0.50"/>
-  <GradientStop Color="#24E6F4FF" Offset="0.76"/>
-  <GradientStop Color="#BAFFFFFF" Offset="1"/>
+  <GradientStop Color="#4FFFFFFF" Offset="0"/>
+  <GradientStop Color="#23FFFFFF" Offset="0.24"/>
+  <GradientStop Color="#18FFFFFF" Offset="0.50"/>
+  <GradientStop Color="#21E6F4FF" Offset="0.76"/>
+  <GradientStop Color="#37FFFFFF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="MetalRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
@@ -51,17 +57,17 @@
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="AccentRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#F4FFFFFF" Offset="0"/>
+  <GradientStop Color="#70FFFFFF" Offset="0"/>
   <GradientStop Color="#3AFFFFFF" Offset="0.24"/>
-  <GradientStop Color="#14FFFFFF" Offset="0.52"/>
-  <GradientStop Color="#3CE8F6FF" Offset="0.78"/>
-  <GradientStop Color="#CEFFFFFF" Offset="1"/>
+  <GradientStop Color="#28FFFFFF" Offset="0.52"/>
+  <GradientStop Color="#35E8F6FF" Offset="0.78"/>
+  <GradientStop Color="#55FFFFFF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="ButtonFace" StartPoint="0,0" EndPoint="0.85,1" po:Freeze="True">
-  <GradientStop Color="#38FFFFFF" Offset="0"/>
-  <GradientStop Color="#320E1422" Offset="0.52"/>
-  <GradientStop Color="#2EE8F4FF" Offset="1"/>
+  <GradientStop Color="#B539393C" Offset="0"/>
+  <GradientStop Color="#B32D2D30" Offset="0.52"/>
+  <GradientStop Color="#B5343437" Offset="1"/>
  </LinearGradientBrush>
 
  <SolidColorBrush x:Key="AccentButtonFace" Color="#FFFFFF" po:Freeze="True"/>
@@ -73,13 +79,13 @@
 
  <LinearGradientBrush x:Key="TopHighlightBrush" StartPoint="0,0" EndPoint="1,0" po:Freeze="True">
   <GradientStop Color="#00FFFFFF" Offset="0"/>
-  <GradientStop Color="#9EFFFFFF" Offset="0.5"/>
+  <GradientStop Color="#24FFFFFF" Offset="0.5"/>
   <GradientStop Color="#00FFFFFF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="BottomCausticBrush" StartPoint="0,0" EndPoint="1,0" po:Freeze="True">
   <GradientStop Color="#00D8EEFF" Offset="0"/>
-  <GradientStop Color="#66E0F2FF" Offset="0.5"/>
+  <GradientStop Color="#16E0F2FF" Offset="0.5"/>
   <GradientStop Color="#00D8EEFF" Offset="1"/>
  </LinearGradientBrush>
 
@@ -235,12 +241,12 @@
 
  <!-- High-Contrast Solid Pure White Primary Action Pill -->
  <Style x:Key="PrimaryPillButton" TargetType="Button">
-  <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
+  <Setter Property="Foreground" Value="#49C2FF"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
-  <Setter Property="Background" Value="#FFFFFF"/>
-  <Setter Property="BorderBrush" Value="#FFFFFF"/>
+  <Setter Property="Background" Value="#F136373A"/>
+  <Setter Property="BorderBrush" Value="#26FFFFFF"/>
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Padding" Value="18,8"/>
   <Setter Property="MinHeight" Value="36"/>
@@ -504,13 +510,13 @@
     <ControlTemplate TargetType="Button">
      <Grid>
       <Border x:Name="TabFace" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="19" Padding="{TemplateBinding Padding}">
        <Grid>
         <Border x:Name="Indicator" Width="2" Height="14" CornerRadius="1" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
         <ContentPresenter x:Name="ContentHost" HorizontalAlignment="Left" VerticalAlignment="Center"/>
        </Grid>
       </Border>
-      <Border x:Name="FocusRing" CornerRadius="12" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="FocusRing" CornerRadius="19" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <local:FoldEdge Radius="11"/>
      </Grid>
      <ControlTemplate.Triggers>
@@ -528,9 +534,9 @@
  </Style>
 
  <Style x:Key="ActiveSettingsTabButton" TargetType="Button" BasedOn="{StaticResource SettingsTabButton}">
-  <Setter Property="Background" Value="#1EFFFFFF"/>
-  <Setter Property="BorderBrush" Value="#34FFFFFF"/>
-  <Setter Property="Foreground" Value="#FFFFFF"/>
+  <Setter Property="Background" Value="#DB36373A"/>
+  <Setter Property="BorderBrush" Value="#20FFFFFF"/>
+  <Setter Property="Foreground" Value="#42BCFF"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="Template">
@@ -538,13 +544,13 @@
     <ControlTemplate TargetType="Button">
      <Grid>
       <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="19" Padding="{TemplateBinding Padding}">
        <Grid>
-        <Border Width="2.5" Height="15" CornerRadius="1.25" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+        <Border Width="2.5" Height="15" CornerRadius="1.25" Background="#18ADFF" HorizontalAlignment="Left" VerticalAlignment="Center"/>
         <ContentPresenter Margin="9,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
        </Grid>
       </Border>
-      <Border x:Name="FocusRing" CornerRadius="12" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="FocusRing" CornerRadius="19" Margin="-1" BorderThickness="1.3" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <local:FoldEdge Radius="11"/>
      </Grid>
      <ControlTemplate.Triggers>
@@ -610,7 +616,7 @@
        <Setter TargetName="OuterHalo" Property="BorderBrush" Value="Transparent"/>
        <Setter TargetName="Keycap" Property="Background" Value="Transparent"/>
        <Setter TargetName="ActionLabel" Property="Foreground" Value="#CCFFFFFF"/>
-       <Setter Property="Foreground" Value="#EEFFFFFF"/>
+       <Setter Property="Foreground" Value="#48BEFF"/>
       </DataTrigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -741,8 +747,8 @@
   <Setter Property="Width" Value="48"/>
   <Setter Property="Height" Value="48"/>
   <Setter Property="MinHeight" Value="48"/>
-  <Setter Property="Background" Value="#FFFFFF"/>
-  <Setter Property="Foreground" Value="#07080B"/>
+  <Setter Property="Background" Value="#DE35363A"/>
+  <Setter Property="Foreground" Value="#43BEFF"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
   <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
@@ -773,7 +779,7 @@
        <Setter TargetName="Hover" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter TargetName="Face" Property="Background" Value="#E6E9EE"/>
+       <Setter TargetName="Face" Property="Background" Value="#CC29313D"/>
        <Setter Property="Opacity" Value="0.90"/>
       </Trigger>
      </ControlTemplate.Triggers>
@@ -791,7 +797,7 @@
  <!-- Edge-to-Edge 16:9 Cinema Card Button -->
  <Style x:Key="GalleryCardButton" TargetType="Button">
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-  <Setter Property="Background" Value="#880D0F14"/>
+  <Setter Property="Background" Value="#DB18181B"/>
   <Setter Property="BorderBrush" Value="{StaticResource GlassRim}"/>
   <Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Padding" Value="0"/>
@@ -966,10 +972,10 @@
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
        <Setter TargetName="Track" Property="Background" Value="{StaticResource SwitchOnBrush}"/>
-       <Setter TargetName="Track" Property="BorderBrush" Value="#FFFFFF"/>
+       <Setter TargetName="Track" Property="BorderBrush" Value="#395EC8FF"/>
        <Setter TargetName="Knob" Property="local:MotionCraft.SwitchOn" Value="True"/>
        <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-       <Setter TargetName="Knob" Property="Fill" Value="#07080B"/>
+       <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF"/>
       </Trigger>
       <Trigger Property="IsMouseOver" Value="True">
        <Setter TargetName="Track" Property="BorderBrush" Value="#88FFFFFF"/>
@@ -1018,8 +1024,8 @@
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
-       <Setter TargetName="CheckBoxFrame" Property="Background" Value="#FFFFFF"/>
-       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#FFFFFF"/>
+       <Setter TargetName="CheckBoxFrame" Property="Background" Value="#29AEFF"/>
+       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#58C9FF"/>
        <Setter TargetName="CheckMark" Property="Opacity" Value="1"/>
        <Setter TargetName="CheckMark" Property="StrokeDashOffset" Value="0"/>
        <Trigger.EnterActions>
@@ -1423,8 +1429,8 @@
            <Border Height="4" CornerRadius="2" VerticalAlignment="Center">
             <Border.Background>
              <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-              <GradientStop Color="#99E8F6FF" Offset="0"/>
-              <GradientStop Color="#F2FFFFFF" Offset="1"/>
+              <GradientStop Color="#009CFF" Offset="0"/>
+              <GradientStop Color="#4BC4FF" Offset="1"/>
              </LinearGradientBrush>
             </Border.Background>
            </Border>
@@ -1449,9 +1455,9 @@
             <Border x:Name="DropletBody" CornerRadius="7" BorderThickness="1.15" BorderBrush="{StaticResource AccentRim}">
              <Border.Background>
               <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-               <GradientStop Color="#94FFFFFF" Offset="0"/>
-               <GradientStop Color="#44D8EEFF" Offset="0.55"/>
-               <GradientStop Color="#66FFFFFF" Offset="1"/>
+               <GradientStop Color="#ECF8FF" Offset="0"/>
+               <GradientStop Color="#CCDBF4FF" Offset="0.55"/>
+               <GradientStop Color="#EBFFFFFF" Offset="1"/>
               </LinearGradientBrush>
              </Border.Background>
              <Border CornerRadius="6" Margin="1" BorderThickness="0,1,0,0" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"/>
@@ -1521,7 +1527,7 @@
          <Thumb.Template>
           <ControlTemplate TargetType="Thumb">
            <Grid Width="6" Height="22" Background="Transparent">
-            <Border x:Name="Needle" Width="2.5" Height="20" CornerRadius="1.25" Background="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border x:Name="Needle" Width="2.5" Height="20" CornerRadius="1.25" Background="#3CB8FF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
            </Grid>
            <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -1718,9 +1724,9 @@
        <Setter TargetName="Hover" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsChecked" Value="True">
-       <Setter TargetName="Face" Property="Background" Value="#F2F4F7"/>
-       <Setter TargetName="Face" Property="BorderBrush" Value="#FFFFFF"/>
-       <Setter Property="Foreground" Value="#0A0B0E"/>
+       <Setter TargetName="Face" Property="Background" Value="#DB393A3D"/>
+       <Setter TargetName="Face" Property="BorderBrush" Value="#29FFFFFF"/>
+       <Setter Property="Foreground" Value="#45BFFF"/>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>

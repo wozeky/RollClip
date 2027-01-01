@@ -172,6 +172,8 @@ public partial class ClipEditor : Window
                     ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(5, 5, 7), 1));
                     ribbon.Freeze();
                     EditorBackdrop.Background = ribbon;
+                    // Never capture the media surface as a glass backdrop.
+                    if (!MotionCraft.CaptureActive) EditGlass.Visibility = Visibility.Visible;
                 }
                 var session = AppleLiquidGlassSession.GetOrCreate(EditorBackdrop);
                 session.SetRenderMode(MotionCraft.CaptureActive ? AppleGlassRenderMode.Stopped : AppleGlassRenderMode.Interactive);
