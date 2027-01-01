@@ -247,6 +247,8 @@ public partial class MainWindow
                     UpdateLayout();
                     calibration.InvalidateBackdrop(recapturingNow: true);
                     await Task.Delay(600);
+                    if (LiquidGlassEffect.ShellStatus == "ps_3_0 compiled" && !DurationPillHost.HasRestingFold)
+                        throw new InvalidOperationException("Idle lens missed the new calibration backdrop.");
                     RecordDiag("apple-fold-idle");
                     await Task.Delay(2200);
                 }

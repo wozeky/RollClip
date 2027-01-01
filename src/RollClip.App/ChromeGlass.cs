@@ -136,7 +136,10 @@ public sealed class ChromeGlass : ContentControl
     private float _appleLightX = AppleLiquidGlassSpec.RestLightX;
     private float _appleLightY = AppleLiquidGlassSpec.RestLightY;
     private Point _applePressStart;
-    private bool _appleSessionSubscribed;
+    // The session holds weak references to delegates, not to their targets.
+    // Keep callbacks alive as long as this control is using the session.
+    private Action? _backdropChanged;
+    private Action<AppleGlassRenderMode>? _modeChanged;
 
     internal void SetExternalMaterialSuppressed(bool suppressed)
     {
@@ -276,7 +279,8 @@ public sealed class ChromeGlass : ContentControl
     }
 
     internal bool HasRestingFold =>
-        _appleImage?.Effect is LiquidGlassEffect { Raw: ImageBrush, DepthEffect: 1.0 };
+        _appleImage?.Effect is LiquidGlassEffect { Raw: ImageBrush brush, DepthEffect: 1.0 } &&
+        brush.ImageSource is not null && ReferenceEquals(brush.ImageSource, _appleSession?.RawFrame());
 
     private void ReleaseFold()
     {
@@ -615,16 +619,16 @@ public sealed class ChromeGlass : ContentControl
             !ReduceTransparency &&
             BackdropTarget is FrameworkElement appleBackdrop)
         {
-            _appleSession = AppleLiquidGlassSession.GetOrCreate(appleBackdrop);
-            if (!_appleSessionSubscribed)
+            var session = AppleLiquidGlassSession.GetOrCreate(appleBackdrop);
+            if (_appleSession != session)
             {
-                _appleSessionSubscribed = true;
-                _appleSession.RegisterInvalidationListener(() =>
+                _appleSession = session;
+                _backdropChanged = () =>
                 {
                     if (_applePipelineActive && !_externalMaterialSuppressed)
                         RenderAppleGlass(force: true);
-                });
-                _appleSession.RegisterModeListener(mode =>
+                };
+                _modeChanged = mode =>
                 {
                     if (mode != AppleGlassRenderMode.Interactive)
                     {
@@ -643,7 +647,9 @@ public sealed class ChromeGlass : ContentControl
                     {
                         RenderAppleGlass(force: true);
                     }
-                });
+                };
+                session.RegisterInvalidationListener(_backdropChanged);
+                session.RegisterModeListener(_modeChanged);
             }
 
             _applePipelineActive = true;
