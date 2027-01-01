@@ -25,7 +25,7 @@
  <SolidColorBrush x:Key="SuccessBrush" Color="#E4E4E7" po:Freeze="True"/>
  <SolidColorBrush x:Key="DangerBrush" Color="#F04444" po:Freeze="True"/>
  <SolidColorBrush x:Key="WindowBrush" Color="#050507" po:Freeze="True"/>
- <SolidColorBrush x:Key="WellSurfaceBrush" Color="#3C0A0E18" po:Freeze="True"/>
+ <SolidColorBrush x:Key="WellSurfaceBrush" Color="#690F0F12" po:Freeze="True"/>
  <SolidColorBrush x:Key="SectionSurfaceBrush" Color="#2E0C101B" po:Freeze="True"/>
  <SolidColorBrush x:Key="SectionRimBrush" Color="#3CFFFFFF" po:Freeze="True"/>
  <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#24FFFFFF" po:Freeze="True"/>
@@ -1146,7 +1146,7 @@
    <Setter.Value>
     <ControlTemplate TargetType="TextBox">
      <Grid>
-      <Border x:Name="BoxBorder" CornerRadius="11" Background="{TemplateBinding Background}"
+      <Border x:Name="BoxBorder" CornerRadius="16" Background="{TemplateBinding Background}"
               BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
        <Grid>
         <Grid.ColumnDefinitions>
@@ -1210,7 +1210,7 @@
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#66FFFFFF"/>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
-       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#CCFFFFFF"/>
+       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="{StaticResource AdaptiveTint}"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
        <Setter Property="Opacity" Value="0.55"/>
@@ -1238,7 +1238,7 @@
    <Setter.Value>
     <ControlTemplate TargetType="PasswordBox">
      <Grid>
-      <Border x:Name="BoxBorder" CornerRadius="11" Background="{TemplateBinding Background}"
+      <Border x:Name="BoxBorder" CornerRadius="16" Background="{TemplateBinding Background}"
               BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
       </Border>
@@ -1249,7 +1249,7 @@
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#66FFFFFF"/>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
-       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#CCFFFFFF"/>
+       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="{StaticResource AdaptiveTint}"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
        <Setter Property="Opacity" Value="0.55"/>
@@ -1283,7 +1283,7 @@
                     IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
        <ToggleButton.Template>
         <ControlTemplate TargetType="ToggleButton">
-         <Border x:Name="ComboBorder" CornerRadius="11" Background="{StaticResource WellSurfaceBrush}"
+         <Border x:Name="ComboBorder" CornerRadius="16" Background="{StaticResource WellSurfaceBrush}"
                  BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
           <ContentControl x:Name="DropDownChevron" Style="{StaticResource FluentMeasuredIcon}" Content="&#x2304;"
                           Tag="{StaticResource FluentChevronDown}" Foreground="{StaticResource SecondaryTextBrush}"
@@ -1304,7 +1304,7 @@
            <Setter TargetName="DropDownChevron" Property="Foreground" Value="#FFFFFF"/>
           </Trigger>
           <Trigger Property="IsChecked" Value="True">
-           <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#CCFFFFFF"/>
+           <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{StaticResource AdaptiveTint}"/>
            <Setter TargetName="DropDownChevron" Property="Foreground" Value="#FFFFFF"/>
            <Trigger.EnterActions>
             <BeginStoryboard>
@@ -1334,7 +1334,7 @@
       <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
              AllowsTransparency="True" Focusable="False" PopupAnimation="None" local:MotionCraft.MorphDropDown="True">
        <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,5,0,0"
-               Background="#DC0D111C" CornerRadius="14" BorderBrush="{StaticResource AccentRim}" BorderThickness="1.1" Padding="5">
+               Background="#F51C1C1F" CornerRadius="14" BorderBrush="{StaticResource AccentRim}" BorderThickness="1.1" Padding="5">
         <Grid>
          <Border CornerRadius="13" Margin="0.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
          <ScrollViewer MaxHeight="260"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
@@ -1361,7 +1361,7 @@
  <Style TargetType="ContextMenu">
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="local:MotionCraft.MorphDropDown" Value="True"/>
-  <Setter Property="Background" Value="#DC0D111C"/>
+  <Setter Property="Background" Value="#F51C1C1F"/>
   <Setter Property="BorderBrush" Value="{StaticResource AccentRim}"/>
   <Setter Property="BorderThickness" Value="1.1"/>
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
@@ -1397,7 +1397,7 @@
      </Border>
      <ControlTemplate.Triggers>
       <Trigger Property="IsHighlighted" Value="True">
-       <Setter TargetName="Row" Property="Background" Value="#28FFFFFF"/>
+       <Setter TargetName="Row" Property="Background" Value="#3431ADFF"/>
       </Trigger>
       <Trigger Property="IsSelected" Value="True">
        <Setter Property="Foreground" Value="#FFFFFF"/>
