@@ -208,10 +208,10 @@ float3 distanceGradient(float2 p, GlassShape f) {
     return float3(q.y - e, 0.0, s.y);
 }
 
-// Invert Reduce's texel-centre mapping, including odd-sized windows.
-float3 upsampleGlass(Texture2D<float4> level, uint2 pixel, uint factor) {
+// Invert Reduce's texel-centre mapping at any continuous pixel position.
+float3 samplePyramid(Texture2D<float4> level, float2 p, uint factor) {
     int2 last = int2(resolution / factor) - 1;
-    float2 pos = clamp((float2(pixel) + .5) / float(factor) - .5, 0.0, float2(last));
+    float2 pos = clamp(p / float(factor) - .5, 0.0, float2(last));
     int2 lo = int2(pos), hi = min(lo + 1, last);
     float2 w = frac(pos);
     return lerp(lerp(level[lo].rgb, level[int2(hi.x, lo.y)].rgb, w.x),
@@ -225,15 +225,26 @@ float3 readAt(float2 p) {
                 lerp(source[a + int2(0, 1)], source[a + 1], f.x), f.y).rgb;
 }
 
-// Adapted from liquidGL v3 (NaughtyDuk, MIT; see licenses/liquidGL.txt).
-// A narrow, high-power bevel rides on a much gentler shoulder.
-// Measure displacement in physical pixels so resizing cannot change lens power.
-float bend(float edge) {
-    float e2 = edge * edge, e4 = e2 * e2;
-    return .31 * edge + 1.04 * e4 * e4 * e2;
+// Adapted from rust-glass (Mohammad Amara / ArtefactApp, MIT; see docs/licenses/rust-glass.txt).
+// Quarter-circle bevel lens with opposing thin outer ring, edge-clearer blur,
+// directional rim lighting, inner glow/shadow, dark edge, light spill and tinted shadow.
+float rgBevel(float t) {
+    float u = 1.0 - saturate(t);
+    return 1.0 - sqrt(max(1.0 - u * u, 0.0));
 }
-float3 disperse(float2 p, float2 offset) {
-    return float3(readAt(p + offset * .975).r, readAt(p + offset).g, readAt(p + offset * 1.025).b);
+float rgLensShift(float depth, float innerAmt, float innerH, float outerAmt, float outerH) {
+    return outerAmt * rgBevel(depth / max(outerH, 0.5))
+         - innerAmt * rgBevel(depth / max(innerH, 0.5));
+}
+float3 rgVibrance(float3 c, float s) {
+    return max(lerp(luma(c).xxx, c, s), 0.0);
+}
+float3 sampleBg(float2 p, float r) {
+    if (r < 0.35) return readAt(p - .5);
+    float lod = clamp(log2(1.0 + r * 0.75), 0.0, 3.0);
+    if (lod < 1.0) return lerp(readAt(p - .5), samplePyramid(soft, p, 2), lod);
+    if (lod < 2.0) return lerp(samplePyramid(soft, p, 2), samplePyramid(wide, p, 4), lod - 1.0);
+    return lerp(samplePyramid(wide, p, 4), samplePyramid(coarse, p, 8), lod - 2.0);
 }
 
 groupshared uint hit[256];
@@ -279,45 +290,130 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
         float isSheet   = (prof == 2) ? 1.0 : 0.0;
         float isAccent  = (prof == 3) ? 1.0 : 0.0;
 
+        float4 gbox = bounds[shape.groupId];
+        float2 gOrigin = 0.5 * (gbox.xy + gbox.zw);
+        float2 gHalf = max(0.5 * (gbox.zw - gbox.xy) / scale, 1.0);
+        float halfMin = min(gHalf.x, gHalf.y);
+
         float mask = all(p >= shape.clipRect.xy) && all(p < shape.clipRect.zw);
-        float shadow = max(0, d - (7 + 2 * isSheet) * scale * g.y);
-        float shadowStrength = lerp(.22, .16, isSheet);
-        float3 under = c * (1 - mask * shadowStrength * exp2(-shadow * shadow / (lerp(165, 220, isSheet) * scale * scale)));
+        float shadowOp   = isSheet > .5 ? .24 : .18;
+        float shadowRad  = isSheet > .5 ? 26.0 : (isRegular > .5 ? 16.0 : 15.0);
+        float shadowY    = isSheet > .5 ? 10.0 : 6.0;
+        float shadowTint = isSheet > .5 ? .25 : (isRegular > .5 ? .35 : .45);
+
+        float gLen = length(g);
+        float2 gn = g / max(gLen, 0.0001);
+        float ds = max(0.0, d - shadowY * scale * gn.y) / scale;
+        float shSoft = 2.0 / (1.0 + exp(ds / max(shadowRad * 0.38, 1.0)));
+        float contact = exp(-max(d, 0.0) / (1.2 * scale)) * 0.07;
+        float shAlpha = saturate(shadowOp * shSoft + contact) * mask;
+        float3 under = c * (1.0 - shAlpha);
+        if (shAlpha > 0.004 && d > -1.0) {
+            float2 sq = lerp(p - gn * (max(d, 0.0) + halfMin * 0.95 * scale), gOrigin, 0.55);
+            float3 sbg = rgVibrance(encode(samplePyramid(coarse, sq, 8)), 2.2);
+            under += toLinear(min(sbg * sbg * 1.05, 1.0) * shadowTint) * shAlpha * 0.35;
+        }
         if (d >= 1) { c = under; continue; }
 
-        float confidence = smoothstep(.18, .91, length(g));
-        g *= rsqrt(max(.00001, dot(g, g)));
-        float b = max(1, min(shape.radius * .84, lerp(14, 10, isSheet) * scale));
-        float t = saturate(-d / b);
-        float slope = (1 - smoothstep(0, 1, t)) * lerp(1, confidence, smoothstep(0, 3, -d));
-        // Adaptive Liquid Glass dark profile. Distances are logical pixels.
-        float depth = max(0,-d) / scale;
-        float cut = exp(-8.25/1000);
-        float band = saturate((exp(-depth/1000)-cut)/(1-cut));
+        float confidence = smoothstep(.18, .91, gLen);
+        g = gn;
+        float depth = max(0.0, -d) / scale;
         float press = saturate(shape.motion.y);
         float hover = saturate(shape.motion.x);
-        float refraction = (.4*8.25*band+12*exp(-depth/8)) * scale * confidence;
-        float2 offset = g * refraction * lerp(.68,.28,isSheet) + (p-warped)*.46;
-        float3 blurred = upsampleGlass(coarse,id.xy,8);
-        float3 detail = upsampleGlass(wide,id.xy,4);
-        float3 backdrop = lerp(detail,blurred,lerp(.52,.95,isSheet));
-        float brightness = history[int2(shape.groupId,0)].r;
-        float exposure = 1-.43*smoothstep(.04,.42,brightness);
-        float3 diffuse = encode(backdrop * exposure);
-        float3 glass = .069 + diffuse * (isSheet>.5 ? .19 : (isRegular>.5 ? .265 : .31));
-        float3 bent = encode(disperse(p-.5,offset));
-        glass = lerp(glass,.072+.5*bent, (.22+.58*band)*slope*(1-.6*isSheet));
-        // Dark selected pill, matching the tab vibrancy transfer.
-        float proximity = reach * saturate(length(flow.zw)/scale);
-        float raised = saturate(.34*hover+.65*press+.22*proximity);
-        glass = lerp(glass,.877*glass+.139,raised);
-        if(isAccent>.5) glass = lerp(glass,float3(.85,.12,.16),.66);
-        float2 axis = normalize(float2(-.65+.24*hover,-.77)+.018*reach*clamp(flow.zw/scale,-8,8));
-        float spec = pow(abs(dot(g,axis)),5);
-        float3 edgeTint = float3(.92,.96,1)+g.x*float3(.075,.01,-.09);
-        float lip = exp(-2.4*abs(d/scale+.55));
-        glass += edgeTint*(.11+.16*spec+.09*raised)*lip;
-        glass += .026*spec*band;
+        float proximity = reach * saturate(length(flow.zw) / scale);
+
+        // Material presets adapted from rust-glass Material::CLEAR / REGULAR / THICK (dark mode).
+        float innerAmt    = isSheet > .5 ? 26.0 : (isRegular > .5 ? 17.0 : 21.0);
+        float innerH      = min(isSheet > .5 ? 22.0 : (isRegular > .5 ? 13.0 : 15.5), halfMin * 0.92);
+        float outerAmt    = isSheet > .5 ? 3.5 : (isRegular > .5 ? 3.0 : 3.5);
+        float outerH      = isSheet > .5 ? 4.5 : (isRegular > .5 ? 4.0 : 3.8);
+        float dispAmt     = isSheet > .5 ? 0.09 : (isRegular > .5 ? 0.11 : 0.19);
+        float matBlur     = isSheet > .5 ? 9.5 : (isRegular > .5 ? 4.4 : 0.7);
+        float sat         = isSheet > .5 ? 1.48 : (isRegular > .5 ? 1.42 : 1.28);
+        float rimStr      = isSheet > .5 ? 0.56 : (isRegular > .5 ? 0.72 : 0.82);
+        float rimW        = isSheet > .5 ? 0.85 : (isRegular > .5 ? 0.80 : 0.85);
+        float rimBase     = isSheet > .5 ? 0.22 : (isRegular > .5 ? 0.28 : 0.30);
+        float darkEdge    = isSheet > .5 ? 0.16 : (isRegular > .5 ? 0.20 : 0.22);
+        float lightSpill  = isSheet > .5 ? 0.22 : (isRegular > .5 ? 0.18 : 0.22);
+        float innerGlow   = isSheet > .5 ? 0.08 : 0.14;
+        float innerShadow = isSheet > .5 ? 0.04 : (isRegular > .5 ? 0.05 : 0.06);
+
+        float2 light = normalize(float2(-0.64 + 0.18 * hover, -0.77) + 0.016 * reach * clamp(flow.zw / scale, -8, 8));
+        float facing = dot(g, light);
+        float near = max(facing, 0.0);
+        float far  = max(-facing, 0.0);
+
+        float shift = rgLensShift(depth, innerAmt, innerH, outerAmt, outerH) * scale * confidence;
+        float blur = matBlur * lerp(0.45, 1.0, smoothstep(0.0, max(innerH, 1.0), depth));
+        float disp = dispAmt * lerp(1.0, -0.55, smoothstep(0.0, 0.5, far));
+        float2 baseP = p + (p - warped) * 0.42;
+
+        float3 bgLin;
+        if (abs(shift * disp) > 0.35) {
+            bgLin.r = sampleBg(baseP + g * shift * (1.0 + disp), blur).r;
+            bgLin.g = sampleBg(baseP + g * shift, blur).g;
+            bgLin.b = sampleBg(baseP + g * shift * (1.0 - disp), blur).b;
+        } else {
+            bgLin = sampleBg(baseP + g * shift, blur);
+        }
+        float3 glass = encode(bgLin);
+
+        // Light from the wider surroundings spills onto the curved edge.
+        float eSpill = lightSpill * 0.5 * exp(-depth / max(innerH * 0.8, 1.0));
+        if (eSpill > 0.008) {
+            float2 qSpill = p + g * (innerH * 0.8 + 6.0) * scale;
+            glass = lerp(glass, rgVibrance(encode(samplePyramid(coarse, qSpill, 8)), 1.5), eSpill);
+        }
+
+        // Vibrancy & adaptive dark range compression so white text stays crisp.
+        glass = rgVibrance(glass, sat);
+        float brightness = history[int2(shape.groupId, 0)].r;
+        float brightAdapt = smoothstep(0.04, 0.36, brightness);
+        float faceLo = isSheet > .5 ? 0.070 : (isRegular > .5 ? 0.062 : 0.042);
+        float faceHi = isSheet > .5 ? 0.36 : (isRegular > .5 ? 0.50 : lerp(0.84, 0.58, brightAdapt));
+        glass = faceLo + glass * (faceHi - faceLo);
+
+        if (isAccent > .5) {
+            float lum = luma(glass);
+            float3 ruby = float3(0.88, 0.16, 0.20);
+            float3 toned = ruby * (0.86 + 0.26 * lum) + 0.05 * lum;
+            glass = lerp(glass, toned, 0.62);
+        }
+
+        // Directional body shading: subtle near shade, focused far inner glow.
+        float body = max(min(halfMin * 0.95, 34.0), 1.0);
+        float eBody = 1.0 - smoothstep(0.0, body, depth);
+        glass *= 1.0 - innerShadow * eBody * eBody * near;
+        glass = lerp(glass, 1.0, innerGlow * eBody * eBody * far);
+
+        // Thin dark edge just inside the outline.
+        float edgeBand = exp(-pow(max(depth - 0.18, 0.0) / 0.55, 2.0));
+        if (edgeBand > 0.01) {
+            float2 qBody = lerp(p - g * (halfMin * scale), gOrigin, 0.8);
+            float3 bodyC = rgVibrance(encode(samplePyramid(coarse, qBody, 8)), 3.0);
+            float kDark = darkEdge * edgeBand * (1.0 - 0.92 * smoothstep(0.1, 0.8, far));
+            glass = lerp(glass, bodyC * 0.5, kDark);
+        }
+
+        // Fine directional specular rim fading softly into the body.
+        float rw = max(rimW, 0.75);
+        float lineRim = exp(-pow((depth - rw * 0.55) / (rw * 0.68), 2.0));
+        float rimSoft = exp(-depth / (rw * 3.2)) * 0.5;
+        float rimProf = 0.55 * lineRim + 0.45 * rimSoft;
+        float halo = exp(-depth / 2.0) * min(innerGlow * 2.4, 0.6) * smoothstep(0.0, 0.5, far);
+        float dir = (1.0 - 0.9 * darkEdge) * pow(max(near, 1e-5), 1.6) + pow(max(far, 1e-5), 1.2);
+        float key = rimBase + (1.0 - rimBase) * min(dir, 1.0);
+        float3 rimRgb = lerp(1.0, min(rgVibrance(glass, 1.4) * 1.5 + 0.15, 1.0), 0.25);
+        float rimA = saturate(rimStr * (key * rimProf + dir * halo));
+        glass = lerp(glass, rimRgb, rimA);
+
+        // Interactive hover, press and pointer-proximity glow.
+        glass += 0.045 * hover + 0.085 * press + 0.025 * proximity;
+        if (isSheet < .5 && reach > 0.01) {
+            float pGlow = (0.015 + 0.035 * hover + 0.055 * press) * reach * reach;
+            glass += pGlow;
+        }
+
         glass = toLinear(glass);
         c = lerp(under, glass, mask * saturate(.5 - d));
     }
@@ -329,28 +425,74 @@ float4 VS(uint vid : SV_VertexID) : SV_Position {
     return float4(vid == 1 ? 3 : -1, vid == 2 ? -3 : 1, 0, 1);
 }
 
-// The duration and volume controls use the same lift and capsule optics
-// as the selected tab. Sample the composited panel, never a video frame.
+// Duration and volume lens thumbs adapted from rust-glass Material::LENS (MIT).
+// Samples the composited panel, never a video frame.
 float3 controlSurface(float3 baseColor, float2 p) {
-    float2 v = (p-controlLens.xy)/scale;
-    float2 h = controlLens.zw/scale;
-    if (h.y<.5 || any(abs(v)>h+10)) return baseColor;
+    float2 v = (p - controlLens.xy) / scale;
+    float2 h = controlLens.zw / scale;
+    if (h.y < .5 || any(abs(v) > h + 14)) return baseColor;
     float lift = saturate(lensParams.y);
-    float2 radial = float2(sign(v.x)*max(0,abs(v.x)-h.x+h.y),v.y);
-    float2 n = radial/max(.0001,length(radial));
-    float d = length(radial)-h.y;
-    float aa = .55/scale;
-    baseColor *= 1-.1*lift*exp(-.02*pow(max(0,d-4*n.y),2));
-    if(d>=aa) return baseColor;
-    float depth = max(0,-d);
-    float band = saturate((exp(-depth/6)-exp(-20.0/6))/(1-exp(-20.0/6)));
-    float2 offset = n * (4+5*lift)*scale*band;
-    float3 bent = encode(disperse(controlLens.xy-.5+v*scale*max(.5,lensParams.w),offset));
-    float3 lens = lerp(.877*baseColor+.139,.058+bent,.64*lift);
-    lens += float3(.035,.038,.042)*(1-.5*lift);
-    float spec = pow(abs(dot(n,float2(-.64,-.768))),5);
-    lens += (.1+.17*spec+.1*lift)*exp(-2.3*abs(d+.56));
-    return lerp(baseColor,lens,1-smoothstep(-aa,aa,d));
+    float2 radial = float2(sign(v.x) * max(0, abs(v.x) - h.x + h.y), v.y);
+    float lenR = length(radial);
+    float2 n = radial / max(.0001, lenR);
+    float d = lenR - h.y;
+    float aa = .55 / scale;
+
+    // Soft drop shadow underneath the lens capsule.
+    float ds = max(0.0, d - lerp(3.0, 5.0, lift) * n.y);
+    float shA = saturate(lerp(0.14, 0.22, lift) * (2.0 / (1.0 + exp(ds / 3.4))));
+    baseColor *= 1.0 - shA;
+    if (d >= aa) return baseColor;
+
+    float depth = max(0.0, -d);
+    float2 light = float2(-0.64, -0.77);
+    float facing = dot(n, light);
+    float near = max(facing, 0.0);
+    float far  = max(-facing, 0.0);
+
+    float innerAmt = lerp(12.0, 20.0, lift);
+    float innerH   = min(lerp(8.2, 10.0, lift), h.y * 0.90);
+    float outerAmt = lerp(2.8, 5.8, lift);
+    float outerH   = 1.8;
+    float shift    = rgLensShift(depth, innerAmt, innerH, outerAmt, outerH) * scale;
+    float disp     = lerp(0.09, 0.17, lift) * lerp(1.0, -0.55, smoothstep(0.0, 0.5, far));
+
+    float uvScale = lerp(0.93, max(0.5, lensParams.w), lift);
+    float2 baseP  = controlLens.xy + v * scale * uvScale;
+    float3 lin;
+    if (abs(shift * disp) > 0.30) {
+        lin.r = readAt(baseP - .5 + n * shift * (1.0 + disp)).r;
+        lin.g = readAt(baseP - .5 + n * shift).g;
+        lin.b = readAt(baseP - .5 + n * shift * (1.0 - disp)).b;
+    } else {
+        lin = readAt(baseP - .5 + n * shift);
+    }
+    float3 lens = rgVibrance(encode(lin), 1.08);
+    float faceLo = lerp(0.11, 0.06, lift);
+    float faceHi = lerp(0.84, 1.00, lift);
+    lens = faceLo + lens * (faceHi - faceLo);
+
+    // Directional body shading + inner glow.
+    float eBody = 1.0 - smoothstep(0.0, max(h.y * 0.95, 1.0), depth);
+    lens *= 1.0 - 0.09 * eBody * eBody * near;
+    lens = lerp(lens, 1.0, lerp(0.14, 0.22, lift) * eBody * eBody * far);
+
+    // Crisp dark edge + bright specular rim.
+    float edgeBand = exp(-pow(max(depth - 0.18, 0.0) / 0.52, 2.0));
+    float darkEdge = lerp(0.28, 0.55, lift);
+    lens *= 1.0 - darkEdge * 0.45 * edgeBand * (1.0 - 0.92 * smoothstep(0.1, 0.8, far));
+
+    float rw = 0.78;
+    float lineRim = exp(-pow((depth - rw * 0.55) / (rw * 0.68), 2.0));
+    float rimSoft = exp(-depth / (rw * 3.2)) * 0.5;
+    float rimProf = 0.55 * lineRim + 0.45 * rimSoft;
+    float halo = exp(-depth / 2.0) * 0.36 * smoothstep(0.0, 0.5, far);
+    float dir = (1.0 - 0.7 * darkEdge) * pow(max(near, 1e-5), 1.6) + pow(max(far, 1e-5), 1.2);
+    float key = lerp(0.24, 0.12, lift) + lerp(0.76, 0.88, lift) * min(dir, 1.0);
+    float rimA = saturate(lerp(0.82, 1.0, lift) * (key * rimProf + dir * halo));
+    lens = lerp(lens, 1.0, rimA);
+
+    return lerp(baseColor, lens, 1.0 - smoothstep(-aa, aa, d));
 }
 
 // Adaptive Liquid Glass, Ayman Omara (MIT). See docs/licenses/AdaptiveLiquidGlass.txt.
@@ -396,12 +538,22 @@ float3 tabContent(float2 pos, float2 n, float depth, float lift) {
     return total/wsum;
 }
 
-// Sample the bar before compositing the lifted lens. The long edges
-// pull the underlying bar inward, leaving a dark lip over its ends.
+// Sample the bar before compositing the lifted lens, with harmonized directional rim lighting.
 float3 barSample(float2 delta, float2 halfBar, float3 glass, float3 page, float aa) {
-    float2 q = float2(max(0,abs(delta.x)-halfBar.x+halfBar.y),delta.y);
-    float edge = length(q)-halfBar.y-4;
-    return lerp(page,glass+.085*exp(-2.4*abs(edge+.52)),1-smoothstep(-aa,aa,edge));
+    float2 q = float2(max(0, abs(delta.x) - halfBar.x + halfBar.y), delta.y);
+    float lenQ = length(q);
+    float edge = lenQ - halfBar.y - 4;
+    float2 bn = float2(delta.x < 0 ? -q.x : q.x, q.y) / max(lenQ, 0.0001);
+    float facing = dot(bn, float2(-0.64, -0.77));
+    float near = max(facing, 0.0);
+    float far  = max(-facing, 0.0);
+    float dir = 0.80 * pow(max(near, 1e-5), 1.6) + pow(max(far, 1e-5), 1.2);
+    float sd = max(-edge, 0.0);
+    float lineRim = exp(-pow((sd - 0.45) / 0.56, 2.0));
+    float rimSoft = exp(-sd / 2.6) * 0.45;
+    float rimA = saturate(0.46 * (0.28 + 0.72 * min(dir, 1.0)) * (0.55 * lineRim + 0.45 * rimSoft));
+    float3 col = lerp(glass, float3(0.96, 0.98, 1.0), rimA);
+    return lerp(page, col, 1 - smoothstep(-aa, aa, edge));
 }
 
 float3 paintTabs(float3 baseColor, float2 p) {
@@ -423,7 +575,7 @@ float3 paintTabs(float3 baseColor, float2 p) {
     baseColor *= 1-.10*lift*exp(-.02*pow(max(0,d-6*n.y),2));
     if (bd > aa && mask == 0) return baseColor;
 
-    float3 backdrop = encode(upsampleGlass(coarse,uint2(p),8));
+    float3 backdrop = encode(samplePyramid(coarse, p, 8));
     float3 glass = .069 + backdrop*.31 + .043*lift;
     float3 c = barSample(delta,halfBar,glass,baseColor,aa);
     float3 pill = .877*glass+.139;
