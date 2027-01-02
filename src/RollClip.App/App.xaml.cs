@@ -46,6 +46,21 @@ public partial class App : Application
             }, null, -1, executeOnlyOnce: false);
             UiSounds.Register();
         }
+        if (args.Args is ["--glass-bench", var benchDir])
+        {
+            void LogBenchCrash(object? ex)
+            {
+                try
+                {
+                    var dir = System.IO.Path.GetFullPath(benchDir);
+                    System.IO.Directory.CreateDirectory(dir);
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "glass-benchmark-error.txt"), ex?.ToString() ?? "Unknown crash");
+                }
+                catch { }
+            }
+            DispatcherUnhandledException += (_, e) => LogBenchCrash(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => LogBenchCrash(e.ExceptionObject);
+        }
         base.OnStartup(args);
         var main = new MainWindow();
         MainWindow = main;

@@ -32,10 +32,42 @@ public sealed class ReplayRecorder : IAsyncDisposable
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _readSegments;
     private readonly Task<string> _errors;
-    private readonly int _seconds;
+    private int _seconds;
+    private int _capacitySeconds;
     private volatile bool _roundBuffer;
     public void SetRoundBuffer(bool enabled) => _roundBuffer = enabled;
-    private int Retention => _roundBuffer ? Math.Max(_seconds, AceTracker.RoundSeconds) : _seconds;
+    public int TargetSeconds => Volatile.Read(ref _seconds);
+    public int CapacitySeconds => Volatile.Read(ref _capacitySeconds);
+    public bool IsHistoryFilled =>
+        BufferedDuration is { } duration && duration.TotalSeconds >= Math.Max(1, TargetSeconds) - 1.5;
+    private int Retention => _roundBuffer ? Math.Max(TargetSeconds, AceTracker.RoundSeconds) : TargetSeconds;
+
+    /// <summary>
+    /// Updates replay target duration live without restarting the encoder.
+    /// Shrinking or staying within existing capacity applies immediately.
+    /// Growing beyond capacity applies immediately on Disk or on RAM if budget headroom allows;
+    /// returns false when a RAM cap would prevent full requested history (caller may keep pending or fallback to disk).
+    /// </summary>
+    public bool TryUpdateDuration(int newSeconds, long? newRamBudgetBytes = null)
+    {
+        if (newSeconds <= 0 || Volatile.Read(ref _disposed) != 0)
+            return false;
+        var currentCap = Volatile.Read(ref _capacitySeconds);
+        if (newSeconds <= currentCap || _ramStore is null || _diskFallbackActive)
+        {
+            Volatile.Write(ref _seconds, newSeconds);
+            if (newSeconds > currentCap)
+                Volatile.Write(ref _capacitySeconds, newSeconds);
+            return true;
+        }
+        if (newRamBudgetBytes is { } budget && _ramStore.TryGrowBudget(budget))
+        {
+            Volatile.Write(ref _seconds, newSeconds);
+            Volatile.Write(ref _capacitySeconds, newSeconds);
+            return true;
+        }
+        return false;
+    }
     private readonly Func<string, string, IEnumerable<string>, bool, Process> _launch;
     private readonly Func<string, string, IEnumerable<string>, Process> _launchWithStdin;
     private readonly Func<string, RamSegment, CancellationToken, Task<long>> _writeSegmentFile;
@@ -125,6 +157,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
         _ffmpeg = ffmpeg;
         _cacheRoot = cache;
         _seconds = seconds;
+        _capacitySeconds = seconds;
         _launch = launch ?? Launch;
         _launchWithStdin = launchWithStdin ?? LaunchWithStdin;
         _writeSegmentFile = writeSegmentFile ?? WriteSegmentFileAsync;
@@ -665,7 +698,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                     throw new CaptureException("Wait for the first replay segment to finish.");
                 if (BufferedDuration is null)
                     throw new CaptureException("No new frames from the window. Restore the window.");
-                ramPin = _ramStore.PinSelected(Retention, requestedSeconds ?? _seconds);
+                ramPin = _ramStore.PinSelected(Retention, requestedSeconds ?? TargetSeconds);
                 if (ramPin is null || ramPin.Segments.Count == 0)
                 {
                     ramPin?.Dispose();
@@ -679,7 +712,7 @@ public sealed class ReplayRecorder : IAsyncDisposable
                     throw new CaptureException("Wait for the first replay segment to finish.");
                 if (BufferedDuration is null)
                     throw new CaptureException("No new frames from the window. Restore the window.");
-                selectedDisk = SelectSegments(_segments, Retention, requestedSeconds ?? _seconds).ToList();
+                selectedDisk = SelectSegments(_segments, Retention, requestedSeconds ?? TargetSeconds).ToList();
                 if (selectedDisk.Count == 0)
                     throw new CaptureException("Wait for the first replay segment to finish.");
                 foreach (var part in selectedDisk)

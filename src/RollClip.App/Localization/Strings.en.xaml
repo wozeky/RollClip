@@ -317,4 +317,44 @@
  <sys:String x:Key="Str_ClipTagsPlaceholder">clutch, ace, funny</sys:String>
  <sys:String x:Key="Str_ClipNotesLabel">Notes</sys:String>
  <sys:String x:Key="Str_SaveChanges">Save</sys:String>
+
+ <!-- Redesigned Home, Core Menu, Onboarding & Recent Clip -->
+ <sys:String x:Key="Str_StateWaiting">Waiting for game</sys:String>
+ <sys:String x:Key="Str_StateWaitingSub">Idle</sys:String>
+ <sys:String x:Key="Str_StatePreparing">Preparing</sys:String>
+ <sys:String x:Key="Str_StateFillingHistory">Filling history</sys:String>
+ <sys:String x:Key="Str_StateReady">Ready</sys:String>
+ <sys:String x:Key="Str_StatePaused">Paused</sys:String>
+ <sys:String x:Key="Str_StateSourceLost">Window closed</sys:String>
+ <sys:String x:Key="Str_StatePermissionDenied">Admin permission needed</sys:String>
+ <sys:String x:Key="Str_StateHotkeyConflict">Shortcut conflict</sys:String>
+ <sys:String x:Key="Str_StateEditorOnly">Editor only</sys:String>
+ <sys:String x:Key="Str_StateError">Capture error</sys:String>
+ <sys:String x:Key="Str_StateFinalizing">Finalizing…</sys:String>
+ <sys:String x:Key="Str_StopRecording">Stop recording</sys:String>
+ <sys:String x:Key="Str_MenuSaveLastMoment">Save last moment</sys:String>
+ <sys:String x:Key="Str_MenuSelectWindow">Select window</sys:String>
+ <sys:String x:Key="Str_MenuRefreshWindows">Refresh</sys:String>
+ <sys:String x:Key="Str_MenuIgnoreApp">Ignore this app</sys:String>
+ <sys:String x:Key="Str_MenuPause">Pause</sys:String>
+ <sys:String x:Key="Str_MenuResume">Resume</sys:String>
+ <sys:String x:Key="Str_MenuStartFullRec">Start full recording</sys:String>
+ <sys:String x:Key="Str_MenuNoWindows">No open windows</sys:String>
+ <sys:String x:Key="Str_MenuOpenSettings">Open settings</sys:String>
+ <sys:String x:Key="Str_FixShortcut">Fix shortcut</sys:String>
+ <sys:String x:Key="Str_FixRetry">Retry</sys:String>
+ <sys:String x:Key="Str_FixChooseWindow">Choose window</sys:String>
+ <sys:String x:Key="Str_CopyFile">Copy file</sys:String>
+ <sys:String x:Key="Str_TrimClip">Trim</sys:String>
+ <sys:String x:Key="Str_OnboardingSkip">Skip</sys:String>
+ <sys:String x:Key="Str_OnboardingTry">Try it</sys:String>
+ <sys:String x:Key="Str_OnboardingStart">Get started</sys:String>
+ <sys:String x:Key="Str_OnboardingAutoNote">Only verified games attach automatically. Mic starts off unless enabled.</sys:String>
+ <sys:String x:Key="Str_OnboardingSampleReady">Sample clip verified. Real library and uploads stay untouched.</sys:String>
+ <sys:String x:Key="Str_ReplayOnboarding">Replay intro</sys:String>
+ <sys:String x:Key="Str_IgnoredAppsLabel">Ignored apps</sys:String>
+ <sys:String x:Key="Str_IgnoredAppsEmpty">No ignored apps</sys:String>
+ <sys:String x:Key="Str_UnignoreApp">Remove</sys:String>
+ <sys:String x:Key="Str_AutoUploadScopeHint">Applies only to new replay clips. Full recordings, recovered sessions, and intro samples never auto-upload.</sys:String>
+ <sys:String x:Key="Str_PendingApplyNext">Applies next recording</sys:String>
 </ResourceDictionary>

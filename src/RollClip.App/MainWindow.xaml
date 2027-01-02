@@ -71,79 +71,59 @@
     <Border Background="#22050507"/>
    </Grid>
 
-   <!-- Sculptural obsidian fallback layer (shown in Lite/ReduceTransparency/smoke or when GPU/WARP falls back; collapsed when live FX glass is active) -->
-   <Grid x:Name="FallbackBackdropLayer" Background="#F4050507" IsHitTestVisible="False">
+   <!-- Sculptural warm obsidian-coffee Gargantua fallback (used in Lite, ReduceTransparency, Smoke, or when D3D11 is unavailable) -->
+   <Grid x:Name="FallbackBackdropLayer" Background="#FF090504" IsHitTestVisible="False">
     <Grid x:Name="BackdropCanvas" IsHitTestVisible="False">
      <Grid.CacheMode>
       <BitmapCache EnableClearType="False" RenderAtScale="1"/>
      </Grid.CacheMode>
      <Viewbox Stretch="UniformToFill">
-      <Canvas Width="1200" Height="840">
-       <!-- Sculptural folded black-glass planes with crisp refractive ridge lines -->
-       <Path Data="M -120,210 C 260,50 660,310 1320,120 L 1320,900 L -120,900 Z" Stroke="#22FFFFFF" StrokeThickness="1.1">
-        <Path.Fill>
-         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-          <GradientStop Color="#44161A26" Offset="0"/>
-          <GradientStop Color="#8807080B" Offset="0.55"/>
-          <GradientStop Color="#B0050507" Offset="1"/>
-         </LinearGradientBrush>
-        </Path.Fill>
-       </Path>
-       <Path Data="M -80,580 C 320,410 760,720 1280,470 L 1280,920 L -80,920 Z" Stroke="#20DCEEFF" StrokeThickness="1.1">
-        <Path.Fill>
-         <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
-          <GradientStop Color="#38141824" Offset="0"/>
-          <GradientStop Color="#96050608" Offset="1"/>
-         </LinearGradientBrush>
-        </Path.Fill>
-       </Path>
-       <Path Data="M -60,-60 L 520,-60 C 420,240 690,520 960,860 L -60,860 Z" Stroke="#14FFFFFF" StrokeThickness="1">
-        <Path.Fill>
-         <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,0.8">
-          <GradientStop Color="#2C1A1C24" Offset="0"/>
-          <GradientStop Color="#00050507" Offset="1"/>
-         </LinearGradientBrush>
-        </Path.Fill>
-       </Path>
-       <Path Data="M -80,150 C 290,45 780,220 1280,70" Stroke="#1EFFFFFF" StrokeThickness="1"/>
-       <Path Data="M -80,695 C 330,520 790,670 1280,535" Stroke="#1CE2F2FF" StrokeThickness="1"/>
-
-       <!-- Blurred atmospheric optical ribbons framing the center headline while illuminating glass bezels -->
-       <Canvas Width="1200" Height="840" Opacity="0.88">
+      <Canvas Width="1000" Height="750">
+       <Rectangle Width="1000" Height="750">
+        <Rectangle.Fill>
+         <RadialGradientBrush Center="0.50,0.44" GradientOrigin="0.50,0.44" RadiusX="0.60" RadiusY="0.60">
+          <GradientStop Color="#FF211209" Offset="0"/>
+          <GradientStop Color="#FF100805" Offset="0.46"/>
+          <GradientStop Color="#FF060302" Offset="1"/>
+         </RadialGradientBrush>
+        </Rectangle.Fill>
+       </Rectangle>
+       <!-- Soft diagonal warm amber beam sweeping behind the black hole -->
+       <Canvas Width="1000" Height="750" Opacity="0.72">
         <Canvas.Effect>
-         <BlurEffect Radius="20" RenderingBias="Performance"/>
+         <BlurEffect Radius="18" RenderingBias="Performance"/>
         </Canvas.Effect>
-        <!-- Upper optical band (passes behind Top Nav & Source Selector pill) -->
-        <Path Data="M -60,185 C 260,12 740,210 1280,28" Stroke="#7E72C8FF" StrokeThickness="42" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -45,205 C 275,32 755,230 1280,48" Stroke="#4C9684FA" StrokeThickness="24" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#7CFFFFFF" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <!-- Lower optical band (passes behind Duration pill, Telemetry bar & Library action capsule) -->
-        <Path Data="M -80,690 C 310,490 780,680 1280,465" Stroke="#7872C8FF" StrokeThickness="44" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -60,710 C 330,510 800,700 1280,485" Stroke="#4A9684FA" StrokeThickness="22" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#74FFFFFF" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -40,492 Q 500,338 1040,204" Stroke="#998A5428" StrokeThickness="38" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -40,489 Q 500,336 1040,202" Stroke="#BBE2AA6E" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
        </Canvas>
-       <!-- Crisp refractive caustic filaments so curved glass bevels visibly bend and magnify light -->
-       <Canvas Width="1200" Height="840" Opacity="0.72">
-        <Canvas.Effect>
-         <BlurEffect Radius="3" RenderingBias="Performance"/>
-        </Canvas.Effect>
-        <Path Data="M -60,192 C 260,19 740,217 1280,35" Stroke="#88E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -60,222 C 270,56 750,248 1280,72" Stroke="#48B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -80,697 C 310,497 780,687 1280,472" Stroke="#84E8F6FF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -70,664 C 315,468 785,650 1280,438" Stroke="#44B8E0FF" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-       </Canvas>
+       <Path Data="M -40,491 Q 500,338 1040,203" Stroke="#60FFEED0" StrokeThickness="3.2" Opacity="0.55">
+        <Path.Effect><BlurEffect Radius="4" RenderingBias="Performance"/></Path.Effect>
+       </Path>
+       <!-- Outer golden photon glow -->
+       <Ellipse Canvas.Left="330" Canvas.Top="160" Width="340" Height="340">
+        <Ellipse.Fill>
+         <RadialGradientBrush Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+          <GradientStop Color="#00FFD9A0" Offset="0.76"/>
+          <GradientStop Color="#B8FFCE88" Offset="0.88"/>
+          <GradientStop Color="#38B87438" Offset="0.94"/>
+          <GradientStop Color="#00000000" Offset="1"/>
+         </RadialGradientBrush>
+        </Ellipse.Fill>
+       </Ellipse>
+       <!-- Pure deep-black circular event horizon at (500, 330), diameter 300 -->
+       <Ellipse Canvas.Left="350" Canvas.Top="180" Width="300" Height="300" Fill="#FF020101" Stroke="#E6F5CFA0" StrokeThickness="1.35"/>
       </Canvas>
      </Viewbox>
     </Grid>
    </Grid>
 
-   <!-- Ultra-light Clear Liquid Glass tint veil (preserves vivid background hues while keeping high readability) -->
-   <Border x:Name="GlassTintVeil" Opacity="0.13" IsHitTestVisible="False">
+   <!-- Subtle tint veil -->
+   <Border x:Name="GlassTintVeil" Opacity="0.08" IsHitTestVisible="False">
     <Border.Background>
      <LinearGradientBrush StartPoint="0.15,0" EndPoint="0.85,1">
-      <GradientStop Color="#CC0B0F1A" Offset="0"/>
-      <GradientStop Color="#B20E1422" Offset="0.48"/>
-      <GradientStop Color="#CE080B14" Offset="1"/>
+      <GradientStop Color="#AA0A0604" Offset="0"/>
+      <GradientStop Color="#880E0805" Offset="0.5"/>
+      <GradientStop Color="#B0070403" Offset="1"/>
      </LinearGradientBrush>
     </Border.Background>
    </Border>
@@ -154,12 +134,12 @@
      <DrawingBrush TileMode="Tile" Viewport="0,0,12,12" ViewportUnits="Absolute" Stretch="None">
       <DrawingBrush.Drawing>
        <DrawingGroup>
-        <GeometryDrawing Brush="#18FFFFFF">
+        <GeometryDrawing Brush="#16FFFFFF">
          <GeometryDrawing.Geometry>
           <EllipseGeometry Center="3,4" RadiusX="0.55" RadiusY="0.55"/>
          </GeometryDrawing.Geometry>
         </GeometryDrawing>
-        <GeometryDrawing Brush="#12E8F4FF">
+        <GeometryDrawing Brush="#10FFEBD2">
          <GeometryDrawing.Geometry>
           <EllipseGeometry Center="9,9" RadiusX="0.5" RadiusY="0.5"/>
          </GeometryDrawing.Geometry>
@@ -170,23 +150,23 @@
     </Border.Background>
    </Border>
 
-   <!-- Subtle top-edge optical specular sheen across the clear glass slab -->
-   <Border x:Name="GlassTopSheen" Height="130" VerticalAlignment="Top" IsHitTestVisible="False">
+   <!-- Subtle top-edge optical specular sheen across the glass slab -->
+   <Border x:Name="GlassTopSheen" Height="110" VerticalAlignment="Top" IsHitTestVisible="False">
     <Border.Background>
      <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-      <GradientStop Color="#22FFFFFF" Offset="0"/>
-      <GradientStop Color="#0AEEF6FF" Offset="0.38"/>
+      <GradientStop Color="#16FFF5E6" Offset="0"/>
+      <GradientStop Color="#06FFDDB0" Offset="0.4"/>
       <GradientStop Color="#00FFFFFF" Offset="1"/>
      </LinearGradientBrush>
     </Border.Background>
    </Border>
 
-   <!-- Cool silver-ice optical pulse glow (automatically paused when recording/inactive) -->
-   <Ellipse x:Name="HomeGlow" Width="460" Height="260" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-30,0,0" Opacity="0.55" IsHitTestVisible="False">
+   <!-- Subtle warm ambient glow (kept inactive at rest for zero idle animation) -->
+   <Ellipse x:Name="HomeGlow" Width="420" Height="240" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-60,0,0" Opacity="0.0" IsHitTestVisible="False">
     <Ellipse.Fill>
      <RadialGradientBrush>
-      <GradientStop Color="#22DCEBFF" Offset="0"/>
-      <GradientStop Color="#08FFFFFF" Offset="0.55"/>
+      <GradientStop Color="#1EFFD094" Offset="0"/>
+      <GradientStop Color="#06FFFFFF" Offset="0.55"/>
       <GradientStop Color="#00FFFFFF" Offset="1"/>
      </RadialGradientBrush>
     </Ellipse.Fill>
@@ -198,7 +178,7 @@
   <Grid VerticalAlignment="Top" Panel.ZIndex="10">
    <Grid.Style>
     <Style TargetType="Grid">
-     <Setter Property="Height" Value="54"/>
+     <Setter Property="Height" Value="56"/>
      <Style.Triggers>
       <DataTrigger Binding="{Binding HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
        <Setter Property="Height" Value="80"/>
@@ -212,13 +192,16 @@
            RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="RollClip"/>
     <TextBlock x:Name="RollClipHeading" Text="RollClip" FontFamily="{StaticResource HeadingFont}" FontSize="13.5"
                FontWeight="SemiBold" Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" VerticalAlignment="Center" Margin="9,0,0,0"/>
-    <Ellipse Width="5.5" Height="5.5" Margin="9,1,0,0" VerticalAlignment="Center">
+    <Ellipse x:Name="TitleBarLiveDot" Width="5.5" Height="5.5" Margin="9,1,0,0" VerticalAlignment="Center">
      <Ellipse.Style>
       <Style TargetType="Ellipse">
-       <Setter Property="Fill" Value="#3CFFFFFF"/>
+       <Setter Property="Fill" Value="#46FFFFFF"/>
        <Style.Triggers>
-        <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
-         <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
+        <DataTrigger Binding="{Binding IsCaptureLive, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+         <Setter Property="Fill" Value="#80A870"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsFullRecording, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+         <Setter Property="Fill" Value="#E07A4B"/>
         </DataTrigger>
        </Style.Triggers>
       </Style>
@@ -243,9 +226,9 @@
       </Border.RenderTransform>
       <Border.Background>
        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-        <GradientStop Color="#5CFFFFFF" Offset="0"/>
-        <GradientStop Color="#2AD8EEFF" Offset="0.48"/>
-        <GradientStop Color="#36B8DCFF" Offset="1"/>
+        <GradientStop Color="#44FFFFFF" Offset="0"/>
+        <GradientStop Color="#1EFFEBD2" Offset="0.48"/>
+        <GradientStop Color="#28F2D6B3" Offset="1"/>
        </LinearGradientBrush>
       </Border.Background>
       <Grid>
@@ -255,12 +238,12 @@
           <GradientStop Color="#72FFFFFF" Offset="0"/>
           <GradientStop Color="#44040A14" Offset="0.42"/>
           <GradientStop Color="#26040A14" Offset="0.65"/>
-          <GradientStop Color="#92E4F5FF" Offset="1"/>
+          <GradientStop Color="#92FFEBD2" Offset="1"/>
          </LinearGradientBrush>
         </Border.BorderBrush>
        </Border>
-       <Border CornerRadius="14" Margin="1" BorderThickness="0,1.25,0,0" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"/>
-       <Border CornerRadius="14" Margin="1" BorderThickness="0,0,0,1" BorderBrush="#78DCEEFF" IsHitTestVisible="False"/>
+       <Border CornerRadius="14" Margin="1" BorderThickness="0,1.15,0,0" BorderBrush="#C8FFFFFF" IsHitTestVisible="False"/>
+       <Border CornerRadius="14" Margin="1" BorderThickness="0,0,0,1" BorderBrush="#58FFE4BF" IsHitTestVisible="False"/>
       </Grid>
      </Border>
      <local:FoldEdge x:Name="NavFold" Radius="16"/>
@@ -293,322 +276,361 @@
    </StackPanel>
   </Grid>
 
-  <!-- Main Workspace Stage (Clean Full-Width Centered Layout) -->
-  <Grid>
+  <!-- HOME PANEL: Full-window canvas so core status sits exactly on the black-hole center (50%, 44%) -->
+  <Grid x:Name="HomePanel" Panel.ZIndex="2" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+        SizeChanged="HomePanel_SizeChanged">
+   <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
+
+   <!-- Subtle orbital guide ring -->
+   <Ellipse x:Name="HomeGuideRing" Stroke="#10FFE8C8" StrokeThickness="1" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"/>
+
+   <!-- Central Black Hole Core: Frameless Status Button, Full Recording Timer, or Single-Scene Onboarding -->
+   <Grid x:Name="HomeCoreHost" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <!-- 1. Normal / Replay Status (frameless at rest, subtle hover & crisp focus ring) -->
+    <StackPanel x:Name="CoreStatusPanel" VerticalAlignment="Center" HorizontalAlignment="Center">
+     <Button x:Name="CoreStatusButton" Click="CoreStatusButton_Click" PreviewKeyDown="CoreStatusButton_KeyDown"
+             Background="Transparent" BorderThickness="0" Padding="18,8" Cursor="Hand"
+             HorizontalAlignment="Center" FocusVisualStyle="{x:Null}"
+             AutomationProperties.Name="{DynamicResource Str_StateWaiting}">
+      <Button.Template>
+       <ControlTemplate TargetType="Button">
+        <Border x:Name="CoreRing" Background="Transparent" BorderThickness="1.25" BorderBrush="Transparent"
+                CornerRadius="18" Padding="{TemplateBinding Padding}">
+         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsPressed" Value="True">
+          <Setter TargetName="CoreRing" Property="Background" Value="#12FFFFFF"/>
+         </Trigger>
+         <Trigger Property="IsKeyboardFocused" Value="True">
+          <Setter TargetName="CoreRing" Property="BorderBrush" Value="#E6FFE4BF"/>
+         </Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Button.Template>
+      <StackPanel HorizontalAlignment="Center">
+       <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock x:Name="CoreTitleText" Text="{DynamicResource Str_StateWaiting}"
+                   FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="28"
+                   Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="240" VerticalAlignment="Center"
+                   HorizontalAlignment="Center" Margin="12,0,16,0"/>
+        <ContentControl x:Name="CoreChevron" Tag="{StaticResource FluentChevronDown}"
+                        FontSize="14" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,3,0,0">
+         <ContentControl.Style>
+          <Style TargetType="ContentControl" BasedOn="{StaticResource FluentIcon}">
+           <Setter Property="Foreground" Value="#C8FFFFFF"/>
+           <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, ElementName=CoreStatusButton}" Value="True">
+             <Setter Property="Foreground" Value="#FFFFFFFF"/>
+            </DataTrigger>
+           </Style.Triggers>
+          </Style>
+         </ContentControl.Style>
+        </ContentControl>
+       </Grid>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,0">
+        <Ellipse x:Name="CoreStatusDot" Width="8" Height="8" Fill="#8B9098" VerticalAlignment="Center" Margin="0,1,8,0"/>
+        <TextBlock x:Name="CoreStatusText" Text="{DynamicResource Str_StateWaitingSub}"
+                   FontFamily="{StaticResource BodyFont}" FontSize="16.5" Foreground="#E4FFFFFF"
+                   VerticalAlignment="Center"/>
+       </StackPanel>
+      </StackPanel>
+     </Button>
+
+     <Button x:Name="CoreFixActionButton" Visibility="Collapsed" Click="CoreFixAction_Click"
+             Style="{StaticResource GlassButton}" MinHeight="28" Padding="12,4" FontSize="12"
+             HorizontalAlignment="Center" Margin="0,10,0,0"
+             local:MotionCraft.StageChrome="Pill"/>
+
+     <TextBlock x:Name="CoreShortcutHint" Visibility="Collapsed"
+                FontFamily="{StaticResource BodyFont}" FontSize="12.5" Typography.NumeralAlignment="Tabular"
+                Foreground="#B8FFEAD0" HorizontalAlignment="Center" Margin="0,10,0,0"
+                TextAlignment="Center"/>
+    </StackPanel>
+
+    <!-- 2. Full Recording Mode inside the black hole -->
+    <StackPanel x:Name="CoreRecordingPanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4">
+      <Ellipse Width="8" Height="8" Fill="#E07A4B" Margin="0,1,8,0" VerticalAlignment="Center"/>
+      <TextBlock x:Name="CoreRecordingLabel" Text="{DynamicResource Str_FullSessionRec}"
+                 FontFamily="{StaticResource BodyFont}" FontSize="14" Foreground="#F0C8A8" VerticalAlignment="Center"/>
+     </StackPanel>
+     <TextBlock x:Name="CoreRecordingClock" Text="00:00:00"
+                FontFamily="{StaticResource MonoStrongFont}" FontWeight="SemiBold" FontSize="32"
+                Typography.NumeralAlignment="Tabular" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+     <ProgressBar x:Name="CoreFinalizeProgress" Width="176" Height="3.5" Minimum="0" Maximum="100"
+                  Visibility="Collapsed" Margin="0,10,0,0"/>
+     <TextBlock x:Name="CoreDiskWarning" Visibility="Collapsed" FontSize="11.5" Foreground="#FABE52"
+                TextWrapping="Wrap" TextAlignment="Center" MaxWidth="220" Margin="0,6,0,0"/>
+     <Button x:Name="CoreStopRecordingButton" Click="CoreStopRecording_Click"
+             HorizontalAlignment="Center" Margin="0,12,0,0" MinHeight="34" Padding="16,6"
+             Style="{StaticResource GlassButton}" local:MotionCraft.StageChrome="Pill"
+             AutomationProperties.Name="{DynamicResource Str_StopRecording}">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentStop}"
+                       FontSize="13" Foreground="#F2A47E" Margin="0,0,7,0"/>
+       <TextBlock Text="{DynamicResource Str_StopRecording}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+      </StackPanel>
+     </Button>
+    </StackPanel>
+
+    <!-- 3. Single-Scene Onboarding inside the black hole (zero page jumps, local silent sample preview) -->
+    <StackPanel x:Name="CoreOnboardingPanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="252">
+     <Grid x:Name="OnboardingPreviewHost" Width="180" Height="42" Margin="0,0,0,8" HorizontalAlignment="Center">
+      <Border CornerRadius="21" Background="#33000000" BorderBrush="#28FFE4BF" BorderThickness="1"/>
+      <Ellipse x:Name="OnboardingMarkerOrb" Width="12" Height="12" Fill="#FFD296"
+               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0">
+       <Ellipse.RenderTransform><TranslateTransform x:Name="OnboardingOrbTranslate" X="0"/></Ellipse.RenderTransform>
+      </Ellipse>
+      <Border Width="2" Height="18" Background="#AAFFFFFF" HorizontalAlignment="Right" Margin="0,0,28,0" CornerRadius="1"/>
+      <MediaElement x:Name="OnboardingSamplePlayer" Visibility="Collapsed" LoadedBehavior="Manual" UnloadedBehavior="Close"
+                    IsMuted="True" Volume="0" Stretch="UniformToFill" MediaEnded="OnboardingSample_Ended"/>
+     </Grid>
+     <TextBlock x:Name="OnboardingPromptText" TextWrapping="Wrap" TextAlignment="Center"
+                FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="17"
+                Foreground="#FFFFFF" Margin="0,0,0,6"/>
+     <TextBlock x:Name="OnboardingExplainText" Text="{DynamicResource Str_OnboardingAutoNote}"
+                TextWrapping="Wrap" TextAlignment="Center" FontFamily="{StaticResource BodyFont}"
+                FontSize="11.5" Foreground="#C8FFFFFF" Margin="0,0,0,10"/>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+      <Button x:Name="OnboardingTryButton" Click="OnboardingTry_Click" Style="{StaticResource PrimaryPillButton}"
+              Content="{DynamicResource Str_OnboardingTry}" MinHeight="30" Height="30" Padding="14,0" FontSize="12" Margin="0,0,8,0"/>
+      <Button x:Name="OnboardingSkipButton" Click="OnboardingSkip_Click" Style="{StaticResource GlassButton}"
+              Content="{DynamicResource Str_OnboardingSkip}" MinHeight="30" Height="30" Padding="14,0" FontSize="12"
+              local:MotionCraft.StageChrome="Pill"/>
+     </StackPanel>
+    </StackPanel>
+   </Grid>
+
+   <!-- Context menu opened from CoreStatusButton (Enter/Space/Click; Escape closes and returns focus) -->
+   <Grid Width="0" Height="0" IsHitTestVisible="False">
+    <Grid.ContextMenu>
+     <ContextMenu x:Name="CoreStatusMenu" Closed="CoreStatusMenu_Closed">
+      <MenuItem x:Name="MenuSaveLastMoment" Header="{DynamicResource Str_MenuSaveLastMoment}" Click="MenuSaveLastMoment_Click"/>
+      <MenuItem x:Name="MenuSelectWindow" Header="{DynamicResource Str_MenuSelectWindow}"/>
+      <MenuItem x:Name="MenuRefreshWindows" Header="{DynamicResource Str_MenuRefreshWindows}" Click="MenuRefreshWindows_Click"/>
+      <Separator/>
+      <MenuItem x:Name="MenuIgnoreApp" Header="{DynamicResource Str_MenuIgnoreApp}" Click="MenuIgnoreApp_Click"/>
+      <MenuItem x:Name="MenuPauseResume" Header="{DynamicResource Str_MenuPause}" Click="MenuPauseResume_Click"/>
+      <Separator/>
+      <MenuItem x:Name="MenuStartFullRec" Header="{DynamicResource Str_MenuStartFullRec}" Click="MenuStartFullRec_Click"/>
+      <MenuItem x:Name="MenuOpenSettings" Header="{DynamicResource Str_MenuOpenSettings}" Click="MenuOpenSettings_Click"/>
+     </ContextMenu>
+    </Grid.ContextMenu>
+   </Grid>
+
+   <!-- Unified Single Clip Duration Capsule (y ≈ 76%, width ≈ 60% clamped 480-620 DIP) -->
+   <StackPanel x:Name="DurationSection" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <DockPanel Margin="10,0,10,7">
+     <TextBlock x:Name="DurationPendingLabel" DockPanel.Dock="Right" Text="{DynamicResource Str_PendingApplyNext}"
+                Visibility="Collapsed" FontFamily="{StaticResource BodyFont}" FontSize="11.5"
+                Foreground="#FABE52" VerticalAlignment="Center"/>
+     <TextBlock x:Name="DurationSectionLabel" Text="{DynamicResource Str_ClipLength}"
+                FontFamily="{StaticResource BodyFont}" FontSize="13.5" Foreground="#E4FFFFFF"
+                VerticalAlignment="Center"/>
+    </DockPanel>
+    <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="26" BlurRadius="8"
+                       BackdropTarget="{Binding ElementName=BackdropStage}"
+                       Height="52" HorizontalAlignment="Stretch">
+     <Grid>
+      <!-- Non-D3D11 moving glass lens pill (hidden automatically when HomeOptics renders D3D11 controlLens) -->
+      <Border x:Name="DurationLensOverlay" HorizontalAlignment="Left" VerticalAlignment="Center"
+              Width="86" Height="44" CornerRadius="22" IsHitTestVisible="False"
+              BorderThickness="1.25" RenderTransformOrigin="0.5,0.5">
+       <Border.RenderTransform>
+        <TransformGroup>
+         <ScaleTransform x:Name="DurationLensScale" ScaleX="1" ScaleY="1"/>
+         <TranslateTransform x:Name="DurationLensTranslate" X="0" Y="0"/>
+        </TransformGroup>
+       </Border.RenderTransform>
+       <Border.BorderBrush>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+         <GradientStop Color="#E6FFF4E0" Offset="0"/>
+         <GradientStop Color="#38FFFFFF" Offset="0.45"/>
+         <GradientStop Color="#D8F0B46C" Offset="1"/>
+        </LinearGradientBrush>
+       </Border.BorderBrush>
+       <Border.Background>
+        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+         <GradientStop Color="#2CFFFFFF" Offset="0"/>
+         <GradientStop Color="#12FFE8C8" Offset="0.55"/>
+         <GradientStop Color="#24F0B46C" Offset="1"/>
+        </LinearGradientBrush>
+       </Border.Background>
+      </Border>
+
+      <ListBox x:Name="ReplayLength" Background="Transparent" BorderThickness="0"
+               Height="52" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="6,0"
+               ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+               PreviewMouseWheel="ReplayLength_MouseWheel" PreviewKeyDown="ReplayLength_KeyDown"
+               SelectionChanged="ReplayLength_SelectionChanged" SizeChanged="ReplayLength_SizeChanged"
+               AutomationProperties.Name="{DynamicResource Str_ClipLengthAria}">
+       <ListBox.Template>
+        <ControlTemplate TargetType="ListBox">
+         <Border Background="Transparent">
+          <ItemsPresenter Margin="{TemplateBinding Padding}"/>
+         </Border>
+        </ControlTemplate>
+       </ListBox.Template>
+       <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+         <UniformGrid Rows="1"/>
+        </ItemsPanelTemplate>
+       </ListBox.ItemsPanel>
+       <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem">
+         <Setter Property="Cursor" Value="Hand"/>
+         <Setter Property="HorizontalContentAlignment" Value="Center"/>
+         <Setter Property="VerticalContentAlignment" Value="Center"/>
+         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+         <Setter Property="Template">
+          <Setter.Value>
+           <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="StopBorder" Background="Transparent" CornerRadius="20" Margin="0,4"
+                    BorderThickness="1" BorderBrush="Transparent">
+             <TextBlock x:Name="StopText" Text="{Binding Label}"
+                        FontFamily="{StaticResource BodyFont}" FontSize="13.5"
+                        Typography.NumeralAlignment="Tabular" Foreground="#C8FFFFFF"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="StopText" Property="Foreground" Value="#F0FFFFFF"/>
+             </Trigger>
+             <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="StopText" Property="Foreground" Value="#FFFFFF"/>
+              <Setter TargetName="StopText" Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
+              <Setter TargetName="StopText" Property="FontWeight" Value="SemiBold"/>
+              <Setter TargetName="StopText" Property="FontSize" Value="14.5"/>
+             </Trigger>
+             <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="StopBorder" Property="BorderBrush" Value="#D8FFE4BF"/>
+             </Trigger>
+            </ControlTemplate.Triggers>
+           </ControlTemplate>
+          </Setter.Value>
+         </Setter>
+        </Style>
+       </ListBox.ItemContainerStyle>
+      </ListBox>
+     </Grid>
+    </local:ChromeGlass>
+   </StackPanel>
+
+   <!-- Compact Metadata & Audio Row (y ≈ 85%): Quality ▾ · ≈46 MB   Mic Icon ▾ -->
+   <StackPanel x:Name="HomeMetaRow" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Button x:Name="HomeQualityButton" Click="HomeQualityButton_Click"
+            Background="Transparent" BorderThickness="0" Padding="6,4" Cursor="Hand"
+            FocusVisualStyle="{x:Null}" VerticalAlignment="Center"
+            ToolTip="{DynamicResource Str_RecordingQuality}"
+            AutomationProperties.Name="{DynamicResource Str_RecordingQuality}">
+     <Button.Template>
+      <ControlTemplate TargetType="Button">
+       <Border x:Name="Qb" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
+        <ContentPresenter VerticalAlignment="Center"/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Qb" Property="Background" Value="#14FFFFFF"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Qb" Property="BorderBrush" Value="#D8FFE4BF"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate>
+     </Button.Template>
+     <TextBlock x:Name="QualitySpecReadout" Text="1080p60" FontFamily="{StaticResource BodyFont}"
+                FontSize="15" Typography.NumeralAlignment="Tabular" Foreground="#E8FFFFFF"/>
+    </Button>
+    <TextBlock x:Name="HomeMetaDot" Text="·" FontFamily="{StaticResource BodyFont}" FontSize="15" Foreground="#88FFFFFF"
+               VerticalAlignment="Center" Margin="5,0"/>
+    <TextBlock x:Name="ClipSizeEstimate" Text="—" FontFamily="{StaticResource BodyFont}" FontSize="15"
+               Typography.NumeralAlignment="Tabular" Foreground="#E8FFFFFF" VerticalAlignment="Center"
+               ToolTip="{DynamicResource Str_TargetSpec}" Margin="0,0,18,0"/>
+
+    <Button x:Name="HomeMicMuteButton" Click="HomeMicMute_Click" MouseRightButtonUp="HomeMicMenu_RightClick"
+            Background="Transparent" BorderThickness="0" Padding="6,4" Cursor="Hand"
+            FocusVisualStyle="{x:Null}" VerticalAlignment="Center"
+            ToolTip="{DynamicResource Str_MicDevice}"
+            AutomationProperties.Name="{DynamicResource Str_MicDevice}">
+     <Button.Template>
+      <ControlTemplate TargetType="Button">
+       <Border x:Name="Mb" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
+        <ContentPresenter VerticalAlignment="Center"/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Mb" Property="Background" Value="#14FFFFFF"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Mb" Property="BorderBrush" Value="#D8FFE4BF"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate>
+     </Button.Template>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <ContentControl x:Name="HomeMicIcon" Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentMic}"
+                      FontSize="18" Foreground="#E8FFFFFF" VerticalAlignment="Center"/>
+      <Border x:Name="HomeMicLevelDot" Width="5" Height="5" CornerRadius="2.5" Background="#80A870"
+              Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Opacity="0.35"/>
+     </StackPanel>
+    </Button>
+    <Button x:Name="HomeMicMenuButton" Click="HomeMicMenu_Click"
+            Background="Transparent" BorderThickness="0" Padding="4,6" Cursor="Hand"
+            FocusVisualStyle="{x:Null}" VerticalAlignment="Center"
+            ToolTip="{DynamicResource Str_MicDevice}"
+            AutomationProperties.Name="{DynamicResource Str_MicDevice}">
+     <Button.Template>
+      <ControlTemplate TargetType="Button">
+       <Border x:Name="Mcb" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+        <ContentPresenter VerticalAlignment="Center"/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Mcb" Property="Background" Value="#14FFFFFF"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Mcb" Property="BorderBrush" Value="#D8FFE4BF"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate>
+     </Button.Template>
+     <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentChevronDown}"
+                     FontSize="11.5" Foreground="#CCFFFFFF"/>
+    </Button>
+   </StackPanel>
+
+   <!-- Session-only Recent Clip Strip (collapsed unless a verified clip was just saved this session) -->
+   <local:ChromeGlass x:Name="RecentClipStrip" Visibility="Collapsed" Variant="Elevated" Radius="18" BlurRadius="8"
+                      BackdropTarget="{Binding ElementName=BackdropStage}"
+                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                      MouseEnter="RecentClipStrip_MouseEnter" MouseLeave="RecentClipStrip_MouseLeave"
+                      GotKeyboardFocus="RecentClipStrip_GotKeyboardFocus" LostKeyboardFocus="RecentClipStrip_LostKeyboardFocus">
+    <StackPanel Orientation="Horizontal" Margin="8,6" VerticalAlignment="Center">
+     <Border Width="48" Height="27" CornerRadius="6" Background="#22000000" ClipToBounds="True" Margin="0,0,10,0">
+      <Image x:Name="RecentClipThumb" Stretch="UniformToFill"/>
+     </Border>
+     <StackPanel VerticalAlignment="Center" Margin="0,0,14,0" MaxWidth="170">
+      <TextBlock x:Name="RecentClipGame" FontFamily="{StaticResource BodyStrongFont}" FontSize="12"
+                 FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="RecentClipDuration" FontFamily="{StaticResource BodyFont}" FontSize="11"
+                 Typography.NumeralAlignment="Tabular" Foreground="#B8FFFFFF"/>
+     </StackPanel>
+     <Button x:Name="RecentClipCopyButton" Click="RecentClipCopy_Click"
+             Style="{StaticResource GlassButton}" Content="{DynamicResource Str_CopyFile}"
+             local:MotionCraft.StageChrome="Pill" MinHeight="28" Padding="11,3" FontSize="12" Margin="0,0,6,0"/>
+     <Button x:Name="RecentClipTrimButton" Click="RecentClipTrim_Click"
+             Style="{StaticResource PrimaryPillButton}" Content="{DynamicResource Str_TrimClip}"
+             MinHeight="28" Height="28" Padding="12,0" FontSize="12" Margin="0,0,6,0"/>
+     <Button x:Name="RecentClipDismissButton" Click="RecentClipDismiss_Click"
+             Style="{StaticResource RoundButton}" Width="24" Height="24" MinHeight="24"
+             ToolTip="{DynamicResource Str_Close}" AutomationProperties.Name="{DynamicResource Str_Close}">
+      <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentDismiss}" FontSize="10" Foreground="#B8FFFFFF"/>
+     </Button>
+    </StackPanel>
+   </local:ChromeGlass>
+  </Grid>
+
+  <!-- Main Workspace Stage (Settings & Library keep comfortable title-bar clearance) -->
+  <Grid Panel.ZIndex="3">
    <Grid.Style>
     <Style TargetType="Grid">
-     <Setter Property="Margin" Value="0,56,0,14"/>
+     <Setter Property="Margin" Value="0,58,0,14"/>
      <Style.Triggers>
       <DataTrigger Binding="{Binding HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-       <Setter Property="Margin" Value="0,78,0,14"/>
+       <Setter Property="Margin" Value="0,80,0,14"/>
       </DataTrigger>
      </Style.Triggers>
     </Style>
    </Grid.Style>
-   <!-- HOME PANEL: Cinematic Obsidian Studio Cockpit -->
-   <Grid x:Name="HomePanel" Margin="36,0,36,0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-    <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
-
-    <!-- Thin 1px Geometric Circle Guides -->
-    <Grid IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center">
-     <Ellipse Width="640" Height="640" Stroke="#08FFFFFF" StrokeThickness="1"/>
-     <Ellipse Width="448" Height="448" Stroke="#0CFFFFFF" StrokeThickness="1"/>
-    </Grid>
-
-    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="664">
-     <!-- Floating Glass Capture Source Selector Pill (#1 3D Tilt + LiquidPress) -->
-     <local:ChromeGlass x:Name="CaptureGlassHost" Variant="Elevated" Radius="25" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
-                        HorizontalAlignment="Stretch" local:MotionCraft.EnableTilt="True" local:MotionCraft.LiquidPress="True">
-      <Grid Margin="8,7">
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="Auto"/>
-       </Grid.ColumnDefinitions>
-
-       <Button x:Name="ChooseCaptureWindow" local:UiSounds.Cue="RefreshWindows1" Style="{StaticResource RoundButton}" Width="34" Height="34" MinHeight="34"
-               Click="RefreshWindows_Click" ToolTip="{DynamicResource Str_RefreshWindows}"
-               AutomationProperties.Name="{DynamicResource Str_RefreshWindows}">
-        <ContentControl Style="{StaticResource FluentIcon}" FontSize="15" Tag="{StaticResource FluentRefresh}"/>
-       </Button>
-
-       <ComboBox x:Name="CaptureTarget" Grid.Column="1" Tag="{DynamicResource Str_SelectGameWindow}"
-                 DisplayMemberPath="Title" Margin="8,0"
-                 local:MotionCraft.StageChrome="Recessed"
-                 AutomationProperties.Name="{DynamicResource Str_CaptureWindowAria}"
-                 ToolTip="{DynamicResource Str_CaptureGameWindowTip}"/>
-
-       <Border Grid.Column="2" CornerRadius="14" Background="#9007080B" BorderBrush="#26FFFFFF" BorderThickness="1"
-               Padding="11,6" VerticalAlignment="Center" MaxWidth="318">
-        <Grid VerticalAlignment="Center">
-         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-         </Grid.ColumnDefinitions>
-         <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
-          <Ellipse.Style>
-           <Style TargetType="Ellipse">
-            <Setter Property="Fill" Value="#7A7E8A"/>
-            <Style.Triggers>
-             <DataTrigger Binding="{Binding Tag, ElementName=ArmButton}" Value="Armed">
-              <Setter Property="Fill" Value="{StaticResource LiveSignalBrush}"/>
-             </DataTrigger>
-            </Style.Triggers>
-           </Style>
-          </Ellipse.Style>
-         </Ellipse>
-         <TextBlock x:Name="CaptureStatus" Grid.Column="1" Text="{DynamicResource Str_CaptureOff}" FontFamily="{StaticResource BodyFont}"
-                    FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"
-                    TextTrimming="CharacterEllipsis"/>
-        </Grid>
-       </Border>
-      </Grid>
-     </local:ChromeGlass>
-
-     <!-- Editorial Display Headline (#13 Text Reveal) -->
-     <StackPanel HorizontalAlignment="Center" Margin="0,24,0,20">
-      <TextBlock x:Name="KillBadge" FontFamily="{StaticResource BodyStrongFont}" FontSize="10.5" Foreground="#C4EBDB"
-                 HorizontalAlignment="Center" ToolTip="{Binding Text, ElementName=KillStatus}">
-       <TextBlock.Style>
-        <Style TargetType="TextBlock">
-         <Setter Property="Visibility" Value="Visible"/>
-         <Style.Triggers>
-          <Trigger Property="Text" Value="">
-           <Setter Property="Visibility" Value="Collapsed"/>
-          </Trigger>
-         </Style.Triggers>
-        </Style>
-       </TextBlock.Style>
-      </TextBlock>
-      <TextBlock x:Name="HomeHeroTitle" Text="{DynamicResource Str_HomeHeroTitle}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="40"
-                 Foreground="#FFFFFF" Effect="{StaticResource GlassTextShadow}" HorizontalAlignment="Center"/>
-     </StackPanel>
-
-     <!-- Separated 3-Button Glass Control Cluster (clear distinct clickable boundaries) -->
-     <StackPanel HorizontalAlignment="Center">
-      <Canvas x:Name="HomeMetaballCanvas" Width="268" Height="108">
-       <!-- Legacy named paths kept collapsed so distinct circular button bounds stay crisp across all glass presets -->
-       <Path x:Name="HomeMetaballShadow" Opacity="0" IsHitTestVisible="False"/>
-       <Path x:Name="HomeMetaballBody" Opacity="0" IsHitTestVisible="False"/>
-       <Path x:Name="HomeMetaballGloss" Opacity="0" IsHitTestVisible="False"/>
-
-       <!-- Left Glass Circle: Capture On/Off (preserves VerifySwitch ArmTrack + Led) -->
-       <Button x:Name="ArmButton" Canvas.Left="8" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource ArmSwitch}" Content="{DynamicResource Str_StartCapture}" Click="Arm_Click">
-        <Button.Resources>
-         <SolidColorBrush x:Key="SwitchOnBrush" Color="#F04444"/>
-        </Button.Resources>
-       </Button>
-
-       <!-- Center Primary Circle: Save Replay Hotkey Trigger -->
-       <Button x:Name="SaveReplayButton" Canvas.Left="92" Canvas.Top="12" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource KeycapActionButton}" Content="F8" IsEnabled="False"
-               Click="SaveReplay_Click" ToolTip="{DynamicResource Str_SaveReplayTip}"
-               AutomationProperties.Name="{DynamicResource Str_SaveReplayAria}"/>
-
-       <!-- Right Glass Circle: Quick Share Latest Clip -->
-       <Button x:Name="QuickUploadButton" Canvas.Left="196" Canvas.Top="22" ToolTipService.ShowOnDisabled="True"
-               Style="{StaticResource MetaballSideCircleButton}" IsEnabled="False" Click="LatestClip_Click"
-               ToolTip="{DynamicResource Str_TrimAndShareLatestTip}"
-               AutomationProperties.Name="{DynamicResource Str_ShareLatestClip}">
-        <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentUpload}" FontSize="20"/>
-       </Button>
-      </Canvas>
-
-      <!-- Aligned Micro Labels -->
-      <Grid x:Name="HomeMicroLabels" Width="268" Margin="0,4,0,0" IsHitTestVisible="False">
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="80"/>
-        <ColumnDefinition Width="108"/>
-        <ColumnDefinition Width="80"/>
-       </Grid.ColumnDefinitions>
-       <TextBlock Text="{DynamicResource Str_MicroCapture}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  HorizontalAlignment="Center">
-         <TextBlock.Style>
-          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
-           <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-          </Style>
-         </TextBlock.Style>
-        </TextBlock>
-       <TextBlock Grid.Column="1" Text="{DynamicResource Str_ReplaySpecLabel}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  HorizontalAlignment="Center">
-         <TextBlock.Style>
-          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
-           <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
-          </Style>
-         </TextBlock.Style>
-        </TextBlock>
-       <TextBlock Grid.Column="2" Text="{DynamicResource Str_MicroShare}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                  HorizontalAlignment="Center">
-         <TextBlock.Style>
-          <Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}">
-           <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-          </Style>
-         </TextBlock.Style>
-        </TextBlock>
-      </Grid>
-     </StackPanel>
-
-     <!-- Unified Glass Pill Duration Selector (dots + sans-serif stops integrated inside one 560px capsule) -->
-     <StackPanel HorizontalAlignment="Center" Margin="0,22,0,0">
-      <local:ChromeGlass x:Name="DurationPillHost" Variant="Elevated" Radius="28" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
-                         Width="560" Height="56" local:MotionCraft.EnableTilt="True" local:MotionCraft.LiquidPress="True">
-       <Grid>
-        <!-- Sliding Inner Frosted Fill + Vertical White Needle -->
-        <Border x:Name="DurationFillPill" HorizontalAlignment="Left" Width="260" Margin="2" CornerRadius="26"
-                BorderBrush="{StaticResource AccentRim}" BorderThickness="1" IsHitTestVisible="False">
-         <Border.Background>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.5">
-           <GradientStop Color="#1EFFFFFF" Offset="0"/>
-           <GradientStop Color="#3CE8F4FF" Offset="1"/>
-          </LinearGradientBrush>
-         </Border.Background>
-         <Border x:Name="DurationNeedle" Width="2" Height="18" CornerRadius="1" Background="{StaticResource AdaptiveTint}"
-                 HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" RenderTransformOrigin="0.5,0.5">
-          <Border.RenderTransform>
-           <ScaleTransform x:Name="DurationNeedleScale" ScaleX="1" ScaleY="1"/>
-          </Border.RenderTransform>
-         </Border>
-        </Border>
-
-        <Grid>
-         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-         </Grid.ColumnDefinitions>
-
-         <TextBlock Text="{DynamicResource Str_ClipLength}" FontFamily="{StaticResource BodyFont}" FontSize="12.5" Foreground="#D4D7DF"
-                    VerticalAlignment="Center" Margin="22,0,22,0" IsHitTestVisible="False"/>
-
-         <Grid Grid.Column="1" VerticalAlignment="Stretch">
-          <ListBox x:Name="ReplayLength" Background="Transparent" BorderThickness="0"
-                   Height="52" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="0"
-                   ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                   PreviewMouseWheel="ReplayLength_MouseWheel" SelectionChanged="ReplayLength_SelectionChanged"
-                   SizeChanged="ReplayLength_SizeChanged"
-                   AutomationProperties.Name="{DynamicResource Str_ClipLengthAria}">
-           <ListBox.Template>
-            <ControlTemplate TargetType="ListBox">
-             <ScrollViewer x:Name="DurationScroll" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-              <ItemsPresenter/>
-             </ScrollViewer>
-            </ControlTemplate>
-           </ListBox.Template>
-           <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}"/></ItemsPanelTemplate></ListBox.ItemsPanel>
-           <ListBox.ItemContainerStyle>
-            <Style TargetType="ListBoxItem">
-             <Setter Property="Cursor" Value="Hand"/>
-             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-             <Setter Property="ToolTip" Value="{Binding}"/>
-             <Setter Property="Template">
-              <Setter.Value>
-               <ControlTemplate TargetType="ListBoxItem">
-                <Border Background="Transparent" Height="52">
-                 <Ellipse x:Name="Dot" Width="4.5" Height="4.5" Fill="#62FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,13,0,0"/>
-                </Border>
-                <ControlTemplate.Triggers>
-                 <Trigger Property="IsMouseOver" Value="True">
-                  <Setter TargetName="Dot" Property="Fill" Value="#E6FFFFFF"/>
-                  <Setter TargetName="Dot" Property="Width" Value="6"/>
-                  <Setter TargetName="Dot" Property="Height" Value="6"/>
-                 </Trigger>
-                 <Trigger Property="IsSelected" Value="True">
-                  <Setter TargetName="Dot" Property="Fill" Value="#FFFFFF"/>
-                  <Setter TargetName="Dot" Property="Width" Value="5.5"/>
-                  <Setter TargetName="Dot" Property="Height" Value="5.5"/>
-                 </Trigger>
-                </ControlTemplate.Triggers>
-               </ControlTemplate>
-              </Setter.Value>
-             </Setter>
-            </Style>
-           </ListBox.ItemContainerStyle>
-          </ListBox>
-
-          <UniformGrid x:Name="HomeScaleLabels" Rows="1" VerticalAlignment="Bottom" Margin="0,0,0,11" IsHitTestVisible="False">
-           <TextBlock Text="15" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
-            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#8E94A2"/></Style></TextBlock.Style>
-           </TextBlock>
-           <TextBlock Text="30" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
-            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#8E94A2"/></Style></TextBlock.Style>
-           </TextBlock>
-           <TextBlock Text="60" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
-            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#C4C8D2"/></Style></TextBlock.Style>
-           </TextBlock>
-           <TextBlock Text="120" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
-            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#8E94A2"/></Style></TextBlock.Style>
-           </TextBlock>
-           <TextBlock Text="180" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
-            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#8E94A2"/></Style></TextBlock.Style>
-           </TextBlock>
-           <TextBlock Text="300" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
-            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#8E94A2"/></Style></TextBlock.Style>
-           </TextBlock>
-           <TextBlock Text="600" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
-            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#8E94A2"/></Style></TextBlock.Style>
-           </TextBlock>
-          </UniformGrid>
-         </Grid>
-
-         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,22,0" IsHitTestVisible="False">
-          <TextBlock x:Name="DurationReadout" Foreground="{StaticResource AdaptiveTint}" Text="{Binding SelectedItem, ElementName=ReplayLength}"
-                     FontFamily="{StaticResource BodyStrongFont}" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" FontSize="15.5"/>
-          <TextBlock Text=" " FontSize="11"/>
-          <TextBlock Text="{DynamicResource Str_DurationUnit}" FontFamily="{StaticResource BodyFont}" FontSize="10.5"
-                     Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-         </StackPanel>
-        </Grid>
-       </Grid>
-      </local:ChromeGlass>
-     </StackPanel>
-
-     <!-- Single-Line Technical Telemetry + Auto-Upload Capsule (clean sans-serif typography, no bar noise) -->
-     <local:ChromeGlass x:Name="QualityGlassHost" Variant="Recessed" Radius="18" BlurRadius="8" BackdropTarget="{Binding ElementName=BackdropStage}"
-                        HorizontalAlignment="Center" Width="560" Margin="0,12,0,0" local:MotionCraft.EnableTilt="True">
-      <Grid Margin="18,9">
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="Auto"/>
-       </Grid.ColumnDefinitions>
-
-       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock x:Name="QualitySpecReadout" Text="High · 1080p60" FontFamily="{StaticResource BodyFont}"
-                   FontSize="12.5" Typography.NumeralAlignment="Tabular" MaxWidth="220"
-                   Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Text=" · " FontFamily="{StaticResource BodyFont}" FontSize="12" Foreground="#6A6F7D" VerticalAlignment="Center"/>
-        <TextBlock x:Name="ClipSizeEstimate" FontFamily="{StaticResource BodyStrongFont}" FontWeight="SemiBold"
-                   FontSize="12.5" Typography.NumeralAlignment="Tabular"
-                   Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
-                   ToolTip="{DynamicResource Str_TargetSpec}"/>
-       </StackPanel>
-
-       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-        <Border Width="1" Height="16" Background="#20FFFFFF" Margin="14,0"/>
-        <CheckBox x:Name="AutoUpload" Content="{DynamicResource Str_AutoUpload}" Click="AutoUpload_Click"
-                  ToolTip="{DynamicResource Str_AutoUploadTip}" Margin="0" FontSize="12.5"/>
-       </StackPanel>
-      </Grid>
-     </local:ChromeGlass>
-
-     <!-- Secondary Live Actions Strip: Full Recording · Add Marker · Screenshot -->
-     <WrapPanel HorizontalAlignment="Center" Margin="0,12,0,0">
-      <Button x:Name="SessionRecordButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_FullSessionRec}"
-              local:MotionCraft.StageChrome="Pill"
-              Click="SessionRecord_Click" MinHeight="36" Padding="16,6" FontSize="12.5" Margin="0,0,10,4"
-              ToolTip="{DynamicResource Str_FullSessionRecTip}" AutomationProperties.Name="{DynamicResource Str_FullSessionRec}"/>
-      <Button x:Name="DropMarkerButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_DropMarker}"
-              local:MotionCraft.StageChrome="Pill"
-              Click="DropMarker_Click" IsEnabled="False" MinHeight="36" Padding="16,6" FontSize="12.5" Margin="0,0,10,4"
-              ToolTip="{DynamicResource Str_DropMarkerTip}" AutomationProperties.Name="{DynamicResource Str_DropMarker}"/>
-      <Button x:Name="InstantScreenshotButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_InstantScreenshot}"
-              local:MotionCraft.StageChrome="Pill"
-              Click="InstantScreenshot_Click" IsEnabled="False" MinHeight="36" Padding="16,6" FontSize="12.5" Margin="0,0,0,4"
-              ToolTip="{DynamicResource Str_InstantScreenshotTip}" AutomationProperties.Name="{DynamicResource Str_InstantScreenshot}"/>
-     </WrapPanel>
-    </StackPanel>
-   </Grid>
 
    <!-- SETTINGS PANEL: Floating Regular Glass Sidebar + Frosted Obsidian Content Sheet -->
    <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="28,0,28,0" MaxWidth="1040" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
@@ -874,6 +896,26 @@
 
            <CheckBox x:Name="AutoKnownGames" Content="{DynamicResource Str_AutoKnownGames}" Margin="0,8,0,2"/>
            <CheckBox x:Name="RecycleBinDelete" Content="{DynamicResource Str_RecycleBinDelete}" IsChecked="True"/>
+           <Separator Margin="0,10,0,8"/>
+           <DockPanel Margin="0,0,0,4">
+            <Button x:Name="ReplayOnboardingButton" DockPanel.Dock="Right" Style="{StaticResource GlassButton}"
+                    Content="{DynamicResource Str_ReplayOnboarding}" Click="ReplayOnboarding_Click"
+                    MinHeight="28" Padding="10,3" FontSize="11.5"/>
+            <TextBlock Text="{DynamicResource Str_IgnoredAppsLabel}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+           </DockPanel>
+           <TextBlock x:Name="IgnoredAppsEmptyText" Text="{DynamicResource Str_IgnoredAppsEmpty}" Style="{StaticResource Caption}" Opacity="0.7"/>
+           <ItemsControl x:Name="IgnoredAppsList">
+            <ItemsControl.ItemTemplate>
+             <DataTemplate>
+              <DockPanel Margin="0,4,0,0">
+               <Button DockPanel.Dock="Right" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_UnignoreApp}"
+                       Tag="{Binding}" Click="UnignoreApp_Click" MinHeight="24" Padding="10,2" FontSize="11"/>
+               <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                          Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+             </DataTemplate>
+            </ItemsControl.ItemTemplate>
+           </ItemsControl>
           </StackPanel>
           </Grid>
          </Border>
@@ -945,7 +987,10 @@
          <CheckBox x:Name="CopySavedClip" Click="CopySavedClip_Click" Margin="0,0,0,3">
           <TextBlock Text="{DynamicResource Str_CopySavedClip}" TextWrapping="Wrap"/>
          </CheckBox>
-         <TextBlock Text="{DynamicResource Str_CopySavedClipHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,22"/>
+         <TextBlock Text="{DynamicResource Str_CopySavedClipHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+         <CheckBox x:Name="AutoUpload" Content="{DynamicResource Str_AutoUpload}" Click="AutoUpload_Click"
+                   ToolTip="{DynamicResource Str_AutoUploadTip}" Margin="0,0,0,3"/>
+         <TextBlock Text="{DynamicResource Str_AutoUploadScopeHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,22"/>
 
          <TextBlock Text="{DynamicResource Str_SectionSharing}" Style="{StaticResource SectionLabel}" Margin="0,0,0,8"/>
          <Grid>
@@ -1369,8 +1414,8 @@
                 <Rectangle.Fill>
                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.35">
                   <GradientStop Color="#00FFFFFF" Offset="0"/>
-                  <GradientStop Color="#16DCEEFF" Offset="0.45"/>
-                  <GradientStop Color="#22FFFFFF" Offset="0.55"/>
+                  <GradientStop Color="#18FFE0B8" Offset="0.45"/>
+                  <GradientStop Color="#22FFF6EA" Offset="0.55"/>
                   <GradientStop Color="#00FFFFFF" Offset="1"/>
                  </LinearGradientBrush>
                 </Rectangle.Fill>
@@ -1585,8 +1630,8 @@
      <GradientStop Color="#EAFFFFFF" Offset="0"/>
      <GradientStop Color="#26FFFFFF" Offset="0.22"/>
      <GradientStop Color="#0CFFFFFF" Offset="0.50"/>
-     <GradientStop Color="#26E6F4FF" Offset="0.78"/>
-     <GradientStop Color="#C2FFFFFF" Offset="1"/>
+     <GradientStop Color="#26FFE8C8" Offset="0.78"/>
+     <GradientStop Color="#C2FFF6EA" Offset="1"/>
     </LinearGradientBrush>
    </Border.BorderBrush>
    <Grid>
@@ -1594,7 +1639,7 @@
      <Border.BorderBrush>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
        <GradientStop Color="#00FFFFFF" Offset="0"/>
-       <GradientStop Color="#98FFFFFF" Offset="0.5"/>
+       <GradientStop Color="#98FFF5E8" Offset="0.5"/>
        <GradientStop Color="#00FFFFFF" Offset="1"/>
       </LinearGradientBrush>
      </Border.BorderBrush>
@@ -1602,9 +1647,9 @@
     <Border x:Name="WindowGlassBottomLip" CornerRadius="17" Margin="0.5" BorderThickness="0,0,0,1" IsHitTestVisible="False">
      <Border.BorderBrush>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-       <GradientStop Color="#00C8E8FF" Offset="0"/>
-       <GradientStop Color="#62E0F2FF" Offset="0.5"/>
-       <GradientStop Color="#00C8E8FF" Offset="1"/>
+       <GradientStop Color="#00FFD6A0" Offset="0"/>
+       <GradientStop Color="#5EFFD9A8" Offset="0.5"/>
+       <GradientStop Color="#00FFD6A0" Offset="1"/>
       </LinearGradientBrush>
      </Border.BorderBrush>
     </Border>

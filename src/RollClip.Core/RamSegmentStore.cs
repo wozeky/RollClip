@@ -397,6 +397,25 @@ public sealed class RamSegmentStore : IDisposable
     }
 
     /// <summary>
+    /// Increases the RAM ceiling up to the caller-validated safe limit without restarting capture.
+    /// </summary>
+    public bool TryGrowBudget(long newBudgetBytes)
+    {
+        if (newBudgetBytes <= 0)
+            return false;
+        lock (_lock)
+        {
+            if (_disposed)
+                return false;
+            var minimum = _pool.BlockSize * 4L;
+            var target = Math.Max(minimum, newBudgetBytes);
+            if (target > _budgetBytes)
+                _budgetBytes = target;
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Sets a ceiling large enough to stage a single incoming segment before flushing it to disk
     /// during disk fallback, without retaining completed segments in RAM.
     /// </summary>

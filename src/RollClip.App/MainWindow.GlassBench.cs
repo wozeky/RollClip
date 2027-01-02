@@ -181,7 +181,7 @@ public partial class MainWindow
                 var appleSession = AppleLiquidGlassSession.TryGet(BackdropStage, out var s) ? s : null;
                 appleSession?.ResetTelemetry();
                 var startNavCount = _appleNavController?.RenderCount ?? 0;
-                var startMergeCount = (_homeMergeHost?.RenderCount ?? 0) + (_gooeyMergeHost?.RenderCount ?? 0);
+                var startMergeCount = _gooeyMergeHost?.RenderCount ?? 0;
 
                 using var proc = Process.GetCurrentProcess();
                 var cpuStart = proc.TotalProcessorTime;
@@ -214,7 +214,7 @@ public partial class MainWindow
                     SurfaceRedraws: redraws,
                     AvgSurfaceRedrawMs: Math.Round(avgRedraw, 2),
                     NavLensRedraws: (_appleNavController?.RenderCount ?? 0) - startNavCount,
-                    MergeRedraws: ((_homeMergeHost?.RenderCount ?? 0) + (_gooeyMergeHost?.RenderCount ?? 0)) - startMergeCount,
+                    MergeRedraws: (_gooeyMergeHost?.RenderCount ?? 0) - startMergeCount,
                     ActiveSpringsAtEnd: MotionCraft.Springs.ActiveCount,
                     Trims: appleSession?.TrimCount ?? 0);
             }
@@ -231,9 +231,9 @@ public partial class MainWindow
             {
                 ShowPanel("home");
                 await Task.Delay(120);
-                _homeMergeHost?.PulseButtonForDemo(0, true);
+                SelectReplayDuration(60, commit: false);
                 await Task.Delay(180);
-                _homeMergeHost?.PulseButtonForDemo(0, false);
+                SelectReplayDuration(30, commit: false);
                 await Task.Delay(160);
                 ShowPanel("library");
                 await Task.Delay(220);
@@ -379,16 +379,16 @@ public partial class MainWindow
                     var sliderDragDiff = ComparePixels(sliderRestPx, CopyBgra(sliderDragBmp)).MeanDiff;
                     MotionCraft.SetDemoSliderDrag(SystemGain, false);
 
-                    // Capture Metaball Merge (Home 3-button pulled)
+                    // Capture Home Duration Lens transition
                     ShowPanel("home");
                     await Task.Delay(180);
                     var mergeRestPx = CopyBgra(CaptureRoot());
-                    _homeMergeHost?.PulseButtonForDemo(0, true);
+                    SelectReplayDuration(120, commit: false);
                     await Task.Delay(180);
                     var mergePulledBmp = CaptureRoot();
                     SavePng(mergePulledBmp, Path.Combine(outDir, "09-apple-metaball-merge.png"));
                     var mergeDiff = ComparePixels(mergeRestPx, CopyBgra(mergePulledBmp)).MeanDiff;
-                    _homeMergeHost?.PulseButtonForDemo(0, false);
+                    SelectReplayDuration(30, commit: false);
 
                     // Gaming / Armed Pause Phase — must trigger 0 redraws and trim Skia buffers!
                     phases.Add(await RunPhaseAsync("AppleLiquidGlass_ArmedPaused", "armed_idle_2s", async () =>

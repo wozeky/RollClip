@@ -200,7 +200,6 @@ public partial class MainWindow
         if (!_armed || _sessionRecording || _capture is not { } capture || _screenshotBusy || _captureBusy)
             return;
         _screenshotBusy = true;
-        InstantScreenshotButton.IsEnabled = false;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
@@ -213,7 +212,7 @@ public partial class MainWindow
             var message = copied
                 ? T("Ekran görüntüsü kaydedildi ve panoya kopyalandı.", "Screenshot saved and copied to clipboard.")
                 : T("Ekran görüntüsü Screenshots klasörüne kaydedildi.", "Screenshot saved to Screenshots folder.");
-            ShowSuccessFeedback(message, InstantScreenshotButton);
+            ShowSuccessFeedback(message);
             FlashHud(T("PNG KAYDEDİLDİ", "PNG SAVED"));
             if (_settings.SaveSound)
                 UiSounds.PlayClipSaved();
@@ -226,7 +225,6 @@ public partial class MainWindow
         finally
         {
             _screenshotBusy = false;
-            InstantScreenshotButton.IsEnabled = _armed && !_sessionRecording && !_captureBusy;
         }
     }
 
@@ -296,9 +294,8 @@ public partial class MainWindow
             if (_armed || _sessionRecording || _captureBusy || _recovering || _busy)
                 return 0;
             _busy = _recovering = ownBusy = true;
-            ArmButton.IsEnabled = false;
-            SessionRecordButton.IsEnabled = false;
             RecoverClipsButton.IsEnabled = false;
+            UpdateHomeCoreVisuals();
         }
 
         var recovered = 0;
@@ -370,32 +367,46 @@ public partial class MainWindow
             if (ownBusy)
             {
                 _busy = _recovering = false;
-                ArmButton.IsEnabled = !_settings.EditorOnly && !_captureBusy && !_sessionRecording;
-                SessionRecordButton.IsEnabled = !_settings.EditorOnly && !_captureBusy && !_armed;
                 RecoverClipsButton.IsEnabled = true;
+                UpdateHomeCoreVisuals();
             }
         }
     }
 
+    private bool _hadReplayBeforeFullRecord;
+
     private async Task ToggleSessionRecordAsync()
     {
-        if (_settings.EditorOnly || _captureBusy || _recovering || _store is null)
+        if (_settings.EditorOnly || _captureBusy || _recovering || _isFinalizing || _store is null)
             return;
 
         if (_sessionRecording && _capture is { } activeSession)
         {
+            // Single idempotent finalize path guarded by _isFinalizing
+            _isFinalizing = true;
             SetCaptureBusy(true);
-            var pendingPath = _sessionPendingPath;
             var pendingId = _sessionPendingId;
             var pendingName = _sessionPendingName;
             var startedAt = activeSession.SessionStartedAtTimestamp;
             var separateMic = activeSession.SeparateMicrophone;
             var gameLabel = _activeGameLabel;
+            var savedHandle = _activeCaptureWindow;
+            var savedPid = _activeCapturePid;
+            var savedProfile = _activeProfile;
+            var hadReplay = _hadReplayBeforeFullRecord;
+            _hadReplayBeforeFullRecord = false;
+            var seq = _recentClipState.AllocateSequence();
+            var remuxVerified = false;
+            var gen = _captureGuard.Next();
+
             PersistActiveSessionMetadata(activeSession);
             _capture = null;
             SetSessionRecordingState(false);
             SessionProgress.Value = 0;
             SessionProgress.Visibility = Visibility.Visible;
+            CoreFinalizeProgress.Value = 0;
+            CoreFinalizeProgress.Visibility = Visibility.Visible;
+            UpdateHomeCoreVisuals();
             try
             {
                 StatusMessage.Text = T("Tam kayıt durduruluyor…", "Stopping full recording…");
@@ -404,6 +415,7 @@ public partial class MainWindow
                     var overall = Math.Clamp(update.OverallFraction, 0, 1);
                     var pct = overall * 100;
                     SessionProgress.Value = pct;
+                    CoreFinalizeProgress.Value = pct;
                     StatusMessage.Text = update.Stage switch
                     {
                         SessionFinalizeStage.StoppingEncoder => T("Kayıt akışı kapatılıyor…", "Flushing recording stream…"),
@@ -414,6 +426,7 @@ public partial class MainWindow
                     };
                 });
                 var result = await activeSession.StopSessionAsync(_shutdown.Token, progress);
+                remuxVerified = true;
                 var markers = _liveMarkers.ExtractForSession(startedAt, result.Duration.TotalSeconds);
                 _liveMarkers.Clear();
                 var saved = await AddClipAsync(
@@ -426,10 +439,11 @@ public partial class MainWindow
                     bookmarks: markers.Length > 0 ? markers : null,
                     selectInLibrary: true);
                 _diagnostics.CaptureStopped();
+                if (_captureGuard.IsCurrent(gen))
+                    RecordVerifiedRecentClip(saved, seq);
                 ShowSuccessFeedback(
                     T($"Tam kayıt arşive eklendi ({(saved.Duration is { } d ? FormatSessionClock(d) : "—")}).",
-                      $"Full recording saved to library ({(saved.Duration is { } d2 ? FormatSessionClock(d2) : "—")})."),
-                    SessionRecordButton);
+                      $"Full recording saved to library ({(saved.Duration is { } d2 ? FormatSessionClock(d2) : "—")})."));
                 if (_settings.SaveSound)
                     UiSounds.PlayClipSaved();
             }
@@ -453,33 +467,47 @@ public partial class MainWindow
             }
             finally
             {
+                _isFinalizing = false;
                 SessionProgress.Visibility = Visibility.Collapsed;
                 SessionProgress.Value = 0;
+                CoreFinalizeProgress.Visibility = Visibility.Collapsed;
+                CoreFinalizeProgress.Value = 0;
                 _sessionPendingPath = null;
                 _sessionPendingName = null;
                 _sessionPendingId = Guid.Empty;
                 SetCaptureBusy(false);
             }
+
+            // Return to prior permitted mode ONLY after remux + verification succeeded
+            var targetStillValid = savedHandle != 0 && savedPid != 0 &&
+                                   WindowsCapture.WindowExists(savedHandle) &&
+                                   WindowsCapture.ProcessId(savedHandle) == savedPid;
+            var postPlan = ReplayTransitionPolicy.PlanAfterFullRecordingStop(
+                remuxVerified, hadReplay, _pausedByUser, targetStillValid, _settings.EditorOnly);
+            if (postPlan == ReplayTransitionPolicy.PostStopPlan.RestoreReplayIfValid && !_shutdown.IsCancellationRequested)
+            {
+                _selectedTarget = new WindowsCapture.CaptureWindow(savedHandle, gameLabel ?? "", WindowsCapture.ProcessName(savedHandle), savedPid);
+                await ToggleCaptureAsync(automatic: true, resumeProfile: savedProfile);
+            }
+            UpdateHomeCoreVisuals();
             return;
         }
 
-        if (_armed)
+        // Start full recording (seamless switch from active replay if needed)
+        var targetHandle = _armed ? _activeCaptureWindow : _selectedTarget?.Handle ?? 0;
+        var targetTitle = _armed ? (_activeGameLabel ?? _selectedTarget?.Title ?? "") : (_selectedTarget?.Title ?? "");
+        var startPlan = ReplayTransitionPolicy.PlanFullRecordingStart(
+            _settings.EditorOnly, _recovering, _isFinalizing, _captureBusy, _sessionRecording, _armed,
+            hasValidTarget: targetHandle != 0 && WindowsCapture.WindowExists(targetHandle));
+
+        if (startPlan == ReplayTransitionPolicy.FullRecordStartPlan.Blocked)
         {
-            ShowErrorFeedback(T("Tam kayıt başlatmak için önce anlık tekrar kaydını durdurun.", "Stop instant replay capture before starting a full recording."), SessionRecordButton);
+            if (targetHandle == 0)
+                ShowErrorFeedback(T("Önce merkez menüden bir oyun penceresi seçin.", "Select a game window from the status menu first."));
             return;
         }
 
-        if (CaptureTarget.SelectedItem is not WindowsCapture.CaptureWindow target)
-        {
-            ShowErrorFeedback(T("Oyun yakalama bölümünden bir pencere seçin.", "Select a game window to capture first."), CaptureTarget);
-            CaptureTarget.Focus();
-            return;
-        }
-
-        if (!SaveSettings())
-            return;
-
-        var profile = ProfileFor(target.Handle);
+        var profile = (_armed ? _activeProfile : null) ?? ProfileFor(targetHandle);
         var dxgiOutput = profile.DxgiOutputIndex;
         if (profile.Method == CaptureMethod.Dxgi && MessageBox.Show(this,
             EnglishUi.Choose(_settings.English,
@@ -488,33 +516,50 @@ public partial class MainWindow
             "RollClip · DXGI", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
+        var wasArmed = startPlan == ReplayTransitionPolicy.FullRecordStartPlan.SwitchFromReplayAfterFlush;
+        var previousProfile = _activeProfile;
+        var previousPid = _activeCapturePid;
+        var genStart = _captureGuard.Next();
         SetCaptureBusy(true);
+
+        // Suspend replay cleanly before starting full recording so there is never a double encoder.
+        if (wasArmed && _capture is { } oldReplay)
+        {
+            _capture = null;
+            SetReplayArmed(false);
+            try { await oldReplay.DisposeAsync(); }
+            catch (Exception cleanupError) when (IsReplayError(cleanupError)) { }
+        }
+
         var capture = new WindowsCapture();
         try
         {
             var id = Guid.NewGuid();
             var name = T("Tam kayıt ", "Full recording ") + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
             var destination = Path.Combine(_clipsPath, $"{name}-{id:N}.mp4");
-            var gameLabel = ResolveFriendlyGameLabel(profile.Label, target.Handle);
+            var gameLabel = ResolveFriendlyGameLabel(profile.Label, targetHandle) ?? targetTitle;
             var metadata = new SessionMetadata(id, name, gameLabel, SeparateMicrophone: false, DateTimeOffset.UtcNow);
             StatusMessage.Text = T("Tam kayıt başlatılıyor…", "Starting full recording…");
-            var targetPid = WindowsCapture.ProcessId(target.Handle);
-            await capture.StartSessionAsync(target.Handle, destination,
+            var targetPid = WindowsCapture.ProcessId(targetHandle);
+            await capture.StartSessionAsync(targetHandle, destination,
                 profile.DesktopAudio, profile.Microphone, _shutdown.Token, profile.Quality, profile.GameOnlyAudio,
-                profile.Method, profile.Audio, profile.Custom, _settings.English, dxgiOutput, metadata);
-            if (targetPid == 0 || targetPid != WindowsCapture.ProcessId(target.Handle))
+                profile.Method, profile.Audio, profile.Custom, _settings.English, dxgiOutput, metadata, microphoneMuted: _micMuted);
+            if (!_captureGuard.IsCurrent(genStart) || targetPid == 0 || targetPid != WindowsCapture.ProcessId(targetHandle))
             {
                 await capture.DisposeAsync();
                 throw new CaptureException(T("Seçilen oyun penceresi kapandı.", "The selected game window closed."));
             }
+            _hadReplayBeforeFullRecord = wasArmed;
             _activeCapturePid = targetPid;
             _activeProfile = profile;
-            _activeCaptureWindow = target.Handle;
+            _activeCaptureWindow = targetHandle;
             _activeGameLabel = gameLabel;
             _capture = capture;
             _sessionPendingPath = destination;
             _sessionPendingId = id;
             _sessionPendingName = name;
+            _sourceLost = false;
+            _captureHasError = false;
             _liveMarkers.Clear();
             _diagnostics.CaptureStarted(capture.Source, capture.Encoder, capture.FallbackDetails, capture.VideoFormat, "Session MP4");
             SetSessionRecordingState(true);
@@ -529,8 +574,21 @@ public partial class MainWindow
                 try { await capture.DisposeAsync(); }
                 catch (Exception cleanupError) when (IsReplayError(cleanupError)) { }
             _diagnostics.CaptureFailed(error, capture.FallbackDetails);
+            _captureHasError = true;
+            _lastCaptureErrorText = ReplayErrorMessage(error);
             if (!_shutdown.IsCancellationRequested)
-                ShowReplayStatus(ReplayErrorMessage(error), Forms.ToolTipIcon.Warning);
+                ShowReplayStatus(_lastCaptureErrorText, Forms.ToolTipIcon.Warning);
+
+            SetCaptureBusy(false);
+            // Roll back safely to replay if source & permissions are still valid
+            if (wasArmed && !_shutdown.IsCancellationRequested &&
+                targetHandle != 0 && previousPid != 0 && WindowsCapture.ProcessId(targetHandle) == previousPid && !_settings.EditorOnly)
+            {
+                _selectedTarget = new WindowsCapture.CaptureWindow(targetHandle, targetTitle, WindowsCapture.ProcessName(targetHandle), previousPid);
+                await ToggleCaptureAsync(automatic: true, resumeProfile: previousProfile);
+            }
+            UpdateHomeCoreVisuals();
+            return;
         }
         finally
         {
@@ -542,11 +600,6 @@ public partial class MainWindow
     {
         Volatile.Write(ref _sessionRecording, recording);
         MotionCraft.CaptureActive = recording || _armed;
-        ReplayLength.IsEnabled = !recording && !_armed;
-        ArmButton.IsEnabled = !recording && !_captureBusy && !_settings.EditorOnly;
-        DropMarkerButton.IsEnabled = (recording || _armed) && !_captureBusy;
-        InstantScreenshotButton.IsEnabled = _armed && !recording && !_captureBusy && !_screenshotBusy;
-        UpdateSessionRecordButtonLabel();
         RegisterAuxHotkeys(recording || _armed);
         SyncLiveServices(recording || _armed);
         if (recording)
@@ -555,21 +608,15 @@ public partial class MainWindow
             _bufferTimer.Stop();
         RefreshCaptureStatus();
         UpdateInterfaceMotion();
+        UpdateHomeCoreVisuals();
     }
 
     private void UpdateSessionRecordButtonLabel()
     {
-        if (SessionRecordButton is null)
-            return;
-        if (_sessionRecording)
+        if (CoreRecordingClock is not null && _sessionRecording)
         {
             var elapsed = _capture?.SessionElapsed ?? TimeSpan.Zero;
-            var clock = FormatSessionClock(elapsed);
-            SessionRecordButton.Content = T($"■ Durdur · {clock}", $"■ Stop · {clock}");
-        }
-        else
-        {
-            SessionRecordButton.Content = T("Tam kayıt", "Full recording");
+            CoreRecordingClock.Text = elapsed.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
         }
     }
 

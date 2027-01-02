@@ -49,6 +49,27 @@ public partial class ClipEditor : Window
     private readonly List<TimeSegment> _cuts = [];
     private WaveformData? _waveform;
     private CancellationTokenSource? _waveformCts;
+    private readonly TaskCompletionSource<bool> _mediaOpenedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal async Task WaitForPreviewFrameAsync(TimeSpan seekTo, TimeSpan timeout)
+    {
+        try { await _mediaOpenedTcs.Task.WaitAsync(timeout); }
+        catch (TimeoutException) { return; }
+        if (!_mediaReady || _duration <= 0)
+            return;
+        var target = TimeSpan.FromSeconds(Math.Clamp(seekTo.TotalSeconds, 0, Math.Max(0, _duration - 0.05)));
+        _updating = true;
+        Timeline.Value = target.TotalSeconds;
+        PositionText.Text = FormatPosition(target.TotalSeconds);
+        _updating = false;
+        Preview.Position = target;
+        Preview.Play();
+        await Task.Delay(180);
+        Preview.Pause();
+        Preview.Position = target;
+        await Task.Delay(140);
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+    }
 
     internal ClipEditor(Clip clip, string folder, string dataRoot, bool english, Action<double[]> storeBookmarks, string? feedName = null)
     {
@@ -156,20 +177,21 @@ public partial class ClipEditor : Window
         {
             if (ChromeGlass.ActiveStyleProfile == GlassStyleProfile.AppleLiquidGlass && !ChromeGlass.ReduceTransparency)
             {
-                // Supply a subtle changing tone underneath the opaque edit bar.
-                // Only the material reads this layer. Never sample preview frames.
+                // Supply a subtle warm obsidian-coffee tone underneath the edit bar.
+                // Boundary: WPF MediaElement video frames are never captured into ChromeGlass
+                // (avoids CPU readback and duplicate decoders). Only this static layer is sampled.
                 if (!SystemParameters.HighContrast)
                 {
                     var ribbon = new LinearGradientBrush
                     {
                         StartPoint = new Point(0, 0.9), EndPoint = new Point(1, 0.64)
                     };
-                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(7, 9, 14), 0));
-                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(54, 76, 103), 0.17));
-                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(11, 13, 19), 0.29));
-                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(16, 18, 26), 0.64));
-                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(50, 53, 83), 0.76));
-                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(5, 5, 7), 1));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(10, 8, 7), 0));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(68, 46, 28), 0.17));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(16, 12, 10), 0.29));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(22, 17, 14), 0.64));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(58, 39, 24), 0.76));
+                    ribbon.GradientStops.Add(new GradientStop(Color.FromRgb(7, 6, 5), 1));
                     ribbon.Freeze();
                     EditorBackdrop.Background = ribbon;
                     // Never capture the media surface as a glass backdrop.
@@ -310,6 +332,7 @@ public partial class ClipEditor : Window
             DrawBookmarkRail();
         }
         PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = true;
+        _mediaOpenedTcs.TrySetResult(true);
         _ = LoadWaveformAsync();
         var step = await Task.Run(() => Mp4FrameTiming.Read(_clip.FilePath));
         if (!_mediaReady)
@@ -448,6 +471,7 @@ public partial class ClipEditor : Window
     private void Preview_Failed(object sender, ExceptionRoutedEventArgs args)
     {
         _mediaReady = false;
+        _mediaOpenedTcs.TrySetResult(false);
         FrameButton.IsEnabled = PlayButton.IsEnabled = PreviewRangeButton.IsEnabled = false;
         Feedback.Text = EnglishUi.Choose(_english, "Windows bu videonun önizlemesini açamadı. Saniyeleri girerek dışa aktarmayı deneyebilirsiniz.", "Windows could not preview this video. Enter the time range to try exporting.");
     }

@@ -34,26 +34,26 @@ jobs:
           $outRoot = (Resolve-Path tools/RollClip.LiquidGlass/out).Path
           $fixtures = Join-Path $outRoot 'rollclip-replay'
           New-Item -ItemType Directory -Force -Path $fixtures | Out-Null
-          ffmpeg -v error -y -f lavfi -i "color=c=0x091326:s=1280x720:r=30:d=3" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -vf "drawgrid=w=64:h=64:t=1:c=0x2B5B8A@0.35,drawbox=x=0:y=420:w=1280:h=300:color=0x162E54@0.48:t=fill,drawbox=x=120:y=140:w=540:h=260:color=0x2E73B8@0.28:t=fill,drawbox=x=700:y=220:w=420:h=240:color=0x50A8E8@0.20:t=fill,drawbox=x=240:y=180:w=300:h=180:color=0x90D4FF@0.12:t=fill" -shortest -c:v h264_mf -b:v 4M -pix_fmt yuv420p -c:a aac -movflags +faststart (Join-Path $fixtures 'replay-0.mp4')
-          ffmpeg -v error -y -f lavfi -i "color=c=0x0F0D24:s=1280x720:r=30:d=3" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -vf "drawgrid=w=64:h=64:t=1:c=0x4E4296@0.35,drawbox=x=0:y=420:w=1280:h=300:color=0x241A4E@0.50:t=fill,drawbox=x=580:y=120:w=540:h=260:color=0x7850C8@0.26:t=fill,drawbox=x=140:y=240:w=400:h=240:color=0x3898E0@0.22:t=fill,drawbox=x=690:y=170:w=320:h=160:color=0xC8A8FF@0.14:t=fill" -shortest -c:v h264_mf -b:v 4M -pix_fmt yuv420p -c:a aac -movflags +faststart (Join-Path $fixtures 'replay-1.mp4')
+          ffmpeg -v error -y -f lavfi -i "color=c=0x16100B:s=1280x720:r=30:d=3" -f lavfi -i "color=c=0xFFD6A0:s=96x96:r=30:d=3" -f lavfi -i "testsrc2=size=240x64:rate=30:duration=3" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -filter_complex "[0:v]drawgrid=w=80:h=80:t=1:c=0x8A5A32@0.32,drawbox=x=0:y=430:w=1280:h=290:color=0x2B1D12@0.72:t=fill,drawbox=x=120:y=150:w=520:h=240:color=0xB8733B@0.38:t=fill,drawbox=x=700:y=200:w=440:h=200:color=0xE0A264@0.28:t=fill[bg];[bg][1:v]overlay=x='mod(t*320,1120)+40':y=510[mv];[mv][2:v]overlay=x=980:y=620,format=yuv420p[out]" -map "[out]" -map 3:a -shortest -c:v h264_mf -b:v 4M -pix_fmt yuv420p -c:a aac -movflags +faststart (Join-Path $fixtures 'replay-0.mp4')
+          ffmpeg -v error -y -f lavfi -i "color=c=0x120F0D:s=1280x720:r=30:d=3" -f lavfi -i "color=c=0xFFE4C0:s=88x88:r=30:d=3" -f lavfi -i "testsrc2=size=240x64:rate=30:duration=3" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -filter_complex "[0:v]drawgrid=w=80:h=80:t=1:c=0x6B4B35@0.30,drawbox=x=0:y=420:w=1280:h=300:color=0x241913@0.70:t=fill,drawbox=x=580:y=120:w=540:h=260:color=0xC98A52@0.34:t=fill,drawbox=x=140:y=230:w=400:h=220:color=0x8D6344@0.32:t=fill[bg];[bg][1:v]overlay=x='1100-mod(t*300,980)':y=500[mv];[mv][2:v]overlay=x=980:y=620,format=yuv420p[out]" -map "[out]" -map 3:a -shortest -c:v h264_mf -b:v 4M -pix_fmt yuv420p -c:a aac -movflags +faststart (Join-Path $fixtures 'replay-1.mp4')
           $env:ROLLCLIP_HOME_LAB='1'
           foreach ($mode in 'opaque','layered') {
             $env:ROLLCLIP_OPAQUE = if ($mode -eq 'opaque') {'1'} else {'0'}
             $dir = Join-Path $outRoot $mode
             $p = Start-Process "$env:RUNNER_TEMP/home-app/RollClip.exe" -ArgumentList "--glass-bench", "`"$dir`"" -PassThru
-            if (!$p.WaitForExit(240000)) { $p.Kill(); throw 'Glass bench timeout' }
+            if (!$p.WaitForExit(300000)) { $p.Kill(); throw 'Glass bench timeout' }
             if (Test-Path "$dir/home.txt") { Get-Content "$dir/home.txt" }
             if (Test-Path "$dir/glass-benchmark-error.txt") { Get-Content "$dir/glass-benchmark-error.txt"; throw 'Glass bench failed' }
             if ($p.ExitCode -ne 0) { throw "Glass bench failed $($p.ExitCode)" }
           }
           $layered = Join-Path $outRoot 'layered'
-          $expected = [ordered]@{ home = 210; library = 120; settings = 120 }
+          $expected = [ordered]@{ home = 480; library = 120; settings = 120 }
           $listFile = Join-Path $layered 'list.txt'
           Remove-Item -LiteralPath $listFile -ErrorAction SilentlyContinue
           foreach ($entry in $expected.GetEnumerator()) {
             $raw = Join-Path $layered "$($entry.Key).bgra"
             $mp4 = Join-Path $layered "$($entry.Key).mp4"
-            ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1000x750 -framerate 60 -i $raw -c:v h264_mf -b:v 14M -pix_fmt yuv420p -movflags +faststart $mp4
+            ffmpeg -v error -y -f rawvideo -pixel_format bgra -video_size 1000x750 -framerate 30 -i $raw -c:v h264_mf -b:v 10M -pix_fmt yuv420p -movflags +faststart $mp4
             $progress = ffmpeg -v error -xerror -progress pipe:1 -i $mp4 -f null -
             $count = ($progress | Where-Object { $_ -match '^frame=' } | Select-Object -Last 1) -replace '^frame=', ''
             if ($count -ne "$($entry.Value)") { throw "Unexpected frame count for $($entry.Key): $count (expected $($entry.Value))" }
@@ -63,7 +63,7 @@ jobs:
           ffmpeg -v error -y -f concat -safe 0 -i $listFile -c copy -movflags +faststart (Join-Path $layered 'showcase.mp4')
           $showProg = ffmpeg -v error -xerror -progress pipe:1 -i (Join-Path $layered 'showcase.mp4') -f null -
           $showCount = ($showProg | Where-Object { $_ -match '^frame=' } | Select-Object -Last 1) -replace '^frame=', ''
-          if ($showCount -ne '450') { throw "Unexpected showcase frame count: $showCount" }
+          if ($showCount -ne '720') { throw "Unexpected showcase frame count: $showCount" }
           Remove-Item -LiteralPath $listFile
           Remove-Item -LiteralPath $fixtures -Recurse -Force
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

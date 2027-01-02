@@ -16,7 +16,6 @@ public partial class MainWindow
     private bool _editing;
     private string? _pendingImportFolder;
     private DateTimeOffset? _pendingImportSince;
-    private DateTimeOffset _nextAutoCapture;
     private readonly Dictionary<string, DateTimeOffset> _watchRetryAfter = new(StringComparer.OrdinalIgnoreCase);
 
     private void UpdateImportFolderLabel()
@@ -186,54 +185,91 @@ public partial class MainWindow
                 _displayedExpiredCount = expiredCount;
                 RefreshLibrary();
             }
-            if (_capture is not null && !_captureBusy && WindowsCapture.ProcessId(_activeCaptureWindow) != _activeCapturePid)
+            if (_capture is not null && !_captureBusy)
             {
-                if (_sessionRecording)
-                    await ToggleSessionRecordAsync();
-                else
+                var curPid = WindowsCapture.ProcessId(_activeCaptureWindow);
+                var curProc = WindowsCapture.ProcessName(_activeCaptureWindow);
+                if (!CaptureCandidateEvaluator.IsActiveSourceStillValid(
+                        _activeCaptureWindow, _activeCapturePid, _activeGameLabel, curPid, curProc) &&
+                    curPid != _activeCapturePid)
                 {
-                    await ToggleCaptureAsync(automatic: true);
-                    ShowReplayStatus(T("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
-                            "Game window closed. Waiting for it to reopen if auto-capture is enabled."),
-                        System.Windows.Forms.ToolTipIcon.Info);
-                }
-            }
-            else if (_capture is { } session && !_captureBusy && !_sessionRecording)
-            {
-                if (session.BufferedDuration is not null || WindowsCapture.ForegroundWindow != _activeCaptureWindow)
-                    _lastFreshFrame = Stopwatch.GetTimestamp();
-                else if (Stopwatch.GetElapsedTime(_lastFreshFrame) >= TimeSpan.FromSeconds(12) &&
-                         _activeProfile is { Method: not CaptureMethod.Dxgi } resumeProfile)
-                {
-                    var handle = _activeCaptureWindow;
-                    var pid = _activeCapturePid;
-                    await ToggleCaptureAsync(automatic: true);
-                    if (!_shutdown.IsCancellationRequested && WindowsCapture.ProcessId(handle) == pid &&
-                        WindowsCapture.ForegroundWindow == handle)
+                    if (_sessionRecording)
+                        await ToggleSessionRecordAsync();
+                    else
                     {
-                        var windows = WindowsCapture.Windows(_windowSource?.Handle ?? 0);
-                        if (windows.FirstOrDefault(item => item.Handle == handle) is { } original)
+                        _sourceLost = true;
+                        await ToggleCaptureAsync(automatic: true);
+                        ShowReplayStatus(T("Oyun penceresi kapandı. Otomatik kayıt seçiliyse yeniden açılmasını bekliyor.",
+                                "Game window closed. Waiting for it to reopen if auto-capture is enabled."),
+                            System.Windows.Forms.ToolTipIcon.Info);
+                    }
+                }
+                else if (!_sessionRecording && _capture is { } session)
+                {
+                    if (session.BufferedDuration is not null || WindowsCapture.ForegroundWindow != _activeCaptureWindow)
+                        _lastFreshFrame = Stopwatch.GetTimestamp();
+                    else if (Stopwatch.GetElapsedTime(_lastFreshFrame) >= TimeSpan.FromSeconds(12) &&
+                             _activeProfile is { Method: not CaptureMethod.Dxgi } resumeProfile)
+                    {
+                        var handle = _activeCaptureWindow;
+                        var pid = _activeCapturePid;
+                        await ToggleCaptureAsync(automatic: true);
+                        if (!_shutdown.IsCancellationRequested && WindowsCapture.ProcessId(handle) == pid &&
+                            WindowsCapture.ForegroundWindow == handle)
                         {
-                            CaptureTarget.ItemsSource = windows;
-                            CaptureTarget.SelectedItem = original;
+                            _selectedTarget = new WindowsCapture.CaptureWindow(handle, _activeGameLabel ?? "",
+                                WindowsCapture.ProcessName(handle), pid);
                             await ToggleCaptureAsync(automatic: true, resumeProfile: resumeProfile);
                         }
                     }
                 }
             }
-            if (HasAutomaticGame && !_autoGamePaused && !_captureBusy && _capture is null &&
-                !_recovering && DateTimeOffset.UtcNow >= _nextAutoCapture)
+            if (!_settings.EditorOnly && !_recovering && !_captureBusy && !_isFinalizing && !_onboardingActive)
             {
-                var windows = WindowsCapture.Windows(_windowSource?.Handle ?? 0);
-                var foreground = WindowsCapture.ForegroundWindow;
-                var target = windows.FirstOrDefault(window => window.Handle == foreground && CanStartAutomatically(window.Handle))
-                    ?? windows.FirstOrDefault(window => CanStartAutomatically(window.Handle));
-                if (target is not null)
+                var excluded = _windowSource?.Handle ?? 0;
+                var remembered = _settings.AutoGame ? _settings.AutoGameProcess : null;
+                var autoKnown = _settings.AutoKnownGames;
+                var profiles = _gameProfiles;
+                var globalMethodOk = _settings.Method != CaptureMethod.Dxgi;
+
+                var candidates = await Task.Run(() => WindowsCapture.EnumerateCandidates(
+                    excluded,
+                    proc => autoKnown && GameCatalog.IsAutoDetectableGame(proc),
+                    proc => remembered is not null && string.Equals(proc, remembered, StringComparison.OrdinalIgnoreCase),
+                    proc => profiles.TryGetValue(proc, out var p) && p.AutoStart,
+                    proc => profiles.TryGetValue(proc, out var p) ? p.Method != CaptureMethod.Dxgi : globalMethodOk),
+                    _shutdown.Token);
+
+                var decision = _candidateEvaluator.Evaluate(
+                    candidates,
+                    DateTimeOffset.UtcNow,
+                    isShuttingDownOrRecovering: _shutdown.IsCancellationRequested || _recovering,
+                    isEditorOnly: _settings.EditorOnly || EditorOnly.IsChecked == true,
+                    isPausedByUser: _pausedByUser || _autoGamePaused,
+                    isFullRecordingOrTransitioning: _sessionRecording || _captureBusy || _isFinalizing,
+                    isReplayActive: _armed && _capture is not null,
+                    autoCaptureEnabled: HasAutomaticGame,
+                    ignoredProcesses: _settings.IgnoredProcesses);
+
+                if (decision.Kind == CaptureDecisionKind.AttachAutoGame && decision.Candidate is { } match)
                 {
-                    _nextAutoCapture = DateTimeOffset.UtcNow.AddSeconds(20);
-                    CaptureTarget.ItemsSource = windows;
-                    CaptureTarget.SelectedItem = target;
+                    _permissionDenied = false;
+                    _sourceLost = false;
+                    _detectedElevatedProcess = null;
+                    _selectedTarget = new WindowsCapture.CaptureWindow(match.Handle, match.Title, match.ProcessName, match.ProcessId);
                     await ToggleCaptureAsync(automatic: true);
+                }
+                else if (decision.Kind == CaptureDecisionKind.PermissionDenied && !_armed && !_sessionRecording)
+                {
+                    _permissionDenied = true;
+                    _detectedElevatedProcess = decision.Candidate?.Title;
+                    UpdateHomeCoreVisuals();
+                }
+                else if (_permissionDenied && decision.Kind == CaptureDecisionKind.None)
+                {
+                    _permissionDenied = false;
+                    _detectedElevatedProcess = null;
+                    UpdateHomeCoreVisuals();
                 }
             }
             if (_settings.AutoUpdates && !_armed && !_sessionRecording && !_captureBusy && DateTimeOffset.UtcNow >= _nextUpdateCheck)

@@ -317,4 +317,44 @@
  <sys:String x:Key="Str_ClipTagsPlaceholder">clutch, ace, komik</sys:String>
  <sys:String x:Key="Str_ClipNotesLabel">Notlar</sys:String>
  <sys:String x:Key="Str_SaveChanges">Kaydet</sys:String>
+
+ <!-- Redesigned Home, Core Menu, Onboarding & Recent Clip -->
+ <sys:String x:Key="Str_StateWaiting">Oyun bekleniyor</sys:String>
+ <sys:String x:Key="Str_StateWaitingSub">Beklemede</sys:String>
+ <sys:String x:Key="Str_StatePreparing">Hazırlanıyor</sys:String>
+ <sys:String x:Key="Str_StateFillingHistory">Geçmiş doluyor</sys:String>
+ <sys:String x:Key="Str_StateReady">Hazır</sys:String>
+ <sys:String x:Key="Str_StatePaused">Duraklatıldı</sys:String>
+ <sys:String x:Key="Str_StateSourceLost">Kaynak kayboldu</sys:String>
+ <sys:String x:Key="Str_StatePermissionDenied">İzin gerekli</sys:String>
+ <sys:String x:Key="Str_StateHotkeyConflict">Kısayol çakıştı</sys:String>
+ <sys:String x:Key="Str_StateEditorOnly">Yalnızca editör</sys:String>
+ <sys:String x:Key="Str_StateError">Kayıt hatası</sys:String>
+ <sys:String x:Key="Str_StateFinalizing">Tamamlanıyor…</sys:String>
+ <sys:String x:Key="Str_StopRecording">Kaydı durdur</sys:String>
+ <sys:String x:Key="Str_MenuSaveLastMoment">Son anı kaydet</sys:String>
+ <sys:String x:Key="Str_MenuSelectWindow">Pencere seç</sys:String>
+ <sys:String x:Key="Str_MenuRefreshWindows">Yenile</sys:String>
+ <sys:String x:Key="Str_MenuIgnoreApp">Bu uygulamayı yoksay</sys:String>
+ <sys:String x:Key="Str_MenuPause">Duraklat</sys:String>
+ <sys:String x:Key="Str_MenuResume">Devam et</sys:String>
+ <sys:String x:Key="Str_MenuStartFullRec">Tam kaydı başlat</sys:String>
+ <sys:String x:Key="Str_MenuNoWindows">Açık pencere yok</sys:String>
+ <sys:String x:Key="Str_MenuOpenSettings">Ayarları aç</sys:String>
+ <sys:String x:Key="Str_FixShortcut">Kısayolu düzelt</sys:String>
+ <sys:String x:Key="Str_FixRetry">Yeniden dene</sys:String>
+ <sys:String x:Key="Str_FixChooseWindow">Pencere seç</sys:String>
+ <sys:String x:Key="Str_CopyFile">Dosyayı kopyala</sys:String>
+ <sys:String x:Key="Str_TrimClip">Kes</sys:String>
+ <sys:String x:Key="Str_OnboardingSkip">Atla</sys:String>
+ <sys:String x:Key="Str_OnboardingTry">Dene</sys:String>
+ <sys:String x:Key="Str_OnboardingStart">Başla</sys:String>
+ <sys:String x:Key="Str_OnboardingAutoNote">Yalnızca doğrulanmış oyunlar otomatik bağlanır. Mikrofon kapalı başlar.</sys:String>
+ <sys:String x:Key="Str_OnboardingSampleReady">Örnek klip doğrulandı. Gerçek arşiv ve yüklemeler etkilenmez.</sys:String>
+ <sys:String x:Key="Str_ReplayOnboarding">Tanıtımı tekrar oynat</sys:String>
+ <sys:String x:Key="Str_IgnoredAppsLabel">Yoksayılan uygulamalar</sys:String>
+ <sys:String x:Key="Str_IgnoredAppsEmpty">Yoksayılan uygulama yok</sys:String>
+ <sys:String x:Key="Str_UnignoreApp">Kaldır</sys:String>
+ <sys:String x:Key="Str_AutoUploadScopeHint">Yalnızca yeni anlık kliplerde geçerlidir. Tam kayıtlar, kurtarılanlar ve tanıtım örnekleri otomatik yüklenmez.</sys:String>
+ <sys:String x:Key="Str_PendingApplyNext">Sonraki kayıtta geçerli</sys:String>
 </ResourceDictionary>

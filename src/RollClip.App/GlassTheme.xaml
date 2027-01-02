@@ -26,71 +26,71 @@
  <SolidColorBrush x:Key="DangerBrush" Color="#F04444" po:Freeze="True"/>
  <SolidColorBrush x:Key="WindowBrush" Color="#050507" po:Freeze="True"/>
  <SolidColorBrush x:Key="WellSurfaceBrush" Color="#690F0F12" po:Freeze="True"/>
- <SolidColorBrush x:Key="SectionSurfaceBrush" Color="#2E0C101B" po:Freeze="True"/>
- <SolidColorBrush x:Key="SectionRimBrush" Color="#3CFFFFFF" po:Freeze="True"/>
- <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#24FFFFFF" po:Freeze="True"/>
- <SolidColorBrush x:Key="HairlineBrush" Color="#28FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SectionSurfaceBrush" Color="#2E120F0B" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SectionRimBrush" Color="#3CFFF2E0" po:Freeze="True"/>
+ <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#24FFEAD0" po:Freeze="True"/>
+ <SolidColorBrush x:Key="HairlineBrush" Color="#28FFF0DB" po:Freeze="True"/>
 
  <!-- Crisp legibility drop shadow for headings and icons floating over vivid Clear Liquid Glass -->
  <DropShadowEffect x:Key="GlassTextShadow" Color="#000000" Direction="270" ShadowDepth="1.5" BlurRadius="8" Opacity="0.52" RenderingBias="Performance" po:Freeze="True"/>
 
  <!-- Switch Brushes (SolidColorBrush keys preserved for UI verification) -->
- <SolidColorBrush x:Key="SwitchOffBrush" Color="#64101420" po:Freeze="True"/>
- <SolidColorBrush x:Key="SwitchOnBrush" Color="#5CDCEEFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchOffBrush" Color="#6818130E" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchOnBrush" Color="#72FFD7A3" po:Freeze="True"/>
  <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#F04444" po:Freeze="True"/>
- <SolidColorBrush x:Key="SwitchRimBrush" Color="#44FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchRimBrush" Color="#44FFF0DC" po:Freeze="True"/>
 
  <!-- Multi-Stop Diagonal Specular Hairline Glass Rims (bright TL & BR, quiet mids) -->
  <LinearGradientBrush x:Key="GlassRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#4FFFFFFF" Offset="0"/>
-  <GradientStop Color="#23FFFFFF" Offset="0.24"/>
+  <GradientStop Color="#4FFFF6EA" Offset="0"/>
+  <GradientStop Color="#23FFF2E0" Offset="0.24"/>
   <GradientStop Color="#18FFFFFF" Offset="0.50"/>
-  <GradientStop Color="#21E6F4FF" Offset="0.76"/>
-  <GradientStop Color="#37FFFFFF" Offset="1"/>
+  <GradientStop Color="#24FFDDB4" Offset="0.76"/>
+  <GradientStop Color="#37FFF2E0" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="MetalRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#B8FFFFFF" Offset="0"/>
+  <GradientStop Color="#B8FFF6EA" Offset="0"/>
   <GradientStop Color="#26FFFFFF" Offset="0.28"/>
   <GradientStop Color="#0EFFFFFF" Offset="0.55"/>
-  <GradientStop Color="#8CE6F4FF" Offset="1"/>
+  <GradientStop Color="#8CFFE1BA" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="AccentRim" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
-  <GradientStop Color="#70FFFFFF" Offset="0"/>
-  <GradientStop Color="#3AFFFFFF" Offset="0.24"/>
+  <GradientStop Color="#70FFF5E8" Offset="0"/>
+  <GradientStop Color="#3AFFEED6" Offset="0.24"/>
   <GradientStop Color="#28FFFFFF" Offset="0.52"/>
-  <GradientStop Color="#35E8F6FF" Offset="0.78"/>
-  <GradientStop Color="#55FFFFFF" Offset="1"/>
+  <GradientStop Color="#38FFD8A8" Offset="0.78"/>
+  <GradientStop Color="#55FFF4E4" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="ButtonFace" StartPoint="0,0" EndPoint="0.85,1" po:Freeze="True">
-  <GradientStop Color="#B539393C" Offset="0"/>
-  <GradientStop Color="#B32D2D30" Offset="0.52"/>
-  <GradientStop Color="#B5343437" Offset="1"/>
+  <GradientStop Color="#B53C3834" Offset="0"/>
+  <GradientStop Color="#B32F2B28" Offset="0.52"/>
+  <GradientStop Color="#B536322E" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="AccentButtonFace" StartPoint="0,0" EndPoint="0.85,1" po:Freeze="True">
-  <GradientStop Color="#54FFFFFF" Offset="0"/>
-  <GradientStop Color="#36DCEEFF" Offset="0.52"/>
-  <GradientStop Color="#46C8E2FF" Offset="1"/>
+  <GradientStop Color="#54FFF5E6" Offset="0"/>
+  <GradientStop Color="#36FFD9AC" Offset="0.52"/>
+  <GradientStop Color="#46E8B87E" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="KeycapFace" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
   <GradientStop Color="#FFFFFF" Offset="0"/>
-  <GradientStop Color="#F0F1F4" Offset="1"/>
+  <GradientStop Color="#F4EFE9" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="TopHighlightBrush" StartPoint="0,0" EndPoint="1,0" po:Freeze="True">
   <GradientStop Color="#00FFFFFF" Offset="0"/>
-  <GradientStop Color="#24FFFFFF" Offset="0.5"/>
+  <GradientStop Color="#26FFF6EA" Offset="0.5"/>
   <GradientStop Color="#00FFFFFF" Offset="1"/>
  </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="BottomCausticBrush" StartPoint="0,0" EndPoint="1,0" po:Freeze="True">
-  <GradientStop Color="#00D8EEFF" Offset="0"/>
-  <GradientStop Color="#16E0F2FF" Offset="0.5"/>
-  <GradientStop Color="#00D8EEFF" Offset="1"/>
+  <GradientStop Color="#00FFD6A0" Offset="0"/>
+  <GradientStop Color="#1CFFD8A6" Offset="0.5"/>
+  <GradientStop Color="#00FFD6A0" Offset="1"/>
  </LinearGradientBrush>
 
  <!-- Typography Tokens -->
@@ -283,7 +283,7 @@
        </StackPanel>
       </Border>
       <Border CornerRadius="18" Margin="1.25" BorderThickness="0,1,0,0" BorderBrush="#92FFFFFF" IsHitTestVisible="False"/>
-      <Border CornerRadius="18" Margin="1.25" BorderThickness="0,0,0,1" BorderBrush="#48DCEEFF" IsHitTestVisible="False"/>
+      <Border CornerRadius="18" Margin="1.25" BorderThickness="0,0,0,1" BorderBrush="#48FFD9AA" IsHitTestVisible="False"/>
       <Border x:Name="Hover" CornerRadius="19" Background="#24FFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="FocusRing" CornerRadius="21" Margin="-2" BorderThickness="1.5" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="19" Opacity="0" IsHitTestVisible="False"/>
@@ -570,185 +570,6 @@
   </Setter>
  </Style>
 
- <!-- Center Sculptural White Metaball Button (SaveReplayButton preserves string Content "F8"/"F9") -->
- <Style x:Key="KeycapActionButton" TargetType="Button">
-  <Setter Property="Width" Value="84"/>
-  <Setter Property="Height" Value="84"/>
-  <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
-  <Setter Property="FontFamily" Value="{StaticResource MonoStrongFont}"/>
-  <Setter Property="FontSize" Value="21"/>
-  <Setter Property="FontWeight" Value="SemiBold"/>
-  <Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
-  <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
-  <Setter Property="Template">
-   <Setter.Value>
-    <ControlTemplate TargetType="Button">
-     <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-      <Border x:Name="OuterHalo" CornerRadius="42" Background="#00FFFFFF" BorderBrush="#44FFFFFF" BorderThickness="1">
-       <Border x:Name="Keycap" Background="#FFFFFF" CornerRadius="41" Margin="1.5">
-        <Grid>
-         <Border x:Name="HoverSheen" CornerRadius="41" Background="#14000000" Opacity="0" IsHitTestVisible="False"/>
-         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-          <StackPanel.Resources>
-           <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-           </Style>
-          </StackPanel.Resources>
-          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          <TextBlock x:Name="ActionLabel" Text="{DynamicResource Str_SaveReplayAction}" FontFamily="{StaticResource BodyStrongFont}" FontSize="9"
-                     FontWeight="SemiBold" Foreground="#4A4E58" HorizontalAlignment="Center" Margin="0,1,0,0"/>
-         </StackPanel>
-        </Grid>
-       </Border>
-      </Border>
-      <Border x:Name="FocusRing" CornerRadius="44" Margin="-2" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
-      <Border x:Name="PointerGlint" CornerRadius="42" Opacity="0" IsHitTestVisible="False"/>
-      <local:FoldEdge Radius="41" Strength="0.43" Margin="1.5"/>
-     </Grid>
-     <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
-       <Setter TargetName="HoverSheen" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True">
-       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsEnabled" Value="False">
-       <Setter TargetName="Keycap" Property="Background" Value="#DCE4E7ED"/>
-       <Setter TargetName="OuterHalo" Property="BorderBrush" Value="#24FFFFFF"/>
-       <Setter Property="Foreground" Value="#262930"/>
-      </Trigger>
-      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-       <Setter TargetName="OuterHalo" Property="BorderBrush" Value="Transparent"/>
-       <Setter TargetName="Keycap" Property="Background" Value="Transparent"/>
-       <Setter TargetName="ActionLabel" Property="Foreground" Value="#CCFFFFFF"/>
-       <Setter Property="Foreground" Value="{StaticResource AdaptiveTint}"/>
-      </DataTrigger>
-     </ControlTemplate.Triggers>
-    </ControlTemplate>
-   </Setter.Value>
-  </Setter>
- </Style>
-
- <!-- Left Metaball Glass Circle (ArmButton, preserves ArmTrack + Led smoke contract) -->
- <Style x:Key="ArmSwitch" TargetType="Button">
-  <Setter Property="Width" Value="64"/>
-  <Setter Property="Height" Value="64"/>
-  <Setter Property="MinHeight" Value="64"/>
-  <Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
-  <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
-  <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
-  <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
-  <Setter Property="Template">
-   <Setter.Value>
-    <ControlTemplate TargetType="Button">
-     <Grid RenderTransformOrigin="0.5,0.5">
-      <Border x:Name="OuterFace" CornerRadius="32" Background="{StaticResource ButtonFace}"
-              BorderBrush="{StaticResource GlassRim}" BorderThickness="1">
-       <Grid>
-        <Border x:Name="ArmTopLip" CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-        <Border x:Name="ArmBottomLip" CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
-        <Border x:Name="Hover" CornerRadius="32" Background="#1AFFFFFF" Opacity="0" IsHitTestVisible="False"/>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-         <Border Width="22" Height="22" CornerRadius="11" BorderBrush="#72FFFFFF" BorderThickness="1.3" Background="#10FFFFFF">
-          <Ellipse x:Name="CoreDot" Width="8" Height="8" Fill="#8A8A94" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-         </Border>
-         <Border x:Name="ArmTrack" Width="28" Height="10" CornerRadius="5" Margin="0,5,0,0"
-                 Background="{StaticResource SwitchOffBrush}" BorderBrush="#3CFFFFFF" BorderThickness="1">
-          <Ellipse x:Name="Led" Width="6" Height="6" Fill="#A1A1AA" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1.5,0"/>
-         </Border>
-        </StackPanel>
-       </Grid>
-      </Border>
-      <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
-      <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
-      <local:FoldEdge Radius="32"/>
-     </Grid>
-     <ControlTemplate.Triggers>
-      <Trigger Property="Tag" Value="Armed">
-       <Setter TargetName="OuterFace" Property="Background" Value="#2AF04444"/>
-       <Setter TargetName="OuterFace" Property="BorderBrush" Value="#B8F04444"/>
-       <Setter TargetName="CoreDot" Property="Fill" Value="#F04444"/>
-       <Setter TargetName="ArmTrack" Property="Background" Value="{StaticResource ArmSwitchOnBrush}"/>
-       <Setter TargetName="ArmTrack" Property="BorderBrush" Value="#FFF04444"/>
-       <Setter TargetName="Led" Property="HorizontalAlignment" Value="Right"/>
-       <Setter TargetName="Led" Property="Fill" Value="#FFFFFF"/>
-      </Trigger>
-      <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
-       <Setter TargetName="Hover" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True">
-       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.45"/>
-      </Trigger>
-      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-       <Setter TargetName="OuterFace" Property="Background" Value="Transparent"/>
-       <Setter TargetName="OuterFace" Property="BorderBrush" Value="Transparent"/>
-       <Setter TargetName="ArmTopLip" Property="Visibility" Value="Collapsed"/>
-       <Setter TargetName="ArmBottomLip" Property="Visibility" Value="Collapsed"/>
-      </DataTrigger>
-     </ControlTemplate.Triggers>
-    </ControlTemplate>
-   </Setter.Value>
-  </Setter>
- </Style>
-
- <!-- Right Metaball Glass Circle (QuickUploadButton) -->
- <Style x:Key="MetaballSideCircleButton" TargetType="Button">
-  <Setter Property="Width" Value="64"/>
-  <Setter Property="Height" Value="64"/>
-  <Setter Property="MinHeight" Value="64"/>
-  <Setter Property="Background" Value="{StaticResource ButtonFace}"/>
-  <Setter Property="BorderBrush" Value="{StaticResource GlassRim}"/>
-  <Setter Property="BorderThickness" Value="1"/>
-  <Setter Property="Foreground" Value="#F5F5F7"/>
-  <Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="local:MotionCraft.EnableTilt" Value="True"/>
-  <Setter Property="local:MotionCraft.LiquidPress" Value="True"/>
-  <Setter Property="Template">
-   <Setter.Value>
-    <ControlTemplate TargetType="Button">
-     <Grid>
-      <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="32">
-       <ContentPresenter x:Name="IconHost" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <Border x:Name="UpperLip" CornerRadius="31" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
-      <Border x:Name="LowerLip" CornerRadius="31" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
-      <Border x:Name="Hover" CornerRadius="32" Background="#22FFFFFF" Opacity="0" IsHitTestVisible="False"/>
-      <Border x:Name="FocusRing" CornerRadius="33" Margin="-1" BorderThickness="1.5" BorderBrush="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
-      <Border x:Name="PointerGlint" CornerRadius="32" Opacity="0" IsHitTestVisible="False"/>
-      <local:FoldEdge Radius="32"/>
-     </Grid>
-     <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="PointerGlint" Property="Opacity" Value="1"/>
-       <Setter TargetName="Hover" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True">
-       <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
-      </Trigger>
-      <Trigger Property="IsEnabled" Value="False">
-       <Setter TargetName="IconHost" Property="Opacity" Value="0.45"/>
-       <Setter TargetName="Face" Property="BorderBrush" Value="#2EFFFFFF"/>
-      </Trigger>
-      <DataTrigger Binding="{Binding Path=HomeOptics, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-       <Setter TargetName="Face" Property="Background" Value="Transparent"/>
-       <Setter TargetName="Face" Property="BorderBrush" Value="Transparent"/>
-       <Setter TargetName="UpperLip" Property="Visibility" Value="Collapsed"/>
-       <Setter TargetName="LowerLip" Property="Visibility" Value="Collapsed"/>
-      </DataTrigger>
-     </ControlTemplate.Triggers>
-    </ControlTemplate>
-   </Setter.Value>
-  </Setter>
- </Style>
-
  <!-- ClipEditor Miniature 3-Cluster Playback Circles -->
  <Style x:Key="EditorPlayCircleButton" TargetType="Button">
   <Setter Property="Width" Value="48"/>
@@ -954,7 +775,7 @@
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
        <Setter TargetName="Track" Property="Background" Value="{StaticResource SwitchOnBrush}"/>
-       <Setter TargetName="Track" Property="BorderBrush" Value="#9CE8F6FF"/>
+       <Setter TargetName="Track" Property="BorderBrush" Value="#9CFFE2BC"/>
        <Setter TargetName="Knob" Property="local:MotionCraft.SwitchOn" Value="True"/>
        <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
        <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF"/>
@@ -1008,7 +829,7 @@
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
        <Setter TargetName="CheckBoxFrame" Property="Background" Value="{StaticResource SwitchOnBrush}"/>
-       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#9CE8F6FF"/>
+       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#9CFFE2BC"/>
        <Setter TargetName="CheckMark" Property="Opacity" Value="1"/>
        <Setter TargetName="CheckMark" Property="StrokeDashOffset" Value="0"/>
        <Trigger.EnterActions>
@@ -1373,8 +1194,8 @@
  <Style TargetType="ContextMenu">
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="local:MotionCraft.MorphDropDown" Value="True"/>
-  <Setter Property="Background" Value="#F51C1C1F"/>
-  <Setter Property="BorderBrush" Value="{StaticResource AccentRim}"/>
+  <Setter Property="Background" Value="#FA14100D"/>
+  <Setter Property="BorderBrush" Value="#48FFE2BC"/>
   <Setter Property="BorderThickness" Value="1.1"/>
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="HasDropShadow" Value="True"/>
@@ -1461,8 +1282,8 @@
            <Border Height="4" CornerRadius="2" VerticalAlignment="Center">
             <Border.Background>
              <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-              <GradientStop Color="#88DCEEFF" Offset="0"/>
-              <GradientStop Color="#E8FFFFFF" Offset="1"/>
+              <GradientStop Color="#88FFD8A6" Offset="0"/>
+              <GradientStop Color="#E8FFF6EA" Offset="1"/>
              </LinearGradientBrush>
             </Border.Background>
            </Border>
@@ -1488,9 +1309,9 @@
                     Opacity="{Binding Path=(local:MotionCraft.ThumbBodyOpacity), RelativeSource={RelativeSource AncestorType=Slider}}">
              <Border.Background>
               <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-               <GradientStop Color="#D4EEF8FF" Offset="0"/>
-               <GradientStop Color="#9ACCE6FF" Offset="0.55"/>
-               <GradientStop Color="#D8FFFFFF" Offset="1"/>
+               <GradientStop Color="#D8FFF4E4" Offset="0"/>
+               <GradientStop Color="#9AFFD8A8" Offset="0.55"/>
+               <GradientStop Color="#DCFFFFFF" Offset="1"/>
               </LinearGradientBrush>
              </Border.Background>
              <Border CornerRadius="6" Margin="1" BorderThickness="0,1,0,0" BorderBrush="#C8FFFFFF" IsHitTestVisible="False"/>

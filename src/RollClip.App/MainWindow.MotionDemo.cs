@@ -113,12 +113,12 @@ public partial class MainWindow
             await GlideToAsync(-74, +34, 1100);
             await GlideToAsync(0, 0, 800);
 
-            ReplayLength.SelectedIndex = 4; // 180s (Morph expand)
+            SelectReplayDuration(180, commit: false); // 180s (Morph expand)
             await Task.Delay(620);
-            ReplayLength.SelectedIndex = 1; // 30s (Fold fast shrink)
+            SelectReplayDuration(30, commit: false); // 30s (Fold fast shrink)
             await Task.Delay(520);
-            await MotionCraft.DemoPressAsync(SaveReplayButton);
-            ShowSuccessFeedback("Clip saved · F8", SaveReplayButton);
+            TriggerCorePulse(450);
+            ShowSuccessFeedback("Clip saved · F8", CoreStatusButton);
             await Task.Delay(720);
             DismissToast();
             await Task.Delay(420);
@@ -210,13 +210,11 @@ public partial class MainWindow
 
             ShowPanel("home");
             await Task.Delay(420);
-            _homeMergeHost?.PulseButtonForDemo(0, true);
+            TriggerCorePulse(450);
             await Task.Delay(260);
-            _homeMergeHost?.PulseButtonForDemo(0, false);
+            SelectReplayDuration(60, commit: false);
             await Task.Delay(360);
-            _homeMergeHost?.PulseButtonForDemo(2, true);
-            await Task.Delay(240);
-            _homeMergeHost?.PulseButtonForDemo(2, false);
+            SelectReplayDuration(30, commit: false);
             await Task.Delay(420);
 
             // Calibration only: stationary control without pointer input, with
