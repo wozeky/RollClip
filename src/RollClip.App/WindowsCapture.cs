@@ -43,6 +43,23 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         await await Task.WhenAny(failures.Prepend(recorder));
     }
     public void SetRoundBuffer(bool enabled) => _recorder?.SetRoundBuffer(enabled);
+    public bool IsHistoryFilled => _recorder?.IsHistoryFilled ?? false;
+    public int TargetSeconds => _recorder?.TargetSeconds ?? 0;
+    public bool TryUpdateDuration(int newSeconds, long? newRamBudgetBytes = null) =>
+        _recorder?.TryUpdateDuration(newSeconds, newRamBudgetBytes) ?? false;
+    public bool HasMicrophoneFeed => _audio.Any(feed => feed.Label == "Microphone");
+    public AudioInputState MicrophoneState =>
+        _audio.FirstOrDefault(feed => feed.Label == "Microphone")?.InputState ?? AudioInputState.PendingNextRecording;
+    public float MicrophonePeakLevel =>
+        _audio.FirstOrDefault(feed => feed.Label == "Microphone")?.CurrentPeakLevel ?? 0f;
+    public bool SetMicrophoneMuted(bool muted)
+    {
+        var mic = _audio.FirstOrDefault(feed => feed.Label == "Microphone");
+        if (mic is null)
+            return false;
+        mic.SetMuted(muted);
+        return true;
+    }
     public ReplayRecorder.ReplaySample? LatestSample => _recorder?.LatestSample;
     public RamSegmentPin? TryPinSample(ReplayRecorder.ReplaySample sample) => _recorder?.TryPinSample(sample);
     public TimeSpan? LatestSegmentAge => _recorder?.LatestSegmentAge;
@@ -57,22 +74,22 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null,
         CustomRecordingSettings? custom = null, bool english = true,
         ReplayBufferSettings? bufferSettings = null, Action<ReplayBufferNotice>? onBufferNotice = null,
-        int dxgiOutputIndex = 0)
+        int dxgiOutputIndex = 0, bool microphoneMuted = false)
     {
         await StartCoreAsync(window, cache, seconds, sessionDestinationPath: null, sessionMetadata: null, desktopAudio, microphone,
             cancellationToken, quality, gameOnlyAudio, method, audio, custom, english,
-            bufferSettings, onBufferNotice, dxgiOutputIndex);
+            bufferSettings, onBufferNotice, dxgiOutputIndex, microphoneMuted);
     }
 
     public async Task StartSessionAsync(nint window, string destinationPath, bool desktopAudio, bool microphone,
         CancellationToken cancellationToken, RecordingQuality quality = RecordingQuality.High, bool gameOnlyAudio = false,
         CaptureMethod method = CaptureMethod.Auto, CaptureAudio? audio = null,
         CustomRecordingSettings? custom = null, bool english = true, int dxgiOutputIndex = 0,
-        SessionMetadata? metadata = null)
+        SessionMetadata? metadata = null, bool microphoneMuted = false)
     {
         await StartCoreAsync(window, cache: "", seconds: 0, sessionDestinationPath: destinationPath, sessionMetadata: metadata,
             desktopAudio, microphone, cancellationToken, quality, gameOnlyAudio, method, audio, custom, english,
-            bufferSettings: null, onBufferNotice: null, dxgiOutputIndex);
+            bufferSettings: null, onBufferNotice: null, dxgiOutputIndex, microphoneMuted);
     }
 
     public async Task<SessionRecordingResult> StopSessionAsync(
@@ -94,7 +111,7 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         SessionMetadata? sessionMetadata, bool desktopAudio, bool microphone, CancellationToken cancellationToken,
         RecordingQuality quality, bool gameOnlyAudio, CaptureMethod method, CaptureAudio? audio,
         CustomRecordingSettings? custom, bool english, ReplayBufferSettings? bufferSettings,
-        Action<ReplayBufferNotice>? onBufferNotice, int dxgiOutputIndex)
+        Action<ReplayBufferNotice>? onBufferNotice, int dxgiOutputIndex, bool microphoneMuted)
     {
         var executable = FfmpegExecutable;
         if (!File.Exists(executable))
@@ -172,10 +189,10 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
                             if (device.State != DeviceState.Active)
                                 throw new InvalidOperationException("Selected microphone is disconnected.");
                             return new WasapiCapture(device);
-                        }, audio.MicrophonePercent, "Microphone");
+                        }, audio.MicrophonePercent, "Microphone", startMuted: microphoneMuted);
                     }
                     else
-                        TryAddAudio(() => new WasapiCapture(), audio.MicrophonePercent, "Microphone", DataFlow.Capture);
+                        TryAddAudio(() => new WasapiCapture(), audio.MicrophonePercent, "Microphone", DataFlow.Capture, startMuted: microphoneMuted);
                 }
 
                 // Video packets can own raw frames. Keep this queue short independently of audio buffering.
@@ -330,10 +347,10 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         return null;
     }
 
-    private void TryAddAudio(Func<IWaveIn> create, int gain, string label, DataFlow? defaultFlow = null, bool canReopen = true)
+    private void TryAddAudio(Func<IWaveIn> create, int gain, string label, DataFlow? defaultFlow = null, bool canReopen = true, bool startMuted = false)
     {
-        try { _audio.Add(new AudioFeed(create(), gain, label, canReopen ? create : null, defaultFlow)); }
-        catch (Exception error) when (error is COMException or CaptureException or InvalidOperationException or ArgumentException)
+        try { _audio.Add(new AudioFeed(create(), gain, label, canReopen ? create : null, defaultFlow, startMuted)); }
+        catch (Exception error) when (error is COMException or CaptureException or InvalidOperationException or ArgumentException or UnauthorizedAccessException)
         {
             _audioWarning = string.Join(" · ", new[] { _audioWarning, label + " unavailable." }.OfType<string>());
             Trace.WriteLine(error.Message);
@@ -390,7 +407,44 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
         return windows.OrderBy(window => window.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
 
-    internal sealed record CaptureWindow(nint Handle, string Title);
+    public static IReadOnlyList<CaptureCandidate> EnumerateCandidates(
+        nint excluded,
+        Func<string, bool> isKnownGame,
+        Func<string, bool> isRememberedGame,
+        Func<string, bool> hasAutoStartProfile,
+        Func<string, bool> isMethodAllowed)
+    {
+        var candidates = new List<CaptureCandidate>();
+        var foreground = GetForegroundWindow();
+        var primarySize = PrimaryDisplaySize();
+        var buffer = new char[512];
+        EnumWindows((handle, _) =>
+        {
+            if (handle == excluded || !IsWindowVisible(handle) || IsIconic(handle))
+                return true;
+            var length = GetWindowText(handle, buffer, buffer.Length);
+            if (length <= 0)
+                return true;
+            var title = new string(buffer, 0, length);
+            var pid = ProcessId(handle);
+            var (procName, elevated) = ProcessNameWithAccess(pid);
+            var size = WindowPixelSize(handle) ?? (0, 0);
+            var isFullscreen = primarySize is { } screen &&
+                               size.Width >= screen.Width - 2 && size.Height >= screen.Height - 2;
+            var known = !string.IsNullOrEmpty(procName) && isKnownGame(procName);
+            var remembered = !string.IsNullOrEmpty(procName) && isRememberedGame(procName);
+            var autoProfile = !string.IsNullOrEmpty(procName) && hasAutoStartProfile(procName);
+            var methodOk = string.IsNullOrEmpty(procName) || isMethodAllowed(procName);
+            candidates.Add(new CaptureCandidate(
+                handle, pid, procName, title, size.Width, size.Height,
+                handle == foreground, elevated, isFullscreen,
+                known, remembered, autoProfile, methodOk));
+            return true;
+        }, 0);
+        return candidates;
+    }
+
+    internal sealed record CaptureWindow(nint Handle, string Title, string? ProcessName = null, uint ProcessId = 0);
 
     internal static uint ProcessId(nint window) =>
         GetWindowThreadProcessId(window, out var processId) == 0 ? 0u : processId;
@@ -399,21 +453,27 @@ internal sealed partial class WindowsCapture : IAsyncDisposable
 
     public static bool WindowExists(nint window) => window != 0 && IsWindow(window);
 
-    public static string? ProcessName(nint window)
+    private static (string? Name, bool AccessDenied) ProcessNameWithAccess(uint processId)
     {
-        var processId = window == 0 ? 0 : ProcessId(window);
         if (processId == 0)
-            return null;
+            return (null, false);
         try
         {
             using var process = Process.GetProcessById((int)processId);
-            return process.ProcessName;
+            return (process.ProcessName, false);
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == 5)
+        {
+            return (null, true);
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception)
         {
-            return null;
+            return (null, false);
         }
     }
+
+    public static string? ProcessName(nint window) =>
+        ProcessNameWithAccess(window == 0 ? 0 : ProcessId(window)).Name;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect
