@@ -16,7 +16,7 @@
  <Grid Background="#F4050507">
   <Grid Height="40" VerticalAlignment="Top" Panel.ZIndex="10">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0" IsHitTestVisible="False">
-    <ContentControl Style="{StaticResource FluentIcon}" FontSize="14" Foreground="#FFFFFF" Tag="{StaticResource FluentBookmark}"/>
+    <ContentControl Style="{StaticResource FluentIcon}" FontSize="14" Foreground="{StaticResource AdaptiveTint}" Tag="{StaticResource FluentBookmark}"/>
     <TextBlock Text="{DynamicResource Str_EditClipDetails}" FontFamily="{StaticResource BodyStrongFont}" FontSize="11.5" FontWeight="SemiBold"
                Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="9,0,0,0"/>
    </StackPanel>
@@ -27,7 +27,7 @@
    </Button>
   </Grid>
 
-  <Border Background="#12141A" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" CornerRadius="20" Margin="18,46,18,18">
+  <Border Background="{StaticResource AdaptivePanel}" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" CornerRadius="24" Margin="18,46,18,18">
    <StackPanel Margin="22,18">
     <TextBlock Text="{DynamicResource Str_EditClipDetails}" FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold"
                FontSize="22" Foreground="#FFFFFF" Margin="0,0,0,12"/>

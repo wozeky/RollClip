@@ -16,7 +16,7 @@
  <Grid Background="#F4050507">
   <Grid Height="40" VerticalAlignment="Top" Panel.ZIndex="10">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0" IsHitTestVisible="False">
-    <ContentControl Style="{StaticResource FluentIcon}" FontSize="14" Foreground="#FFFFFF" Tag="{StaticResource FluentVideoClip}"/>
+    <ContentControl Style="{StaticResource FluentIcon}" FontSize="14" Foreground="{StaticResource AdaptiveTint}" Tag="{StaticResource FluentVideoClip}"/>
     <TextBlock Text="{DynamicResource Str_MergeClipsTitle}" FontFamily="{StaticResource BodyStrongFont}" FontSize="11.5" FontWeight="SemiBold"
                Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="9,0,0,0"/>
    </StackPanel>
@@ -27,7 +27,7 @@
    </Button>
   </Grid>
 
-  <Border Background="#12141A" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" CornerRadius="20" Margin="18,46,18,18">
+  <Border Background="{StaticResource AdaptivePanel}" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" CornerRadius="24" Margin="18,46,18,18">
    <Grid Margin="22,18">
     <Grid.RowDefinitions>
      <RowDefinition Height="Auto"/>
@@ -60,7 +60,7 @@
       <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Str_MergeAvailable}" Style="{StaticResource Caption}" Margin="0,0,0,5"/>
       <Button x:Name="AddClipButton" DockPanel.Dock="Bottom" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_MergeAdd}"
               Click="AddClip_Click" Margin="0,8,0,0" MinHeight="32"/>
-      <ListBox x:Name="AvailableList" Background="#0A0C12" BorderBrush="#26FFFFFF" BorderThickness="1"
+      <ListBox x:Name="AvailableList" Background="{StaticResource WellSurfaceBrush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1"
                Foreground="{StaticResource TextBrush}" DisplayMemberPath="Label" MouseDoubleClick="Available_DoubleClick"/>
      </DockPanel>
 
@@ -74,7 +74,7 @@
        <Button x:Name="MoveDownButton" Style="{StaticResource GlassButton}" Content="↓" Click="MoveDown_Click" MinHeight="32" Padding="12,4" Margin="0,0,6,0"/>
        <Button x:Name="RemoveClipButton" Style="{StaticResource GlassButton}" Content="{DynamicResource Str_Remove}" Click="RemoveClip_Click" MinHeight="32" Padding="12,4"/>
       </WrapPanel>
-      <ListBox x:Name="SelectedList" Background="#0A0C12" BorderBrush="#26FFFFFF" BorderThickness="1"
+      <ListBox x:Name="SelectedList" Background="{StaticResource WellSurfaceBrush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1"
                Foreground="{StaticResource TextBrush}" DisplayMemberPath="Label" SelectionChanged="Selected_Changed"/>
      </DockPanel>
     </Grid>

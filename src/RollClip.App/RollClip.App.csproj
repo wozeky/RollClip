@@ -26,7 +26,9 @@
     <PackageReference Include="XamlTemplates.FX.Wpf" Version="1.0.0-preview.5" />
     <PackageReference Include="LiquidGlass.Wpf" Version="1.0.0" />
     <None Include="../../docs/licenses/liquidGL.txt" Link="licenses/liquidGL.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../docs/licenses/AdaptiveLiquidGlass.txt" Link="licenses/AdaptiveLiquidGlass.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../docs/licenses/LiquidGlass.txt" Link="licenses/LiquidGlass.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../docs/licenses/rust-glass.txt" Link="licenses/rust-glass.txt" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Assets/RollClip.ico" />
     <Resource Include="Assets/ChromePoster*.png" />
     <Resource Include="Assets/Fonts/**/*.ttf" />

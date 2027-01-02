@@ -141,6 +141,22 @@ public partial class MainWindow
             Report($"WARP 50 groups 1001x751 static backdrop 12 redraws median={(elapsed[5] + elapsed[6]) / 2:F2} ms");
         }
 
+        // Dark reference plate at 2x. Render through the same shader and
+        // glyph cache as the live window, without recording any input.
+        using (var plate = new HomeRenderer(800, 220, true, 0, () => { }))
+        {
+            var labels = _navGlyphs.Get("Home", "Library", "Settings");
+            var empty = new GlassScene();
+            var frame = (BitmapSource)plate.Presenter.Source;
+            foreach (var (name, slot, lift) in new[] {
+                ("rest", 0f, 0f), ("press", 1f, 1f), ("travel", .53f, 1f), ("end", 2f, 0f) })
+            {
+                plate.Draw(empty, -1, 2, 0, navLens: new(224+176*slot,110,88,52),
+                    lensParams: new(lift,0,1,1), navTrack: new(136,58,528,104), glyphs: labels);
+                SavePng(frame, Path.Combine(folder, $"nav-{name}.png"));
+            }
+        }
+
         _homeManual = true;
         var pixels = new byte[1000 * 750 * 4];
         var target = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
@@ -411,6 +427,27 @@ public partial class MainWindow
         _settings = _settings with { English = true };
         EnglishUi.ApplyLanguage(true);
         ApplyDynamicLanguageRefresh();
+
+        // Inspect the editor using only the synthetic test clip.
+        if (File.Exists(firstReplay))
+        {
+            var clip = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
+                new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant");
+            ChromeGlass.ApplyGlobalStyle(GlassStyleProfile.AppleLiquidGlass, false);
+            var editor = new ClipEditor(clip, fixtureFolder, _root, true, _ => { })
+                { Width = 1000, Height = 750, ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                editor.Show();
+                await Task.Delay(500);
+                await Dispatcher.Yield(DispatcherPriority.Render);
+                editor.UpdateLayout();
+                var view = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
+                view.Render(editor.EditorRoot);
+                SavePng(view, Path.Combine(folder, "editor.png"));
+            }
+            finally { editor.Close(); }
+        }
     }
 }
 

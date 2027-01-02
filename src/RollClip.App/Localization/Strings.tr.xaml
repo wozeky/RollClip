@@ -78,7 +78,7 @@
  <sys:String x:Key="Str_GameLabelPlaceholder">Örn. Valorant, CS2…</sys:String>
  <sys:String x:Key="Str_SectionAudio">SES</sys:String>
  <sys:String x:Key="Str_SystemAudio">Sistem sesi (tüm uygulamalar)</sys:String>
- <sys:String x:Key="Str_GameOnlyAudio">Sistem sesi yerine yalnız seçili oyunun sesi</sys:String>
+ <sys:String x:Key="Str_GameOnlyAudio">Sistem sesi yerine yalnızca seçili oyunun sesi</sys:String>
  <sys:String x:Key="Str_SeparateMic">Mikrofonu ayrı kaydet</sys:String>
  <sys:String x:Key="Str_MicDevice">Mikrofon aygıtı</sys:String>
  <sys:String x:Key="Str_Refresh">Yenile</sys:String>
@@ -138,7 +138,7 @@
  <sys:String x:Key="Str_GlassStyleCrystal">Kristal · Derin prizma</sys:String>
  <sys:String x:Key="Str_GlassStyleLite">Hafif · Düşük yük füme cam</sys:String>
  <sys:String x:Key="Str_GlassStyleAppleLiquidGlass">Apple Liquid Glass</sys:String>
- <sys:String x:Key="Str_ArchiveExpander">Arşiv yedekleme ve depolama</sys:String>
+ <sys:String x:Key="Str_ArchiveExpander">Yedekleme ve depolama</sys:String>
  <sys:String x:Key="Str_ArchiveOff">Otomatik kopya kapalı</sys:String>
  <sys:String x:Key="Str_ArchiveHint">Drive ile eşitlenen bir klasör seçin; yeni klipler buraya da kopyalanır.</sys:String>
  <sys:String x:Key="Str_BackupFolderAria">Yedek klasörü</sys:String>
@@ -146,7 +146,7 @@
  <sys:String x:Key="Str_OpenFolder">Klasörü aç</sys:String>
  <sys:String x:Key="Str_ArchiveClose">Kapat</sys:String>
  <sys:String x:Key="Str_ArchiveExisting">Eski klipleri yedekle</sys:String>
- <sys:String x:Key="Str_ArchiveExistingTip">Mevcut ve daha önce kopyalanamayan klipleri arşive kopyala</sys:String>
+ <sys:String x:Key="Str_ArchiveExistingTip">Mevcut ve daha önce kopyalanamayan klipleri yedek klasörüne kopyala</sys:String>
  <sys:String x:Key="Str_SectionStorage">DEPOLAMA</sys:String>
  <sys:String x:Key="Str_MeasureUsage">Kullanımı ölç</sys:String>
  <sys:String x:Key="Str_ClearThumbnails">Küçük resimleri temizle</sys:String>
@@ -175,7 +175,7 @@
  <sys:String x:Key="Str_DateFilterAria">Tarih filtresi</sys:String>
  <sys:String x:Key="Str_UploadFilterAria">Yükleme filtresi</sys:String>
  <sys:String x:Key="Str_SortAria">Sıralama</sys:String>
- <sys:String x:Key="Str_FavoritesOnly">Yalnız favoriler</sys:String>
+ <sys:String x:Key="Str_FavoritesOnly">Yalnızca favoriler</sys:String>
  <sys:String x:Key="Str_GridView">Izgara görünümü</sys:String>
  <sys:String x:Key="Str_ClosePreview">Önizlemeyi kapat</sys:String>
  <sys:String x:Key="Str_Pause">Duraklat</sys:String>
@@ -246,7 +246,7 @@
  <sys:String x:Key="Str_NavArchive">Arşiv</sys:String>
  <sys:String x:Key="Str_MicroCapture">KAYIT</sys:String>
  <sys:String x:Key="Str_MicroShare">PAYLAŞ</sys:String>
- <sys:String x:Key="Str_SettingsTabArchive">ARŞİV VE SİSTEM</sys:String>
+ <sys:String x:Key="Str_SettingsTabArchive">YEDEKLEME VE SİSTEM</sys:String>
  <sys:String x:Key="Str_TargetSpec">Seçilen süre ve bit hızına göre tahmini klip boyutu. Gerçek boyut değişebilir.</sys:String>
  <sys:String x:Key="Str_TrimRange">KIRPMA</sys:String>
  <sys:String x:Key="Str_EditorOnly">Yalnızca editör</sys:String>
@@ -276,10 +276,13 @@
 
  <sys:String x:Key="Str_FullSessionRec">Tam kayıt</sys:String>
  <sys:String x:Key="Str_FullSessionRecTip">Çökme korumalı tam oturum MP4 kaydını başlat veya durdur</sys:String>
- <sys:String x:Key="Str_DropMarker">İşaret</sys:String>
+ <sys:String x:Key="Str_DropMarker">İşaret ekle</sys:String>
  <sys:String x:Key="Str_DropMarkerTip">Aktif kayda canlı zaman çizelgesi işareti ekle</sys:String>
- <sys:String x:Key="Str_InstantScreenshot">PNG</sys:String>
+ <sys:String x:Key="Str_InstantScreenshot">Ekran görüntüsü</sys:String>
  <sys:String x:Key="Str_InstantScreenshotTip">Canlı tekrar tamponundan anlık PNG ekran görüntüsü al</sys:String>
+ <sys:String x:Key="Str_ImportShort">İçe aktar</sys:String>
+ <sys:String x:Key="Str_MoreActions">Diğer işlemler</sys:String>
+ <sys:String x:Key="Str_DefaultMicDevice">Varsayılan aygıt</sys:String>
 
  <sys:String x:Key="Str_DxgiDisplayLabel">DXGI ekran çıkışı</sys:String>
  <sys:String x:Key="Str_MarkerHotkeyLabel">Canlı işaret kısayolu</sys:String>

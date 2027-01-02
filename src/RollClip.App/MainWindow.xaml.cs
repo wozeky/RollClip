@@ -288,6 +288,14 @@ public partial class MainWindow : Window
         _appleNavController?.NotifyTabSelected(target == SettingsPanel ? 2 : target == LibraryPanel ? 1 : 0, animate: CanAnimateInterface && _settings.SmoothTransitions);
         if (target == HomePanel)
             CenterReplayLength();
+        if (target == SettingsPanel)
+        {
+            EnsureAudioControlsSeeded();
+            if (!_homeManual && MicrophoneDevice.Items.Count <= 1)
+                _ = LoadAudioControlsAsync(_settings.Audio);
+            UpdateSettingsScrollFadeMask();
+            Dispatcher.InvokeAsync(UpdateSettingsScrollFadeMask, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         if (!CanAnimateInterface || !_settings.SmoothTransitions)
             return;
 
@@ -307,6 +315,20 @@ public partial class MainWindow : Window
         // #13 Text reveal for active view heading
         var heading = target == SettingsPanel ? SettingsHeading : target == LibraryPanel ? LibraryHeading : HomeHeroTitle;
         MotionCraft.AnimateTextReveal(heading);
+    }
+
+    private void SettingsScroll_ScrollChanged(object sender, System.Windows.Controls.ScrollChangedEventArgs args)
+        => UpdateSettingsScrollFadeMask();
+
+    private void UpdateSettingsScrollFadeMask()
+    {
+        if (SettingsFadeTop is null || SettingsFadeBottom is null || SettingsScroll is null)
+            return;
+        var scrollable = SettingsScroll.ScrollableHeight;
+        var topFade = scrollable > 1 ? Math.Clamp(SettingsScroll.VerticalOffset / 28.0, 0.0, 1.0) : 0.0;
+        var bottomFade = scrollable > 1 ? Math.Clamp((scrollable - SettingsScroll.VerticalOffset) / 28.0, 0.0, 1.0) : 0.0;
+        SettingsFadeTop.Color = System.Windows.Media.Color.FromArgb((byte)Math.Round(255.0 * (1.0 - topFade)), 0, 0, 0);
+        SettingsFadeBottom.Color = System.Windows.Media.Color.FromArgb((byte)Math.Round(255.0 * (1.0 - bottomFade)), 0, 0, 0);
     }
 
     private readonly ScaleTransform _glassZoom = new();
@@ -374,7 +396,6 @@ public partial class MainWindow : Window
         if (index < 0 || count <= 0)
             return;
 
-        BufferTickBar.Progress = (index + 1.0) / count;
         if (!ReplayLength.IsVisible || DurationPillHost.ActualWidth <= 0 || ReplayLength.ActualWidth <= 0)
             return;
 
@@ -1051,7 +1072,6 @@ public partial class MainWindow : Window
         DropMarkerButton.IsEnabled = !_captureBusy && (_armed || _sessionRecording);
         InstantScreenshotButton.IsEnabled = !_captureBusy && _armed && !_sessionRecording && !_screenshotBusy;
         SessionRecordButton.IsEnabled = !_captureBusy && !_settings.EditorOnly && !_armed;
-        BufferTickBar.ActiveBrush = (System.Windows.Media.Brush)FindResource(armed ? "LiveSignalBrush" : "AccentBrush");
         if (armed || _sessionRecording)
             _bufferTimer.Start();
         else
@@ -1088,7 +1108,6 @@ public partial class MainWindow : Window
             if (CaptureStatus.Text != recStatus)
                 CaptureStatus.Text = recStatus;
             CaptureStatus.ToolTip = recStatus;
-            BufferTickBar.Progress = 1;
             UpdateHudStatus();
             return;
         }
@@ -1116,8 +1135,6 @@ public partial class MainWindow : Window
         CaptureStatus.ToolTip = string.IsNullOrEmpty(KillStatus.Text) ? status : KillStatus.Text;
         if (_armed && !_hotkeyRegistered)
             status += T($" · {ReplayKeyLabel} kullanılamıyor", $" · {ReplayKeyLabel} unavailable");
-        if (_armed)
-            BufferTickBar.Progress = buffered is { } fill ? Math.Clamp(fill.TotalSeconds / Math.Max(1, _activeDefaultDuration), 0, 1) : 0;
         if (CaptureStatus.Text != status)
             CaptureStatus.Text = status;
         if (_capture is { } current && AudioDeviceStatus.Text != current.AudioStatus)
@@ -1596,7 +1613,8 @@ public partial class MainWindow : Window
             ShortcutCaptureButton.Content = T("Tuşa basın… (Esc iptal)", "Press key… (Esc cancels)");
         else
             ShortcutCaptureButton.SetResourceReference(System.Windows.Controls.ContentControl.ContentProperty, "Str_PressKey");
-        if (MicrophoneDevice.Items.Count > 0)
+        RefreshMicrophonePlaceholderLanguage();
+        if (!_homeManual && MicrophoneDevice.Items.Count > 0)
             _ = LoadAudioControlsAsync(ReadAudioControls());
         if (!string.IsNullOrEmpty(UpdateStatus.Text))
             UpdateStatus.Text = _availableTag is null
@@ -1699,7 +1717,7 @@ public partial class MainWindow : Window
     private void RefreshButtons()
     {
         PreviewButton.IsEnabled = OpenButton.IsEnabled = SelectedClip is { LocalRemovedAt: null } && !_galleryMutating;
-        FavoriteButton.IsEnabled = SelectedClip is not null && !_galleryMutating;
+        FavoriteButton.IsEnabled = LibraryMoreButton.IsEnabled = SelectedClip is not null && !_galleryMutating;
         EditMetadataButton.IsEnabled = SelectedClip is not null && !_galleryMutating && !_editing;
         CopyOriginalButton.IsEnabled = PrepareDiscordButton.IsEnabled = ShowLocationButton.IsEnabled = OpenButton.IsEnabled;
         DeleteClipButton.IsEnabled = SelectedClip is not null && !_galleryMutating && SelectedClip?.State is not (UploadState.Queued or UploadState.Uploading);

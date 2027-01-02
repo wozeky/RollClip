@@ -23,6 +23,35 @@ public partial class MainWindow
     private async void RefreshMicrophones_Click(object sender, RoutedEventArgs args) =>
         await LoadAudioControlsAsync(ReadAudioControls());
 
+    private void EnsureAudioControlsSeeded()
+    {
+        if (MicrophoneDevice.Items.Count > 0)
+            return;
+        var fallback = new InputDevice(_loadedAudio.MicrophoneId, T("Varsayılan aygıt", "Default microphone"));
+        MicrophoneDevice.ItemsSource = new[] { fallback };
+        MicrophoneDevice.SelectedIndex = 0;
+    }
+
+    private void RefreshMicrophonePlaceholderLanguage()
+    {
+        if (MicrophoneDevice.Items.Count == 0)
+        {
+            EnsureAudioControlsSeeded();
+            return;
+        }
+        if (MicrophoneDevice.Items.Count == 1 && MicrophoneDevice.SelectedItem is InputDevice single && single.Id is null)
+        {
+            var label = AudioDeviceStatus.Text.Contains("0") || AudioDeviceStatus.Text.Contains("bulunamadı", StringComparison.OrdinalIgnoreCase) ||
+                        AudioDeviceStatus.Text.Contains("No active", StringComparison.OrdinalIgnoreCase)
+                ? T("Varsayılan aygıt (mikrofon bulunamadı)", "Default microphone (none detected)")
+                : T("Varsayılan aygıt", "Default microphone");
+            MicrophoneDevice.ItemsSource = new[] { new InputDevice(null, label) };
+            MicrophoneDevice.SelectedIndex = 0;
+            if (!string.IsNullOrEmpty(AudioDeviceStatus.Text))
+                AudioDeviceStatus.Text = T("Etkin mikrofon bulunamadı.", "No active microphone.");
+        }
+    }
+
     private async Task LoadAudioControlsAsync(CaptureAudio? preferences)
     {
         _loadedAudio = preferences ?? new CaptureAudio();
@@ -30,7 +59,7 @@ public partial class MainWindow
         MicrophoneGain.Value = Math.Clamp(_loadedAudio.MicrophonePercent, 0, 200);
         var selectedId = _loadedAudio.MicrophoneId;
         var refresh = ++_deviceRefresh;
-        var pending = new InputDevice(selectedId, T("Ses aygıtları okunuyor…", "Reading audio devices…"));
+        var pending = new InputDevice(selectedId, T("Varsayılan aygıt", "Default microphone"));
         MicrophoneDevice.ItemsSource = new[] { pending };
         MicrophoneDevice.SelectedIndex = 0;
         try
@@ -47,7 +76,10 @@ public partial class MainWindow
             if (refresh != _deviceRefresh || _shutdown.IsCancellationRequested)
                 return;
             var available = active.Count;
-            active.Insert(0, new InputDevice(null, T("Varsayılan mikrofon", "Default microphone")));
+            var defaultLabel = available == 0
+                ? T("Varsayılan aygıt (mikrofon bulunamadı)", "Default microphone (none detected)")
+                : T("Varsayılan mikrofon", "Default microphone");
+            active.Insert(0, new InputDevice(null, defaultLabel));
             if (selectedId is not null && !active.Any(item => item.Id == selectedId))
                 active.Add(new InputDevice(selectedId, T("Seçilen mikrofon bağlı değil", "Selected microphone disconnected")));
             MicrophoneDevice.ItemsSource = active;
@@ -59,6 +91,9 @@ public partial class MainWindow
         catch (Exception error) when (error is COMException or InvalidOperationException)
         {
             Trace.WriteLine(error.Message);
+            var fallback = new InputDevice(selectedId, T("Varsayılan aygıt (mikrofon bulunamadı)", "Default microphone (none detected)"));
+            MicrophoneDevice.ItemsSource = new[] { fallback };
+            MicrophoneDevice.SelectedIndex = 0;
             AudioDeviceStatus.Text = T("Ses aygıtları okunamadı.", "Could not read audio devices.");
         }
     }

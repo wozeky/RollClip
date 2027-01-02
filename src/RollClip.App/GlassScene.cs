@@ -57,7 +57,7 @@ internal sealed class HomeRenderer : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Frame(uint Width,uint Height,uint Count,uint Groups,
         float Time,float Reset,float Scale,float Corner,Vector4 Flow,
-        Vector4 NavLens,Vector4 ControlLens,Vector4 LensParams);
+        Vector4 NavLens,Vector4 ControlLens,Vector4 LensParams,Vector4 NavTrack);
 
     private static readonly Lazy<Dictionary<string,byte[]>> Bytecode = new(() =>
     {
@@ -99,6 +99,9 @@ internal sealed class HomeRenderer : IDisposable
     private readonly ID3D11DeviceContext _ctx;
     private readonly ID3D11Buffer _frame,_shapes,_bounds;
     private readonly ID3D11ShaderResourceView _faces,_boxes;
+    private readonly ID3D11Buffer _navMask;
+    private readonly ID3D11ShaderResourceView _navView;
+    private uint[]? _uploadedNav;
     private readonly ID3D11Texture2D _output;
     private readonly ID3D11RenderTargetView _target;
     private readonly ID3D11VertexShader _vs;
@@ -137,6 +140,10 @@ internal sealed class HomeRenderer : IDisposable
                     ByteWidth=stride*GlassScene.Limit, BindFlags=BindFlags.ShaderResource,
                     MiscFlags=ResourceOptionFlags.BufferStructured,StructureByteStride=stride }));
             }
+            _navMask=Own(_device.CreateBuffer(new BufferDescription {
+                ByteWidth=4 * NavGlyphs.Count, BindFlags=BindFlags.ShaderResource,
+                MiscFlags=ResourceOptionFlags.BufferStructured,StructureByteStride=4 }));
+            _navView=Own(_device.CreateShaderResourceView(_navMask));
             _shapes=Structured<GlassShape>(); _bounds=Structured<Vector4>();
             _faces=Own(_device.CreateShaderResourceView(_shapes));
             _boxes=Own(_device.CreateShaderResourceView(_bounds));
@@ -167,10 +174,16 @@ internal sealed class HomeRenderer : IDisposable
     }
 
     internal void Draw(GlassScene scene,float time,float scale,float corner,Vector4 flow=default,
-        Vector4 navLens=default,Vector4 controlLens=default,Vector4 lensParams=default)
+        Vector4 navLens=default,Vector4 controlLens=default,Vector4 lensParams=default,
+        Vector4 navTrack=default,uint[]? glyphs=null)
     {
         var frame=new Frame(Width,Height,scene.Count,scene.Groups,time,float.IsNaN(_lastTime)?1:0,
-            scale,corner,flow,navLens,controlLens,lensParams);
+            scale,corner,flow,navLens,controlLens,lensParams,navTrack);
+        if(glyphs != null && !ReferenceEquals(_uploadedNav,glyphs))
+        {
+            _ctx.UpdateSubresource<uint>(glyphs,_navMask);
+            _uploadedNav=glyphs;
+        }
         _ctx.UpdateSubresource(frame,_frame);
         _ctx.UpdateSubresource<GlassShape>(scene.Shapes,_shapes);
         _ctx.UpdateSubresource<Vector4>(scene.Bounds,_bounds);
@@ -193,6 +206,8 @@ internal sealed class HomeRenderer : IDisposable
         _ctx.PSSetShader(_ps);
         _ctx.PSSetConstantBuffer(0,_frame);
         _ctx.PSSetShaderResource(0,_result.View);
+        _ctx.PSSetShaderResource(3,_eighth.View);
+        _ctx.PSSetShaderResource(7,_navView);
         _ctx.RSSetViewport(0,0,Width,Height);
         _ctx.OMSetRenderTargets(_target);
         _ctx.Draw(3,0);

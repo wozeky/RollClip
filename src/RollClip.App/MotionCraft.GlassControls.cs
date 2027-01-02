@@ -57,6 +57,13 @@ public static partial class MotionCraft
     public static double GetDropletScale(DependencyObject element) => (double)element.GetValue(DropletScaleProperty);
     public static void SetDropletScale(DependencyObject element, double value) => element.SetValue(DropletScaleProperty, value);
 
+    public static readonly DependencyProperty ThumbBodyOpacityProperty =
+        DependencyProperty.RegisterAttached("ThumbBodyOpacity", typeof(double), typeof(MotionCraft),
+            new PropertyMetadata(1d));
+
+    public static double GetThumbBodyOpacity(DependencyObject element) => (double)element.GetValue(ThumbBodyOpacityProperty);
+    public static void SetThumbBodyOpacity(DependencyObject element, double value) => element.SetValue(ThumbBodyOpacityProperty, value);
+
     private static void ScaleDroplet(FrameworkElement body, double target)
     {
         var scale = (ScaleTransform)EnsureTransformGroup(body).Children[0];

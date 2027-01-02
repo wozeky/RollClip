@@ -274,12 +274,15 @@
  <sys:String x:Key="Str_ClearCuts">Clear cuts</sys:String>
  <sys:String x:Key="Str_ScanAudioSpikes">Audio spikes (any)</sys:String>
 
- <sys:String x:Key="Str_FullSessionRec">Full rec</sys:String>
+ <sys:String x:Key="Str_FullSessionRec">Full recording</sys:String>
  <sys:String x:Key="Str_FullSessionRecTip">Start or stop crash-safe full-session MP4 recording</sys:String>
- <sys:String x:Key="Str_DropMarker">Marker</sys:String>
+ <sys:String x:Key="Str_DropMarker">Add marker</sys:String>
  <sys:String x:Key="Str_DropMarkerTip">Drop a live timeline bookmark on the active recording</sys:String>
- <sys:String x:Key="Str_InstantScreenshot">PNG</sys:String>
+ <sys:String x:Key="Str_InstantScreenshot">Screenshot</sys:String>
  <sys:String x:Key="Str_InstantScreenshotTip">Capture an instant PNG screenshot from the live replay buffer</sys:String>
+ <sys:String x:Key="Str_ImportShort">Import</sys:String>
+ <sys:String x:Key="Str_MoreActions">More actions</sys:String>
+ <sys:String x:Key="Str_DefaultMicDevice">Default microphone</sys:String>
 
  <sys:String x:Key="Str_DxgiDisplayLabel">DXGI display output</sys:String>
  <sys:String x:Key="Str_MarkerHotkeyLabel">Live marker shortcut</sys:String>

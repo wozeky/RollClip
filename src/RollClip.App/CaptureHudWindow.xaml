@@ -7,7 +7,7 @@
  ResizeMode="NoResize" SizeToContent="WidthAndHeight"
  Focusable="False" IsHitTestVisible="False"
  UseLayoutRounding="True" SnapsToDevicePixels="True">
- <Border x:Name="PillBorder" CornerRadius="16" Background="#CC090B10" BorderBrush="#48FFFFFF" BorderThickness="1"
+ <Border x:Name="PillBorder" CornerRadius="16" Background="{StaticResource AdaptivePanel}" BorderBrush="{StaticResource GlassRim}" BorderThickness="1"
          Padding="12,6" Margin="2">
   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
    <Ellipse x:Name="SignalDot" Width="7" Height="7" Fill="#F04444" Margin="0,0,8,0" VerticalAlignment="Center"/>

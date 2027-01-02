@@ -4,7 +4,8 @@
  Title="RollClip Connect" Width="398" SizeToContent="Height" ResizeMode="NoResize"
  WindowStartupLocation="CenterOwner" Background="#101116" Foreground="White"
  FontFamily="{StaticResource BodyFont}">
- <StackPanel Margin="24,18,24,20">
+ <Border Background="{StaticResource AdaptivePanel}" BorderBrush="{StaticResource GlassRim}" BorderThickness="1" Margin="10" CornerRadius="24">
+ <StackPanel Margin="14,14,14,14">
   <TextBlock Text="RollClip Connect" FontFamily="{StaticResource HeadingFont}" FontSize="23"/>
   <TextBlock x:Name="Hint" Margin="0,6,0,14" TextWrapping="Wrap" Foreground="#CDD1DD" FontSize="13"/>
   <ComboBox x:Name="Network" MinHeight="34" Margin="0,0,0,12" AutomationProperties.Name="IP"/>
@@ -12,6 +13,7 @@
    <Image x:Name="Code" Height="248" Width="248" RenderOptions.BitmapScalingMode="NearestNeighbor" AutomationProperties.Name="QR"/>
   </Border>
   <TextBlock x:Name="Status" Margin="0,10" TextWrapping="Wrap" TextAlignment="Center" Foreground="#CED3DA" AutomationProperties.LiveSetting="Polite"/>
-  <Button x:Name="CloseAction" Style="{StaticResource GlassButton}" IsCancel="True" MinHeight="36"/>
+  <Button x:Name="CloseAction" Style="{StaticResource PrimaryPillButton}" IsCancel="True" MinHeight="36"/>
  </StackPanel>
+ </Border>
 </Window>
