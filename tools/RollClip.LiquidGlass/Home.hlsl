@@ -339,7 +339,7 @@ void Composite(uint3 id : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint lan
         float innerShadow = isSheet > .5 ? 0.04 : (isRegular > .5 ? 0.05 : 0.06);
 
         float2 light = normalize(float2(-0.64 + 0.18 * hover, -0.77) + 0.016 * reach * clamp(flow.zw / scale, -8, 8));
-        float facing = dot(g, light);
+        float facing = dot(g, light) * confidence;
         float near = max(facing, 0.0);
         float far  = max(-facing, 0.0);
 
