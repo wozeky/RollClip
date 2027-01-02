@@ -299,11 +299,8 @@
          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
-         <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="CoreRing" Property="Background" Value="#0CFFFFFF"/>
-         </Trigger>
          <Trigger Property="IsPressed" Value="True">
-          <Setter TargetName="CoreRing" Property="Background" Value="#16FFFFFF"/>
+          <Setter TargetName="CoreRing" Property="Background" Value="#12FFFFFF"/>
          </Trigger>
          <Trigger Property="IsKeyboardFocused" Value="True">
           <Setter TargetName="CoreRing" Property="BorderBrush" Value="#E6FFE4BF"/>
@@ -315,10 +312,21 @@
        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
         <TextBlock x:Name="CoreTitleText" Text="{DynamicResource Str_StateWaiting}"
                    FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="28"
-                   Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="220" VerticalAlignment="Center"
-                   HorizontalAlignment="Center" Margin="14,0,18,0"/>
-        <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentChevronDown}"
-                        FontSize="14" Foreground="#C8FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,3,0,0"/>
+                   Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="240" VerticalAlignment="Center"
+                   HorizontalAlignment="Center" Margin="12,0,16,0"/>
+        <ContentControl x:Name="CoreChevron" Tag="{StaticResource FluentChevronDown}"
+                        FontSize="14" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,3,0,0">
+         <ContentControl.Style>
+          <Style TargetType="ContentControl" BasedOn="{StaticResource FluentIcon}">
+           <Setter Property="Foreground" Value="#C8FFFFFF"/>
+           <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, ElementName=CoreStatusButton}" Value="True">
+             <Setter Property="Foreground" Value="#FFFFFFFF"/>
+            </DataTrigger>
+           </Style.Triggers>
+          </Style>
+         </ContentControl.Style>
+        </ContentControl>
        </Grid>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,0">
         <Ellipse x:Name="CoreStatusDot" Width="8" Height="8" Fill="#8B9098" VerticalAlignment="Center" Margin="0,1,8,0"/>

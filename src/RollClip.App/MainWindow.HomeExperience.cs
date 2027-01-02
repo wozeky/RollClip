@@ -198,7 +198,7 @@ public partial class MainWindow
         HomeCoreHost.Width = coreSize;
         HomeCoreHost.Height = coreSize;
         HomeCoreHost.Margin = new Thickness(cx - coreSize * 0.5, cy - coreSize * 0.5, 0, 0);
-        CoreTitleText.MaxWidth = Math.Max(140, diameter * 0.72);
+        CoreTitleText.MaxWidth = Math.Max(160, diameter * 0.80);
 
         // Duration capsule: width ≈ 60% clamped [480, min(620, w-48)], center y ≈ 76%
         double capsuleW = Math.Clamp(w * 0.60, Math.Min(480, w - 48), Math.Min(620, w - 48));
@@ -458,6 +458,7 @@ public partial class MainWindow
         }
 
         CoreTitleText.Text = title;
+        CoreTitleText.FontSize = title.Length <= 11 ? 28.0 : title.Length <= 16 ? 22.5 : 19.5;
         CoreStatusText.Text = status;
         CoreStatusDot.Fill = dot;
         var tooltipText = string.IsNullOrEmpty(_lastCaptureErrorText) || _homeState != HomeCaptureState.Error

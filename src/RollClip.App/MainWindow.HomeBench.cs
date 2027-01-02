@@ -213,7 +213,7 @@ public partial class MainWindow
                 if (CoreStatusMenu.ActualWidth > 4 && CoreStatusMenu.ActualHeight > 4)
                 {
                     var anchor = CoreStatusButton.TranslatePoint(
-                        new Point(CoreStatusButton.ActualWidth * 0.5, CoreStatusButton.ActualHeight + 6), RootSurface);
+                        new Point(CoreStatusButton.ActualWidth * 0.5, CoreStatusButton.ActualHeight + 2), RootSurface);
                     double mx = Math.Clamp(anchor.X - CoreStatusMenu.ActualWidth * 0.5, 16, 1000 - CoreStatusMenu.ActualWidth - 16);
                     double my = Math.Clamp(anchor.Y, 64, 750 - CoreStatusMenu.ActualHeight - 16);
                     dc.DrawRectangle(new VisualBrush(CoreStatusMenu) { Stretch = Stretch.None }, null,
@@ -224,6 +224,44 @@ public partial class MainWindow
             composited.Render(visual);
             CoreStatusMenu.IsOpen = false;
             return composited;
+        }
+
+        async Task<RenderTargetBitmap> RenderOpaqueFrameAsync(float t, string label)
+        {
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            await Dispatcher.Yield(DispatcherPriority.Render);
+            await Task.Delay(120);
+            LayoutHomeElements();
+            RootSurface.UpdateLayout();
+            HomeGlassLayer.InvalidateVisual();
+            DrawHome(t);
+
+            var bmp = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(RootSurface);
+            var px = new byte[4];
+            bmp.CopyPixels(new Int32Rect(500, 375, 1, 1), px, 4, 0);
+            byte alpha = px[3];
+
+            if (alpha < 240 && HomeGlassLayer.Source is BitmapSource liveSrc && liveSrc.PixelWidth > 500 && liveSrc.PixelHeight > 375)
+            {
+                int bw = liveSrc.PixelWidth, bh = liveSrc.PixelHeight, stride = bw * 4;
+                var raw = new byte[stride * bh];
+                liveSrc.CopyPixels(raw, stride, 0);
+                var frozen = BitmapSource.Create(bw, bh, 96, 96, PixelFormats.Pbgra32, null, raw, stride);
+                frozen.Freeze();
+                HomeGlassLayer.Source = frozen;
+                RootSurface.UpdateLayout();
+                bmp.Clear();
+                bmp.Render(RootSurface);
+                bmp.CopyPixels(new Int32Rect(500, 375, 1, 1), px, 4, 0);
+                alpha = px[3];
+                HomeGlassLayer.Source = _homeRenderer.Presenter.Source;
+            }
+
+            Report($"Captured {label} (alpha={alpha})");
+            if (alpha < 240)
+                throw new InvalidOperationException($"Transparent backdrop in {label}: alpha={alpha}");
+            return bmp;
         }
 
         void CaptureResizedPng(double reqW, double reqH, string fileName, float t)
@@ -433,15 +471,18 @@ public partial class MainWindow
             _benchRecordingElapsed = null;
             RecentClipStrip.Visibility = Visibility.Collapsed;
             SetBenchLanguage(true);
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            await Dispatcher.Yield(DispatcherPriority.Render);
+            await Task.Delay(120);
             homeNav = NavTarget(HomeNav);
             libraryNav = NavTarget(LibraryNav);
             settingsNav = NavTarget(SettingsNav);
             SetNavThumbManual(homeNav.X, homeNav.Width, 1.0);
             SelectReplayDuration(30, commit: false);
             UpdateHomeCoreVisuals();
-            RenderFrame(18.0f);
-            SavePng(target, Path.Combine(folder, "home-ready-en.png"));
-            SavePng(target, Path.Combine(folder, "home-ready.png"));
+            var enReady = await RenderOpaqueFrameAsync(18.0f, "home-ready-en.png");
+            SavePng(enReady, Path.Combine(folder, "home-ready-en.png"));
+            SavePng(enReady, Path.Combine(folder, "home-ready.png"));
 
             CaptureResizedPng(900, 700, "home-compact.png", 18.5f);
             CaptureResizedPng(1280, 760, "home-wide.png", 19.0f);
@@ -553,7 +594,7 @@ public partial class MainWindow
 
         // 3. Settings sequence (120 frames @ 30fps = 4.0s): nav glide Library -> Settings + Appearance + Audio slider lens
         ShowPanel("settings");
-        SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
+        SettingsTab_Click(SettingsTabCapture, new RoutedEventArgs());
         SettingsScroll.ScrollToTop();
         MotionCraft.Springs.CancelOwner(ActiveNavThumb);
         RootSurface.UpdateLayout();

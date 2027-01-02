@@ -84,24 +84,24 @@ float3 gargantua(float2 pixel, float2 res) {
 
     const float R = 1.0;
     // Pure obsidian event horizon interior guarantees high-contrast frameless title/status text.
-    float horizon = smoothstep(R - 0.025, R + 0.035, r);
+    float horizon = smoothstep(R - 0.018, R + 0.026, r);
     float dr = max(0.0, r - R);
 
     // Crisp champagne-gold photon ring tightly hugging the circular event horizon.
-    float ringD = (r - (R + 0.014)) / 0.038;
-    float photonRing = exp(-(ringD * ringD)) * 1.28;
-    float innerHalo = exp(-dr * 2.35) * 0.54 + exp(-dr * 0.85) * 0.22;
+    float ringD = (r - (R + 0.010)) / 0.030;
+    float photonRing = exp(-(ringD * ringD)) * 1.45;
+    float innerHalo = exp(-dr * 3.8) * 0.34 + exp(-dr * 1.65) * 0.065;
     float ringNoise = 0.88 + 0.24 * bhFbm(float2(dr * 4.8 - seconds * 0.04, ang * 2.0));
     float corona = (photonRing + innerHalo * ringNoise) * horizon;
 
-    // Warm diagonal light beam sweeping behind/past the black hole — wider cinematic sheen, never across the text core.
-    float dy = rp.y - 0.08 + 0.11 * (1.0 - exp(-rp.x * rp.x * 0.14));
-    float thick = 0.115 + 0.26 * smoothstep(0.5, 3.8, abs(rp.x));
-    float streakF = 0.76 + 0.36 * bhFbm(float2(rp.x * 0.90 - seconds * 0.045, dy * 5.6 + abs(rp.x) * 0.40));
-    float coreStreak = exp(-(dy * dy) / (thick * thick * 0.22));
-    float softStreak = exp(-(dy * dy) / (thick * thick * 2.05)) * 0.54;
-    float beamLen = exp(-max(0.0, abs(rp.x) - 1.25) * 0.20);
-    float beam = (coreStreak * 0.86 + softStreak) * beamLen * streakF * horizon;
+    // Crisp warm diagonal accretion beam sweeping behind/past the black hole.
+    float dy = rp.y - 0.06 + 0.08 * (1.0 - exp(-rp.x * rp.x * 0.16));
+    float thick = 0.068 + 0.105 * smoothstep(0.6, 3.6, abs(rp.x));
+    float streakF = 0.72 + 0.44 * bhFbm(float2(rp.x * 1.15 - seconds * 0.04, dy * 9.0 + abs(rp.x) * 0.55));
+    float coreStreak = exp(-(dy * dy) / (thick * thick * 0.18)) * 0.95;
+    float softStreak = exp(-(dy * dy) / (thick * thick * 1.35)) * 0.26;
+    float beamLen = exp(-max(0.0, abs(rp.x) - 1.15) * 0.22);
+    float beam = (coreStreak + softStreak) * beamLen * streakF * horizon;
 
     // Subtle one-shot optical focus/save ripple ring outside the horizon (0 at rest).
     float rippleR = R + 0.05 + pulse * 0.75;
@@ -115,22 +115,22 @@ float3 gargantua(float2 pixel, float2 res) {
     // Deep coffee-black -> burnt copper -> warm champagne amber -> soft ivory core
     float tMid = smoothstep(0.04, 0.48, total);
     float tHot = smoothstep(0.45, 1.38, total);
-    float3 lowCol = lerp(float3(0.46, 0.21, 0.07), float3(0.72, 0.22, 0.07), recCopper);
-    float3 midCol = lerp(float3(0.96, 0.68, 0.36), float3(0.98, 0.47, 0.20), recCopper);
-    float3 hotCol = lerp(float3(1.00, 0.94, 0.80), float3(1.00, 0.83, 0.65), recCopper);
+    float3 lowCol = lerp(float3(0.42, 0.17, 0.045), float3(0.68, 0.18, 0.05), recCopper);
+    float3 midCol = lerp(float3(0.95, 0.62, 0.27), float3(0.98, 0.44, 0.17), recCopper);
+    float3 hotCol = lerp(float3(1.00, 0.93, 0.76), float3(1.00, 0.82, 0.62), recCopper);
     float3 lightCol = lerp(lerp(lowCol, midCol, tMid), hotCol, tHot) * total;
 
-    // Warm obsidian-coffee ambient background so top nav & bottom capsule catch refined light
-    float vignette = exp(-dot(p * float2(0.30, 0.35), p * float2(0.30, 0.35)));
-    float3 baseBg = lerp(float3(0.0055, 0.0026, 0.0016), float3(0.029, 0.0145, 0.0072), vignette);
-    baseBg = lerp(baseBg, float3(0.0010, 0.0007, 0.0006), 1.0 - horizon);
-    float halo = exp(-dr * dr * 0.36) * 0.044 * horizon;
-    float3 c = baseBg + halo * lerp(float3(1.20, 0.82, 0.48), float3(1.26, 0.55, 0.25), recCopper) + lightCol * 0.78;
+    // Deep obsidian-espresso ambient background matching Home-target-TR.png
+    float vignette = exp(-dot(p * float2(0.42, 0.48), p * float2(0.42, 0.48)));
+    float3 baseBg = lerp(float3(0.0018, 0.0009, 0.0005), float3(0.0115, 0.0052, 0.0022), vignette);
+    baseBg = lerp(baseBg, float3(0.0002, 0.00015, 0.00015), 1.0 - horizon);
+    float halo = exp(-dr * dr * 1.2) * 0.018 * horizon;
+    float3 c = baseBg + halo * lerp(float3(1.20, 0.80, 0.42), float3(1.26, 0.55, 0.25), recCopper) + lightCol * 0.82;
 
     // Controlled brightness for Paused (~0.55) / Waiting (~0.78) / Ready (1.0)
     c *= lerp(0.55, 1.0, saturate((brightness - 0.55) / 0.45));
     // Soft HDR roll-off keeps text legible and avoids blown-out highlights.
-    return c * 0.90 / (1.0 + 0.78 * luma(c));
+    return c * 0.94 / (1.0 + 0.72 * luma(c));
 }
 
 [numthreads(8,8,1)]
@@ -140,10 +140,12 @@ void Backdrop(uint3 id : SV_DispatchThreadID) {
     if (seconds < 0) { dst[id.xy] = float4(0,0,0,1); return; }
     float2 res = float2(resolution);
     float2 pixel = float2(id.xy) + .5;
-    // Resolve a 2x2 subpixel grid at the photon ring in linear light.
+    // Resolve a 2x2 subpixel grid at the circular photon ring in linear light.
     // The renderer caches this pass. No extra full-size render targets.
-    float radius = length(pixel - .5 * res) * (2.0 / res.y);
-    [branch] if (abs(radius - .347) < .035) {
+    float centerY = coreState.x > 0.05 ? coreState.x : 0.44;
+    float rPx = min(res.x * 0.15, res.y * 0.21);
+    float rNorm = length(pixel - float2(res.x * 0.50, res.y * centerY)) / max(rPx, 1.0);
+    [branch] if (abs(rNorm - 1.0) < 0.08) {
         float3 sum = gargantua(pixel + float2(-.25, -.25), res);
         sum += gargantua(pixel + float2(.25, -.25), res);
         sum += gargantua(pixel + float2(-.25, .25), res);
