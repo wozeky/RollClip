@@ -1405,8 +1405,8 @@
                 <Rectangle.Fill>
                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.35">
                   <GradientStop Color="#00FFFFFF" Offset="0"/>
-                  <GradientStop Color="#16DCEEFF" Offset="0.45"/>
-                  <GradientStop Color="#22FFFFFF" Offset="0.55"/>
+                  <GradientStop Color="#18FFE0B8" Offset="0.45"/>
+                  <GradientStop Color="#22FFF6EA" Offset="0.55"/>
                   <GradientStop Color="#00FFFFFF" Offset="1"/>
                  </LinearGradientBrush>
                 </Rectangle.Fill>
@@ -1621,8 +1621,8 @@
      <GradientStop Color="#EAFFFFFF" Offset="0"/>
      <GradientStop Color="#26FFFFFF" Offset="0.22"/>
      <GradientStop Color="#0CFFFFFF" Offset="0.50"/>
-     <GradientStop Color="#26E6F4FF" Offset="0.78"/>
-     <GradientStop Color="#C2FFFFFF" Offset="1"/>
+     <GradientStop Color="#26FFE8C8" Offset="0.78"/>
+     <GradientStop Color="#C2FFF6EA" Offset="1"/>
     </LinearGradientBrush>
    </Border.BorderBrush>
    <Grid>
@@ -1630,7 +1630,7 @@
      <Border.BorderBrush>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
        <GradientStop Color="#00FFFFFF" Offset="0"/>
-       <GradientStop Color="#98FFFFFF" Offset="0.5"/>
+       <GradientStop Color="#98FFF5E8" Offset="0.5"/>
        <GradientStop Color="#00FFFFFF" Offset="1"/>
       </LinearGradientBrush>
      </Border.BorderBrush>
@@ -1638,9 +1638,9 @@
     <Border x:Name="WindowGlassBottomLip" CornerRadius="17" Margin="0.5" BorderThickness="0,0,0,1" IsHitTestVisible="False">
      <Border.BorderBrush>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-       <GradientStop Color="#00C8E8FF" Offset="0"/>
-       <GradientStop Color="#62E0F2FF" Offset="0.5"/>
-       <GradientStop Color="#00C8E8FF" Offset="1"/>
+       <GradientStop Color="#00FFD6A0" Offset="0"/>
+       <GradientStop Color="#5EFFD9A8" Offset="0.5"/>
+       <GradientStop Color="#00FFD6A0" Offset="1"/>
       </LinearGradientBrush>
      </Border.BorderBrush>
     </Border>
