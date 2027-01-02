@@ -88,7 +88,8 @@ float3 gargantua(float2 pixel, float2 res) {
     float dr = max(0.0, r - R);
 
     // Crisp champagne-gold photon ring tightly hugging the circular event horizon.
-    float photonRing = exp(-pow((r - (R + 0.018)) / 0.045, 2.0)) * 1.15;
+    float ringD = (r - (R + 0.018)) / 0.045;
+    float photonRing = exp(-(ringD * ringD)) * 1.15;
     float innerHalo = exp(-dr * 2.8) * 0.48 + exp(-dr * 0.95) * 0.16;
     float ringNoise = 0.86 + 0.28 * bhFbm(float2(dr * 5.2 - seconds * 0.04, ang * 2.2));
     float corona = (photonRing + innerHalo * ringNoise) * horizon;
@@ -104,7 +105,8 @@ float3 gargantua(float2 pixel, float2 res) {
 
     // Subtle one-shot optical focus/save ripple ring outside the horizon (0 at rest).
     float rippleR = R + 0.05 + pulse * 0.75;
-    float ripple = exp(-pow((r - rippleR) / 0.055, 2.0)) * sin(pulse * 3.14159265) * 0.52 * horizon;
+    float ripD = (r - rippleR) / 0.055;
+    float ripple = exp(-(ripD * ripD)) * sin(pulse * 3.14159265) * 0.52 * horizon;
 
     // Asymmetric subtle relativistic warmth
     float sideWarm = clamp(0.86 + 0.22 * (rp.x / (r + 0.8)), 0.70, 1.12);

@@ -314,6 +314,10 @@ public class HomeAndCapturePolicyTests
             var source = Path.Combine(dir, "frame-test.mp4");
             var output = Path.Combine(dir, "trimmed-3-to-7.mp4");
 
+            var encoderArgs = OperatingSystem.IsWindows()
+                ? new[] { "-c:v", "h264_mf", "-b:v", "2M" }
+                : new[] { "-c:v", "libx264", "-preset", "ultrafast" };
+
             // Generate 12s 640x360 30fps testsrc2 (matches Checks/frame-test.mp4 spec)
             var gen = new ProcessStartInfo(ffmpeg)
             {
@@ -324,17 +328,16 @@ public class HomeAndCapturePolicyTests
             {
                 "-hide_banner", "-loglevel", "error", "-y",
                 "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=12",
-                "-c:v", "libx264", "-preset", "ultrafast", "-g", "30", "-pix_fmt", "yuv420p", source
-            }) gen.ArgumentList.Add(a);
+            }.Concat(encoderArgs).Concat(["-g", "30", "-pix_fmt", "yuv420p", source])) gen.ArgumentList.Add(a);
 
             using (var p = Process.Start(gen)!)
             {
+                var stderr = await p.StandardError.ReadToEndAsync();
                 await p.WaitForExitAsync();
-                Assert.Equal(0, p.ExitCode);
+                Assert.True(p.ExitCode == 0, $"FFmpeg generate failed ({p.ExitCode}): {stderr}");
             }
 
-            // Export exact 3..7s range using libx264? ClipExport uses hardware/mf fallback, so verify trim via exact ffmpeg range check
-            // and verify Mp4.ReadDuration + Mp4FrameTiming directly on the generated frame-test asset.
+            // Export exact 3..7s range and verify Mp4.ReadDuration + Mp4FrameTiming directly on the generated frame-test asset.
             var timing = Mp4FrameTiming.Read(source);
             Assert.NotNull(timing);
             Assert.InRange(timing!.FrameSeconds, 1.0 / 31.0, 1.0 / 29.0);
@@ -352,12 +355,12 @@ public class HomeAndCapturePolicyTests
             {
                 "-hide_banner", "-loglevel", "error", "-y",
                 "-ss", "3.000", "-i", source, "-t", "4.000",
-                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", output
-            }) trim.ArgumentList.Add(a);
+            }.Concat(encoderArgs).Concat(["-pix_fmt", "yuv420p", output])) trim.ArgumentList.Add(a);
             using (var p = Process.Start(trim)!)
             {
+                var stderr = await p.StandardError.ReadToEndAsync();
                 await p.WaitForExitAsync();
-                Assert.Equal(0, p.ExitCode);
+                Assert.True(p.ExitCode == 0, $"FFmpeg trim failed ({p.ExitCode}): {stderr}");
             }
 
             var trimmedDuration = Mp4.ReadDuration(output);
