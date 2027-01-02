@@ -1049,14 +1049,14 @@
           </Grid>
           <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=SystemGain, StringFormat={}{0:F0}%}"
                      FontFamily="{StaticResource BodyStrongFont}" FontSize="12" Typography.NumeralAlignment="Tabular"
-                     Foreground="{StaticResource PrimaryTextBrush}" TextAlignment="Right" VerticalAlignment="Center"/>
+                     Foreground="{StaticResource TextBrush}" TextAlignment="Right" VerticalAlignment="Center"/>
           <Grid Grid.Row="1" Grid.Column="1" Margin="8,-2,8,0">
            <TextBlock Text="0%" FontFamily="{StaticResource BodyFont}" FontSize="10" Typography.NumeralAlignment="Tabular"
-                      Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Left"/>
+                      Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left"/>
            <TextBlock Text="100%" FontFamily="{StaticResource BodyStrongFont}" FontSize="10" Typography.NumeralAlignment="Tabular"
                       Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
            <TextBlock Text="200%" FontFamily="{StaticResource BodyFont}" FontSize="10" Typography.NumeralAlignment="Tabular"
-                      Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Right"/>
+                      Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
           </Grid>
          </Grid>
 
@@ -1079,14 +1079,14 @@
           </Grid>
           <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=MicrophoneGain, StringFormat={}{0:F0}%}"
                      FontFamily="{StaticResource BodyStrongFont}" FontSize="12" Typography.NumeralAlignment="Tabular"
-                     Foreground="{StaticResource PrimaryTextBrush}" TextAlignment="Right" VerticalAlignment="Center"/>
+                     Foreground="{StaticResource TextBrush}" TextAlignment="Right" VerticalAlignment="Center"/>
           <Grid Grid.Row="1" Grid.Column="1" Margin="8,-2,8,0">
            <TextBlock Text="0%" FontFamily="{StaticResource BodyFont}" FontSize="10" Typography.NumeralAlignment="Tabular"
-                      Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Left"/>
+                      Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left"/>
            <TextBlock Text="100%" FontFamily="{StaticResource BodyStrongFont}" FontSize="10" Typography.NumeralAlignment="Tabular"
                       Foreground="{StaticResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
            <TextBlock Text="200%" FontFamily="{StaticResource BodyFont}" FontSize="10" Typography.NumeralAlignment="Tabular"
-                      Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Right"/>
+                      Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
           </Grid>
          </Grid>
 
