@@ -237,7 +237,8 @@ public partial class MainWindow
             VerifyBundledFont((FontFamily)FindResource("BodyStrongFont"), FontWeights.SemiBold, "dmsans-semibold.ttf");
             VerifyBundledFont((FontFamily)FindResource("MonoFont"), FontWeights.Normal, "ibmplexmono-regular.ttf");
             VerifyBundledFont((FontFamily)FindResource("MonoStrongFont"), FontWeights.SemiBold, "ibmplexmono-semibold.ttf");
-            VerifyBundledFont(ClipSizeEstimate.FontFamily, ClipSizeEstimate.FontWeight, "ibmplexmono-regular.ttf");
+            VerifyBundledFont(ClipSizeEstimate.FontFamily, ClipSizeEstimate.FontWeight, "dmsans-regular.ttf");
+            VerifyBundledFont(CoreRecordingClock.FontFamily, CoreRecordingClock.FontWeight, "ibmplexmono-semibold.ttf");
             VerifyBundledFont(SettingsTabCapture.FontFamily, SettingsTabCapture.FontWeight, "dmsans-semibold.ttf");
             VerifyBundledFont(SettingsHeading.FontFamily, SettingsHeading.FontWeight, "outfit-semibold.ttf");
             VerifyBundledFont(LibraryHeading.FontFamily, LibraryHeading.FontWeight, "outfit-semibold.ttf");

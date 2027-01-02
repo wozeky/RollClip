@@ -213,7 +213,7 @@ public partial class MainWindow
         double metaCenterY = Math.Min(h * 0.85, bottomLimit - metaH * 0.5);
         double durationCenterY = Math.Min(h * 0.76 - 10, metaCenterY - metaH * 0.5 - 12 - durationH * 0.5 + 12);
         // Ensure comfortable clearance beneath the black hole photon ring
-        double minDurationTop = cy + radius + 18;
+        double minDurationTop = cy + radius + 22;
         double durationTop = Math.Max(minDurationTop, durationCenterY - durationH * 0.5);
         DurationSection.Margin = new Thickness(cx - capsuleW * 0.5, durationTop, 0, 0);
 
@@ -343,8 +343,11 @@ public partial class MainWindow
         CoreRecordingPanel.Visibility = showFullRec ? Visibility.Visible : Visibility.Collapsed;
         CoreStatusPanel.Visibility = !showOnboarding && !showFullRec ? Visibility.Visible : Visibility.Collapsed;
 
-        // Hide duration slider during Full Recording as required by 01-Experience.txt
+        // Hide duration slider and replay-size estimate during Full Recording as required by 01-Experience.txt
         DurationSection.Visibility = showFullRec ? Visibility.Collapsed : Visibility.Visible;
+        HomeMetaDot.Visibility = showFullRec ? Visibility.Collapsed : Visibility.Visible;
+        ClipSizeEstimate.Visibility = showFullRec ? Visibility.Collapsed : Visibility.Visible;
+        HomeQualityButton.Margin = showFullRec ? new Thickness(0, 0, 14, 0) : new Thickness(0);
 
         if (showFullRec)
         {

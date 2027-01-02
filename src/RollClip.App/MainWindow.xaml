@@ -81,37 +81,37 @@
       <Canvas Width="1000" Height="750">
        <Rectangle Width="1000" Height="750">
         <Rectangle.Fill>
-         <RadialGradientBrush Center="0.50,0.44" GradientOrigin="0.50,0.44" RadiusX="0.62" RadiusY="0.62">
-          <GradientStop Color="#FF261409" Offset="0"/>
-          <GradientStop Color="#FF130905" Offset="0.48"/>
-          <GradientStop Color="#FF070403" Offset="1"/>
+         <RadialGradientBrush Center="0.50,0.44" GradientOrigin="0.50,0.44" RadiusX="0.60" RadiusY="0.60">
+          <GradientStop Color="#FF211209" Offset="0"/>
+          <GradientStop Color="#FF100805" Offset="0.46"/>
+          <GradientStop Color="#FF060302" Offset="1"/>
          </RadialGradientBrush>
         </Rectangle.Fill>
        </Rectangle>
        <!-- Soft diagonal warm amber beam sweeping behind the black hole -->
-       <Canvas Width="1000" Height="750" Opacity="0.88">
+       <Canvas Width="1000" Height="750" Opacity="0.72">
         <Canvas.Effect>
-         <BlurEffect Radius="22" RenderingBias="Performance"/>
+         <BlurEffect Radius="18" RenderingBias="Performance"/>
         </Canvas.Effect>
-        <Path Data="M -40,495 Q 500,340 1040,205" Stroke="#AA9B6130" StrokeThickness="48" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-        <Path Data="M -40,490 Q 500,338 1040,202" Stroke="#CCE6AE72" StrokeThickness="18" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -40,492 Q 500,338 1040,204" Stroke="#998A5428" StrokeThickness="38" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Path Data="M -40,489 Q 500,336 1040,202" Stroke="#BBE2AA6E" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
        </Canvas>
-       <Path Data="M -40,492 Q 500,340 1040,204" Stroke="#75FFF0D2" StrokeThickness="4.5" Opacity="0.65">
-        <Path.Effect><BlurEffect Radius="5" RenderingBias="Performance"/></Path.Effect>
+       <Path Data="M -40,491 Q 500,338 1040,203" Stroke="#60FFEED0" StrokeThickness="3.2" Opacity="0.55">
+        <Path.Effect><BlurEffect Radius="4" RenderingBias="Performance"/></Path.Effect>
        </Path>
        <!-- Outer golden photon glow -->
        <Ellipse Canvas.Left="330" Canvas.Top="160" Width="340" Height="340">
         <Ellipse.Fill>
          <RadialGradientBrush Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-          <GradientStop Color="#00FFD9A0" Offset="0.72"/>
-          <GradientStop Color="#CCFFCE85" Offset="0.86"/>
-          <GradientStop Color="#44B87438" Offset="0.93"/>
+          <GradientStop Color="#00FFD9A0" Offset="0.76"/>
+          <GradientStop Color="#B8FFCE88" Offset="0.88"/>
+          <GradientStop Color="#38B87438" Offset="0.94"/>
           <GradientStop Color="#00000000" Offset="1"/>
          </RadialGradientBrush>
         </Ellipse.Fill>
        </Ellipse>
        <!-- Pure deep-black circular event horizon at (500, 330), diameter 300 -->
-       <Ellipse Canvas.Left="350" Canvas.Top="180" Width="300" Height="300" Fill="#FF020101" Stroke="#F0F5CFA0" StrokeThickness="1.8"/>
+       <Ellipse Canvas.Left="350" Canvas.Top="180" Width="300" Height="300" Fill="#FF020101" Stroke="#E6F5CFA0" StrokeThickness="1.35"/>
       </Canvas>
      </Viewbox>
     </Grid>
@@ -289,21 +289,21 @@
     <!-- 1. Normal / Replay Status (frameless at rest, subtle hover & crisp focus ring) -->
     <StackPanel x:Name="CoreStatusPanel" VerticalAlignment="Center" HorizontalAlignment="Center">
      <Button x:Name="CoreStatusButton" Click="CoreStatusButton_Click" PreviewKeyDown="CoreStatusButton_KeyDown"
-             Background="Transparent" BorderThickness="0" Padding="10,6" Cursor="Hand"
+             Background="Transparent" BorderThickness="0" Padding="18,8" Cursor="Hand"
              HorizontalAlignment="Center" FocusVisualStyle="{x:Null}"
              AutomationProperties.Name="{DynamicResource Str_StateWaiting}">
       <Button.Template>
        <ControlTemplate TargetType="Button">
         <Border x:Name="CoreRing" Background="Transparent" BorderThickness="1.25" BorderBrush="Transparent"
-                CornerRadius="16" Padding="{TemplateBinding Padding}">
+                CornerRadius="18" Padding="{TemplateBinding Padding}">
          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
          <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="CoreRing" Property="Background" Value="#14FFFFFF"/>
+          <Setter TargetName="CoreRing" Property="Background" Value="#0CFFFFFF"/>
          </Trigger>
          <Trigger Property="IsPressed" Value="True">
-          <Setter TargetName="CoreRing" Property="Background" Value="#20FFFFFF"/>
+          <Setter TargetName="CoreRing" Property="Background" Value="#16FFFFFF"/>
          </Trigger>
          <Trigger Property="IsKeyboardFocused" Value="True">
           <Setter TargetName="CoreRing" Property="BorderBrush" Value="#E6FFE4BF"/>
@@ -312,13 +312,14 @@
        </ControlTemplate>
       </Button.Template>
       <StackPanel HorizontalAlignment="Center">
-       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+       <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
         <TextBlock x:Name="CoreTitleText" Text="{DynamicResource Str_StateWaiting}"
                    FontFamily="{StaticResource EditorialFont}" FontWeight="SemiBold" FontSize="28"
-                   Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="230" VerticalAlignment="Center"/>
+                   Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="220" VerticalAlignment="Center"
+                   HorizontalAlignment="Center" Margin="14,0,18,0"/>
         <ContentControl Style="{StaticResource FluentIcon}" Tag="{StaticResource FluentChevronDown}"
-                        FontSize="15" Foreground="#D8FFFFFF" Margin="6,3,0,0" VerticalAlignment="Center"/>
-       </StackPanel>
+                        FontSize="14" Foreground="#C8FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,3,0,0"/>
+       </Grid>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,0">
         <Ellipse x:Name="CoreStatusDot" Width="8" Height="8" Fill="#8B9098" VerticalAlignment="Center" Margin="0,1,8,0"/>
         <TextBlock x:Name="CoreStatusText" Text="{DynamicResource Str_StateWaitingSub}"
@@ -459,7 +460,7 @@
        <ListBox.Template>
         <ControlTemplate TargetType="ListBox">
          <Border Background="Transparent">
-          <ItemsPresenter/>
+          <ItemsPresenter Margin="{TemplateBinding Padding}"/>
          </Border>
         </ControlTemplate>
        </ListBox.Template>
@@ -477,7 +478,7 @@
          <Setter Property="Template">
           <Setter.Value>
            <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="StopBorder" Background="Transparent" CornerRadius="20" Margin="2,4"
+            <Border x:Name="StopBorder" Background="Transparent" CornerRadius="20" Margin="0,4"
                     BorderThickness="1" BorderBrush="Transparent">
              <TextBlock x:Name="StopText" Text="{Binding Label}"
                         FontFamily="{StaticResource BodyFont}" FontSize="13.5"
@@ -529,7 +530,7 @@
      <TextBlock x:Name="QualitySpecReadout" Text="1080p60" FontFamily="{StaticResource BodyFont}"
                 FontSize="15" Typography.NumeralAlignment="Tabular" Foreground="#E8FFFFFF"/>
     </Button>
-    <TextBlock Text="·" FontFamily="{StaticResource BodyFont}" FontSize="15" Foreground="#88FFFFFF"
+    <TextBlock x:Name="HomeMetaDot" Text="·" FontFamily="{StaticResource BodyFont}" FontSize="15" Foreground="#88FFFFFF"
                VerticalAlignment="Center" Margin="5,0"/>
     <TextBlock x:Name="ClipSizeEstimate" Text="—" FontFamily="{StaticResource BodyFont}" FontSize="15"
                Typography.NumeralAlignment="Tabular" Foreground="#E8FFFFFF" VerticalAlignment="Center"

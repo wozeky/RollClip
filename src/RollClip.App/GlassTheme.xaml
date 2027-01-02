@@ -1194,8 +1194,8 @@
  <Style TargetType="ContextMenu">
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="local:MotionCraft.MorphDropDown" Value="True"/>
-  <Setter Property="Background" Value="#F51C1C1F"/>
-  <Setter Property="BorderBrush" Value="{StaticResource AccentRim}"/>
+  <Setter Property="Background" Value="#FA14100D"/>
+  <Setter Property="BorderBrush" Value="#48FFE2BC"/>
   <Setter Property="BorderThickness" Value="1.1"/>
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="HasDropShadow" Value="True"/>

@@ -262,6 +262,12 @@ public partial class MainWindow
         {
             // Switch to Turkish for the primary reference-comparison sequence against Home-target-TR.png
             SetBenchLanguage(false);
+            _homeManual = false;
+            SyncDesktopGlass();
+            await Dispatcher.Yield(DispatcherPriority.Render);
+            _homeManual = true;
+            if (!_homeActive || !HomeOptics)
+                throw new InvalidOperationException($"HomeGlass not active before home.bgra: active={_homeActive}, optics={HomeOptics}");
             homeNav = NavTarget(HomeNav);
             libraryNav = NavTarget(LibraryNav);
             settingsNav = NavTarget(SettingsNav);
@@ -286,6 +292,7 @@ public partial class MainWindow
                         _onboardingSampleVerified = false;
                         _activeGameLabel = null;
                         RecentClipStrip.Visibility = Visibility.Collapsed;
+                        SelectReplayDuration(30, commit: false);
                         StartOnboardingScene();
                     }
                     else if (i == 60)
@@ -468,6 +475,10 @@ public partial class MainWindow
         // 2. Library sequence (120 frames @ 30fps = 4.0s): nav glide Home -> Library + Gooey+ SDF liquid union
         _stretch = 0;
         _drag = null;
+        RootSurface.UpdateLayout();
+        homeNav = NavTarget(HomeNav);
+        libraryNav = NavTarget(LibraryNav);
+        settingsNav = NavTarget(SettingsNav);
         ShowPanel("library");
         MotionCraft.Springs.CancelOwner(GooeyActionsTray);
         MotionCraft.Springs.CancelOwner(GooeyPlusRotate);
@@ -543,6 +554,7 @@ public partial class MainWindow
         // 3. Settings sequence (120 frames @ 30fps = 4.0s): nav glide Library -> Settings + Appearance + Audio slider lens
         ShowPanel("settings");
         SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
+        SettingsScroll.ScrollToTop();
         MotionCraft.Springs.CancelOwner(ActiveNavThumb);
         RootSurface.UpdateLayout();
         var setTimes = new List<double>();
