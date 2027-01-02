@@ -219,12 +219,25 @@ public partial class MainWindow
         DurationPillHost.LostMouseCapture += (_, _) => { _drag = null; _stretch = 0; QueueHome(); };
     }
 
+    private void SyncStageSliderThumbOpacity()
+    {
+        foreach (var s in new[] { SystemGain, MicrophoneGain })
+        {
+            var opacity = _homeActive && SettingsPanel.IsVisible && ReferenceEquals(_activeStageSlider, s) && _sliderLensGain > 0.01f
+                ? Math.Clamp(1.0 - _sliderLensGain * 1.6, 0.0, 1.0)
+                : 1.0;
+            if (Math.Abs(MotionCraft.GetThumbBodyOpacity(s) - opacity) > 0.005)
+                MotionCraft.SetThumbBodyOpacity(s, opacity);
+        }
+    }
+
     internal void SetStageSliderLens(Slider slider, bool active)
     {
         if (!_homeActive || _homeManual)
         {
             _activeStageSlider = active ? slider : null;
             _sliderLensGain = active ? 1f : 0f;
+            SyncStageSliderThumbOpacity();
             return;
         }
         if (active) _activeStageSlider = slider;
@@ -235,6 +248,7 @@ public partial class MainWindow
                 _sliderLensGain = (float)Math.Clamp(v, 0, 1);
                 if (_sliderLensGain <= 0.005f && !active)
                     _activeStageSlider = null;
+                SyncStageSliderThumbOpacity();
                 QueueHome();
             });
     }
@@ -390,6 +404,7 @@ public partial class MainWindow
         _hover = _press = _stretch = _sliderLensGain = 0;
         _drag = null;
         _activeStageSlider = null;
+        SyncStageSliderThumbOpacity();
         if (DurationPillHost.IsMouseCaptured) DurationPillHost.ReleaseMouseCapture();
         HomeGlassLayer.Visibility = Visibility.Collapsed;
         HomeGlassLayer.Source = null;
@@ -418,6 +433,8 @@ public partial class MainWindow
             _homeRenderer = new(w, h, _homeBench, new WindowInteropHelper(this).Handle, QueueHome);
             HomeGlassLayer.Source = _homeRenderer.Presenter.Source;
         }
+
+        SyncStageSliderThumbOpacity();
 
         var scene = new GlassScene();
         Vector4 fullClip = new(0, 0, w, h);
@@ -472,48 +489,55 @@ public partial class MainWindow
 
         Vector4 controlLens = default;
         float controlLift = 0f;
-        float controlUvScale = 0.74f;
+        float controlUvScale = 0.78f;
 
         if (HomePanel.IsVisible)
         {
-            Add(CaptureGlassHost, 25, StageGlassMaterial.Clear);
-            Add(DurationPillHost, 25, StageGlassMaterial.Clear);
-            Add(QualityGlassHost, 18, StageGlassMaterial.Clear);
+            Add(CaptureGlassHost, 25, StageGlassMaterial.Regular);
+            Add(DurationPillHost, 28, StageGlassMaterial.Regular);
+            Add(QualityGlassHost, 18, StageGlassMaterial.Regular);
 
-            // Triad metaball with smooth-min union, hover expansion, and interruptible press squish.
-            var group = scene.Groups;
-            var pressMotion = _press;
-            foreach (var button in new FrameworkElement[] { ArmButton, SaveReplayButton, QuickUploadButton })
+            // Three clearly separated circular glass buttons (Record, Save Clip, Share) with crisp boundaries.
+            foreach (var button in new Button[] { ArmButton, SaveReplayButton, QuickUploadButton })
             {
                 if (!TryBox(button, out var box)) continue;
-                float grow = (button == SaveReplayButton ? 4 : 2) * dpi * _hover;
-                float squish = pressMotion * 1.8f * dpi;
-                if (button != SaveReplayButton) box.X += (button == ArmButton ? -1 : 1) * 4 * dpi * (1 - _hover);
+                float btnHover = _homeManual ? _hover : (button.IsMouseOver || button.IsKeyboardFocused ? 1f : 0f);
+                float btnPress = _homeManual ? _press : (button.IsPressed ? 1f : 0f);
+                float grow = (button == SaveReplayButton ? 2.5f : 1.5f) * dpi * btnHover;
+                float squish = btnPress * 1.6f * dpi;
                 box += new Vector4(-grow + squish, -grow + squish, 2 * (grow - squish), 2 * (grow - squish));
-                scene.Add(new(box, fullClip, new(_hover, pressMotion, button.IsEnabled ? 1 : 0, (20 + 32 * _hover) * dpi),
-                    box.W * .5f, 1, group, 0, (uint)StageGlassMaterial.Clear));
+                var mat = button == ArmButton && Equals(button.Tag, "Armed")
+                    ? StageGlassMaterial.Accent
+                    : StageGlassMaterial.Clear;
+                scene.Add(new(box, fullClip, new(btnHover, btnPress, button.IsEnabled ? 1 : 0, 0),
+                    box.W * .5f, 1, scene.Groups, 0, (uint)mat));
             }
 
             // Secondary live action pills.
-            Add(SessionRecordButton, 15, StageGlassMaterial.Clear);
-            Add(DropMarkerButton, 15, StageGlassMaterial.Clear);
-            Add(InstantScreenshotButton, 15, StageGlassMaterial.Clear);
+            Add(SessionRecordButton, 18, StageGlassMaterial.Clear);
+            Add(DropMarkerButton, 18, StageGlassMaterial.Clear);
+            Add(InstantScreenshotButton, 18, StageGlassMaterial.Clear);
 
             if (TryBox(ReplayLength, out var track) && TryBox(DurationPillHost, out var pill))
             {
+                int itemCount = Math.Max(1, ReplayLength.Items.Count);
+                int idx = Math.Clamp(ReplayLength.SelectedIndex, 0, itemCount - 1);
+                float step = track.Z / itemCount;
                 float x = _drag is double drag
                     ? track.X + (float)drag * dpi
-                    : (TryBox(DurationNeedle, out var needle) ? needle.X + dpi : pill.X + pill.Z * 0.5f);
-                float rx = (24 + 6 * _stretch) * dpi, ry = (16 - 1.25f * _stretch) * dpi;
-                float inset = Math.Min(rx + 3 * dpi, pill.Z * .5f);
-                x = Math.Clamp(x, pill.X + inset, pill.X + pill.Z - inset);
+                    : track.X + (idx + 0.5f) * step;
+                float rx = (22 + 5 * _stretch) * dpi, ry = (18 - 1.2f * _stretch) * dpi;
+                float minX = track.X + Math.Min(step * 0.5f, rx * 0.5f);
+                float maxX = track.X + track.Z - Math.Min(step * 0.5f, rx * 0.5f);
+                x = Math.Clamp(x, minX, Math.Max(minX, maxX));
                 controlLens = new(x, pill.Y + pill.W * .5f, rx, ry);
-                controlLift = _drag.HasValue ? 1f : 0.25f;
+                controlLift = _drag.HasValue ? 1f : 0.45f;
+                controlUvScale = 0.78f;
             }
         }
         else if (LibraryPanel.IsVisible)
         {
-            // Gooey+ SDF smooth-min liquid union: single circle at rest, continuous fused neck when expanding.
+            // Gooey+ SDF smooth-min liquid union: clean capsule at rest, continuous fused neck when expanding.
             if (TryBox(GooeyTrayGlass, out var trayGlassBox))
             {
                 double maxTrayDip = double.IsFinite(GooeyActionsTray.MaxWidth)
@@ -527,10 +551,11 @@ public partial class MainWindow
                         var group = scene.Groups;
                         float pad = 3 * dpi;
                         var capsule = new Vector4(trayBox.X - pad, trayGlassBox.Y, visibleW + pad * 1.5f, trayGlassBox.W);
-                        var circle = new Vector4(plusBox.X - pad, plusBox.Y - pad, plusBox.Z + pad * 2, plusBox.W + pad * 2);
-                        float fuse = Math.Clamp(visibleW / (60f * dpi), 0.35f, 1f) * 20 * dpi;
+                        var trigger = new Vector4(plusBox.X - pad, trayGlassBox.Y, plusBox.Z + pad * 2, trayGlassBox.W);
+                        float fuse = Math.Clamp(visibleW / (60f * dpi), 0.35f, 1f) * 18 * dpi;
+                        uint triggerKind = trigger.Z > trigger.W * 1.12f ? 0u : 1u;
                         scene.Add(new(capsule, fullClip, new(0, 0, 1, fuse), capsule.W * .5f, 0, group, 0, (uint)StageGlassMaterial.Clear));
-                        scene.Add(new(circle, fullClip, new(0, 0, 1, fuse), circle.W * .5f, 1, group, 0, (uint)StageGlassMaterial.Clear));
+                        scene.Add(new(trigger, fullClip, new(0, 0, 1, fuse), trigger.W * .5f, triggerKind, group, 0, (uint)StageGlassMaterial.Clear));
                     }
                     else
                     {
@@ -546,7 +571,7 @@ public partial class MainWindow
             Add(MergeClipsButton, 17, StageGlassMaterial.Clear);
             Add(RecoverClipsButton, 17, StageGlassMaterial.Clear);
             Add(LibraryFilterGlass, 18, StageGlassMaterial.Regular);
-            Add(LibraryActionDockGlass, 27, StageGlassMaterial.Clear);
+            Add(LibraryActionDockGlass, 27, StageGlassMaterial.Regular);
             Add(QuickPreviewBar, 16, StageGlassMaterial.Regular);
         }
         else if (SettingsPanel.IsVisible)
@@ -554,21 +579,23 @@ public partial class MainWindow
             Add(SettingsSidebarGlass, 22, StageGlassMaterial.Regular);
             Add(SettingsContentGlass, 22, StageGlassMaterial.FrostedSheet);
 
-            // Real D3D11 magnifying droplet over hovered/dragged Audio slider.
+            // Real D3D11 magnifying droplet over hovered/dragged Audio slider (opaque thumb dissolves underneath).
             if (_activeStageSlider is { } slider && _sliderLensGain > 0.01f &&
                 TryBox(slider, out var sliderBox) && TryBox(SettingsContentGlass, out var contentBox))
             {
                 double span = Math.Max(1.0, slider.Maximum - slider.Minimum);
                 double frac = Math.Clamp((slider.Value - slider.Minimum) / span, 0.0, 1.0);
-                float cx = sliderBox.X + (float)(frac * sliderBox.Z);
+                float thumbHalf = 11f * dpi;
+                float usable = Math.Max(1f, sliderBox.Z - thumbHalf * 2f);
+                float cx = sliderBox.X + thumbHalf + (float)(frac * usable);
                 float cy = sliderBox.Y + sliderBox.W * 0.5f;
                 if (cy >= contentBox.Y + 12 * dpi && cy <= contentBox.Y + contentBox.W - 12 * dpi)
                 {
-                    float rx = (18f + 12f * _sliderLensGain) * dpi;
-                    float ry = (11f + 7f * _sliderLensGain) * dpi;
+                    float rx = (16f + 10f * _sliderLensGain) * dpi;
+                    float ry = (10f + 5.5f * _sliderLensGain) * dpi;
                     controlLens = new Vector4(cx, cy, rx, ry);
                     controlLift = _sliderLensGain;
-                    controlUvScale = 0.68f;
+                    controlUvScale = 0.76f;
                 }
             }
         }
@@ -577,7 +604,7 @@ public partial class MainWindow
             Add(ToastHost, 18, StageGlassMaterial.Regular);
 
         var flow = _homeFlow * new Vector4(1, 1, _flowGain, _flowGain) * dpi;
-        var navUvScale = Math.Clamp(0.90f - 0.16f * navLift, 0.72f, 0.92f);
+        var navUvScale = Math.Clamp(0.92f - 0.10f * navLift, 0.80f, 0.94f);
         var lensParams = new Vector4(navLift, controlLift, navUvScale, controlUvScale);
         _homeRenderer.Draw(scene, time, dpi, WindowState == WindowState.Maximized ? 0 : 18 * dpi,
             flow, navLens, controlLens, lensParams, navTrackBox,

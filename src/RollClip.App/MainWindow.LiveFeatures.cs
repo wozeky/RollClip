@@ -404,7 +404,6 @@ public partial class MainWindow
                     var overall = Math.Clamp(update.OverallFraction, 0, 1);
                     var pct = overall * 100;
                     SessionProgress.Value = pct;
-                    BufferTickBar.Progress = overall;
                     StatusMessage.Text = update.Stage switch
                     {
                         SessionFinalizeStage.StoppingEncoder => T("Kayıt akışı kapatılıyor…", "Flushing recording stream…"),
@@ -456,7 +455,6 @@ public partial class MainWindow
             {
                 SessionProgress.Visibility = Visibility.Collapsed;
                 SessionProgress.Value = 0;
-                BufferTickBar.Progress = 0;
                 _sessionPendingPath = null;
                 _sessionPendingName = null;
                 _sessionPendingId = Guid.Empty;
@@ -571,7 +569,7 @@ public partial class MainWindow
         }
         else
         {
-            SessionRecordButton.Content = T("Tam kayıt", "Full rec");
+            SessionRecordButton.Content = T("Tam kayıt", "Full recording");
         }
     }
 
@@ -642,7 +640,7 @@ public partial class MainWindow
                 if (updated is not null)
                 {
                     RefreshLibrary(updated.Id);
-                    ShowSuccessFeedback(T("Klip ayrıntıları güncellendi.", "Clip details updated."), EditMetadataButton);
+                    ShowSuccessFeedback(T("Klip ayrıntıları güncellendi.", "Clip details updated."), LibraryMoreButton);
                 }
             }
         }

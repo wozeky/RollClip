@@ -148,7 +148,6 @@ public partial class MainWindow
                 Library.ScrollIntoView(item);
         }
         finally { _refreshingLibrary = false; }
-        UpdateGameAvatars(clips);
         var countText = rows.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
         LibraryCountHost.Visibility = clips.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!string.Equals(LibraryCountBadge.Text, countText, StringComparison.Ordinal))
@@ -194,6 +193,16 @@ public partial class MainWindow
         var row = _galleryRows.FirstOrDefault(item => item.Clip.Id == _gallerySelection);
         GallerySelection.DataContext = row;
         GallerySelection.Text = row is null ? "" : string.Join(" · ", new[] { row.Title, row.ShareLabel }.OfType<string>());
+        LibrarySelectionChip.Visibility = row is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void LibraryMore_Click(object sender, RoutedEventArgs args)
+    {
+        if (LibraryMoreButton.ContextMenu is not { } menu)
+            return;
+        menu.PlacementTarget = LibraryMoreButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.IsOpen = true;
     }
 
     private void GalleryCard_Click(object sender, RoutedEventArgs args)
@@ -381,7 +390,7 @@ public partial class MainWindow
         if (SelectedClip is not { } clip) return;
         var copied = File.Exists(clip.FilePath) && await TryCopySavedClipAsync(clip.FilePath);
         if (copied)
-            ShowSuccessFeedback(T("Orijinal MP4 panoda.", "Original MP4 copied."), CopyOriginalButton);
+            ShowSuccessFeedback(T("Orijinal MP4 panoda.", "Original MP4 copied."), LibraryMoreButton);
         else
             ShowErrorFeedback(T("Orijinal MP4 panoya kopyalanamadı.", "Could not copy the original MP4."));
     }

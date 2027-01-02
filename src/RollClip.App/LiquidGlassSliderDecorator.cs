@@ -329,6 +329,7 @@ public static class LiquidGlassSliderDecorator
             Canvas.SetLeft(_lensBorder, left);
             Canvas.SetTop(_lensBorder, -h * 0.5);
             _lensBorder.Visibility = Visibility.Visible;
+            MotionCraft.SetThumbBodyOpacity(_slider, Math.Clamp(1.0 - _dragProgress * 1.6, 0.0, 1.0));
 
             var bmpW = Math.Max(4, (int)Math.Ceiling(w * scale));
             var bmpH = Math.Max(4, (int)Math.Ceiling(h * scale));
@@ -416,6 +417,7 @@ public static class LiquidGlassSliderDecorator
 
         private void HideAndReleaseResources()
         {
+            MotionCraft.SetThumbBodyOpacity(_slider, 1.0);
             if (_lensBorder is not null)
                 _lensBorder.Visibility = Visibility.Collapsed;
             _bitmap = null;

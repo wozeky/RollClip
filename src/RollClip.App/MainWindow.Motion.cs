@@ -10,14 +10,6 @@ namespace RollClip.App;
 
 public partial class MainWindow
 {
-    private static readonly Color[] AvatarTints =
-    [
-        Color.FromArgb(0xCC, 0x1E, 0x26, 0x3A),
-        Color.FromArgb(0xCC, 0x2A, 0x1E, 0x36),
-        Color.FromArgb(0xCC, 0x18, 0x2B, 0x30),
-        Color.FromArgb(0xCC, 0x32, 0x22, 0x26)
-    ];
-
     // TabBarMetrics response in seconds -> unit mass stiffness.
     private static SpringSpec TabSpring(double response, double damping)
         => new(damping, Math.Pow(2 * Math.PI / response, 2));
@@ -487,83 +479,6 @@ public partial class MainWindow
         MotionCraft.Springs.Animate(GooeyPlusRotate, "GooeyAngle", GooeyPlusRotate.Angle, targetAngle, angleSpec,
             v => GooeyPlusRotate.Angle = v);
         _gooeyMergeHost?.NotifyGooeyTrayAnimating();
-    }
-
-    // #8 Avatar group hover: overlapping circular game badges that fan out on hover and filter on click.
-    private void UpdateGameAvatars(IReadOnlyList<Clip> clips)
-    {
-        var games = clips
-            .Select(clip => clip.Game)
-            .OfType<string>()
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Distinct(StringComparer.CurrentCultureIgnoreCase)
-            .Take(4)
-            .ToArray();
-
-        GameAvatarGroup.Children.Clear();
-        GameAvatarGroup.Visibility = games.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        for (var i = 0; i < games.Length; i++)
-        {
-            var game = games[i];
-            var badge = new Button
-            {
-                Style = (Style)FindResource("AvatarBadgeButton"),
-                Content = FormatGameMonogram(game),
-                ToolTip = game,
-                Tag = game,
-                Background = new SolidColorBrush(AvatarTints[i % AvatarTints.Length]),
-                Margin = new Thickness(i == 0 ? 0 : -10, 0, 0, 0)
-            };
-            badge.Click += GameAvatar_Click;
-            GameAvatarGroup.Children.Add(badge);
-        }
-    }
-
-    private void GameAvatarGroup_MouseEnter(object sender, MouseEventArgs e) => AnimateAvatarSpread(expanded: true);
-    private void GameAvatarGroup_MouseLeave(object sender, MouseEventArgs e) => AnimateAvatarSpread(expanded: false);
-
-    private void AnimateAvatarSpread(bool expanded)
-    {
-        for (var i = 1; i < GameAvatarGroup.Children.Count; i++)
-        {
-            if (GameAvatarGroup.Children[i] is not FrameworkElement badge)
-                continue;
-
-            var target = new Thickness(expanded ? 4 : -10, 0, 0, 0);
-            if (!MotionCraft.CanAnimate)
-            {
-                badge.Margin = target;
-                continue;
-            }
-
-            badge.BeginAnimation(FrameworkElement.MarginProperty,
-                new ThicknessAnimation(badge.Margin, target, TimeSpan.FromMilliseconds(200))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-        }
-    }
-
-    private void GameAvatar_Click(object sender, RoutedEventArgs args)
-    {
-        if (sender is not FrameworkElement { Tag: string game } || GalleryGame.ItemsSource is not string[] items)
-            return;
-
-        var index = Array.FindIndex(items, item => string.Equals(item, game, StringComparison.CurrentCultureIgnoreCase));
-        if (index >= 0)
-            GalleryGame.SelectedIndex = GalleryGame.SelectedIndex == index ? 0 : index;
-    }
-
-    private static string FormatGameMonogram(string game)
-    {
-        var words = game.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length >= 2)
-            return $"{char.ToUpperInvariant(words[0][0])}{char.ToUpperInvariant(words[1][0])}";
-
-        var clean = game.Trim();
-        return clean.Length >= 2
-            ? clean[..2].ToUpperInvariant()
-            : clean.ToUpperInvariant();
     }
 
     // #18 Like button + #6 Icon swap on Library filter toggles

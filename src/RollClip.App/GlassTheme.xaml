@@ -36,7 +36,7 @@
 
  <!-- Switch Brushes (SolidColorBrush keys preserved for UI verification) -->
  <SolidColorBrush x:Key="SwitchOffBrush" Color="#64101420" po:Freeze="True"/>
- <SolidColorBrush x:Key="SwitchOnBrush" Color="#FFFFFF" po:Freeze="True"/>
+ <SolidColorBrush x:Key="SwitchOnBrush" Color="#5CDCEEFF" po:Freeze="True"/>
  <SolidColorBrush x:Key="ArmSwitchOnBrush" Color="#F04444" po:Freeze="True"/>
  <SolidColorBrush x:Key="SwitchRimBrush" Color="#44FFFFFF" po:Freeze="True"/>
 
@@ -70,7 +70,11 @@
   <GradientStop Color="#B5343437" Offset="1"/>
  </LinearGradientBrush>
 
- <SolidColorBrush x:Key="AccentButtonFace" Color="#FFFFFF" po:Freeze="True"/>
+ <LinearGradientBrush x:Key="AccentButtonFace" StartPoint="0,0" EndPoint="0.85,1" po:Freeze="True">
+  <GradientStop Color="#54FFFFFF" Offset="0"/>
+  <GradientStop Color="#36DCEEFF" Offset="0.52"/>
+  <GradientStop Color="#46C8E2FF" Offset="1"/>
+ </LinearGradientBrush>
 
  <LinearGradientBrush x:Key="KeycapFace" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
   <GradientStop Color="#FFFFFF" Offset="0"/>
@@ -239,15 +243,15 @@
   </Setter>
  </Style>
 
- <!-- High-Contrast Solid Pure White Primary Action Pill -->
+ <!-- Elevated Luminous Frosted-Glass Primary Action Pill -->
  <Style x:Key="PrimaryPillButton" TargetType="Button">
-  <Setter Property="Foreground" Value="{StaticResource InverseTextBrush}"/>
+  <Setter Property="Foreground" Value="#FFFFFF"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyStrongFont}"/>
   <Setter Property="FontSize" Value="13"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
-  <Setter Property="Background" Value="#FFFFFF"/>
-  <Setter Property="BorderBrush" Value="#FFFFFF"/>
-  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Background" Value="{StaticResource AccentButtonFace}"/>
+  <Setter Property="BorderBrush" Value="{StaticResource MetalRim}"/>
+  <Setter Property="BorderThickness" Value="1.15"/>
   <Setter Property="Padding" Value="18,8"/>
   <Setter Property="MinHeight" Value="36"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -265,6 +269,7 @@
        <Border.Resources>
         <Style TargetType="TextBlock">
          <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+         <Setter Property="Effect" Value="{StaticResource GlassTextShadow}"/>
         </Style>
        </Border.Resources>
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -277,10 +282,12 @@
         </TextBlock>
        </StackPanel>
       </Border>
-      <Border x:Name="Hover" CornerRadius="19" Background="#12000000" Opacity="0" IsHitTestVisible="False"/>
-      <Border x:Name="FocusRing" CornerRadius="21" Margin="-2" BorderThickness="1.5" BorderBrush="#99FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border CornerRadius="18" Margin="1.25" BorderThickness="0,1,0,0" BorderBrush="#92FFFFFF" IsHitTestVisible="False"/>
+      <Border CornerRadius="18" Margin="1.25" BorderThickness="0,0,0,1" BorderBrush="#48DCEEFF" IsHitTestVisible="False"/>
+      <Border x:Name="Hover" CornerRadius="19" Background="#24FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="FocusRing" CornerRadius="21" Margin="-2" BorderThickness="1.5" BorderBrush="#CCFFFFFF" Opacity="0" IsHitTestVisible="False"/>
       <Border x:Name="PointerGlint" CornerRadius="19" Opacity="0" IsHitTestVisible="False"/>
-      <local:FoldEdge Radius="19" Strength="0.56"/>
+      <local:FoldEdge Radius="19" Strength="0.52"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
@@ -312,7 +319,7 @@
        <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
       </Trigger>
       <Trigger Property="IsEnabled" Value="False">
-       <Setter Property="Opacity" Value="0.55"/>
+       <Setter Property="Opacity" Value="0.50"/>
       </Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -811,32 +818,13 @@
       <Grid.RenderTransform>
        <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1"/>
       </Grid.RenderTransform>
-      <!-- #9 Card stack hover: subtle stacked obsidian plates fanning behind the active card -->
-      <Border x:Name="StackBack" CornerRadius="16" Background="#52121622" BorderBrush="#26FFFFFF" BorderThickness="1"
-              Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-       <Border.RenderTransform>
-        <TransformGroup>
-         <RotateTransform x:Name="StackBackRot" Angle="0"/>
-         <TranslateTransform x:Name="StackBackY" Y="0"/>
-        </TransformGroup>
-       </Border.RenderTransform>
-      </Border>
-      <Border x:Name="StackMid" CornerRadius="16" Background="#680E111B" BorderBrush="#34DCEEFF" BorderThickness="1"
-              Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-       <Border.RenderTransform>
-        <TransformGroup>
-         <RotateTransform x:Name="StackMidRot" Angle="0"/>
-         <TranslateTransform x:Name="StackMidY" Y="0"/>
-        </TransformGroup>
-       </Border.RenderTransform>
-      </Border>
       <Border x:Name="CardFace" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" ClipToBounds="True">
        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
       </Border>
       <Border CornerRadius="15" Margin="1.5" BorderThickness="0,1,0,0" BorderBrush="{StaticResource TopHighlightBrush}" IsHitTestVisible="False"/>
       <Border CornerRadius="15" Margin="1.5" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BottomCausticBrush}" IsHitTestVisible="False"/>
-      <Border x:Name="HoverOverlay" CornerRadius="16" Background="#12FFFFFF" BorderBrush="#99FFFFFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False"/>
+      <Border x:Name="HoverOverlay" CornerRadius="16" Background="#12FFFFFF" BorderBrush="#99FFFFFF" BorderThickness="1.2" Opacity="0" IsHitTestVisible="False"/>
       <local:FoldEdge Radius="16" Strength="0.53"/>
      </Grid>
      <ControlTemplate.Triggers>
@@ -845,12 +833,6 @@
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16"/>
-          <DoubleAnimation Storyboard.TargetName="StackBack" Storyboard.TargetProperty="Opacity" To="0.78" Duration="0:0:0.2"/>
-          <DoubleAnimation Storyboard.TargetName="StackBackRot" Storyboard.TargetProperty="Angle" To="-1.3" Duration="0:0:0.22"/>
-          <DoubleAnimation Storyboard.TargetName="StackBackY" Storyboard.TargetProperty="Y" To="-5" Duration="0:0:0.22"/>
-          <DoubleAnimation Storyboard.TargetName="StackMid" Storyboard.TargetProperty="Opacity" To="0.88" Duration="0:0:0.18"/>
-          <DoubleAnimation Storyboard.TargetName="StackMidRot" Storyboard.TargetProperty="Angle" To="0.9" Duration="0:0:0.2"/>
-          <DoubleAnimation Storyboard.TargetName="StackMidY" Storyboard.TargetProperty="Y" To="-2.5" Duration="0:0:0.2"/>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.EnterActions>
@@ -858,12 +840,6 @@
         <BeginStoryboard>
          <Storyboard>
           <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
-          <DoubleAnimation Storyboard.TargetName="StackBack" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/>
-          <DoubleAnimation Storyboard.TargetName="StackBackRot" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.2"/>
-          <DoubleAnimation Storyboard.TargetName="StackBackY" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.2"/>
-          <DoubleAnimation Storyboard.TargetName="StackMid" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
-          <DoubleAnimation Storyboard.TargetName="StackMidRot" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.18"/>
-          <DoubleAnimation Storyboard.TargetName="StackMidY" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.18"/>
          </Storyboard>
         </BeginStoryboard>
        </Trigger.ExitActions>
@@ -947,7 +923,7 @@
   </Setter>
  </Style>
 
- <!-- Monochrome Glass CheckBox Toggle -->
+ <!-- Unified Liquid Glass Toggle Switch -->
  <Style TargetType="CheckBox">
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
@@ -962,23 +938,30 @@
        <ColumnDefinition Width="*"/>
        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
-      <ContentPresenter Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+      <ContentPresenter Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+       <ContentPresenter.Resources>
+        <Style TargetType="TextBlock">
+         <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+       </ContentPresenter.Resources>
+      </ContentPresenter>
       <Border x:Name="Track" Grid.Column="1" Width="40" Height="22" CornerRadius="11" Margin="10,0,0,0"
               BorderThickness="1" BorderBrush="{StaticResource SwitchRimBrush}" Background="{StaticResource SwitchOffBrush}" VerticalAlignment="Center">
-       <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3" Fill="#E2B9C4D3" Stroke="{StaticResource GlassRim}" StrokeThickness="1"/>
+       <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3" Fill="#C8D2E0" Stroke="{StaticResource GlassRim}" StrokeThickness="0.8"/>
       </Border>
-      <local:FoldEdge Radius="11" Strength="0.62" Grid.Column="1" Width="40" Height="22" Margin="10,0,0,0" VerticalAlignment="Center"/>
+      <local:FoldEdge Radius="11" Strength="0.54" Grid.Column="1" Width="40" Height="22" Margin="10,0,0,0" VerticalAlignment="Center"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
        <Setter TargetName="Track" Property="Background" Value="{StaticResource SwitchOnBrush}"/>
-       <Setter TargetName="Track" Property="BorderBrush" Value="#FFFFFF"/>
+       <Setter TargetName="Track" Property="BorderBrush" Value="#9CE8F6FF"/>
        <Setter TargetName="Knob" Property="local:MotionCraft.SwitchOn" Value="True"/>
        <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-       <Setter TargetName="Knob" Property="Fill" Value="#07080B"/>
+       <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF"/>
+       <Setter TargetName="Knob" Property="Stroke" Value="#5507080B"/>
       </Trigger>
       <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="Track" Property="BorderBrush" Value="#88FFFFFF"/>
+       <Setter TargetName="Track" Property="BorderBrush" Value="#99FFFFFF"/>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
        <Setter TargetName="Track" Property="BorderBrush" Value="#FFFFFF"/>
@@ -992,7 +975,7 @@
   </Setter>
  </Style>
 
- <!-- #20 Animated Self-Drawing CheckBox (check draws itself via StrokeDashOffset) -->
+ <!-- #20 Animated Self-Drawing CheckBox (retained for compact modifier chips) -->
  <Style x:Key="AnimatedCheckBox" TargetType="CheckBox">
   <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
@@ -1015,17 +998,17 @@
        </Border.RenderTransform>
        <Canvas Width="18" Height="18" IsHitTestVisible="False">
         <Path x:Name="CheckMark" Data="M 4.2,9.4 L 7.6,12.8 L 14.2,5.6"
-              Stroke="#07080B" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              Stroke="#FFFFFF" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
               StrokeLineJoin="Round" StrokeDashArray="24 24" StrokeDashOffset="24" Opacity="0"/>
        </Canvas>
       </Border>
       <ContentPresenter Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
-      <local:FoldEdge Radius="6" Strength="0.6" Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+      <local:FoldEdge Radius="6" Strength="0.54" Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsChecked" Value="True">
-       <Setter TargetName="CheckBoxFrame" Property="Background" Value="#FFFFFF"/>
-       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#FFFFFF"/>
+       <Setter TargetName="CheckBoxFrame" Property="Background" Value="{StaticResource SwitchOnBrush}"/>
+       <Setter TargetName="CheckBoxFrame" Property="BorderBrush" Value="#9CE8F6FF"/>
        <Setter TargetName="CheckMark" Property="Opacity" Value="1"/>
        <Setter TargetName="CheckMark" Property="StrokeDashOffset" Value="0"/>
        <Trigger.EnterActions>
@@ -1206,9 +1189,22 @@
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#24FFFFFF"/>
        <Setter TargetName="BoxFold" Property="Opacity" Value="0.25"/>
       </DataTrigger>
+      <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Seamless">
+       <Setter TargetName="BoxBorder" Property="Background" Value="Transparent"/>
+       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="Transparent"/>
+       <Setter TargetName="BoxFold" Property="Opacity" Value="0"/>
+      </DataTrigger>
       <Trigger Property="IsMouseOver" Value="True">
-       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#66FFFFFF"/>
+       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#48FFFFFF"/>
       </Trigger>
+      <MultiDataTrigger>
+       <MultiDataTrigger.Conditions>
+        <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Seamless"/>
+        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+       </MultiDataTrigger.Conditions>
+       <Setter TargetName="BoxBorder" Property="Background" Value="#14FFFFFF"/>
+       <Setter TargetName="BoxBorder" Property="BorderBrush" Value="Transparent"/>
+      </MultiDataTrigger>
       <Trigger Property="IsKeyboardFocused" Value="True">
        <Setter TargetName="BoxBorder" Property="BorderBrush" Value="{StaticResource AdaptiveTint}"/>
       </Trigger>
@@ -1298,11 +1294,24 @@
            <Setter TargetName="ComboBorder" Property="Background" Value="#38060A14"/>
            <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#24FFFFFF"/>
           </DataTrigger>
+          <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="Seamless">
+           <Setter TargetName="ComboBorder" Property="Background" Value="Transparent"/>
+           <Setter TargetName="ComboBorder" Property="BorderBrush" Value="Transparent"/>
+           <Setter TargetName="ComboBorder" Property="CornerRadius" Value="12"/>
+          </DataTrigger>
           <Trigger Property="IsMouseOver" Value="True">
            <Setter TargetName="ComboBorder" Property="Background" Value="#D612141A"/>
            <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#72FFFFFF"/>
            <Setter TargetName="DropDownChevron" Property="Foreground" Value="#FFFFFF"/>
           </Trigger>
+          <MultiDataTrigger>
+           <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="Seamless"/>
+            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+           </MultiDataTrigger.Conditions>
+           <Setter TargetName="ComboBorder" Property="Background" Value="#18FFFFFF"/>
+           <Setter TargetName="ComboBorder" Property="BorderBrush" Value="Transparent"/>
+          </MultiDataTrigger>
           <Trigger Property="IsChecked" Value="True">
            <Setter TargetName="ComboBorder" Property="BorderBrush" Value="{StaticResource AdaptiveTint}"/>
            <Setter TargetName="DropDownChevron" Property="Foreground" Value="#FFFFFF"/>
@@ -1346,6 +1355,9 @@
       <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Recessed">
        <Setter TargetName="ComboFold" Property="Opacity" Value="0.25"/>
       </DataTrigger>
+      <DataTrigger Binding="{Binding Path=(local:MotionCraft.StageChrome), RelativeSource={RelativeSource Self}}" Value="Seamless">
+       <Setter TargetName="ComboFold" Property="Opacity" Value="0"/>
+      </DataTrigger>
       <Trigger Property="SelectedIndex" Value="-1">
        <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
       </Trigger>
@@ -1381,6 +1393,26 @@
  <Style TargetType="MenuItem">
   <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
   <Setter Property="FontSize" Value="13"/>
+  <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+  <Setter Property="Padding" Value="10,7"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="MenuItem">
+     <Border x:Name="Row" CornerRadius="9" Background="Transparent" Padding="{TemplateBinding Padding}">
+      <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsHighlighted" Value="True">
+       <Setter TargetName="Row" Property="Background" Value="#24FFFFFF"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+       <Setter Property="Opacity" Value="0.42"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
  </Style>
 
  <Style TargetType="ComboBoxItem">
@@ -1410,7 +1442,7 @@
   </Setter>
  </Style>
 
- <!-- Clear Liquid Glass Slider with Translucent Specular Droplet Pill Thumb -->
+ <!-- Clear Liquid Glass Slider with Translucent Specular Droplet Pill Thumb (dissolves cleanly when glass lens is active) -->
  <Style TargetType="Slider">
   <Setter Property="VerticalAlignment" Value="Center"/>
   <Setter Property="Cursor" Value="Hand"/>
@@ -1429,8 +1461,8 @@
            <Border Height="4" CornerRadius="2" VerticalAlignment="Center">
             <Border.Background>
              <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-              <GradientStop Color="#99E8F6FF" Offset="0"/>
-              <GradientStop Color="#F2FFFFFF" Offset="1"/>
+              <GradientStop Color="#88DCEEFF" Offset="0"/>
+              <GradientStop Color="#E8FFFFFF" Offset="1"/>
              </LinearGradientBrush>
             </Border.Background>
            </Border>
@@ -1452,17 +1484,18 @@
          <Thumb.Template>
           <ControlTemplate TargetType="Thumb">
            <Grid x:Name="Droplet" Width="22" Height="14" RenderTransformOrigin="0.5,0.5">
-            <Border x:Name="DropletBody" CornerRadius="7" BorderThickness="1.15" BorderBrush="{StaticResource AccentRim}">
+            <Border x:Name="DropletBody" CornerRadius="7" BorderThickness="1.15" BorderBrush="{StaticResource AccentRim}"
+                    Opacity="{Binding Path=(local:MotionCraft.ThumbBodyOpacity), RelativeSource={RelativeSource AncestorType=Slider}}">
              <Border.Background>
               <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-               <GradientStop Color="#ECF8FF" Offset="0"/>
-               <GradientStop Color="#CCDBF4FF" Offset="0.55"/>
-               <GradientStop Color="#EBFFFFFF" Offset="1"/>
+               <GradientStop Color="#D4EEF8FF" Offset="0"/>
+               <GradientStop Color="#9ACCE6FF" Offset="0.55"/>
+               <GradientStop Color="#D8FFFFFF" Offset="1"/>
               </LinearGradientBrush>
              </Border.Background>
-             <Border CornerRadius="6" Margin="1" BorderThickness="0,1,0,0" BorderBrush="#D8FFFFFF" IsHitTestVisible="False"/>
+             <Border CornerRadius="6" Margin="1" BorderThickness="0,1,0,0" BorderBrush="#C8FFFFFF" IsHitTestVisible="False"/>
             </Border>
-            <local:FoldEdge Radius="7"/>
+            <local:FoldEdge Radius="7" Opacity="{Binding Path=(local:MotionCraft.ThumbBodyOpacity), RelativeSource={RelativeSource AncestorType=Slider}}"/>
            </Grid>
            <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
