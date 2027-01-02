@@ -1107,7 +1107,9 @@ public partial class MainWindow
                     {
                         "-hide_banner", "-loglevel", "error", "-y",
                         "-f", "lavfi", "-i", "color=c=0x160C06:s=360x84:r=30:d=2.2",
-                        "-vf", "drawbox=x='mod(t*140,340)':y=36:w=14:h=14:color=0xFFD296:t=fill,drawbox=x=300:y=22:w=3:h=40:color=0xFFFFFF@0.8:t=fill",
+                        "-f", "lavfi", "-i", "color=c=0xFFD296:s=14x14:r=30:d=2.2",
+                        "-filter_complex", "[0:v]drawbox=x=300:y=22:w=3:h=40:color=0xFFFFFF@0.8:t=fill[bg];[bg][1:v]overlay=x='mod(t*140,340)':y=36,format=yuv420p[out]",
+                        "-map", "[out]",
                         "-c:v", "h264_mf", "-b:v", "800k", "-pix_fmt", "yuv420p", "-movflags", "+faststart", samplePath
                     }) psi.ArgumentList.Add(arg);
                     using var proc = Process.Start(psi);

@@ -519,7 +519,10 @@ public partial class MainWindow
                 child.Show();
                 child.UpdateLayout();
                 VerifyBundledFont(child.FontFamily, child.FontWeight, "dmsans-regular.ttf");
-                await Task.Delay(250, _shutdown.Token);
+                if (child is ClipEditor ce)
+                    await ce.WaitForPreviewFrameAsync(TimeSpan.FromSeconds(0.8), TimeSpan.FromSeconds(5));
+                else
+                    await Task.Delay(250, _shutdown.Token);
                 child.UpdateLayout();
                 if (child.Content is FrameworkElement content && content.ActualWidth > 10 && content.ActualHeight > 10)
                 {

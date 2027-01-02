@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -178,50 +179,293 @@ public partial class MainWindow
             ActiveNavThumbScale.ScaleY = Math.Clamp(1.0 + (swell - 1.0) * 0.65, 0.92, 1.08);
         }
 
-        // 1. Home sequence (210 frames)
+        void SetBenchLanguage(bool english)
+        {
+            _initializingLanguage = true;
+            LanguageChoice.SelectedIndex = english ? 0 : 1;
+            _initializingLanguage = false;
+            _settings = _settings with { English = english };
+            EnglishUi.ApplyLanguage(english);
+            ApplyDynamicLanguageRefresh();
+        }
+
+        void RenderFrame(float t)
+        {
+            LayoutHomeElements();
+            RootSurface.UpdateLayout();
+            DrawHome(t);
+            target.Clear();
+            target.Render(RootSurface);
+            target.CopyPixels(pixels, 4000, 0);
+        }
+
+        BitmapSource RenderFrameWithMenuOpen(float t)
+        {
+            CoreStatusMenu.PlacementTarget = CoreStatusButton;
+            CoreStatusMenu.IsOpen = true;
+            CoreStatusMenu.UpdateLayout();
+            RenderFrame(t);
+
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawImage(target, new Rect(0, 0, 1000, 750));
+                if (CoreStatusMenu.ActualWidth > 4 && CoreStatusMenu.ActualHeight > 4)
+                {
+                    var anchor = CoreStatusButton.TranslatePoint(
+                        new Point(CoreStatusButton.ActualWidth * 0.5, CoreStatusButton.ActualHeight + 6), RootSurface);
+                    double mx = Math.Clamp(anchor.X - CoreStatusMenu.ActualWidth * 0.5, 16, 1000 - CoreStatusMenu.ActualWidth - 16);
+                    double my = Math.Clamp(anchor.Y, 64, 750 - CoreStatusMenu.ActualHeight - 16);
+                    dc.DrawRectangle(new VisualBrush(CoreStatusMenu) { Stretch = Stretch.None }, null,
+                        new Rect(mx, my, CoreStatusMenu.ActualWidth, CoreStatusMenu.ActualHeight));
+                }
+            }
+            var composited = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
+            composited.Render(visual);
+            CoreStatusMenu.IsOpen = false;
+            return composited;
+        }
+
+        void CaptureResizedPng(double reqW, double reqH, string fileName, float t)
+        {
+            var area = SystemParameters.WorkArea;
+            double w = Math.Clamp(reqW, 900, Math.Max(900, Math.Floor(area.Width - 20)));
+            double h = Math.Clamp(reqH, 700, Math.Max(700, Math.Floor(area.Height - 20)));
+            Width = w;
+            Height = h;
+            UpdateLayout();
+            RootSurface.UpdateLayout();
+            LayoutHomeElements();
+            DrawHome(t);
+            int pw = Math.Max(1, (int)Math.Round(RootSurface.ActualWidth));
+            int ph = Math.Max(1, (int)Math.Round(RootSurface.ActualHeight));
+            var bmp = new RenderTargetBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(RootSurface);
+            SavePng(bmp, Path.Combine(folder, fileName));
+            Report($"Captured {fileName} ({pw}x{ph}, requested {reqW:F0}x{reqH:F0})");
+
+            Width = 1000;
+            Height = 750;
+            UpdateLayout();
+            RootSurface.UpdateLayout();
+            LayoutHomeElements();
+        }
+
+        // 1. Home sequence (480 frames @ 30fps = 16.0s)
         var homeNav = NavTarget(HomeNav);
         var libraryNav = NavTarget(LibraryNav);
         var settingsNav = NavTarget(SettingsNav);
         SetNavThumbManual(homeNav.X, homeNav.Width, 1.0);
         var homeTimes = new List<double>();
         var estimates = new Dictionary<int, string>();
-        using (var file = File.Create(Path.Combine(folder, "home.bgra")))
+        try
         {
-            for (int i = 0; i < 210; i++)
+            // Switch to Turkish for the primary reference-comparison sequence against Home-target-TR.png
+            SetBenchLanguage(false);
+            homeNav = NavTarget(HomeNav);
+            libraryNav = NavTarget(LibraryNav);
+            settingsNav = NavTarget(SettingsNav);
+            SetNavThumbManual(homeNav.X, homeNav.Width, 1.0);
+
+            using (var file = File.Create(Path.Combine(folder, "home.bgra")))
             {
-                double t = i / 60.0;
-                double phase = Math.Clamp((t - .65) / 2.6, 0, 1);
-                MoveLens(ReplayLength.ActualWidth * (.5 - .43 * Math.Cos(phase * 2 * Math.PI)));
-                if (ReplayLength.SelectedItem is DurationStopOption opt)
-                    estimates[opt.Seconds] = ClipSizeEstimate.Text;
-                RootSurface.UpdateLayout();
-                var point = ReplayLength.TranslatePoint(new Point(_drag ?? 0, ReplayLength.ActualHeight * .5), RootSurface);
-                _flowGain = 1;
-                _homeFlow = t < .65
-                    ? new((float)(386 + 340 * t), 366, 3.8f, 1.2f)
-                    : new((float)point.X, (float)point.Y, (float)(4 * Math.Sin(phase * 2 * Math.PI)), 0);
-                var clock = Stopwatch.StartNew();
-                DrawHome((float)t);
-                homeTimes.Add(clock.Elapsed.TotalMilliseconds);
-                target.Clear();
-                target.Render(RootSurface);
-                target.CopyPixels(pixels, 4000, 0);
-                file.Write(pixels);
-                if (i == 0 || i == 60)
-                    SavePng(target, Path.Combine(folder, $"home-{i}.png"));
-                if (i == 60)
-                    SaveCrop(target, new Int32Rect(220, 260, 560, 340), Path.Combine(folder, "home-crop.png"));
-                if (i % 8 == 0) await System.Windows.Threading.Dispatcher.Yield();
+                for (int i = 0; i < 480; i++)
+                {
+                    double t = i / 30.0;
+                    _flowGain = 0f;
+
+                    if (i == 0)
+                    {
+                        // Scene A: Onboarding single-scene
+                        _armed = false;
+                        _sessionRecording = false;
+                        _pausedByUser = false;
+                        _benchHistoryFilled = false;
+                        _benchRecordingElapsed = null;
+                        _onboardingActive = true;
+                        _onboardingSampleVerified = false;
+                        _activeGameLabel = null;
+                        RecentClipStrip.Visibility = Visibility.Collapsed;
+                        StartOnboardingScene();
+                    }
+                    else if (i == 60)
+                    {
+                        // Scene B: Waiting for game
+                        _onboardingActive = false;
+                        StopOnboardingOrbLoop();
+                        _armed = false;
+                        _activeGameLabel = null;
+                        _benchHistoryFilled = false;
+                        UpdateHomeCoreVisuals();
+                    }
+                    else if (i == 105)
+                    {
+                        // Scene C: Game detected & Ready (TR)
+                        _armed = true;
+                        _benchHistoryFilled = true;
+                        _activeGameLabel = "Valorant";
+                        _pausedByUser = false;
+                        SelectReplayDuration(30, commit: false);
+                        UpdateHomeCoreVisuals();
+                    }
+                    else if (i == 165)
+                    {
+                        // Start smooth duration lens sweep across stops
+                        _drag = null;
+                    }
+                    else if (i == 285)
+                    {
+                        // Scene E: Core status menu + mic muted visual
+                        _drag = null;
+                        _stretch = 0;
+                        SelectReplayDuration(30, commit: false);
+                        _micMuted = true;
+                        UpdateMicVisuals();
+                        UpdateHomeCoreVisuals();
+                    }
+                    else if (i == 330)
+                    {
+                        // Scene F: Clip saved pulse + Recent clip strip
+                        _micMuted = false;
+                        UpdateMicVisuals();
+                        _corePulse = 0.85f;
+                        if (File.Exists(firstReplay))
+                        {
+                            var recent = new Clip(Guid.NewGuid(), firstReplay, "Valorant", DateTimeOffset.UtcNow,
+                                new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant");
+                            RecordVerifiedRecentClip(recent, 1, isSample: false);
+                        }
+                        UpdateHomeCoreVisuals();
+                    }
+                    else if (i == 390)
+                    {
+                        // Scene G: Full Recording live clock
+                        _corePulse = 0f;
+                        RecentClipStrip.Visibility = Visibility.Collapsed;
+                        _armed = false;
+                        _sessionRecording = true;
+                        _benchRecordingElapsed = TimeSpan.FromSeconds(12);
+                        UpdateHomeCoreVisuals();
+                    }
+                    else if (i == 450)
+                    {
+                        // Scene H: Paused
+                        _sessionRecording = false;
+                        _benchRecordingElapsed = null;
+                        _armed = false;
+                        _pausedByUser = true;
+                        _activeGameLabel = "Valorant";
+                        UpdateHomeCoreVisuals();
+                    }
+
+                    // Dynamic animations inside each segment
+                    if (i >= 165 && i < 285)
+                    {
+                        double phase = (i - 165) / 119.0;
+                        MoveLens(ReplayLength.ActualWidth * (0.5 - 0.43 * Math.Cos(phase * 2.0 * Math.PI)));
+                        if (ReplayLength.SelectedItem is DurationStopOption opt)
+                            estimates[opt.Seconds] = ClipSizeEstimate.Text;
+                        var pt = ReplayLength.TranslatePoint(new Point(_drag ?? 0, ReplayLength.ActualHeight * 0.5), RootSurface);
+                        _flowGain = 1f;
+                        _homeFlow = new((float)pt.X, (float)pt.Y, (float)(4 * Math.Sin(phase * 2 * Math.PI)), 0);
+                    }
+                    else if (i >= 330 && i < 390)
+                    {
+                        double u = (i - 330) / 59.0;
+                        _corePulse = (float)Math.Max(0, 1.0 - u * 1.4);
+                    }
+                    else if (i >= 390 && i < 450)
+                    {
+                        _benchRecordingElapsed = TimeSpan.FromSeconds(12 + (i - 390) / 30.0);
+                        CoreRecordingClock.Text = _benchRecordingElapsed.Value.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
+                    }
+
+                    var clock = Stopwatch.StartNew();
+                    if (i >= 295 && i < 325)
+                    {
+                        var menuBmp = RenderFrameWithMenuOpen((float)t);
+                        menuBmp.CopyPixels(pixels, 4000, 0);
+                        if (i == 305)
+                            SavePng(menuBmp, Path.Combine(folder, "home-menu.png"));
+                    }
+                    else
+                    {
+                        RenderFrame((float)t);
+                    }
+                    homeTimes.Add(clock.Elapsed.TotalMilliseconds);
+                    file.Write(pixels);
+
+                    if (i == 30) SavePng(target, Path.Combine(folder, "home-onboarding.png"));
+                    if (i == 80) SavePng(target, Path.Combine(folder, "home-waiting.png"));
+                    if (i == 135)
+                    {
+                        SavePng(target, Path.Combine(folder, "home-ready-tr.png"));
+                        SavePng(target, Path.Combine(folder, "home-0.png"));
+                        SaveCrop(target, new Int32Rect(260, 140, 480, 380), Path.Combine(folder, "home-center-crop.png"));
+                    }
+                    if (i == 220)
+                    {
+                        SavePng(target, Path.Combine(folder, "home-60.png"));
+                        SaveCrop(target, new Int32Rect(120, 490, 760, 190), Path.Combine(folder, "home-slider-crop.png"));
+                        SaveCrop(target, new Int32Rect(220, 260, 560, 340), Path.Combine(folder, "home-crop.png"));
+                    }
+                    if (i == 365) SavePng(target, Path.Combine(folder, "home-recent-clip.png"));
+                    if (i == 420) SavePng(target, Path.Combine(folder, "home-recording.png"));
+                    if (i == 465) SavePng(target, Path.Combine(folder, "home-paused.png"));
+                    if (i % 8 == 0) await Dispatcher.Yield();
+                }
             }
+
+            // Capture English Ready + responsive Compact & Wide window sizes
+            _pausedByUser = false;
+            _armed = true;
+            _benchHistoryFilled = true;
+            _activeGameLabel = "Valorant";
+            _onboardingActive = false;
+            _sessionRecording = false;
+            _benchRecordingElapsed = null;
+            RecentClipStrip.Visibility = Visibility.Collapsed;
+            SetBenchLanguage(true);
+            homeNav = NavTarget(HomeNav);
+            libraryNav = NavTarget(LibraryNav);
+            settingsNav = NavTarget(SettingsNav);
+            SetNavThumbManual(homeNav.X, homeNav.Width, 1.0);
+            SelectReplayDuration(30, commit: false);
+            UpdateHomeCoreVisuals();
+            RenderFrame(18.0f);
+            SavePng(target, Path.Combine(folder, "home-ready-en.png"));
+            SavePng(target, Path.Combine(folder, "home-ready.png"));
+
+            CaptureResizedPng(900, 700, "home-compact.png", 18.5f);
+            CaptureResizedPng(1280, 760, "home-wide.png", 19.0f);
         }
+        finally
+        {
+            CoreStatusMenu.IsOpen = false;
+            _onboardingActive = false;
+            StopOnboardingOrbLoop();
+            _armed = false;
+            _sessionRecording = false;
+            _pausedByUser = false;
+            _benchHistoryFilled = false;
+            _benchRecordingElapsed = null;
+            _activeGameLabel = null;
+            _micMuted = false;
+            _corePulse = 0f;
+            _drag = null;
+            _stretch = 0f;
+            RecentClipStrip.Visibility = Visibility.Collapsed;
+            UpdateHomeCoreVisuals();
+        }
+
         if (estimates.Count < 2 || estimates.Values.Any(string.IsNullOrWhiteSpace) ||
             estimates.Values.Distinct().Count() != estimates.Count)
             throw new InvalidOperationException("Clip size estimate did not follow duration changes.");
         Report("Clip estimates " + string.Join(", ", estimates.Select(item => $"{item.Key}s={item.Value}")));
         homeTimes.Sort();
-        Report($"WARP home {_homeRenderer.Width}x{_homeRenderer.Height} 210 frames: median={Percentile(homeTimes, 0.50):F2} ms p95={Percentile(homeTimes, 0.95):F2} ms p99={Percentile(homeTimes, 0.99):F2} ms");
+        Report($"WARP home {_homeRenderer.Width}x{_homeRenderer.Height} 480 frames: median={Percentile(homeTimes, 0.50):F2} ms p95={Percentile(homeTimes, 0.95):F2} ms p99={Percentile(homeTimes, 0.99):F2} ms");
 
-        // 2. Library sequence (120 frames): nav glide Home -> Library + Gooey+ SDF liquid union
+        // 2. Library sequence (120 frames @ 30fps = 4.0s): nav glide Home -> Library + Gooey+ SDF liquid union
         _stretch = 0;
         _drag = null;
         ShowPanel("library");
@@ -237,7 +481,7 @@ public partial class MainWindow
         {
             for (int i = 0; i < 120; i++)
             {
-                double t = i / 60.0;
+                double t = i / 30.0;
                 if (i <= 24)
                 {
                     double u = i / 24.0;
@@ -271,20 +515,23 @@ public partial class MainWindow
 
                 RootSurface.UpdateLayout();
                 var clock = Stopwatch.StartNew();
-                DrawHome((float)(t + 4.0));
+                DrawHome((float)(t + 20.0));
                 libTimes.Add(clock.Elapsed.TotalMilliseconds);
                 target.Clear();
                 target.Render(RootSurface);
                 target.CopyPixels(pixels, 4000, 0);
                 file.Write(pixels);
                 if (i == 24)
+                {
                     SavePng(target, Path.Combine(folder, "library-0.png"));
+                    SavePng(target, Path.Combine(folder, "library.png"));
+                }
                 if (i == 60)
                 {
                     SavePng(target, Path.Combine(folder, "library-60.png"));
                     SaveCrop(target, new Int32Rect(0, 0, 1000, 230), Path.Combine(folder, "library-crop.png"));
                 }
-                if (i % 8 == 0) await System.Windows.Threading.Dispatcher.Yield();
+                if (i % 8 == 0) await Dispatcher.Yield();
             }
         }
         GooeyActionsTray.MaxWidth = 0;
@@ -293,7 +540,7 @@ public partial class MainWindow
         libTimes.Sort();
         Report($"WARP library {_homeRenderer.Width}x{_homeRenderer.Height} 120 frames: median={Percentile(libTimes, 0.50):F2} ms p95={Percentile(libTimes, 0.95):F2} ms p99={Percentile(libTimes, 0.99):F2} ms");
 
-        // 3. Settings sequence (120 frames): nav glide Library -> Settings + Appearance rest + Audio crystal slider lens
+        // 3. Settings sequence (120 frames @ 30fps = 4.0s): nav glide Library -> Settings + Appearance + Audio slider lens
         ShowPanel("settings");
         SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
         MotionCraft.Springs.CancelOwner(ActiveNavThumb);
@@ -304,7 +551,7 @@ public partial class MainWindow
         {
             for (int i = 0; i < 120; i++)
             {
-                double t = i / 60.0;
+                double t = i / 30.0;
                 if (i <= 24)
                 {
                     double u = i / 24.0;
@@ -342,20 +589,23 @@ public partial class MainWindow
                 _homeFlow = new(140, (float)(180 + i * 2.2), 0.6f, 1.6f);
                 RootSurface.UpdateLayout();
                 var clock = Stopwatch.StartNew();
-                DrawHome((float)(t + 8.0));
+                DrawHome((float)(t + 26.0));
                 setTimes.Add(clock.Elapsed.TotalMilliseconds);
                 target.Clear();
                 target.Render(RootSurface);
                 target.CopyPixels(pixels, 4000, 0);
                 file.Write(pixels);
                 if (i == 24)
+                {
                     SavePng(target, Path.Combine(folder, "settings-0.png"));
+                    SavePng(target, Path.Combine(folder, "settings.png"));
+                }
                 if (i == 60)
                 {
                     SavePng(target, Path.Combine(folder, "settings-60.png"));
                     SaveCrop(target, new Int32Rect(16, 52, 968, 690), Path.Combine(folder, "settings-crop.png"));
                 }
-                if (i % 8 == 0) await System.Windows.Threading.Dispatcher.Yield();
+                if (i % 8 == 0) await Dispatcher.Yield();
             }
         }
         SystemGain.Value = baseGain;
@@ -365,12 +615,7 @@ public partial class MainWindow
         Report($"WARP settings {_homeRenderer.Width}x{_homeRenderer.Height} 120 frames: median={Percentile(setTimes, 0.50):F2} ms p95={Percentile(setTimes, 0.95):F2} ms p99={Percentile(setTimes, 0.99):F2} ms");
 
         // 4. Turkish localization check on Settings Appearance tab
-        _initializingLanguage = true;
-        LanguageChoice.SelectedIndex = 1;
-        _initializingLanguage = false;
-        _settings = _settings with { English = false };
-        EnglishUi.ApplyLanguage(false);
-        ApplyDynamicLanguageRefresh();
+        SetBenchLanguage(false);
         SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
         await Dispatcher.Yield(DispatcherPriority.Loaded);
         await Dispatcher.Yield(DispatcherPriority.Render);
@@ -379,7 +624,7 @@ public partial class MainWindow
         SetNavThumbManual(trSettingsNav.X, trSettingsNav.Width, 1.0);
         RootSurface.UpdateLayout();
         HomeGlassLayer.InvalidateVisual();
-        DrawHome(12.0f);
+        DrawHome(32.0f);
 
         byte srcAlpha = 0;
         if (HomeGlassLayer.Source is BitmapSource srcBmp && srcBmp.PixelWidth > 500 && srcBmp.PixelHeight > 375)
@@ -419,30 +664,25 @@ public partial class MainWindow
             throw new InvalidOperationException($"Transparent backdrop in settings-tr.png: trAlpha={trAlpha}, srcAlpha={srcAlpha}, snapAlpha={snapAlpha}, img={HomeGlassLayer.ActualWidth:F0}x{HomeGlassLayer.ActualHeight:F0}, op={HomeGlassLayer.Opacity:F2}, vis={HomeGlassLayer.Visibility}, root={RootSurface.ActualWidth:F0}x{RootSurface.ActualHeight:F0}, active={_homeActive}");
 
         // Restore English cleanly.
-        _initializingLanguage = true;
-        LanguageChoice.SelectedIndex = 0;
-        _initializingLanguage = false;
-        _settings = _settings with { English = true };
-        EnglishUi.ApplyLanguage(true);
-        ApplyDynamicLanguageRefresh();
+        SetBenchLanguage(true);
 
-        // Inspect the editor using only the synthetic test clip.
+        // Inspect the editor using the synthetic test clip at a visible decoded frame (t = 1.2s).
         if (File.Exists(firstReplay))
         {
             var clip = new Clip(Guid.NewGuid(), firstReplay, "Clutch highlight", DateTimeOffset.UtcNow,
-                new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant");
+                new FileInfo(firstReplay).Length, Mp4.ReadDuration(firstReplay), Game: "Valorant", Bookmarks: [0.8, 2.0]);
             ChromeGlass.ApplyGlobalStyle(GlassStyleProfile.AppleLiquidGlass, false);
             var editor = new ClipEditor(clip, fixtureFolder, _root, true, _ => { })
                 { Width = 1000, Height = 750, ShowActivated = false, ShowInTaskbar = false };
             try
             {
                 editor.Show();
-                await Task.Delay(500);
-                await Dispatcher.Yield(DispatcherPriority.Render);
+                await editor.WaitForPreviewFrameAsync(TimeSpan.FromSeconds(1.2), TimeSpan.FromSeconds(6));
                 editor.UpdateLayout();
                 var view = new RenderTargetBitmap(1000, 750, 96, 96, PixelFormats.Pbgra32);
                 view.Render(editor.EditorRoot);
                 SavePng(view, Path.Combine(folder, "editor.png"));
+                Report($"Captured editor.png (position={editor.PositionText.Text})");
             }
             finally { editor.Close(); }
         }
