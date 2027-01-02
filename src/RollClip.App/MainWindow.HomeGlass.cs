@@ -526,7 +526,7 @@ public partial class MainWindow
                 float x = _drag is double drag
                     ? track.X + (float)drag * dpi
                     : track.X + (idx + 0.5f) * step;
-                float rx = (22 + 5 * _stretch) * dpi, ry = (18 - 1.2f * _stretch) * dpi;
+                float rx = (23 + 5 * _stretch) * dpi, ry = (20 - 1.2f * _stretch) * dpi;
                 float minX = track.X + Math.Min(step * 0.5f, rx * 0.5f);
                 float maxX = track.X + track.Z - Math.Min(step * 0.5f, rx * 0.5f);
                 x = Math.Clamp(x, minX, Math.Max(minX, maxX));

@@ -506,7 +506,7 @@
               <Setter.Value>
                <ControlTemplate TargetType="ListBoxItem">
                 <Border Background="Transparent" Height="52">
-                 <Ellipse x:Name="Dot" Width="4.5" Height="4.5" Fill="#62FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,15,0,0"/>
+                 <Ellipse x:Name="Dot" Width="4.5" Height="4.5" Fill="#62FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,13,0,0"/>
                 </Border>
                 <ControlTemplate.Triggers>
                  <Trigger Property="IsMouseOver" Value="True">
@@ -527,7 +527,7 @@
            </ListBox.ItemContainerStyle>
           </ListBox>
 
-          <UniformGrid x:Name="HomeScaleLabels" Rows="1" VerticalAlignment="Bottom" Margin="0,0,0,9" IsHitTestVisible="False">
+          <UniformGrid x:Name="HomeScaleLabels" Rows="1" VerticalAlignment="Bottom" Margin="0,0,0,11" IsHitTestVisible="False">
            <TextBlock Text="15" FontFamily="{StaticResource BodyFont}" FontSize="11" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center">
             <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HomeGlassCaption}"><Setter Property="Foreground" Value="#8E94A2"/></Style></TextBlock.Style>
            </TextBlock>
@@ -887,7 +887,7 @@
            <TextBlock Text="{DynamicResource Str_EditorOnlyHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,12"/>
            <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="CS2 · LoL · VAL" FontFamily="{StaticResource BodyStrongFont}"
-                       FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                       FontSize="10.5" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
             <CheckBox x:Name="AutoKills" Content="{DynamicResource Str_AutoKills}"/>
            </DockPanel>
            <TextBlock Text="{DynamicResource Str_KillHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
