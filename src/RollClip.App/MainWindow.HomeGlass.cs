@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -19,8 +18,10 @@ public partial class MainWindow
     private HomeRenderer? _homeRenderer;
     private bool _homeActive, _homeFailed, _homeQueued, _homeManual, _profilingLegacy;
     private bool _homeBench => _glassBench && Environment.GetEnvironmentVariable("ROLLCLIP_HOME_LAB") == "1";
-    private float _hover, _press, _stretch, _sliderLensGain;
+    private float _stretch, _sliderLensGain;
     private double? _drag;
+    private double _dragLensX;
+    private int _dragPreviewSeconds;
     private Slider? _activeStageSlider;
     private Vector4 _homeFlow;
     private long _lastFlowInput;
@@ -30,9 +31,8 @@ public partial class MainWindow
     private ChromeGlass[] StageGlassHosts =>
     [
         TopNavGlass,
-        CaptureGlassHost,
         DurationPillHost,
-        QualityGlassHost,
+        RecentClipStrip,
         GooeyTrayGlass,
         LibraryFilterGlass,
         LibraryActionDockGlass,
@@ -47,10 +47,8 @@ public partial class MainWindow
         if (TopNavGlass.IsMouseOver || ToastHost.IsMouseOver)
             return true;
         if (HomePanel.IsVisible)
-            return CaptureGlassHost.IsMouseOver || HomeMetaballCanvas.IsMouseOver ||
-                   QualityGlassHost.IsMouseOver || DurationPillHost.IsMouseOver ||
-                   DurationPillHost.IsMouseCaptured || SessionRecordButton.IsMouseOver ||
-                   DropMarkerButton.IsMouseOver || InstantScreenshotButton.IsMouseOver;
+            return DurationPillHost.IsMouseOver || DurationPillHost.IsMouseCaptured ||
+                   RecentClipStrip.IsMouseOver;
         if (LibraryPanel.IsVisible)
             return GooeyTrayGlass.IsMouseOver || MergeClipsButton.IsMouseOver ||
                    RecoverClipsButton.IsMouseOver || LibraryFilterGlass.IsMouseOver ||
@@ -104,14 +102,6 @@ public partial class MainWindow
             LibraryPanel.IsVisible,
             SettingsPanel.IsVisible);
 
-    private static readonly SolidColorBrush UnselectedTickBrush = CreateUnselectedTickBrush();
-    private static SolidColorBrush CreateUnselectedTickBrush()
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(0xC0, 0xCC, 0xDB));
-        brush.Freeze();
-        return brush;
-    }
-
     private void InitializeHomeGlass()
     {
         Activated += (_, _) => { if (_homeFailed) _homeFailed = false; };
@@ -126,11 +116,11 @@ public partial class MainWindow
 
         FrameworkElement[] watched =
         [
-            TopNavGlass, DurationPillHost, CaptureGlassHost, QualityGlassHost, ReplayLength,
-            DurationFillPill, GooeyTrayGlass, GooeyActionsTray, LibraryFilterGlass,
+            TopNavGlass, DurationPillHost, ReplayLength, RecentClipStrip,
+            GooeyTrayGlass, GooeyActionsTray, LibraryFilterGlass,
             LibraryActionDockGlass, SettingsSidebarGlass, SettingsContentGlass,
-            MergeClipsButton, RecoverClipsButton, SessionRecordButton, DropMarkerButton,
-            InstantScreenshotButton, QuickPreviewBar, ToastHost
+            MergeClipsButton, RecoverClipsButton, QuickPreviewBar, ToastHost,
+            CoreFixActionButton, CoreStopRecordingButton, OnboardingTryButton, OnboardingSkipButton
         ];
         foreach (var item in watched)
         {
@@ -144,7 +134,7 @@ public partial class MainWindow
             button.LostMouseCapture += (_, _) => QueueHome();
         }
 
-        foreach (var panel in new UIElement[] { HomePanel, LibraryPanel, SettingsPanel, ToastHost, QuickPreviewBar })
+        foreach (var panel in new UIElement[] { HomePanel, LibraryPanel, SettingsPanel, ToastHost, QuickPreviewBar, RecentClipStrip })
         {
             panel.IsVisibleChanged += (_, _) => Dispatcher.InvokeAsync(() =>
             {
@@ -159,21 +149,8 @@ public partial class MainWindow
 
         ReplayLength.SelectionChanged += (_, _) =>
         {
-            SyncDurationScaleHighlight();
             if (_homeActive) QueueHome();
         };
-
-        foreach (var button in new FrameworkElement[] { ArmButton, SaveReplayButton, QuickUploadButton, HomeMetaballCanvas })
-        {
-            button.MouseEnter += (_, _) => HoverHome(1);
-            button.MouseLeave += (_, _) => HoverHome(0);
-        }
-        foreach (var button in new Button[] { ArmButton, SaveReplayButton, QuickUploadButton })
-        {
-            button.PreviewMouseLeftButtonDown += (_, _) => PressHome(1);
-            button.PreviewMouseLeftButtonUp += (_, _) => PressHome(0);
-            button.LostMouseCapture += (_, _) => PressHome(0);
-        }
 
         foreach (var slider in new[] { SystemGain, MicrophoneGain })
         {
@@ -198,9 +175,11 @@ public partial class MainWindow
             };
         }
 
+        // Pointer-following duration lens: previews & estimates while dragging, commits ONCE on release.
         DurationPillHost.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (!_homeActive) return;
+            _dragPreviewSeconds = _selectedReplaySeconds;
             DurationPillHost.CaptureMouse();
             MoveLens(e.GetPosition(ReplayLength).X);
             e.Handled = true;
@@ -216,7 +195,15 @@ public partial class MainWindow
             DurationPillHost.ReleaseMouseCapture();
             e.Handled = true;
         };
-        DurationPillHost.LostMouseCapture += (_, _) => { _drag = null; _stretch = 0; QueueHome(); };
+        DurationPillHost.LostMouseCapture += (_, _) =>
+        {
+            var commitSec = _dragPreviewSeconds;
+            _drag = null;
+            _stretch = 0;
+            if (commitSec > 0)
+                SelectReplayDuration(commitSec, commit: true);
+            QueueHome();
+        };
     }
 
     private void SyncStageSliderThumbOpacity()
@@ -253,53 +240,29 @@ public partial class MainWindow
             });
     }
 
-    private void SyncDurationScaleHighlight()
-    {
-        var selected = ReplayLength.SelectedIndex;
-        for (int i = 0; i < HomeScaleLabels.Children.Count; i++)
-        {
-            if (HomeScaleLabels.Children[i] is not TextBlock label) continue;
-            if (HomeOptics)
-            {
-                label.Foreground = i == selected
-                    ? Brushes.White
-                    : UnselectedTickBrush;
-                label.FontWeight = i == selected ? FontWeights.SemiBold : FontWeights.Normal;
-            }
-            else
-            {
-                label.ClearValue(TextBlock.ForegroundProperty);
-                label.ClearValue(TextBlock.FontWeightProperty);
-            }
-        }
-    }
-
     private void MoveLens(double x)
     {
         int count = ReplayLength.Items.Count;
         if (count == 0 || ReplayLength.ActualWidth <= 0) return;
-        double step = ReplayLength.ActualWidth / count;
-        x = Math.Clamp(x, step * .5, ReplayLength.ActualWidth - step * .5);
-        _stretch = (float)Math.Min(1, Math.Abs(x - (_drag ?? x)) / 5);
-        _drag = x;
-        int index = Math.Clamp((int)(x / step), 0, count - 1);
-        if (ReplayLength.SelectedIndex != index) ReplayLength.SelectedIndex = index;
+        double pad = ReplayLength.Padding.Left;
+        double innerW = Math.Max(1, ReplayLength.ActualWidth - ReplayLength.Padding.Left - ReplayLength.Padding.Right);
+        double step = innerW / count;
+        double clamped = Math.Clamp(x, pad + step * .5, pad + innerW - step * .5);
+
+        // Constrain visual lag to <= 4 DIP and horizontal stretch to <= 8%
+        double prev = _dragLensX > 0 ? _dragLensX : clamped;
+        double delta = Math.Clamp(clamped - prev, -4.0, 4.0);
+        _dragLensX = Math.Abs(clamped - prev) > 12 ? clamped - Math.Sign(clamped - prev) * 4.0 : prev + delta;
+        _stretch = (float)Math.Min(1.0, Math.Abs(clamped - prev) / 14.0);
+        _drag = _dragLensX;
+
+        int index = Math.Clamp((int)((clamped - pad) / step), 0, count - 1);
+        if (ReplayLength.Items[index] is DurationStopOption opt && opt.Seconds != _dragPreviewSeconds)
+        {
+            _dragPreviewSeconds = opt.Seconds;
+            SelectReplayDuration(opt.Seconds, commit: false);
+        }
         QueueHome();
-    }
-
-    private void HoverHome(float target)
-    {
-        if (!_homeActive || _homeManual) return;
-        MotionCraft.Springs.Animate(this, "HomeHover", _hover, target, GlassMotion.Unfold,
-            v => { _hover = (float)Math.Clamp(v, 0, 1); QueueHome(); });
-    }
-
-    private void PressHome(float target)
-    {
-        if (!_homeActive || _homeManual) return;
-        MotionCraft.Springs.Animate(this, "HomePress", _press, target,
-            target > 0.5f ? GlassMotion.PressIn : GlassMotion.PressOut,
-            v => { _press = (float)Math.Clamp(v, 0, 1); QueueHome(); });
     }
 
     private void ResetHomeDevice()
@@ -363,7 +326,7 @@ public partial class MainWindow
                 button.ClearValue(TemplateProperty);
             }
         }
-        LibraryNav.Margin = enabled ? default : new Thickness(4,0,4,0);
+        LibraryNav.Margin = enabled ? default : new Thickness(4, 0, 4, 0);
     }
 
     private void StartHomeGlass()
@@ -376,17 +339,14 @@ public partial class MainWindow
             session?.SetRenderMode(AppleGlassRenderMode.Stopped);
         _appleNavController?.SyncState(false);
         ChromeGlass.ApplyGlobalStyle(GlassStyleProfile.Lite, true);
-        _homeMergeHost?.SyncStyle();
         _gooeyMergeHost?.SyncStyle();
         foreach (var face in StageGlassHosts)
             face.SetExternalMaterialSuppressed(true);
         ActiveNavThumb.Opacity = 0;
         SetNavSurface(true);
-        HomeMetaballShadow.Visibility = HomeMetaballBody.Visibility = HomeMetaballGloss.Visibility = Visibility.Collapsed;
-        DurationFillPill.Opacity = 0;
+        DurationLensOverlay.Visibility = Visibility.Collapsed;
         HomeGlassLayer.Visibility = Visibility.Visible;
         BackdropStage.Opacity = 0;
-        SyncDurationScaleHighlight();
         QueueHome();
     }
 
@@ -395,13 +355,12 @@ public partial class MainWindow
         if (!_homeActive) return;
         _homeActive = false;
         SetValue(HomeOpticsProperty, false);
-        MotionCraft.Springs.Cancel(this, "HomeHover");
-        MotionCraft.Springs.Cancel(this, "HomePress");
         MotionCraft.Springs.Cancel(this, "HomeFlow");
         MotionCraft.Springs.Cancel(this, "SliderLens");
+        MotionCraft.Springs.Cancel(this, "CorePulse");
         _lastFlowInput = 0;
         _flowGain = 0;
-        _hover = _press = _stretch = _sliderLensGain = 0;
+        _stretch = _sliderLensGain = _corePulse = 0;
         _drag = null;
         _activeStageSlider = null;
         SyncStageSliderThumbOpacity();
@@ -413,11 +372,10 @@ public partial class MainWindow
         _homeRenderer = null;
         ActiveNavThumb.Opacity = 1;
         SetNavSurface(false);
-        DurationFillPill.Opacity = 1;
-        HomeMetaballShadow.Visibility = HomeMetaballBody.Visibility = HomeMetaballGloss.Visibility = Visibility.Visible;
+        DurationLensOverlay.Visibility = Visibility.Visible;
         foreach (var face in StageGlassHosts)
             face.SetExternalMaterialSuppressed(false);
-        SyncDurationScaleHighlight();
+        UpdateDurationLensOverlay(animate: false);
     }
 
     private void DrawHome(float time)
@@ -470,13 +428,9 @@ public partial class MainWindow
             scene.Add(new(box, fullClip, motion, radius * dpi, kind, scene.Groups, 0, (uint)material));
         }
 
-        // Top floating navigation bar across all views.
-        // Composited with the tab content in the final pass.
-
-        // Compute top nav crystal lens following ActiveNavThumb's live spring transform.
         Vector4 navLens = default;
         float navLift = 0f;
-        if (TryBox(TopNavTrack, out var navTrackBox) )
+        if (TryBox(TopNavTrack, out var navTrackBox))
         {
             float sx = (float)Math.Clamp(ActiveNavThumbScale.ScaleX, 0.9, 1.15);
             float halfW = navTrackBox.Z / 6;
@@ -489,55 +443,42 @@ public partial class MainWindow
 
         Vector4 controlLens = default;
         float controlLift = 0f;
-        float controlUvScale = 0.78f;
+        float controlUvScale = 0.84f;
 
         if (HomePanel.IsVisible)
         {
-            Add(CaptureGlassHost, 25, StageGlassMaterial.Regular);
-            Add(DurationPillHost, 28, StageGlassMaterial.Regular);
-            Add(QualityGlassHost, 18, StageGlassMaterial.Regular);
-
-            // Three clearly separated circular glass buttons (Record, Save Clip, Share) with crisp boundaries.
-            foreach (var button in new Button[] { ArmButton, SaveReplayButton, QuickUploadButton })
+            if (DurationSection.IsVisible)
             {
-                if (!TryBox(button, out var box)) continue;
-                float btnHover = _homeManual ? _hover : (button.IsMouseOver || button.IsKeyboardFocused ? 1f : 0f);
-                float btnPress = _homeManual ? _press : (button.IsPressed ? 1f : 0f);
-                float grow = (button == SaveReplayButton ? 2.5f : 1.5f) * dpi * btnHover;
-                float squish = btnPress * 1.6f * dpi;
-                box += new Vector4(-grow + squish, -grow + squish, 2 * (grow - squish), 2 * (grow - squish));
-                var mat = button == ArmButton && Equals(button.Tag, "Armed")
-                    ? StageGlassMaterial.Accent
-                    : StageGlassMaterial.Clear;
-                scene.Add(new(box, fullClip, new(btnHover, btnPress, button.IsEnabled ? 1 : 0, 0),
-                    box.W * .5f, 1, scene.Groups, 0, (uint)mat));
+                Add(DurationPillHost, 26, StageGlassMaterial.Regular);
+
+                if (TryBox(ReplayLength, out var track) && TryBox(DurationPillHost, out var pill))
+                {
+                    int itemCount = Math.Max(1, ReplayLength.Items.Count);
+                    int idx = Math.Clamp(ReplayLength.SelectedIndex, 0, itemCount - 1);
+                    float padPx = (float)ReplayLength.Padding.Left * dpi;
+                    float usableZ = Math.Max(1f, track.Z - (float)(ReplayLength.Padding.Left + ReplayLength.Padding.Right) * dpi);
+                    float step = usableZ / itemCount;
+                    float x = _drag is double drag
+                        ? track.X + (float)drag * dpi
+                        : track.X + padPx + (idx + 0.5f) * step;
+                    // Max 8% stretch during drag, keeping the single value crisp inside the crystal lens.
+                    float baseRx = Math.Max(34f * dpi, step * 0.48f);
+                    float rx = baseRx * (1f + 0.08f * _stretch);
+                    float ry = 22f * dpi * (1f - 0.03f * _stretch);
+                    float minX = track.X + padPx + Math.Min(step * 0.5f, rx * 0.85f);
+                    float maxX = track.X + padPx + usableZ - Math.Min(step * 0.5f, rx * 0.85f);
+                    x = Math.Clamp(x, minX, Math.Max(minX, maxX));
+                    controlLens = new(x, pill.Y + pill.W * .5f, rx, ry);
+                    controlLift = _drag.HasValue ? 0.92f : 0.48f;
+                    controlUvScale = _drag.HasValue ? 0.82f : 0.88f;
+                }
             }
 
-            // Secondary live action pills.
-            Add(SessionRecordButton, 18, StageGlassMaterial.Clear);
-            Add(DropMarkerButton, 18, StageGlassMaterial.Clear);
-            Add(InstantScreenshotButton, 18, StageGlassMaterial.Clear);
-
-            if (TryBox(ReplayLength, out var track) && TryBox(DurationPillHost, out var pill))
-            {
-                int itemCount = Math.Max(1, ReplayLength.Items.Count);
-                int idx = Math.Clamp(ReplayLength.SelectedIndex, 0, itemCount - 1);
-                float step = track.Z / itemCount;
-                float x = _drag is double drag
-                    ? track.X + (float)drag * dpi
-                    : track.X + (idx + 0.5f) * step;
-                float rx = (23 + 5 * _stretch) * dpi, ry = (20 - 1.2f * _stretch) * dpi;
-                float minX = track.X + Math.Min(step * 0.5f, rx * 0.5f);
-                float maxX = track.X + track.Z - Math.Min(step * 0.5f, rx * 0.5f);
-                x = Math.Clamp(x, minX, Math.Max(minX, maxX));
-                controlLens = new(x, pill.Y + pill.W * .5f, rx, ry);
-                controlLift = _drag.HasValue ? 1f : 0.45f;
-                controlUvScale = 0.78f;
-            }
+            if (RecentClipStrip.IsVisible)
+                Add(RecentClipStrip, 18, StageGlassMaterial.Regular);
         }
         else if (LibraryPanel.IsVisible)
         {
-            // Gooey+ SDF smooth-min liquid union: clean capsule at rest, continuous fused neck when expanding.
             if (TryBox(GooeyTrayGlass, out var trayGlassBox))
             {
                 double maxTrayDip = double.IsFinite(GooeyActionsTray.MaxWidth)
@@ -579,7 +520,6 @@ public partial class MainWindow
             Add(SettingsSidebarGlass, 22, StageGlassMaterial.Regular);
             Add(SettingsContentGlass, 22, StageGlassMaterial.FrostedSheet);
 
-            // Real D3D11 magnifying droplet over hovered/dragged Audio slider (opaque thumb dissolves underneath).
             if (_activeStageSlider is { } slider && _sliderLensGain > 0.01f &&
                 TryBox(slider, out var sliderBox) && TryBox(SettingsContentGlass, out var contentBox))
             {
@@ -606,10 +546,11 @@ public partial class MainWindow
         var flow = _homeFlow * new Vector4(1, 1, _flowGain, _flowGain) * dpi;
         var navUvScale = Math.Clamp(0.92f - 0.10f * navLift, 0.80f, 0.94f);
         var lensParams = new Vector4(navLift, controlLift, navUvScale, controlUvScale);
+        var coreState = new Vector4(0.44f, _coreBrightness, _coreRecordingCopper, _corePulse);
         _homeRenderer.Draw(scene, time, dpi, WindowState == WindowState.Maximized ? 0 : 18 * dpi,
             flow, navLens, controlLens, lensParams, navTrackBox,
             _navGlyphs.Get(HomeNav.Content?.ToString() ?? "", LibraryNav.Content?.ToString() ?? "",
-                SettingsNav.Content?.ToString() ?? ""));
+                SettingsNav.Content?.ToString() ?? ""),
+            coreState);
     }
 }
-

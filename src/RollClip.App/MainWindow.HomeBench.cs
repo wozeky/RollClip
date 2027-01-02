@@ -190,12 +190,10 @@ public partial class MainWindow
             for (int i = 0; i < 210; i++)
             {
                 double t = i / 60.0;
-                _hover = (float)(.5 - .5 * Math.Cos(Math.Min(1, t / 2) * 2 * Math.PI));
-                _press = (i >= 52 && i <= 68) ? (float)Math.Sin((i - 52) / 16.0 * Math.PI) : 0f;
                 double phase = Math.Clamp((t - .65) / 2.6, 0, 1);
                 MoveLens(ReplayLength.ActualWidth * (.5 - .43 * Math.Cos(phase * 2 * Math.PI)));
-                if (ReplayLength.SelectedItem is int secondsSelected)
-                    estimates[secondsSelected] = ClipSizeEstimate.Text;
+                if (ReplayLength.SelectedItem is DurationStopOption opt)
+                    estimates[opt.Seconds] = ClipSizeEstimate.Text;
                 RootSurface.UpdateLayout();
                 var point = ReplayLength.TranslatePoint(new Point(_drag ?? 0, ReplayLength.ActualHeight * .5), RootSurface);
                 _flowGain = 1;
@@ -224,7 +222,7 @@ public partial class MainWindow
         Report($"WARP home {_homeRenderer.Width}x{_homeRenderer.Height} 210 frames: median={Percentile(homeTimes, 0.50):F2} ms p95={Percentile(homeTimes, 0.95):F2} ms p99={Percentile(homeTimes, 0.99):F2} ms");
 
         // 2. Library sequence (120 frames): nav glide Home -> Library + Gooey+ SDF liquid union
-        _hover = _press = _stretch = 0;
+        _stretch = 0;
         _drag = null;
         ShowPanel("library");
         MotionCraft.Springs.CancelOwner(GooeyActionsTray);

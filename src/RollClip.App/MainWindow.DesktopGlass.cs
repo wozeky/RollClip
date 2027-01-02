@@ -20,7 +20,6 @@ public partial class MainWindow
     private DependencyPropertyDescriptor? _glassRuntimeStateDescriptor;
     private DependencyPropertyDescriptor? _glassDiagnosticsDescriptor;
     private AppleLiquidNavController? _appleNavController;
-    private LiquidGlassMergeHost? _homeMergeHost;
     private LiquidGlassMergeHost? _gooeyMergeHost;
 
     private void InitializeAppleLiquidGlassHosts()
@@ -49,14 +48,6 @@ public partial class MainWindow
                 ShowPanel(panel);
             },
             isMotionAllowed: () => MotionCraft.CanAnimate && CanAnimateInterface);
-
-        _homeMergeHost = new LiquidGlassMergeHost(
-            HomeMetaballCanvas,
-            BackdropStage,
-            LiquidGlassMergeHost.MergeClusterKind.TriadMetaball,
-            legacyPathsToHide: [HomeMetaballShadow, HomeMetaballBody, HomeMetaballGloss],
-            interactiveButtons: [ArmButton, SaveReplayButton, QuickUploadButton],
-            padDip: 18.0);
 
         _gooeyMergeHost = new LiquidGlassMergeHost(
             GooeyMergeHostPanel,
@@ -298,7 +289,6 @@ public partial class MainWindow
         ChromeGlass.ApplyGlobalStyle(_settings.GlassStyle, _settings.ReduceTransparency, liveDesktopGlassActive: liveGlassActive);
         GooeyTrayGlass?.SetExternalMaterialSuppressed(isAppleStyle);
         _appleNavController?.SyncState(isAppleStyle && appleMode != AppleGlassRenderMode.Stopped);
-        _homeMergeHost?.SyncStyle();
         _gooeyMergeHost?.SyncStyle();
     }
 
@@ -407,8 +397,6 @@ public partial class MainWindow
 
         _appleNavController?.Dispose();
         _appleNavController = null;
-        _homeMergeHost?.Dispose();
-        _homeMergeHost = null;
         _gooeyMergeHost?.Dispose();
         _gooeyMergeHost = null;
         if (BackdropStage is not null)

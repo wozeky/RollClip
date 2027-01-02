@@ -336,7 +336,8 @@ public class HomeAndCapturePolicyTests
             // Export exact 3..7s range using libx264? ClipExport uses hardware/mf fallback, so verify trim via exact ffmpeg range check
             // and verify Mp4.ReadDuration + Mp4FrameTiming directly on the generated frame-test asset.
             var timing = Mp4FrameTiming.Read(source);
-            Assert.InRange(timing.FrameSeconds, 1.0 / 31.0, 1.0 / 29.0);
+            Assert.NotNull(timing);
+            Assert.InRange(timing!.FrameSeconds, 1.0 / 31.0, 1.0 / 29.0);
 
             var duration = Mp4.ReadDuration(source);
             Assert.NotNull(duration);

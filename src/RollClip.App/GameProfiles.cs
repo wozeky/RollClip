@@ -135,18 +135,18 @@ public partial class MainWindow
         var quality = SelectedRecordingQuality;
         var custom = quality == RecordingQuality.Custom ? ReadCustomRecordingSettings() : null;
         var format = RecordingFormat.Resolve(quality, custom);
-        var seconds = ReplayLength?.SelectedItem as int? ?? _settings.ReplaySeconds;
+        var seconds = _selectedReplaySeconds;
         var maxShortcut = (_settings.Shortcuts ?? []).Select(item => item.Seconds).DefaultIfEmpty().Max();
         var retention = Math.Max(seconds, maxShortcut);
         if (AutoKills?.IsChecked == true && KillThreshold?.SelectedIndex >= 3 && KillLength?.SelectedIndex == 2)
             retention = Math.Max(retention, AceTracker.RoundSeconds);
         var audioTracks = (DesktopAudio?.IsChecked == true || GameOnlyAudio?.IsChecked == true ? 1 : 0) +
-            (Microphone?.IsChecked == true ? 1 : 0);
-        // Estimate just this clip, independent of shortcut retention and RAM headroom.
+            (Microphone?.IsChecked == true && !_micMuted ? 1 : 0);
+        // Estimate just this clip from real video bitrate + active audio tracks (returns "—" if unknown).
         if (ClipSizeEstimate is not null)
         {
-            var mb = seconds * (format.Mbps + audioTracks * ReplayBufferPlanner.AudioTrackBitsPerSecond / 1_000_000d) / 8;
-            ClipSizeEstimate.Text = mb >= 1000 ? $"≈{mb / 1000:0.##} GB" : $"≈{mb:0} MB";
+            double? videoMbps = _capture is { BitrateMbps: > 0 } live ? live.BitrateMbps : (format.Mbps > 0 ? format.Mbps : null);
+            ClipSizeEstimate.Text = ReplayDurations.FormatEstimate(seconds, videoMbps, audioTracks);
         }
         var bufferSettings = ReadReplayBufferSettings();
         var memory = SystemMemory.Query();
@@ -167,7 +167,13 @@ public partial class MainWindow
             CustomBitrateManualPanel.Visibility = isManual ? Visibility.Visible : Visibility.Collapsed;
 
         var custom = isCustom ? ReadCustomRecordingSettings() : null;
-        QualitySpecReadout.Text = RecordingFormat.FormatSummary(quality, custom, _settings.English);
+        QualitySpecReadout.Text = quality switch
+        {
+            RecordingQuality.High => "1080p60",
+            RecordingQuality.Balanced => "1080p30",
+            RecordingQuality.Light => "720p30",
+            _ => RecordingFormat.FormatSummary(quality, custom, _settings.English)
+        };
         UpdateReplayBufferSummary();
         if (!isCustom || CustomQualityHint is null)
             return;
@@ -216,7 +222,7 @@ public partial class MainWindow
 
     private void SaveGameProfile_Click(object sender, RoutedEventArgs args)
     {
-        var target = CaptureTarget.SelectedItem as WindowsCapture.CaptureWindow;
+        var target = _selectedTarget;
         var process = WindowsCapture.ProcessName(target?.Handle ?? 0);
         if (process is null || CaptureTargets.IsExcluded(process))
         {
@@ -240,7 +246,7 @@ public partial class MainWindow
             : GameName.Text.Trim();
         var updated = new Dictionary<string, CaptureProfile>(_gameProfiles, StringComparer.OrdinalIgnoreCase)
         {
-            [process] = new(quality, ReplayLength.SelectedItem as int? ?? ReplayDurations.Default,
+            [process] = new(quality, _selectedReplaySeconds,
                 DesktopAudio.IsChecked == true, Microphone.IsChecked == true, GameOnlyAudio.IsChecked == true,
                 SelectedCaptureMethod, label, AutoGame.IsChecked == true, ReadAudioControls(), custom,
                 SelectedDxgiOutputIndex)
@@ -254,7 +260,7 @@ public partial class MainWindow
             return;
         RecordingQualityChoice.SelectedIndex = Enum.IsDefined(profile.Quality) ? (int)profile.Quality : 0;
         ApplyCustomQualityControls(profile.Custom ?? _settings.CustomQuality);
-        ReplayLength.SelectedItem = ReplayDurations.Options.Contains(profile.Seconds) ? profile.Seconds : ReplayDurations.Default;
+        SelectReplayDuration(ReplayDurations.Options.Contains(profile.Seconds) ? profile.Seconds : ReplayDurations.Default, commit: false);
         DesktopAudio.IsChecked = profile.DesktopAudio;
         Microphone.IsChecked = profile.Microphone;
         GameOnlyAudio.IsChecked = profile.GameOnlyAudio;

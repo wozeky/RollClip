@@ -328,33 +328,7 @@ public partial class MainWindow
     }
 
     private void AnimateDurationFillPill(double targetWidth, double maxWidth, bool animate)
-    {
-        if (!animate || !MotionCraft.CanAnimate || !CanAnimateInterface)
-        {
-            MotionCraft.Springs.CancelOwner(DurationFillPill);
-            MotionCraft.Springs.CancelOwner(DurationNeedle);
-            DurationFillPill.Width = targetWidth;
-            DurationNeedleScale.ScaleX = 1.0;
-            DurationNeedleScale.ScaleY = 1.0;
-            return;
-        }
-
-        var currentWidth = double.IsNaN(DurationFillPill.Width) || DurationFillPill.Width <= 0
-            ? DurationFillPill.ActualWidth
-            : DurationFillPill.Width;
-        // Asymmetric spring: bouncy Morph when expanding duration, fast critically damped Fold when shrinking.
-        var spec = targetWidth >= currentWidth ? GlassMotion.Morph : GlassMotion.Fold;
-        MotionCraft.Springs.Animate(DurationFillPill, "DurationWidth", currentWidth, targetWidth, spec,
-            v => DurationFillPill.Width = v,
-            minClamp: 48.0, maxClamp: maxWidth);
-        MotionCraft.Springs.Animate(DurationNeedle, "NeedlePulse", 1.24, 1.0, GlassMotion.Pop,
-            v =>
-            {
-                DurationNeedleScale.ScaleY = v;
-                DurationNeedleScale.ScaleX = 1 + (v - 1) * 2;
-            },
-            minClamp: 0.85, maxClamp: 1.35);
-    }
+        => UpdateDurationLensOverlay(animate);
 
     // #17 Toast open/close + #7 Success check + #10 Error state shake
     private void ToastHost_VisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)

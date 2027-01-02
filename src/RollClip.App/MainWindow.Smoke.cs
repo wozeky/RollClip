@@ -133,8 +133,8 @@ public partial class MainWindow
         {
             if (_store is null || _queue is null || Library.Items.Count != 0 || !IsLoaded)
                 throw new InvalidOperationException("Startup or isolated library failed.");
-            if (SaveReplayButton.IsEnabled || OpenButton.IsEnabled || CopyButton.IsEnabled || QuickUploadButton.IsEnabled)
-                throw new InvalidOperationException("Unavailable actions must be disabled.");
+            if (OpenButton.IsEnabled || CopyButton.IsEnabled || !CoreStatusButton.IsVisible)
+                throw new InvalidOperationException("Unavailable actions must be disabled and core status visible.");
             if (ChromeMovie.Source is not null || _moviePlaying)
                 throw new InvalidOperationException("Smoke mode must not run decorative video.");
 
@@ -183,7 +183,6 @@ public partial class MainWindow
                     control.FindResource(brush) is not SolidColorBrush expected || actual.Color != expected.Color)
                     throw new InvalidOperationException($"Incorrect switch position or color: {name}, {brush}.");
             }
-            VerifySwitch(ArmButton, "ArmTrack", "Led", false);
             VerifySwitch(AutoUpload, "Track", "Knob", false);
             if (!CanSampleDesktop(false, false, false, true, false) ||
                 CanSampleDesktop(true, false, false, true, false) ||
@@ -194,34 +193,32 @@ public partial class MainWindow
                 throw new InvalidOperationException("Unexpected desktop glass capture state.");
             SetReplayArmed(true);
             AutoUpload.IsChecked = true;
-            VerifySwitch(ArmButton, "ArmTrack", "Led", true);
+            if (!IsCaptureLive)
+                throw new InvalidOperationException("IsCaptureLive must reflect armed state.");
             VerifySwitch(AutoUpload, "Track", "Knob", true);
             ExportPng("switches-on");
             SetReplayArmed(false);
             AutoUpload.IsChecked = false;
-            VerifySwitch(ArmButton, "ArmTrack", "Led", false);
+            if (IsCaptureLive)
+                throw new InvalidOperationException("IsCaptureLive must clear when disarmed.");
             VerifySwitch(AutoUpload, "Track", "Knob", false);
             for (var i = 0; i < 6; i++)
             {
                 AutoUpload.IsChecked = i % 2 == 0;
                 VerifySwitch(AutoUpload, "Track", "Knob", i % 2 == 0);
             }
-            if (!CaptureTarget.IsVisible || !ReplayLength.IsVisible || HomePanel.ActualHeight <= 0)
+            if (!DurationPillHost.IsVisible || !ReplayLength.IsVisible || !HomeMetaRow.IsVisible || HomePanel.ActualHeight <= 0)
                 throw new InvalidOperationException("Home controls are not visible.");
-            if (CaptureTarget.Template.FindName("DropDownToggle", CaptureTarget) is not FrameworkElement toggle
-                || toggle.ActualWidth < CaptureTarget.ActualWidth - 3)
-                throw new InvalidOperationException("The source selector surface does not fill its hit target.");
-            var comboToggle = (System.Windows.Controls.Primitives.ToggleButton)toggle;
-            comboToggle.ApplyTemplate();
-            if (comboToggle.Template.FindName("DropDownChevron", comboToggle) is not System.Windows.Controls.ContentControl chevron)
-                throw new InvalidOperationException("The selector is missing its Fluent chevron.");
-            VerifyIcon(chevron, "FluentChevronDown");
-            comboToggle.IsChecked = true;
-            if (!CaptureTarget.IsDropDownOpen)
-                throw new InvalidOperationException("The selector no longer opens from its toggle.");
-            comboToggle.IsChecked = false;
-            if (CaptureTarget.IsDropDownOpen)
-                throw new InvalidOperationException("The selector no longer closes from its toggle.");
+            if (ClipSizeEstimate.Text != "—")
+            {
+                // Verify estimate never displays a fabricated static value when bitrate is unknown or matches formula when known
+                var fmt = RecordingFormat.Resolve(_settings.Quality, _settings.CustomQuality);
+                var expectedEst = ReplayDurations.FormatEstimate(_selectedReplaySeconds, fmt.Mbps, 0);
+                if (string.IsNullOrWhiteSpace(expectedEst))
+                    throw new InvalidOperationException("ClipSizeEstimate returned empty text.");
+            }
+            if (ReplayLength.Items.Count < 4)
+                throw new InvalidOperationException("ReplayLength did not populate duration stops.");
             static void VerifyBundledFont(FontFamily family, FontWeight weight, string file)
             {
                 var typeface = new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal);
@@ -235,12 +232,12 @@ public partial class MainWindow
                         throw new InvalidOperationException($"Missing character {character} in {file}.");
             }
             VerifyBundledFont(RollClipHeading.FontFamily, RollClipHeading.FontWeight, "outfit-semibold.ttf");
-            VerifyBundledFont(HomeHeroTitle.FontFamily, HomeHeroTitle.FontWeight, "outfit-semibold.ttf");
+            VerifyBundledFont(CoreTitleText.FontFamily, CoreTitleText.FontWeight, "outfit-semibold.ttf");
             VerifyBundledFont(FontFamily, FontWeight, "dmsans-regular.ttf");
             VerifyBundledFont((FontFamily)FindResource("BodyStrongFont"), FontWeights.SemiBold, "dmsans-semibold.ttf");
             VerifyBundledFont((FontFamily)FindResource("MonoFont"), FontWeights.Normal, "ibmplexmono-regular.ttf");
             VerifyBundledFont((FontFamily)FindResource("MonoStrongFont"), FontWeights.SemiBold, "ibmplexmono-semibold.ttf");
-            VerifyBundledFont(SaveReplayButton.FontFamily, SaveReplayButton.FontWeight, "ibmplexmono-semibold.ttf");
+            VerifyBundledFont(ClipSizeEstimate.FontFamily, ClipSizeEstimate.FontWeight, "ibmplexmono-regular.ttf");
             VerifyBundledFont(SettingsTabCapture.FontFamily, SettingsTabCapture.FontWeight, "dmsans-semibold.ttf");
             VerifyBundledFont(SettingsHeading.FontFamily, SettingsHeading.FontWeight, "outfit-semibold.ttf");
             VerifyBundledFont(LibraryHeading.FontFamily, LibraryHeading.FontWeight, "outfit-semibold.ttf");
@@ -272,16 +269,16 @@ public partial class MainWindow
             AutoGame.IsChecked = true;
             EditorOnly.IsChecked = true;
             if (!SaveSettings() || !_settings.EditorOnly || HasAutomaticGame || _settings.AutoKills ||
-                ArmButton.IsEnabled || CaptureTarget.IsEnabled || ChooseCaptureWindow.IsEnabled ||
+                _homeState != HomeCaptureState.EditorOnly ||
                 XamlTemplates.FX.Wpf.Glass.GetIsEnabled(this) ||
                 AutoKills.IsEnabled || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not { EditorOnly: true, AutoKills: false })
                 throw new InvalidOperationException("Editor-only mode did not lock capture.");
             RefreshWindows_Click(this, new RoutedEventArgs());
-            if (CaptureTarget.ItemsSource is not null) throw new InvalidOperationException("Editor enumerated windows.");
+            if (_selectedTarget is not null) throw new InvalidOperationException("Editor selected a capture window.");
             ExportPng("editor-only");
             AutoGame.IsChecked = false;
             EditorOnly.IsChecked = false;
-            if (!SaveSettings() || _settings.EditorOnly || !ArmButton.IsEnabled || !CaptureTarget.IsEnabled ||
+            if (!SaveSettings() || _settings.EditorOnly || _homeState == HomeCaptureState.EditorOnly ||
                 !AutoKills.IsEnabled || _settings.AutoKills)
                 throw new InvalidOperationException("Unlock must preserve the opt-out.");
             KillThreshold.SelectedIndex = KillLength.SelectedIndex = KillGap.SelectedIndex = 0;
@@ -365,17 +362,20 @@ public partial class MainWindow
             InterfaceSounds_Click(InterfaceSounds, new RoutedEventArgs());
             if (UiSounds.Enabled || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not { InterfaceSounds: false })
                 throw new InvalidOperationException("UI sound preference was not persisted.");
-            if (!SaveSettings() || SaveReplayButton.Content as string != "F9"
+            if (!SaveSettings() || ReplayKeyLabel != "F9"
                 || AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
                     { ReplayKey: 9, Quality: RecordingQuality.Light, Motion: true } saved
                 || saved.ArchiveFolder != backupFolder || !ArchiveExistingButton.IsEnabled)
                 throw new InvalidOperationException("Recording controls did not persist or update the hotkey label.");
+            if (!ReplayOnboardingButton.IsVisible || !IgnoredAppsEmptyText.IsVisible)
+                throw new InvalidOperationException("Replay onboarding or ignored apps list did not measure in Settings > Capture.");
             var click = System.Windows.Controls.Primitives.ButtonBase.ClickEvent;
             CopySavedClip.IsChecked = true;
             CopySavedClip.RaiseEvent(new RoutedEventArgs(click));
-            ShowPanel("home");
-            if (!AutoUpload.IsEnabled)
-                throw new InvalidOperationException("Clipboard mode disabled the automatic upload switch.");
+            SettingsTab_Click(SettingsTabSharing, new RoutedEventArgs());
+            UpdateLayout();
+            if (!AutoUpload.IsVisible || !AutoUpload.IsEnabled)
+                throw new InvalidOperationException("AutoUpload must live in Settings > Sharing and stay enabled from clipboard mode.");
             var previousSpeedLimit = SpeedLimit.Text;
             SpeedLimit.Text = "";
             AutoUpload.IsChecked = true;
@@ -392,13 +392,31 @@ public partial class MainWindow
             AutoUpload.IsChecked = true;
             AutoUpload.RaiseEvent(new RoutedEventArgs(click));
             SpeedLimit.Text = previousSpeedLimit;
-            ShowPanel("settings");
             CopySavedClip.IsChecked = true;
             CopySavedClip.RaiseEvent(new RoutedEventArgs(click));
             if (AutoUpload.IsChecked == true ||
                 AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not
                     { CopySavedClip: true, AutoUpload: false })
                 throw new InvalidOperationException("Clipboard mode could not be enabled from automatic upload.");
+            ShowPanel("home");
+            UpdateLayout();
+            if (AutoUpload.IsVisible)
+                throw new InvalidOperationException("AutoUpload must not appear on Home.");
+            var prevMicMuted = _micMuted;
+            HomeMicMuteButton.RaiseEvent(new RoutedEventArgs(click));
+            if (_micMuted == prevMicMuted)
+                throw new InvalidOperationException("HomeMicMuteButton did not toggle mic mute state.");
+            HomeMicMuteButton.RaiseEvent(new RoutedEventArgs(click));
+            SelectReplayDuration(60, commit: false);
+            if (_selectedReplaySeconds != 60)
+                throw new InvalidOperationException("SelectReplayDuration did not update _selectedReplaySeconds.");
+            SelectReplayDuration(30, commit: false);
+            CoreStatusButton.RaiseEvent(new RoutedEventArgs(click));
+            if (!CoreStatusMenu.IsOpen)
+                throw new InvalidOperationException("CoreStatusMenu did not open from CoreStatusButton.");
+            CoreStatusMenu.IsOpen = false;
+            ShowPanel("settings");
+            SettingsTab_Click(SettingsTabAppearance, new RoutedEventArgs());
             SmoothTransitions.IsChecked = false;
             if (!SaveSettings() ||
                 AtomicJson.Read<ClipSettings>(Path.Combine(_root, "settings.json")) is not

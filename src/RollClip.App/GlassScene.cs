@@ -57,7 +57,7 @@ internal sealed class HomeRenderer : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Frame(uint Width,uint Height,uint Count,uint Groups,
         float Time,float Reset,float Scale,float Corner,Vector4 Flow,
-        Vector4 NavLens,Vector4 ControlLens,Vector4 LensParams,Vector4 NavTrack);
+        Vector4 NavLens,Vector4 ControlLens,Vector4 LensParams,Vector4 NavTrack,Vector4 CoreState);
 
     private static readonly Lazy<Dictionary<string,byte[]>> Bytecode = new(() =>
     {
@@ -115,6 +115,7 @@ internal sealed class HomeRenderer : IDisposable
     internal long Dispatches { get; private set; }
     internal long Presents { get; private set; }
     private float _lastTime = float.NaN;
+    private Vector4 _lastCoreState;
 
     internal HomeRenderer(uint width,uint height,bool warp,nint hwnd,Action restore)
     {
@@ -175,10 +176,12 @@ internal sealed class HomeRenderer : IDisposable
 
     internal void Draw(GlassScene scene,float time,float scale,float corner,Vector4 flow=default,
         Vector4 navLens=default,Vector4 controlLens=default,Vector4 lensParams=default,
-        Vector4 navTrack=default,uint[]? glyphs=null)
+        Vector4 navTrack=default,uint[]? glyphs=null,Vector4 coreState=default)
     {
+        if (coreState == default)
+            coreState = new Vector4(0.44f, 1.0f, 0.0f, 0.0f);
         var frame=new Frame(Width,Height,scene.Count,scene.Groups,time,float.IsNaN(_lastTime)?1:0,
-            scale,corner,flow,navLens,controlLens,lensParams,navTrack);
+            scale,corner,flow,navLens,controlLens,lensParams,navTrack,coreState);
         if(glyphs != null && !ReferenceEquals(_uploadedNav,glyphs))
         {
             _ctx.UpdateSubresource<uint>(glyphs,_navMask);
@@ -190,13 +193,14 @@ internal sealed class HomeRenderer : IDisposable
         _ctx.CSSetConstantBuffer(0,_frame);
         _ctx.CSSetShaderResource(5,_faces);
         _ctx.CSSetShaderResource(6,_boxes);
-        if(time!=_lastTime)
+        if(time!=_lastTime || coreState!=_lastCoreState)
         {
             Run(_backdrop,_full,8);
             Run(_reduce,_half,8,_full);
             Run(_reduce,_quarter,8,_half);
             Run(_reduce,_eighth,8,_quarter);
             _lastTime=time;
+            _lastCoreState=coreState;
         }
         Run(_adapt,_next,8,null,null,null,_eighth,_prev);
         Run(_composite,_result,16,_full,_half,_quarter,_eighth,_next);
