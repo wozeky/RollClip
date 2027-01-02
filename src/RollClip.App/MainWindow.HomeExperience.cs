@@ -951,8 +951,10 @@ public partial class MainWindow
         }
     }
 
-    private void RecentClipStrip_InteractEnter(object sender, EventArgs e) => _recentClipState.SetInteracting(true);
-    private void RecentClipStrip_InteractLeave(object sender, EventArgs e) => _recentClipState.SetInteracting(false);
+    private void RecentClipStrip_MouseEnter(object sender, MouseEventArgs e) => _recentClipState.SetInteracting(true);
+    private void RecentClipStrip_MouseLeave(object sender, MouseEventArgs e) => _recentClipState.SetInteracting(false);
+    private void RecentClipStrip_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _recentClipState.SetInteracting(true);
+    private void RecentClipStrip_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _recentClipState.SetInteracting(false);
 
     private async void RecentClipCopy_Click(object sender, RoutedEventArgs e)
     {

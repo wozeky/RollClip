@@ -583,8 +583,8 @@
    <local:ChromeGlass x:Name="RecentClipStrip" Visibility="Collapsed" Variant="Elevated" Radius="18" BlurRadius="8"
                       BackdropTarget="{Binding ElementName=BackdropStage}"
                       HorizontalAlignment="Left" VerticalAlignment="Top"
-                      MouseEnter="RecentClipStrip_InteractEnter" MouseLeave="RecentClipStrip_InteractLeave"
-                      GotKeyboardFocus="RecentClipStrip_InteractEnter" LostKeyboardFocus="RecentClipStrip_InteractLeave">
+                      MouseEnter="RecentClipStrip_MouseEnter" MouseLeave="RecentClipStrip_MouseLeave"
+                      GotKeyboardFocus="RecentClipStrip_GotKeyboardFocus" LostKeyboardFocus="RecentClipStrip_LostKeyboardFocus">
     <StackPanel Orientation="Horizontal" Margin="8,6" VerticalAlignment="Center">
      <Border Width="48" Height="27" CornerRadius="6" Background="#22000000" ClipToBounds="True" Margin="0,0,10,0">
       <Image x:Name="RecentClipThumb" Stretch="UniformToFill"/>
